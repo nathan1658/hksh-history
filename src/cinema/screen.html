@@ -1,0 +1,48 @@
+<dialog id="theatre" aria-label="馬場定鏡　養和醫院工程延時">
+ <div id="filmBoard">
+  <div id="rigTop">
+   <div class="filmName"><i data-i="movie"></i><strong>馬場定鏡</strong><span>養和醫院百年建築史　1922 — 2022</span></div>
+   <div class="filmActs">
+    <button id="filmTo3d" title="離開影片，在同一工程階段查看 3D 模型" aria-label="查看這一刻的 3D 模型"><i data-i="cube"></i><span>同進度 </span>3D</button>
+    <button id="filmNotes" aria-expanded="false" aria-controls="filmFile" title="查閱本章史料 I"><i data-i="book"></i>史料核對</button>
+    <button id="filmExit" aria-label="返回互動院史" title="返回互動院史 Esc"><i data-i="close"></i></button>
+   </div>
+  </div>
+  <div id="filmWindow">
+   <video id="projection" playsinline muted disablepictureinpicture preload="none" aria-label="馬場定鏡，養和醫院百年建築史，120 秒連續定鏡重構，內含中文字幕及器樂配樂"></video>
+   <div id="filmLine" hidden></div>
+   <div id="buffer" role="status"><i data-i="movie"></i>正在準備影片</div>
+   <button id="cinemaResume" aria-label="繼續播放" hidden></button>
+  </div>
+  <div id="rigFoot">
+   <div id="cueText" aria-live="off"><span></span><strong></strong><p></p></div>
+   <div id="filmRail">
+    <div id="reelBase"></div>
+    <div id="filmCutMarks"></div>
+    <input type="range" min="0" max="120" value="0" step="0.041666666666666664" id="filmTime" aria-label="影片播放位置">
+    <div id="filmTool" hidden></div>
+   </div>
+   <div id="transport">
+    <div class="transportButtons">
+     <button id="filmPrevious" title="上一章" aria-label="上一章"><i data-i="prev"></i></button>
+     <button id="filmRun" aria-label="播放影片" title="播放或暫停　空白鍵"><i data-i="play"></i></button>
+     <button id="filmNext" title="下一章" aria-label="下一章"><i data-i="next"></i></button>
+    </div>
+    <span id="filmClock"><b>00:00</b> <span>/　02:00</span></span>
+    <span id="filmCurrent" aria-live="polite"></span>
+    <div class="filmExtra">
+     <button id="filmCC" title="工程字幕 C" aria-label="工程字幕" aria-controls="filmLine" aria-pressed="false"><i data-i="cc"></i><span>字幕</span></button>
+     <button id="filmSound" aria-label="開啟配樂" aria-pressed="false" title="開啟配樂 M"><i data-i="silence"></i><span>配樂</span></button>
+     <button id="filmRate" title="切換播放速度" aria-label="切換播放速度">1×</button>
+     <button id="filmFull" title="全螢幕 F" aria-label="全螢幕"><i data-i="max"></i></button>
+    </div>
+   </div>
+   <div id="filmChapters" role="group" aria-label="選擇工程章節"></div>
+  </div>
+ </div>
+ <div id="filmFile" role="region" aria-label="本章史料及重構說明" hidden>
+  <div id="proofBar"><strong>史料核對</strong><button id="fileClose" aria-label="關閉史料核對"><i data-i="close"></i></button></div>
+  <div id="filmRecord"></div>
+ </div>
+</dialog>
+

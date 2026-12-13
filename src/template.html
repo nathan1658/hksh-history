@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#103c35">
+<title>養和醫院建築史 ｜ 跑馬地 1922–2022</title>
+<meta name="description" content="從愉園到李樹培院，在互動地圖、三維場景和兩分鐘的工程延時影片中，探索養和醫院在跑馬地的百年建築史。非官方歷史重構。">
+<meta property="og:title" content="養和醫院建築史 ｜ 跑馬地 1922–2022">
+<meta property="og:type" content="website">
+<meta property="og:description" content="非官方歷史重構。從跑馬地馬場眺望養和，觀看一百年間的院舍變遷。">
+<meta property="og:image" content="https://nathan1658.github.io/hksh-history/frames/2007.webp">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="preload" href="images/0.webp" as="image" fetchpriority="high">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header>
+ <div class="brand">
+ <svg class="crest" viewBox="0 0 68 57" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+  <path d="M3 53h62M8 49V16h52v33M6 16h56M10 12h13L34 4l11 8h13M14 11V8m40 3V8M11 32h46M11 34.8h46M11 49h46M22 17v32m24 0V17M30 49v-6a4 4 0 0 1 8 0v6M13 49v-6a3 3 0 0 1 6 0v6m30 0v-6a3 3 0 0 1 6 0v6M25 49v-9m18 0v9"/>
+  <path d="M12 30v-6a3.5 3.5 0 0 1 7 0v6m6 0v-6a3.5 3.5 0 0 1 7 0v6m4 0v-6a3.5 3.5 0 0 1 7 0v6m6 0v-6a3.5 3.5 0 0 1 7 0v6"/>
+  <path stroke="#b39051" stroke-width="2.1" d="M34 8.5v5m-2.5-2.5h5"/></svg>
+ <div><h1>養和醫院建築史</h1><div class="subtitle">非官方歷史重構 · HAPPY VALLEY</div></div>
+ </div>
+ <div class="dateSpan"><i></i>1922 <b></b> 2022</div>
+ <nav>
+  <button id="cinemaStart" disabled aria-label="工程延時" title="馬場定鏡　工程延時 T"><i data-i="movie"></i><span>工程延時</span></button>
+  <button id="inspect" aria-label="實景核對" aria-pressed="false" title="實景核對 V"><i data-i="lens"></i><span>實景核對</span></button>
+  <button data-popup="compare" aria-label="今昔對照"><i data-i="compare"></i><span>今昔對照</span></button>
+  <button data-popup="sources" aria-label="史料來源"><i data-i="book"></i><span>史料來源</span></button>
+  <button data-popup="help" aria-label="操作指南"><i data-i="help"></i><span>操作指南</span></button>
+  <em></em>
+  <button id="fullscreen" aria-label="全螢幕" title="全螢幕 F"><i data-i="max"></i><span>全螢幕</span></button>
+ </nav>
+</header>
+<main>
+ <section class="viewer" aria-label="跑馬地院舍三維模型">
+  <canvas id="campus" tabindex="0" aria-label="三維院舍。拖動以旋轉，滾動以縮放，方向鍵切換章節。"></canvas>
+  <img id="stillFrame" alt=""><span id="stillYear"></span>
+  <div id="wait"><div class="loadingline"></div><span>正在載入跑馬地院舍</span></div>
+  <div id="interpretation"></div>
+  <div class="modes">
+   <button id="photoMode" aria-pressed="false" title="查看寫實重構圖 P"><i data-i="lens"></i>寫實圖</button>
+   <button data-mode="0" class="active" aria-pressed="true"><i data-i="cube"></i>3D 全景</button>
+   <button data-mode="1" aria-pressed="false"><i data-i="person"></i>近觀</button>
+   <button data-mode="3" aria-pressed="false"><i data-i="tram"></i>街景</button>
+   <button data-mode="2" aria-pressed="false"><i data-i="top"></i>鳥瞰</button>
+  </div>
+  <button class="compass" title="朝向正北" aria-label="朝向正北">
+  <svg viewBox="0 0 60 60" class="direction"><g fill="none" stroke="#faf6ec" stroke-width="1.2"><circle cx="30" cy="30" r="19.5"/><path d="M30 46v7M7 30h7M46 30h7"/></g>
+  <path fill="#fffdf2" d="M30 13l5.5 19-5.5-3.1-5.5 3.1z"/><path fill="#e3c286" d="M30 45l5.5-11-5.5-3-5.5 3z"/><text x="30" y="8" font-family="Manrope,sans-serif" font-size="10" font-weight="750" text-anchor="middle" fill="#fffdf6">N</text></svg></button>
+  <div class="labelLayer"><button id="locator" title="按一下近看建築"><span id="label"></span><span class="labelrod"></span><span class="pin"></span></button></div>
+  <button id="renderBadge" title="放大寫實圖 E" hidden><i data-i="expand"></i>AI 寫實重構<span>放大</span></button>
+  <div class="tools">
+   <button id="quality" aria-pressed="true" aria-label="精細模式" title="切換精細或流暢模式 Q">精細</button>
+   <button id="marks" title="隱藏建築標註" aria-label="顯示建築標註" aria-pressed="true"><i data-i="tag"></i></button>
+   <div class="zoom"><button id="plus" aria-label="放大" title="放大"><i data-i="plus"></i></button><button id="minus" aria-label="縮小" title="縮小"><i data-i="minus"></i></button></div>
+   <button id="reset" title="重設視角 R" aria-label="重設視角"><i data-i="reset"></i></button>
+  </div>
+  <div class="where">
+   <button data-popup="map" id="location" aria-label="開啟跑馬地位置地圖">
+    <span class="minimap"><svg id="mini" viewBox="-124 -113 248 210"></svg><i data-i="mapPin"></i></span>
+    <span class="address"><strong>跑馬地 · 山村道 2 號 <i data-i="arrowUp"></i></strong><small>22.26931° N　114.18294° E</small></span>
+   </button>
+   <span class="mapcopy">© OpenStreetMap contributors · © 香港特區政府 CSDI</span>
+  </div>
+  <div id="observing" hidden>
+   <button id="previousPoint" aria-label="上一個核對位置"><i data-i="left"></i></button>
+   <span><b id="siteIndex"></b><span id="siteName"></span></span>
+   <button id="nextPoint" aria-label="下一個核對位置"><i data-i="right"></i></button>
+  </div>
+  <div class="viewerInfo"><i data-i="drag"></i>拖動旋轉<span></span>滾動縮放</div>
+  <div id="construction" hidden></div>
+ </section>
+ <aside id="story">
+ <div class="paper">
+  <div class="sectionhead"><span class="era"></span><em></em><span class="counter"><b>01</b> &nbsp;/&nbsp; 09</span></div>
+  <div id="update">
+   <div class="bigdate"><span id="year">1922</span><small>年</small></div>
+   <h2 id="chapter"></h2>
+   <p id="summary"></p>
+   <dl id="facts"></dl>
+  </div>
+  <figure>
+   <button data-popup="archive" class="archive" aria-label="馬場定鏡與院方史料"><img id="photo" alt=""><i data-i="expand"></i></button>
+   <figcaption id="caption"></figcaption>
+  </figure>
+ </div>
+ </aside>
+ <aside id="survey" hidden>
+  <div class="paper">
+   <div class="sectionhead"><span>實景核對</span><em></em><button id="backStory" title="返回院史 Esc">返回院史 <i data-i="close"></i></button></div>
+   <h2 id="landmark"></h2>
+   <p id="clue"></p>
+   <div class="proofActions">
+    <a id="sv" target="_blank" rel="noopener noreferrer"><i data-i="lens"></i>Google 街景<i data-i="arrowUp"></i></a>
+    <a id="satellite" target="_blank" rel="noopener noreferrer">衛星圖<i data-i="arrowUp"></i></a>
+   </div>
+   <div class="pointMap">
+    <svg id="orientation" role="img" aria-label="北向上，跑馬地院舍與街景視線" viewBox="-91 -130 196 169"></svg>
+    <div class="azimuth"><b>N</b><span>↑</span></div>
+   </div>
+   <div id="places" aria-label="選擇核對位置"></div>
+   <p class="proofHint" id="heading"></p>
+   <p class="proofHint">按 P 切換重構圖與 3D 模型。核對時請以 2024 年 1 月 Google 街景為準。模型角度與街道細節為估算，外部影像需連線。</p>
+  </div>
+ </aside>
+</main>
+<footer>
+ <div class="playback">
+   <button id="prev" aria-label="上一章" title="上一章 ←"><i data-i="prev"></i></button>
+   <button id="play" aria-label="播放院史" title="播放或暫停 空白鍵"><i data-i="play"></i></button>
+   <button id="next" aria-label="下一章" title="下一章 →"><i data-i="next"></i></button>
+ </div>
+ <div class="sliderwrap">
+  <div class="axis"><div class="line"></div><div class="progress"></div><div id="ticks"></div><div id="points"></div><div class="thumb"></div><input id="scrub" type="range" min="0" max="8" value="0" step="0.001" aria-label="院史時間軸" aria-valuetext="1922 年"><div class="bubble"></div></div>
+ </div>
+ <div class="speed"><button id="speed" title="調整播放速度" aria-label="調整播放速度">1×</button></div>
+</footer>
+<dialog id="popup"><div class="dialog-top"><div class="kicker"></div><button id="close" aria-label="關閉"><i data-i="close"></i></button></div><div id="content"></div></dialog>
+<div class="sr" role="status" id="announce"></div>
+<dialog id="stillViewer" aria-label="AI 寫實重構圖冊">
+ <div class="galleryTop"><span id="plateTitle"></span><button id="dismissPlate" title="返回原來視角" aria-label="關閉重構圖"><i data-i="close"></i></button></div>
+ <div id="imagePan"><img id="inspectImage" draggable="false" alt=""></div>
+ <div class="galleryBar">
+  <div class="legend"><b>AI 寫實重構</b><span>建築及街道細節為示意</span></div>
+  <div class="optics"><button id="outPhoto" aria-label="縮小重構圖"><i data-i="minus"></i></button><button id="rate" title="重設大小">100%</button><button id="inPhoto" aria-label="放大重構圖"><i data-i="plus"></i></button></div>
+  <div class="browse"><button id="lastPlate" aria-label="上一張"><i data-i="left"></i></button><button id="nextPlate" aria-label="下一張"><i data-i="right"></i></button></div>
+ </div>
+</dialog>
+__THEATRE__
+<script type="text/plain" id="licenses">__LICENSES__</script>
+<noscript>請啟用 JavaScript 觀看互動導覽，或<a href="video/timelapse.mp4">直接播放工程延時影片</a>。</noscript>
+<script defer src="site.js"></script>
+</body>
+</html>

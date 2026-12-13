@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#103c35">
+<title>養和醫院建築史 ｜ 跑馬地 1922–2022</title>
+<meta name="description" content="從愉園到李樹培院，在互動地圖、三維場景和兩分鐘的工程延時影片中，探索養和醫院在跑馬地的百年建築史。非官方歷史重構。">
+<meta property="og:title" content="養和醫院建築史 ｜ 跑馬地 1922–2022">
+<meta property="og:type" content="website">
+<meta property="og:description" content="非官方歷史重構。從跑馬地馬場眺望養和，觀看一百年間的院舍變遷。">
+<meta property="og:image" content="https://nathan1658.github.io/hksh-history/frames/2007.webp">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="preload" href="images/0.webp" as="image" fetchpriority="high">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header>
+ <div class="brand">
+ <svg class="crest" viewBox="0 0 68 57" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+  <path d="M3 53h62M8 49V16h52v33M6 16h56M10 12h13L34 4l11 8h13M14 11V8m40 3V8M11 32h46M11 34.8h46M11 49h46M22 17v32m24 0V17M30 49v-6a4 4 0 0 1 8 0v6M13 49v-6a3 3 0 0 1 6 0v6m30 0v-6a3 3 0 0 1 6 0v6M25 49v-9m18 0v9"/>
+  <path d="M12 30v-6a3.5 3.5 0 0 1 7 0v6m6 0v-6a3.5 3.5 0 0 1 7 0v6m4 0v-6a3.5 3.5 0 0 1 7 0v6m6 0v-6a3.5 3.5 0 0 1 7 0v6"/>
+  <path stroke="#b39051" stroke-width="2.1" d="M34 8.5v5m-2.5-2.5h5"/></svg>
+ <div><h1>養和醫院建築史</h1><div class="subtitle">非官方歷史重構 · HAPPY VALLEY</div></div>
+ </div>
+ <div class="dateSpan"><i></i>1922 <b></b> 2022</div>
+ <nav>
+  <button id="cinemaStart" disabled aria-label="工程延時" title="馬場定鏡　工程延時 T"><i data-i="movie"></i><span>工程延時</span></button>
+  <button id="inspect" aria-label="實景核對" aria-pressed="false" title="實景核對 V"><i data-i="lens"></i><span>實景核對</span></button>
+  <button data-popup="compare" aria-label="今昔對照"><i data-i="compare"></i><span>今昔對照</span></button>
+  <button data-popup="sources" aria-label="史料來源"><i data-i="book"></i><span>史料來源</span></button>
+  <button data-popup="help" aria-label="操作指南"><i data-i="help"></i><span>操作指南</span></button>
+  <em></em>
+  <button id="fullscreen" aria-label="全螢幕" title="全螢幕 F"><i data-i="max"></i><span>全螢幕</span></button>
+ </nav>
+</header>
+<main>
+ <section class="viewer" aria-label="跑馬地院舍三維模型">
+  <canvas id="campus" tabindex="0" aria-label="三維院舍。拖動以旋轉，滾動以縮放，方向鍵切換章節。"></canvas>
+  <img id="stillFrame" alt=""><span id="stillYear"></span>
+  <div id="wait"><div class="loadingline"></div><span>正在載入跑馬地院舍</span></div>
+  <div id="interpretation"></div>
+  <div class="modes">
+   <button id="photoMode" aria-pressed="false" title="查看寫實重構圖 P"><i data-i="lens"></i>寫實圖</button>
+   <button data-mode="0" class="active" aria-pressed="true"><i data-i="cube"></i>3D 全景</button>
+   <button data-mode="1" aria-pressed="false"><i data-i="person"></i>近觀</button>
+   <button data-mode="3" aria-pressed="false"><i data-i="tram"></i>街景</button>
+   <button data-mode="2" aria-pressed="false"><i data-i="top"></i>鳥瞰</button>
+  </div>
+  <button class="compass" title="朝向正北" aria-label="朝向正北">
+  <svg viewBox="0 0 60 60" class="direction"><g fill="none" stroke="#faf6ec" stroke-width="1.2"><circle cx="30" cy="30" r="19.5"/><path d="M30 46v7M7 30h7M46 30h7"/></g>
+  <path fill="#fffdf2" d="M30 13l5.5 19-5.5-3.1-5.5 3.1z"/><path fill="#e3c286" d="M30 45l5.5-11-5.5-3-5.5 3z"/><text x="30" y="8" font-family="Manrope,sans-serif" font-size="10" font-weight="750" text-anchor="middle" fill="#fffdf6">N</text></svg></button>
+  <div class="labelLayer"><button id="locator" title="按一下近看建築"><span id="label"></span><span class="labelrod"></span><span class="pin"></span></button></div>
+  <button id="renderBadge" title="放大寫實圖 E" hidden><i data-i="expand"></i>AI 寫實重構<span>放大</span></button>
+  <div class="tools">
+   <button id="quality" aria-pressed="true" aria-label="精細模式" title="切換精細或流暢模式 Q">精細</button>
+   <button id="marks" title="隱藏建築標註" aria-label="顯示建築標註" aria-pressed="true"><i data-i="tag"></i></button>
+   <div class="zoom"><button id="plus" aria-label="放大" title="放大"><i data-i="plus"></i></button><button id="minus" aria-label="縮小" title="縮小"><i data-i="minus"></i></button></div>
+   <button id="reset" title="重設視角 R" aria-label="重設視角"><i data-i="reset"></i></button>
+  </div>
+  <div class="where">
+   <button data-popup="map" id="location" aria-label="開啟跑馬地位置地圖">
+    <span class="minimap"><svg id="mini" viewBox="-124 -113 248 210"></svg><i data-i="mapPin"></i></span>
+    <span class="address"><strong>跑馬地 · 山村道 2 號 <i data-i="arrowUp"></i></strong><small>22.26931° N　114.18294° E</small></span>
+   </button>
+   <span class="mapcopy">© OpenStreetMap contributors · © 香港特區政府 CSDI</span>
+  </div>
+  <div id="observing" hidden>
+   <button id="previousPoint" aria-label="上一個核對位置"><i data-i="left"></i></button>
+   <span><b id="siteIndex"></b><span id="siteName"></span></span>
+   <button id="nextPoint" aria-label="下一個核對位置"><i data-i="right"></i></button>
+  </div>
+  <div class="viewerInfo"><i data-i="drag"></i>拖動旋轉<span></span>滾動縮放</div>
+  <div id="construction" hidden></div>
+ </section>
+ <aside id="story">
+ <div class="paper">
+  <div class="sectionhead"><span class="era"></span><em></em><span class="counter"><b>01</b> &nbsp;/&nbsp; 09</span></div>
+  <div id="update">
+   <div class="bigdate"><span id="year">1922</span><small>年</small></div>
+   <h2 id="chapter"></h2>
+   <p id="summary"></p>
+   <dl id="facts"></dl>
+  </div>
+  <figure>
+   <button data-popup="archive" class="archive" aria-label="馬場定鏡與院方史料"><img id="photo" alt=""><i data-i="expand"></i></button>
+   <figcaption id="caption"></figcaption>
+  </figure>
+ </div>
+ </aside>
+ <aside id="survey" hidden>
+  <div class="paper">
+   <div class="sectionhead"><span>實景核對</span><em></em><button id="backStory" title="返回院史 Esc">返回院史 <i data-i="close"></i></button></div>
+   <h2 id="landmark"></h2>
+   <p id="clue"></p>
+   <div class="proofActions">
+    <a id="sv" target="_blank" rel="noopener noreferrer"><i data-i="lens"></i>Google 街景<i data-i="arrowUp"></i></a>
+    <a id="satellite" target="_blank" rel="noopener noreferrer">衛星圖<i data-i="arrowUp"></i></a>
+   </div>
+   <div class="pointMap">
+    <svg id="orientation" role="img" aria-label="北向上，跑馬地院舍與街景視線" viewBox="-91 -130 196 169"></svg>
+    <div class="azimuth"><b>N</b><span>↑</span></div>
+   </div>
+   <div id="places" aria-label="選擇核對位置"></div>
+   <p class="proofHint" id="heading"></p>
+   <p class="proofHint">按 P 切換重構圖與 3D 模型。核對時請以 2024 年 1 月 Google 街景為準。模型角度與街道細節為估算，外部影像需連線。</p>
+  </div>
+ </aside>
+</main>
+<footer>
+ <div class="playback">
+   <button id="prev" aria-label="上一章" title="上一章 ←"><i data-i="prev"></i></button>
+   <button id="play" aria-label="播放院史" title="播放或暫停 空白鍵"><i data-i="play"></i></button>
+   <button id="next" aria-label="下一章" title="下一章 →"><i data-i="next"></i></button>
+ </div>
+ <div class="sliderwrap">
+  <div class="axis"><div class="line"></div><div class="progress"></div><div id="ticks"></div><div id="points"></div><div class="thumb"></div><input id="scrub" type="range" min="0" max="8" value="0" step="0.001" aria-label="院史時間軸" aria-valuetext="1922 年"><div class="bubble"></div></div>
+ </div>
+ <div class="speed"><button id="speed" title="調整播放速度" aria-label="調整播放速度">1×</button></div>
+</footer>
+<dialog id="popup"><div class="dialog-top"><div class="kicker"></div><button id="close" aria-label="關閉"><i data-i="close"></i></button></div><div id="content"></div></dialog>
+<div class="sr" role="status" id="announce"></div>
+<dialog id="stillViewer" aria-label="AI 寫實重構圖冊">
+ <div class="galleryTop"><span id="plateTitle"></span><button id="dismissPlate" title="返回原來視角" aria-label="關閉重構圖"><i data-i="close"></i></button></div>
+ <div id="imagePan"><img id="inspectImage" draggable="false" alt=""></div>
+ <div class="galleryBar">
+  <div class="legend"><b>AI 寫實重構</b><span>建築及街道細節為示意</span></div>
+  <div class="optics"><button id="outPhoto" aria-label="縮小重構圖"><i data-i="minus"></i></button><button id="rate" title="重設大小">100%</button><button id="inPhoto" aria-label="放大重構圖"><i data-i="plus"></i></button></div>
+  <div class="browse"><button id="lastPlate" aria-label="上一張"><i data-i="left"></i></button><button id="nextPlate" aria-label="下一張"><i data-i="right"></i></button></div>
+ </div>
+</dialog>
+<dialog id="theatre" aria-label="馬場定鏡　養和醫院工程延時">
+ <div id="filmBoard">
+  <div id="rigTop">
+   <div class="filmName"><i data-i="movie"></i><strong>馬場定鏡</strong><span>養和醫院百年建築史　1922 — 2022</span></div>
+   <div class="filmActs">
+    <button id="filmTo3d" title="離開影片，在同一工程階段查看 3D 模型" aria-label="查看這一刻的 3D 模型"><i data-i="cube"></i><span>同進度 </span>3D</button>
+    <button id="filmNotes" aria-expanded="false" aria-controls="filmFile" title="查閱本章史料 I"><i data-i="book"></i>史料核對</button>
+    <button id="filmExit" aria-label="返回互動院史" title="返回互動院史 Esc"><i data-i="close"></i></button>
+   </div>
+  </div>
+  <div id="filmWindow">
+   <video id="projection" playsinline muted disablepictureinpicture preload="none" aria-label="馬場定鏡，養和醫院百年建築史，120 秒連續定鏡重構，內含中文字幕及器樂配樂"></video>
+   <div id="filmLine" hidden></div>
+   <div id="buffer" role="status"><i data-i="movie"></i>正在準備影片</div>
+   <button id="cinemaResume" aria-label="繼續播放" hidden></button>
+  </div>
+  <div id="rigFoot">
+   <div id="cueText" aria-live="off"><span></span><strong></strong><p></p></div>
+   <div id="filmRail">
+    <div id="reelBase"></div>
+    <div id="filmCutMarks"></div>
+    <input type="range" min="0" max="120" value="0" step="0.041666666666666664" id="filmTime" aria-label="影片播放位置">
+    <div id="filmTool" hidden></div>
+   </div>
+   <div id="transport">
+    <div class="transportButtons">
+     <button id="filmPrevious" title="上一章" aria-label="上一章"><i data-i="prev"></i></button>
+     <button id="filmRun" aria-label="播放影片" title="播放或暫停　空白鍵"><i data-i="play"></i></button>
+     <button id="filmNext" title="下一章" aria-label="下一章"><i data-i="next"></i></button>
+    </div>
+    <span id="filmClock"><b>00:00</b> <span>/　02:00</span></span>
+    <span id="filmCurrent" aria-live="polite"></span>
+    <div class="filmExtra">
+     <button id="filmCC" title="工程字幕 C" aria-label="工程字幕" aria-controls="filmLine" aria-pressed="false"><i data-i="cc"></i><span>字幕</span></button>
+     <button id="filmSound" aria-label="開啟配樂" aria-pressed="false" title="開啟配樂 M"><i data-i="silence"></i><span>配樂</span></button>
+     <button id="filmRate" title="切換播放速度" aria-label="切換播放速度">1×</button>
+     <button id="filmFull" title="全螢幕 F" aria-label="全螢幕"><i data-i="max"></i></button>
+    </div>
+   </div>
+   <div id="filmChapters" role="group" aria-label="選擇工程章節"></div>
+  </div>
+ </div>
+ <div id="filmFile" role="region" aria-label="本章史料及重構說明" hidden>
+  <div id="proofBar"><strong>史料核對</strong><button id="fileClose" aria-label="關閉史料核對"><i data-i="close"></i></button></div>
+  <div id="filmRecord"></div>
+ </div>
+</dialog>
+
+
+<script type="text/plain" id="licenses">three
+The MIT License
+
+Copyright © 2010-2025 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+
+fflate
+MIT License
+
+Copyright (c) 2026 Arjun Barrett
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+@fontsource-variable/newsreader
+Copyright 2020 The Newsreader Project Authors (http://github.com/productiontype/Newsreader) Newsreader-Italic[opsz,wght].ttf: Copyright 2020 The Newsreader Project Authors (http://github.com/productiontype/Newsreader)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+
+
+@fontsource-variable/manrope
+Copyright 2019 The Manrope Project Authors (https://github.com/googlefonts/manrope)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+
+
+@fontsource/noto-serif-tc
+Google Inc.
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+</script>
+<noscript>請啟用 JavaScript 觀看互動導覽，或<a href="video/timelapse.mp4">直接播放工程延時影片</a>。</noscript>
+<script defer src="site.js"></script>
+</body>
+</html>
