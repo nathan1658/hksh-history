@@ -9,10 +9,12 @@ const BEDS={
  site:[[72,0],[74.5,.36],[91,.32],[93.5,0],[124,0],[126,.3],[135,.22],[137,0],[152,.1],[154,.42],[167,.4],[169,0],[173,.2],[183,.16],[185.5,.42],[203,.5],[206,.3],[219,0]],
  night:[[99,0],[102,.34],[114,.2],[116,0],[184,.3],[192,0],[224,.22],[238,.55],[262,.6],[273,.3],[279,0]]
 }
-const HITS=[[55,'sfx_thunder1',.9],[59.9,'sfx_thunder2',1],[117.6,'sfx_tram_bell',.42],[144,'sfx_whoosh_low',.5],[192,'sfx_whoosh_low',.55],[204,'sfx_impact_soft',.85],[226.2,'sfx_tram_bell',.36]]
+// The two rushes of air swell for 1.65 seconds, so they start early and break on the cut.
+const HITS=[[55,'sfx_thunder1',.9],[60,'sfx_thunder2',1],[117.6,'sfx_tram_bell',.42],[142.35,'sfx_whoosh_low',1.5],[190.35,'sfx_whoosh_low',1.6],[204,'sfx_impact_soft',.85],[226.2,'sfx_tram_bell',.28]]
 export class Sound{
  constructor(base='audio/'){
-  this.base=base;this.on=true;this.level=1;this.playing=false;this.ready=false;this.failed=false;this.t=0;this.mark=0;this.length=280
+  this.base=base;this.on=true;this.level=.78; // the loudest moments of score and storm together stay below full scale
+  this.playing=false;this.ready=false;this.failed=false;this.t=0;this.mark=0;this.length=280
   this.beds=Object.fromEntries(Object.entries(BEDS).map(([k,v])=>[k,{f:steps(v,false),node:null,gain:null}]));this.shots={}
  }
  // Has to be called from a click or key press; browsers keep sound locked until then.
