@@ -635,7 +635,7 @@ function stands95(C){
 
 // ---- along Wong Nai Chung Road: what one sees from the tram and from the hospital's front door
 function boundary(C){
- const {level,height}=C,ground=(x,y)=>height(x,y),line=[...HOME,...ROADSIDE],near=(x,y)=>x>-52&&x<150&&y>-190,runs=[[]]
+ const {level,height}=C,ground=C.walk,line=[...HOME,...ROADSIDE],near=(x,y)=>x>-52&&x<150&&y>-190,runs=[[]]
  for(let i=0;i<C.loops.now.n;i+=2)if(C.sheets.limNow[i]>WIDE+7)runs[runs.length-1].push(C.loops.now.off(i,WIDE+4.9));else if(runs[runs.length-1].length)runs.push([])
  for(let i=runs.length-1;i>=0;i--)if(runs[i].length<2)runs.splice(i,1)
  // 1922: white paling on posts
@@ -920,7 +920,9 @@ export async function build(ctx){
  const {engine,city,height,detail=1,plant,person}=ctx,loops={old:new Loop(OLD,14),sand58:new Loop(SAND58),now:new Loop(pairs(city.course.track[1]))}
  const UN={uCo:U(new T.Vector4(0,0,8,.1)),uCo2:U(new T.Vector4(0,.5,1,2)),uEye:U(new T.Vector3())}
  const sheets=groundSheets(ctx,loops),pitches=pitchesToday(city.course),rings=pitches.map(p=>rect(p.at)),paths=pathTexture(city,loops,rings)
- const C={engine,city,height,detail,plant,person,loops,U:UN,level:sheets.level,sheets,pitches,kits:[],stamps:[],lights:[],rowList:[],extra:0,art:artwork(ctx.signs),field:bladeField(sheets.sheets,paths),
+ const C={engine,city,height,detail,plant,person,loops,U:UN,level:sheets.level,
+  // the footway beside a wall: walls and fences stand as high as they look from the street
+  walk:(x,y)=>{let z=-99;for(const [a,b] of [[0,0],[.5,.5],[-.5,.5],[.5,-.5],[-.5,-.5]])z=max(z,ctx.level?.(x+a,y+b,8)??-99);return z>-50?z:height(x,y)},sheets,pitches,kits:[],stamps:[],lights:[],rowList:[],extra:0,art:artwork(ctx.signs),field:bladeField(sheets.sheets,paths),
   row(era,a,b){C.rowList.push([era,a(),b()])}}
  // Tall nets behind the goals nearest to the track and the club's pitches
  C.nets=pitches.filter(p=>p.kind===1||p.kind===2).flatMap(p=>{const [x,y,a,b,deg]=p.at,c=cos(deg*PI/180),s=sin(deg*PI/180),at=(u,v)=>[x+u*c-v*s,y+u*s+v*c];return p.i===8||p.i===9||p.i===14?[-1,1].map(e=>[at(e*(a+.7),-b),at(e*(a+.7),b)]):[]})

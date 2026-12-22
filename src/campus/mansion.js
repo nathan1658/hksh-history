@@ -717,7 +717,8 @@ export function build(ctx){
  const kit=(name,seed,fn,o={})=>{const k=new Kit({name,seed,detail,style:'grow',...o.kit});fn(k);return k.build(engine,o.build)},plain={build:{probe:false}}
  const west=kit('garden house, bays 1-2',101,k=>old(k,()=>garden(k,true)))
  const east=kit('garden house, bays 3-6 and roof',102,k=>old(k,()=>{garden(k,false);stair(k);roofs(k)}))
- const lamp=kit('verandah lamp',103,k=>old(k,lampKit),plain)
+ const lamp=kit('verandah lamp',103,k=>old(k,lampKit),plain),flame={value:{x:1,y:1,z:1}} // its own brightness, so that it can burn alone
+ lamp.group.traverse(o=>{if(o.material?.uniforms)o.material.uniforms.uEmit=flame})
  const names=kit('Happy Retreat boards',104,k=>old(k,()=>boards(k,signs)),plain)
  const plate=kit('hospital name and mast',105,k=>old(k,()=>nameboard(k,signs)),plain)
  const more=kit('awning, hoods and clock gable',106,k=>old(k,()=>additions(k,signs)))
@@ -741,7 +742,8 @@ export function build(ctx){
 
  const between=(p,a,b,c,d)=>min(span(p,[a,b]),1-span(p,[c,d])),slow={spread:.14,lift:2.2},quick={spread:.08,lift:1.2},lay={spread:.1,lift:4}
  let moved=null
- return {name:'mansion',tris:all.reduce((n,b)=>n+b.tris,0),lights,anchors,builds:all,
+ const burn=v=>{flame.value.x=flame.value.y=flame.value.z=v}
+ return {name:'mansion',flame:burn,tris:all.reduce((n,b)=>n+b.tris,0),lights,anchors,builds:all,
   update(s){
    const p=s.p,house=site.stands(p,'house'),gone=p>=cut[0]&&p<WHEN.house.out[1]
    west.set(house,slow);east.set(whole?house:min(house,1-span(p,cut)),slow)
@@ -749,7 +751,7 @@ export function build(ctx){
    plate.set(min(house,p<TIME.sign[0]?.4:.4+.6*span(p,TIME.sign))*(1-span(p,TIME.signOff)),quick)
    more.set((.3*span(p,TIME.awning)+.2*span(p,TIME.hoods)+.5*span(p,TIME.later))*(1-span(p,later)),quick)
    if(late)late.set(min(span(p,[cut[0]+.06,cut[1]+.08]),1-span(p,[end-.07,end+.02])),slow)
-   lamp.set(s.lamp!==undefined?s.lamp:p>=WHEN.house.in[1]&&p<lampOff?1:0)
+   lamp.set(p>=WHEN.house.in[1]&&p<lampOff?1:0);burn(s.state?.emit??1)
    if(gone!==moved){moved=gone;const d=gone?shift:0;lamp.group.position.set(d*cos(q),0,-d*sin(q));anchors.lamp[0]=lampAt[0]+d*cos(q);anchors.lamp[1]=lampAt[1]+d*sin(q)}
    hut.set(min(site.stands(p,'lodge'),1-span(p,TIME.pavilion)),slow);slab.set(between(p,b0,b1,l0,l1),slow)
    const [a,b]=WHEN.wards.in,[c,d]=WHEN.wards.out,m=b-a;frame.set(between(p,a,a+m*.62,c+(d-c)*.4,d),lay);shell.set(between(p,a+m*.4,b,c,c+(d-c)*.66),lay)

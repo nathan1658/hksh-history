@@ -34,16 +34,16 @@ export const FILM={
    look:{hour:7.3,day:172,cover:.36,cirrus:.5,haze:1.5,fog:.0011,fall:.022,fogBase:-3,shaft:1.2,temperature:.052,night:0,wind:.25},to:{hour:7.6}},
   // ---- June 1925: the hillside comes down. October 1926: the patients come back.
   {name:'storm',t:[52,60],p:.68,grip:'hand',unrest:1.5,stop:4,cam:fly([[0,...at(17.5,21.5,10), ...at(8,-4,15.5), 28],[1,...at(14,17,10.1), ...at(7,-8,16), 30]]),
-   look:{hour:5.35,day:166,cover:1,cloudBase:.55,cloudThick:2.4,cirrus:0,haze:3.2,fog:.0052,fall:.012,ambient:.4,shaft:.4,night:.8,moon:3,moonAz:5.2,moonEl:.9,lit:.4,lamps:0,wet:1,rain:1,puddles:.9,wind:1.7,ev:.6,saturation:.86,temperature:-.12,contrast:1.12},
+   look:{hour:5.35,day:166,cover:1,cloudBase:.55,cloudThick:2.4,cirrus:0,haze:3.2,fog:.0052,fall:.012,ambient:.4,shaft:.4,night:.8,moon:3,moonAz:5.2,moonEl:.9,lit:.1,lamps:0,emit:0,wet:1,rain:1,puddles:.9,wind:1.7,ev:.6,saturation:.86,temperature:-.12,contrast:1.12},
    grade(L,u,x){L.flash=stroke(x-3)*1.1+stroke(x-7.9)*1.2},
    fx(stage,u,x){stage.part('estate').slide?.(smooth(3.3,8.6,x));lamp(stage,1,x)},leave:stage=>stage.part('estate').slide?.(1)},
   {name:'last lamp',t:[60,64],p:.68,grip:'hand',unrest:1.1,stop:1.8,cam:fly([[0,...at(13.6,15.5,10.3), ...at(9.9,-1,16.7), 50],[1,...at(13.1,14.4,10.35), ...at(9.9,-1,16.8), 54]]),
-   look:{hour:5.2,day:166,cover:1,cloudBase:.55,cloudThick:2.4,cirrus:0,haze:3.2,fog:.006,fall:.012,ambient:.4,shaft:.4,night:.9,moon:3,moonAz:5.2,moonEl:.9,lit:.1,lamps:0,wet:1,rain:1,puddles:1,wind:1.7,ev:.5,saturation:.86,temperature:-.12,contrast:1.12},
+   look:{hour:5.2,day:166,cover:1,cloudBase:.55,cloudThick:2.4,cirrus:0,haze:3.2,fog:.006,fall:.012,ambient:.4,shaft:.4,night:.9,moon:3,moonAz:5.2,moonEl:.9,lit:0,lamps:0,emit:0,wet:1,rain:1,puddles:1,wind:1.7,ev:.5,saturation:.86,temperature:-.12,contrast:1.12},
    grade(L,u,x){L.flash=stroke(x)*1.3},fx(stage,u,x){stage.part('estate').slide?.(1);lamp(stage,x<3.3?1:x<3.42?.3:0,x)}},
   // The same picture again, sixteen months later: the lamp comes on, and the camera draws back to the whole house.
   {name:'reopening',t:[64,72],p:.965,grip:'crane',stop:2.6,cam:fly([[0,...at(13.1,14.4,10.35), ...at(9.9,-1,16.8), 54],[.4,...at(13.6,16.4,10.5), ...at(9.7,-1,16), 46],[1,...at(13.8,25.5,11.6), ...at(8.7,0,13.9), 28]]),
    look:{hour:6.55,day:172,cover:.8,cirrus:.4,haze:1.6,fog:.0036,fall:.05,shaft:1.5,night:.4,wet:1,puddles:.75,wind:.2,ev:-.3,temperature:-.2},to:{hour:7.05,cover:.3,fog:.002,night:0,ev:.45,temperature:.06},turn:u=>smooth(.12,.95,u),
-   fx(stage,u,x){lamp(stage,smooth(.9,1.6,x),x)}},
+   grade(L,u,x){L.emit=smooth(2.4,3.6,x)*(1-smooth(5.5,7.5,x))},fx(stage,u,x){lamp(stage,smooth(.9,1.6,x),x)}}, // the others follow, and go out again as the day comes
   // ---- 1931-32: the Central Block goes up behind bamboo
   {name:'central rises',t:[72,84],p:run(1.40,1.80),grip:'drone',stop:9,speed:6,clouds:70,cam:orbit(14,-22,[[0,214,66,27, 12,-21,13, 32],[.5,236,60,30, 13,-21,17, 32],[1,262,56,36, 14,-20,20, 32]]),
    look:{hour:6.6,day:150,cover:.45,cirrus:.4,haze:1.3,fog:.0006,fall:.03,temperature:.04,wind:.3},to:{hour:11.2,temperature:0},turn:u=>u},
@@ -91,13 +91,13 @@ export const FILM={
    look:{hour:17.95,day:300,cover:.42,cirrus:.9,haze:1.6,fog:.0006,fall:.03,ev:.35,temperature:-.02,wet:.6,puddles:.35,wind:.2},to:{hour:18.3,ev:.45},
    grade(L,u){L.lit=mix(.04,.56,smooth(.05,.95,u))}},
   // Down on the turf: the field comes round the bend and past the lens, then the camera lifts off and finds the hospital.
-  {name:'race night',t:[236,252],p:8,grip:'drone',stop:u=>mix(5,8,smooth(.2,.5,u)),race:1,cam:fly([[0,66,-121,-1.1, 20,-139,1, 30],[.16,66,-121,-1, 30,-112,1.5, 28],[.3,65,-123,1.5, 10,-60,14, 27],[.5,62,-138,22, -8,-30,34, 28],[.75,40,-160,50, -14,-20,50, 30],[1,1,-177.6,74, -14,-18,56, 30]]),
-   look:{hour:18.35,day:300,cover:.4,cirrus:.7,haze:1.6,fog:.0006,fall:.02,night:1,lit:.6,ev:.4,moon:3,moonAz:1.3,moonEl:.5,stars:.4,wind:.2},to:{hour:18.6},
+  {name:'race night',t:[236,252],p:8,grip:'drone',stop:u=>mix(5,8,smooth(.2,.5,u)),race:1,cam:fly([[0,66,-121,-.8, 20,-139,1, 30],[.16,66,-121,-.7, 30,-112,1.5, 28],[.3,65,-123,1.5, 10,-60,14, 27],[.5,62,-138,22, -8,-30,34, 28],[.75,40,-160,50, -14,-20,50, 30],[1,1,-177.6,74, -14,-18,56, 30]]),
+   look:{hour:18.26,day:300,cover:.4,cirrus:.7,haze:1.6,fog:.0006,fall:.02,night:1,sky:.6,lit:.6,glow:1.05,ev:-.5,moon:2.2,moonAz:.1,moonEl:.6,stars:.4,wind:.2},to:{hour:18.36},
    fx(stage,u,x,d){d.ghost?.set(smooth(8,13.5,x),smooth(8,12,x),smooth(12.4,13.6,x))}},
   {name:'the lamp',t:[252,260],p:8,grip:'crane',stop:2.2,dissolve:1.2,cam:fly([[0,20,-52,16.2, 2,-22,15.4, 32],[1,11.5,-37,16.9, -.4,-17.8,16.7, 42]]),
-   look:{hour:18.66,day:300,cover:.4,cirrus:.5,haze:1.7,fog:.0012,fall:.03,night:1,lit:.42,ev:.35,moon:3,moonAz:1.3,moonEl:.52,stars:.5,wind:.15},fx(stage,u,x,d){d.ghost?.set(1,1.1,1);lamp(stage,1,x)}},
+   look:{hour:18.36,day:300,cover:.4,cirrus:.5,haze:1.7,fog:.0012,fall:.03,night:1,sky:.6,lit:.42,glow:1.05,ev:-.6,moon:2.2,moonAz:.1,moonEl:.6,stars:.5,wind:.15},fx(stage,u,x,d){d.ghost?.set(1,1.1,1);lamp(stage,1,x)}},
   {name:'epilogue',t:[260,280],p:8,grip:'drone',lean:.2,stop:9,dissolve:1.6,cam:fly([[0,16,-45,17, -1,-20,16, 32],[.4,46,-98,36, -6,-18,30, 29],[1,118,-250,138, -10,-8,62, 28]]),
-   look:{hour:18.72,day:300,cover:.3,cirrus:.4,haze:1.6,fog:.0006,fall:.016,night:1,lit:.5,ev:.35,moon:3,moonAz:1.3,moonEl:.54,stars:1,wind:.15},to:{hour:19},fx(stage,u,x,d){d.ghost?.set(1,1.1*(1-smooth(.15,.62,u)),1-.35*smooth(.6,.9,u));lamp(stage,1-smooth(.5,.85,u)*.6,x)}}
+   look:{hour:18.38,day:300,cover:.3,cirrus:.4,haze:1.6,fog:.0006,fall:.016,night:1,sky:.6,lit:.5,glow:1.05,ev:-.55,moon:2.2,moonAz:.1,moonEl:.6,stars:1,wind:.15},to:{hour:18.5},fx(stage,u,x,d){d.ghost?.set(1,1.1*(1-smooth(.15,.62,u)),1-.35*smooth(.6,.9,u));lamp(stage,1-smooth(.5,.85,u)*.6,x)}}
  ]
 }
 // The way of the camera in every shot, with the phases it passes. Plants keep an arm's length from it.
@@ -108,8 +108,8 @@ export const ways=(step=.5)=>FILM.shots.map(s=>{
 })
 // The motif of the film: one lamp in one window.
 function lamp(stage,k,x,where='mansion'){
- const a=stage.anchor(where,'lamp',where==='central'?[14.25,-21.55,19.35]:at(10.1,-1.45,17.1));if(k<=0)return
- const q=k*flicker(x,where==='central'?.4:1);stage.engine.state.points.push({at:{x:a[0],y:a[2],z:-a[1]},radius:16,color:LAMP.map(c=>c*q*9),haze:1.4})
+ const a=stage.anchor(where,'lamp',where==='central'?[14.25,-21.55,19.35]:at(10.1,-1.45,17.1));if(k<=0){stage.part(where).flame?.(0);return}
+ const q=k*flicker(x,where==='central'?.4:1);stage.part(where).flame?.(q);stage.engine.state.points.push({at:{x:a[0],y:a[2],z:-a[1]},radius:16,color:LAMP.map(c=>c*q*9),haze:1.4})
 }
 // ---- What is written on the picture. [from, to, year, 中文, English, place]
 export const WORDS=[
