@@ -8,10 +8,11 @@ uniform sampler2D tWeather;uniform vec4 uCloud,uCloudOff; // coverage, base km, 
 float cloudCover(vec2 km,float lod){float x=uCloud.x,w=textureLod(tWeather,km/38.+uCloudOff.xy,lod+2.6).r;w=mix(w,.8,smoothstep(.62,1.,x));return sat((w-(.60-x*.52))/.50);}
 `
 export const CLOUD_SHADOW=CLOUD_FIELD+`
-uniform float uCloudShadow;
+uniform float uCloudShadow;uniform vec4 uCloudGap; // a break in the clouds that keeps the sun on one place: x, z, radius, strength
 float cloudShade(vec3 P,vec3 L){
  vec2 q=P.xz*.001+L.xz/max(L.y,.10)*(uCloud.y+uCloud.z*.3);
- return 1.-uCloudShadow*smoothstep(.10,.62,cloudCover(q,1.));
+ float gap=uCloudGap.w*(1.-smoothstep(.45,1.,length(P.xz-uCloudGap.xy)/uCloudGap.z))*(1.-smoothstep(.62,.9,uCloud.x));
+ return 1.-uCloudShadow*(1.-gap)*smoothstep(.10,.62,cloudCover(q,1.));
 }`
 const MARCH=COMMON+ATMOS+SKYMAP+HG+CLOUD_FIELD+`
 uniform sampler3D tShape,tDetail;uniform sampler2D tTrans,tSky;uniform vec3 uSun;uniform vec4 uCloudLit; // sun power, ambient gain, eye height km, frame
@@ -65,7 +66,7 @@ export class Clouds{
   const fine=target(2048,2048,{type:T.UnsignedByteType,mips:true,wrap:T.RepeatWrapping}),up=new Pass('weather-smooth',`uniform sampler2D t;void main(){vec2 n=vec2(textureSize(t,0)),q=vUv*n-.5,f=fract(q);q-=f;vec2 a=f*f,b=a*f,w0=b/6.;w0=(1.-f)*(1.-f)*(1.-f)/6.;vec2 w1=(4.-6.*a+3.*b)/6.,w3=b/6.,w2=1.-w0-w1-w3,g0=w0+w1,g1=w2+w3,h0=w1/g0-.5,h1=w3/g1+1.5;
    oColor=(textureLod(t,(q+vec2(h0.x,h0.y)+.0)/n,0.)*g0.x+textureLod(t,(q+vec2(h1.x,h0.y))/n,0.)*g1.x)*g0.y+(textureLod(t,(q+vec2(h0.x,h1.y))/n,0.)*g0.x+textureLod(t,(q+vec2(h1.x,h1.y))/n,0.)*g1.x)*g1.y;}`,{t:U(noise.weather)})
   up.render(renderer,fine);renderer.setRenderTarget(null);up.dispose();noise={...noise,weather:fine.texture}
-  this.field={tWeather:U(noise.weather),uCloud:U(new T.Vector4(.42,1.25,1.7,1)),uCloudOff:U(new T.Vector4())}
+  this.field={tWeather:U(noise.weather),uCloud:U(new T.Vector4(.42,1.25,1.7,1)),uCloudOff:U(new T.Vector4()),uCloudGap:U(new T.Vector4(0,0,420,0))}
   this.shadow=U(.75)
   const base={...this.field,tShape:U(noise.shape),tDetail:U(noise.detail),tTrans:U(atmo.transRT.texture),tSky:U(atmo.skyRT.texture),uAir:atmo.air,
    uSun:U(new T.Vector3(0,1,0)),uCloudLit:U(new T.Vector4(20,1,.1,0)),uCirrus:U(new T.Vector2(.4,0)),uTint:U(new T.Vector3(1,1,1)),uCity:U(new T.Vector3())}
@@ -88,7 +89,7 @@ export class Clouds{
   const f=this.field;f.uCloud.value.set(o.cover,o.base??1.25,o.thick??1.7,o.density??1)
   f.uCloudOff.value.set(o.time*.00042,o.time*.00019,o.time*.0022,o.time*.0035)
   this.base.uSun.value.copy(sun);this.base.uTint.value.set(...(o.tintLight||[1,1,1]));this.base.uCity.value.set(.0215,.0158,.0118).multiplyScalar(o.city||0);this.base.uCloudLit.value.set(o.power,1,height,0);this.base.uCirrus.value.x=o.cirrus??.35
-  this.shadow.value=o.shadow??.75
+  this.shadow.value=o.shadow??.75;this.field.uCloudGap.value.w=o.gap??0
  }
  // The whole dome, or the next of n upright strips when it is large and time is short.
  renderDome(n=1){const d=this.domeRT,w=Math.ceil(d.width/n);d.scissorTest=n>1;if(n>1){d.scissor.set(this.strip*w,0,w,d.height);this.strip=(this.strip+1)%n}this.dome.render(this.r,d);d.scissorTest=false}

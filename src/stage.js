@@ -12,13 +12,14 @@ import {yearOf} from './history.js'
 
 // Everything that decides how a moment looks, in plain numbers so that two moments can be blended.
 // night, lamps, lit and sky (city light on air and clouds) follow the sun and the year unless a look sets them itself.
+// gap keeps cloud shadows away from the hospital: 1 waits for the sun like a film crew, 0 lets them pass.
 export const LOOK={
  hour:8.6,day:150,haze:1.15,rayleigh:1,moon:0,moonAz:2.2,moonEl:.7,stars:0,
- cover:.4,cloudBase:1.3,cloudThick:1.7,cloud:1,cirrus:.35,shade:.7,cloudSpeed:1,
+ cover:.4,cloudBase:1.3,cloudThick:1.7,cloud:1,cirrus:.35,shade:.7,gap:1,cloudSpeed:1,
  fog:.00012,fall:.012,fogBase:0,air:.000045,ambient:.3,shaft:1,forward:.72,fogTint:[1,1,1],
  night:-1,lamps:-1,lit:-1,sky:-1,glow:.55,emit:1,wet:0,rain:0,puddles:0,wind:.35,flash:0,
  ev:0,meter:0,fade:1,ao:2.4,shutter:0,
- contrast:1.17,saturation:1.13,black:0,temperature:0,tint:0,lift:[0,0,0],gamma:[1,1,1],colour:[1,1,1],mono:0,
+ contrast:1.2,saturation:1.13,black:0,balance:.6,temperature:0,tint:0,lift:[0,0,0],gamma:[1,1,1],colour:[1,1,1],mono:0,
  bloom:.05,spread:.62,streak:0,halation:.1,vignette:.25,flare:.6,grain:.012,sharpen:.55
 }
 export function blend(a,b,t,out={}){
@@ -74,12 +75,12 @@ export class Stage{
  light(l,{time=this.s.time,dt=0}={}){
   const s=this.engine.state,c=s.clouds,f=s.fog,g=s.look,sun=solar(l.hour,l.day),dark=l.night>=0?l.night:darkness(sun);this.now=l
   s.time=time;s.sun=sun;s.haze=l.haze;s.rayleigh=l.rayleigh;s.moon=compass(l.moonAz,l.moonEl);s.moonPower=l.moon;s.stars=l.stars*smooth(.3,1,dark);s.flash=l.flash
-  this.cloudTime+=dt*l.cloudSpeed;c.time=this.cloudTime;c.cover=l.cover;c.base=l.cloudBase;c.thick=l.cloudThick;c.density=l.cloud;c.cirrus=l.cirrus;c.shadow=l.shade
+  this.cloudTime+=dt*l.cloudSpeed;c.time=this.cloudTime;c.cover=l.cover;c.base=l.cloudBase;c.thick=l.cloudThick;c.density=l.cloud;c.cirrus=l.cirrus;c.shadow=l.shade;c.gap=l.gap
   f.density=l.fog;f.falloff=l.fall;f.base=l.fogBase;f.air=l.air;f.ambient=l.ambient;f.sun=l.shaft;f.g=l.forward;f.tint=l.fogTint
   s.night=dark;s.city=l.sky>=0?l.sky:dark*CITY(this.s.p);s.lamps=l.lamps>=0?l.lamps:smooth(.35,.8,dark);s.lit=l.lit>=0?l.lit:mix(.08,.6,smooth(.3,.9,dark));s.glow=l.glow;s.emit=l.emit
   s.wet=l.wet;s.rain=l.rain;s.puddles=l.puddles;s.wind=l.wind;if(this.rain)this.rain.strength=l.rain
   s.gainEV=l.ev;s.exposureKey=l.meter;s.fade=l.fade;s.aoRadius=l.ao;s.shutter=l.shutter
-  g.contrast=l.contrast;g.saturation=l.saturation;g.fade=l.black;g.temperature=l.temperature;g.tint=l.tint;g.lift=l.lift;g.gamma=l.gamma;g.colour=l.colour;g.mono=l.mono
+  g.balance=l.balance;g.contrast=l.contrast;g.saturation=l.saturation;g.fade=l.black;g.temperature=l.temperature;g.tint=l.tint;g.lift=l.lift;g.gamma=l.gamma;g.colour=l.colour;g.mono=l.mono
   g.bloom=l.bloom;g.spread=l.spread;g.streak=l.streak;g.halation=l.halation;g.vignette=l.vignette;g.flare=l.flare;g.grain=l.grain;g.sharpen=l.sharpen
  }
  // Highest thing under a point at phase p, so that no camera ends up inside a wall.

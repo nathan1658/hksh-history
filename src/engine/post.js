@@ -21,9 +21,10 @@ float fogDepth(vec3 o,vec3 d,float t){float k=uFog.y,a=exp(-clamp((o.y-uFog.z)*k
 `
 const LDR=`
 float grey(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
-vec3 agx(vec3 v){
+// Contrast turns the curve about middle grey before it bends, so highlights still roll off instead of clipping.
+vec3 agx(vec3 v,float k){
  const mat3 m=mat3(.842479062253094,.0423282422610123,.0423756549057051,.0784335999999992,.878468636469772,.0784336,.0792237451477643,.0791661274605434,.879142973793104);
- v=clamp((log2(max(m*v,vec3(1e-10)))+12.47393)/16.5,0.,1.);vec3 a=v*v,b=a*a;return 15.5*b*a-40.14*b*v+31.96*b-6.868*a*v+.4298*a+.1191*v-.00232;
+ v=clamp(((log2(max(m*v,vec3(1e-10)))+12.47393)/16.5-.606)*k+.606,0.,1.);vec3 a=v*v,b=a*a;return 15.5*b*a-40.14*b*v+31.96*b-6.868*a*v+.4298*a+.1191*v-.00232;
 }
 vec3 agxOut(vec3 v){const mat3 m=mat3(1.19687900512017,-.0528968517574562,-.0529716355144438,-.0980208811401368,1.15190312990417,-.0980434501171241,-.0990297440797205,-.0989611768448433,1.15107367264116);return pow(max(m*v,vec3(0.)),vec3(2.2));}
 vec3 toSRGB(vec3 c){return mix(c*12.92,1.055*pow(max(c,vec3(1e-6)),vec3(1./2.4))-.055,step(.0031308,c));}
@@ -66,15 +67,16 @@ export class Post{
    void main(){
     float d=textureLod(tDepth,vUv,0.).r;vec3 P=worldPos(vUv,min(d,.9999999)),v=P-uEye;float T1=length(v);v/=T1;bool sky=d>=1.;if(sky)T1=6500.;T1=min(T1,9000.);
     float j=fract(texelFetch(tBlue,ivec2(gl_FragCoord.xy)&127,0).r+uFr*.61803399),c=dot(v,uSunDir);
-    float ph=mix(hg(c,uFog.w),hg(c,-.18),.38)*4.*PI;vec3 up=irr(vec3(0,1,0)),sd=irr(normalize(vec3(v.x,.35,v.z)));vec3 amb=mix(up,sd,.6)*uFog2.y+uFog2.w;
+    float ph=mix(hg(c,uFog.w),hg(c,-.18),.38)*4.*PI;vec3 up=irr(vec3(0,1,0)),sd=irr(normalize(vec3(v.x,.35,v.z)));
+    vec3 beam=uSunCol*uFog2.z/(4.*PI);{float l=lum(beam),low=1.-smoothstep(.02,.34,uSunDir.y);vec3 u=up/max(lum(up),1e-5);beam=mix(beam,l*mix(vec3(1.06,.98,.92),u,.35),.62*low);} // light that has bounced from drop to drop loses its redvec3 amb=mix(up,sd,.6)*uFog2.y+uFog2.w;
     vec3 L=vec3(0.);float Tr=1.,prev=0.,near=min(T1,1100.);
     for(int i=0;i<VSTEPS;i++){
      float a=(float(i)+1.)/float(VSTEPS),t=near*a*a,dt=t-prev;vec3 p=uEye+v*(prev+dt*j);float s=fogAt(p.y)+(sky?0.:uFog2.x);prev=t;
-     vec3 sun=uSunCol*uFog2.z/(4.*PI)*ph;sun*=sunShadow1(p)*cloudShade(p,uSunDir);
+     vec3 sun=beam*ph;sun*=sunShadow1(p)*cloudShade(p,uSunDir);
      vec3 q=sun+amb;for(int k=0;k<4;k++)if(uPt[k].w>0.){vec3 l=uPt[k].xyz-p;float d2=dot(l,l);q+=uPc[k].rgb*uPc[k].a/(4.*PI)/(d2+2.)*sq(sat(1.-d2/(uPt[k].w*uPt[k].w)));}
      float e=exp(-s*dt);L+=Tr*q*(1.-e);Tr*=e;
     }
-    if(T1>near){vec3 o=uEye+v*near;float od=fogDepth(o,v,T1-near);if(sky)od-=uFog2.x*(T1-near);float e=exp(-max(od,0.));vec3 q=uSunCol*uFog2.z/(4.*PI)*ph*mix(1.,.55,uCloudShadow*uCloud.x)+amb;L+=Tr*q*(1.-e);Tr*=e;}
+    if(T1>near){vec3 o=uEye+v*near;float od=fogDepth(o,v,T1-near);if(sky)od-=uFog2.x*(T1-near);float e=exp(-max(od,0.));vec3 q=beam*ph*mix(1.,.55,uCloudShadow*uCloud.x)+amb;L+=Tr*q*(1.-e);Tr*=e;}
     oColor=vec4(L*uFogCol,Tr);
    }`,{...world,...shadows.uniforms,...clouds.field,uCloudShadow:clouds.shadow,tDepth,tBlue,tIrr:shared.tIrr,uSunDir:shared.uSunDir,uSunCol:shared.uSunCol,uPt:shared.uPt,uPc:shared.uPc,uFr:U(0),
    uFog:this.fog=U(new T.Vector4()),uFog2:this.fog2=U(new T.Vector4()),uFogCol:this.fogCol=U(new T.Vector3(1,1,1))},{defines:{VSTEPS:tier.vol||16,SHTAPS:4,SHSIZE:shadows.size}})
@@ -165,7 +167,7 @@ export class Post{
     vec3 h=textureLod(tHal,vUv,0.).rgb;c+=max(h-c*.55,vec3(0.))*vec3(1.,.28,.07)*uLook2.z;c+=ghosts(vUv);
     c*=uLook.x*uBal;c*=mix(1.,pow(max(0.,1.-r2*.42),2.),uLook2.w);
     float l=grey(c);c=max(mix(vec3(l),c,uLook.z),vec3(0.));
-    vec3 v=agx(c);v=(v-.46)*uLook.y+.46;v=clamp(v,0.,1.);v=pow(v,uGamma)*uGain+uLift*(1.-v)*(1.-v);
+    vec3 v=clamp(agx(c,1.+(uLook.y-1.)*1.5),0.,1.);v=pow(v,uGamma)*uGain+uLift*(1.-v)*(1.-v);
     c=agxOut(clamp(v,0.,1.2));l=grey(c);c=mix(c,vec3(l)*vec3(1.07,1.,.87),uMono);
     c=c*(1.-uLook.w)+uLook.w*vec3(.035,.032,.03);c*=uFade;
     oColor=vec4(toSRGB(sat(c)),1.);
@@ -229,7 +231,7 @@ export class Post{
   this.flare.u.uAt.value.set(at.x*.5+.5,at.y*.5+.5,front?1:0,h/w);this.flare.render(r,this.flareRT)
   v.tC.value=cur;v.tBloom.value=this.bu[0].texture;v.uLook.value.set(s.exposure*(L.gain??1),L.contrast??1.17,L.saturation??1.13,L.fade??.0);v.uLook2.value.set(L.bloom??.05,L.streak||0,L.halation??.10,L.vignette??.25)
   v.uFl.value.set(at.x*.5+.5,at.y*.5+.5,front?(L.flare??.6):0,w/h);v.uSunC.value.copy(s.sunTint).multiplyScalar(1/max(s.exposure,1e-4)*1.2*min(1,(s.disc??1)))
-  const wb=L.temperature||0,ti=L.tint||0;v.uBal.value.set(1+wb*.16,1-ti*.06,1-wb*.2);v.uLift.value.set(...(L.lift||[0,0,0]));v.uGamma.value.set(...(L.gamma||[1,1,1]));v.uGain.value.set(...(L.colour||[1,1,1]));v.uFade.value=s.fade??1;v.uMono.value=L.mono||0
+  const wb=L.temperature||0,ti=L.tint||0;const wh=L.wb||[1,1,1];v.uBal.value.set((1+wb*.16)*wh[0],(1-ti*.06)*wh[1],(1-wb*.2)*wh[2]);v.uLift.value.set(...(L.lift||[0,0,0]));v.uGamma.value.set(...(L.gamma||[1,1,1]));v.uGain.value.set(...(L.colour||[1,1,1]));v.uFade.value=s.fade??1;v.uMono.value=L.mono||0
   this.finish.render(r,this.ldr)
   const o=this.out.u;o.tC.value=this.ldr.texture;o.tHeld.value=this.heldRT.texture;o.uOut.value.set(L.sharpen??.55,L.grain??.012,f%97,this.held?s.dissolve||0:0);this.out.render(r,screen)
   r.autoClear=ac;this.prevVP.copy(VP);(this.prevRotVP||(this.prevRotVP=new T.Matrix4())).multiplyMatrices(cam.projectionMatrix,new T.Matrix4().copy(cam.matrixWorldInverse).setPosition(0,0,0));this.valid=true
