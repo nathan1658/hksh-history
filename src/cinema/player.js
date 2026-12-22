@@ -4,7 +4,6 @@ import {length,chapterAt,chapters,captions,frameAt,two,clock} from './timeline.j
 const miniNames=['創院','中院','南翼','第一期','第二期','垂直加建','幕牆','百周年']
 export function theatre({photos,release,inspect,full,available}){
  const dlg=$('#theatre'),v=$('#projection'),board=$('#filmBoard'),rail=$('#filmRail'),seek=$('#filmTime'),toolbar=$('#filmChapters'),file=$('#filmFile'),dimmer=$('#cinemaResume'),button=$('#filmRun'),badge=$('#filmTool')
- const launch=$('#cinemaStart')
  let current=-1,caption=null,waiting=false,mouse=false,resume=false,rate=1,after=null,hideTimer,started=false,token=0
  const at=()=>Math.min(length,Math.max(0,v.currentTime||0))
  const redraw=()=>{
@@ -235,6 +234,5 @@ export function theatre({photos,release,inspect,full,available}){
  $('#filmExit').onclick=close;$('#filmTo3d').onclick=toSite
  $('#filmNotes').onclick=()=>showFile(file.hidden);$('#fileClose').onclick=()=>showFile(false)
  $('#filmFull').onclick=()=>{full();syncFull()}
- launch.onclick=()=>open()
  return {open,active:()=>dlg.open}
 }

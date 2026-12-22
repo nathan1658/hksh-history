@@ -17,12 +17,19 @@ export function theatre({canvas,load,governor,onOpen,onClose}){
  function fit(){
   if(!open)return;const w=innerWidth,h=innerHeight,tall=h>w,r=tall?max(1.05,w/(h*.52)):RATIO,W=min(w,h*r),H=W/r;frame.style.width=W+'px';frame.style.height=H+'px';frame.classList.toggle('tall',tall)
   if(stage){stage.engine.resize(W,H,min(2,devicePixelRatio||1));dirty=true}
+  names()
+ }
+ // Chapter names appear where there is room for them before the next year; a year without room steps back altogether.
+ function names(){
+  const row=[...$('#filmParts').children],box=$('#filmParts').clientWidth;let end=-1;for(const b of row)b.classList.remove('bare','out')
+  row.forEach((b,i)=>{const x=PARTS[i][0]/FILM.length*box,next=i+1<row.length?PARTS[i+1][0]/FILM.length*box:box+40,year=b.firstChild.offsetWidth;if(x<end){b.classList.add('out');return}
+   if(x+b.scrollWidth+14>next){b.classList.add('bare');end=x+year+10}else end=x+b.scrollWidth+10})
  }
  function words(){
   const [,zh,en]=LINES[line];let c=null,k=0,title=0,centre=null,ck=0
   for(const w of WORDS){if(t<w[0]||t>w[1])continue;if(w[5]==='title')title=presence(w[0],w[1],t,2.2,1.6);else if(w[5]){centre=w;ck=presence(w[0],w[1],t,1.6,1.2)}else{c=w;k=presence(w[0],w[1],t)}}
   const T=$('#titleCard');T.style.opacity=title;T.style.letterSpacing=(.3-.06*title)+'em';T.style.filter=title<1&&title>0?'blur('+(1-title)*5+'px)':'none'
-  const e=$('#caption');if(c&&e.dataset.id!==''+c[0]){e.dataset.id=c[0];e.children[0].textContent=c[2];e.children[1].textContent=c[3];e.children[2].textContent=c[4]}
+  const e=$('#subtitle');if(c&&e.dataset.id!==''+c[0]){e.dataset.id=c[0];e.children[0].textContent=c[2];e.children[1].textContent=c[3];e.children[2].textContent=c[4]}
   e.style.opacity=k;e.style.transform='translateY('+(1-smooth(0,1,k))*8+'px)';e.children[1].hidden=!zh||!c?.[3];e.children[2].hidden=!en||!c?.[4]
   const d=$('#dedication');if(centre&&d.dataset.id!==''+centre[0]){d.dataset.id=centre[0];d.children[0].textContent=centre[3];d.children[1].textContent=centre[4];d.classList.toggle('small',centre[5]==='credits')}
   d.style.opacity=ck;d.children[1].hidden=!en&&zh
@@ -80,7 +87,7 @@ export function theatre({canvas,load,governor,onOpen,onClose}){
  const full=()=>document.fullscreenElement?document.exitFullscreen():room.requestFullscreen?.().catch(()=>{})
  $('#slateStart').onclick=()=>{sound.open();slate.classList.add('gone');play()}
  $('#filmPlay').onclick=()=>{sound.open();playing?pause():play()};$('#filmBack').onclick=()=>step(-1);$('#filmOn').onclick=()=>step(1);$('#filmLeave').onclick=leave;$('#filmWide').onclick=full
- $('#filmLine').onclick=()=>{line=(line+1)%LINES.length;$('#filmLine span').textContent=LINES[line][0];words();wake()}
+ $('#filmSubs').onclick=()=>{line=(line+1)%LINES.length;$('#filmSubs span').textContent=LINES[line][0];words();wake()}
  $('#filmTone').onclick=()=>{sound.open();if(sound.blocked){sound.blocked=false;if(playing)sound.play(t)}else sound.mute(!sound.on);buttons();wake()}
  seek.oninput=()=>{if(!dragging){dragging=true;wasPlaying=playing;if(playing){playing=false;sound.pause()}}t=+seek.value;ended=false;sound.seek(t);dirty=true;dial();words()}
  seek.onchange=()=>{dragging=false;if(wasPlaying)play();wasPlaying=false;buttons()}
@@ -98,7 +105,7 @@ export function theatre({canvas,load,governor,onOpen,onClose}){
   if(!open||e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key.toLowerCase()
   if(k===' '){if(e.target.closest?.('button'))return;sound.open();if(!$('#slateStart').hidden&&!slate.classList.contains('gone'))$('#slateStart').click();else playing?pause():play()}
   else if(k==='escape'){if(!document.fullscreenElement)leave()}else if(k==='arrowright')e.shiftKey?go(t+4):step(1);else if(k==='arrowleft')e.shiftKey?go(t-4):step(-1)
-  else if(k==='m')$('#filmTone').click();else if(k==='c')$('#filmLine').click();else if(k==='f')full();else if(k==='t')leave();else if(k==='home')go(0);else return
+  else if(k==='m')$('#filmTone').click();else if(k==='c')$('#filmSubs').click();else if(k==='f')full();else if(k==='t')leave();else if(k==='home')go(0);else return
   e.preventDefault();e.stopImmediatePropagation()
  },true)
  return {open:start,leave,active:()=>open,at:x=>x===undefined?t:go(x),get director(){return director}}

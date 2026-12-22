@@ -1,0 +1,60 @@
+// The live view on the page: opens the set once, keeps the picture moving, and answers the page's questions about it.
+import {Engine} from './engine/engine.js'
+import {T,S,mix,smooth,smoother,min,max,PI} from './engine/util.js'
+import {Governor,measure,pick} from './engine/governor.js'
+import {Stage,look,blend} from './stage.js'
+import {Rig} from './rig.js'
+import {PARTS} from './parts.js'
+// The five kinds of light on the page's switch.
+export const LIGHTS={
+ dawn:['清晨',look({hour:6.75,day:172,cover:.34,cirrus:.7,haze:1.45,fog:.0009,fall:.03,shaft:1.25,temperature:.12,contrast:1.2,ev:.05,wind:.2})],
+ day:['日間',look({hour:9.4,day:150,cover:.42,haze:1.15,fog:.00014,fall:.02})],
+ dusk:['黃昏',look({hour:18.3,day:172,cover:.42,cirrus:.95,haze:1.5,fog:.0004,fall:.02,shaft:1.2,temperature:.13,ev:.1,streak:.03})],
+ night:['入夜',look({hour:20,day:300,cover:.36,cirrus:.4,haze:1.6,fog:.0005,fall:.02,moon:.45,moonAz:3.9,moonEl:.5,stars:.25,ev:.2,bloom:.07,streak:.04,wind:.2})],
+ rain:['雨天',look({hour:10.6,day:166,cover:1,cloudBase:.75,cloudThick:2.3,cirrus:0,haze:2.7,fog:.0011,fall:.012,ambient:.42,shaft:0,wet:1,rain:.8,puddles:.8,wind:1,saturation:1,temperature:-.04,ev:.1,lit:.3})]
+}
+export class View{
+ constructor(canvas,changed){this.canvas=canvas;this.changed=changed;this.governor=new Governor();this.light='dawn';this.from=this.to=LIGHTS.dawn[1];this.now={...this.to};this.k=1;this.race=0;this.listeners=new Set();this.camera=new T.PerspectiveCamera()}
+ // Opens the set once; whoever asks later hears the same progress.
+ load(progress){
+  if(progress){this.listeners.add(progress);if(this.told)progress(...this.told)}
+  return this.ready||(this.ready=this.open((v,name)=>{this.told=[v,name||this.told?.[1]||''];for(const f of this.listeners)f(...this.told)}))
+ }
+ async open(tell){
+  tell(0,'準備光線與物料');const q=new URLSearchParams(location.search).get('tier'),ms=measure(),phone=matchMedia('(pointer:coarse)').matches&&min(screen.width,screen.height)<820,tier=q||pick(ms,{mobile:phone,memory:navigator.deviceMemory||8})
+  if(!tier)throw Error('WebGL 2 unavailable');this.level=tier;this.speed=ms
+  const e=this.engine=new Engine(this.canvas,{tier});await e.load(v=>tell(v*.1));e.resize(this.canvas.clientWidth||800,this.canvas.clientHeight||500,this.ratio())
+  const s=this.stage=new Stage(e,PARTS);await s.build((v,name)=>tell(.1+v*.78,name));this.rig=new Rig(this.canvas,s,this.changed);this.rig.aspect=e.camera.aspect;this.rig.move(0,null,{cut:true})
+  tell(.88,'調校光線');s.light(this.now,{time:0});await e.warm(v=>tell(.88+v*.12));tell(1);this.live=true;return s
+ }
+ ratio(){return min(2,devicePixelRatio||1)}
+ resize(w=this.canvas.clientWidth,h=this.canvas.clientHeight){if(!this.live||this.away||!w||!h)return;this.engine.resize(w,h,this.ratio());this.rig.aspect=w/h;if(!this.rig.free&&this.rig.k>=1)this.rig.move(this.rig.mode,null,{cut:true})}
+ // Change the light by letting the hours run, always forward unless that would take most of a day.
+ setLight(name,{cut=false}={}){
+  if(!LIGHTS[name])return;this.light=name;this.from={...this.now};this.to={...LIGHTS[name][1]};let d=this.to.hour-(this.from.hour%24);if(d<0&&d<-10||d<0&&d+24<14)d+=24
+  this.from.hour%=24;this.to.hour=this.from.hour+d;this.k=cut?1:0;this.time=1.6+min(2.4,Math.abs(d)*.2);if(cut)this.now={...this.to};this.changed()
+ }
+ // One picture for the page. Returns true while something other than the street is still moving.
+ render(p,time,dt,{still=false}={}){
+  const e=this.engine,s=this.stage,r=this.rig;let moving=r.update(p,dt,e.camera)
+  if(r.cut){r.cut=false;e.cut()}
+  if(this.k<1){this.k=min(1,this.k+max(dt,.001)/this.time);blend(this.from,this.to,smoother(0,1,this.k),this.now);const a=this.from,b=this.to;if(b.hour-a.hour>5&&a.rain===0&&b.rain===0)this.now.hour=mix(a.hour,b.hour,smooth(0,1,this.k));this.now.night=this.now.lamps=this.now.lit=this.now.sky=-1;moving=true}
+  s.light(this.now,{time,dt});e.state.dof.amount=0;e.state.points.length=0;e.state.dissolve=0
+  s.set(p,{time,dt,race:this.now.hour>18.6||this.now.hour<5?1:0,traffic:1,film:null,tramHold:null});e.frame(max(dt,1/240),{still:still&&!moving});return moving
+ }
+ // Where a site point falls on the page: [x px, y px, depth -1 to 1].
+ project([x,y,z]){const v=S(x,y,z).project(this.engine.camera);return [(v.x*.5+.5)*this.canvas.clientWidth,(.5-v.y*.5)*this.canvas.clientHeight,v.z]}
+ heading(){return this.rig.heading()}
+ smoothMode(on){const g=this.governor;g.auto=true;g.floor=on?.4:.6;g.goal=on?1/55:1/42;g.fell=0;g.scale=on?.7:1;this.engine.scale=g.scale;this.resize()}
+ apply(scale){this.engine.scale=scale;this.resize()}
+ // Develop finished stills at phase p from one viewpoint and hand them to 2D canvases (for comparisons and saved pictures).
+ async develop(shots,{frames=26,width,height,light=this.now,alive=()=>true}={}){
+  const e=this.engine,s=this.stage,cam=e.camera,keep=[this.rig.off,e.scale,e.tier.pixels];this.away=true;this.rig.off=true;e.scale=1;e.tier.pixels=max(e.tier.pixels,width*height);e.resize(width,height,1)
+  try{for(const {p,pose,canvas,cut} of shots){
+   const r=Object.create(this.rig);r.now=pose.slice();r.goal=pose.slice();r.k=1;r.free=true;r.aspect=width/height;r.update(p,0,cam);s.light(light,{time:12});e.state.dof.amount=0;s.set(p,{time:12,dt:0,race:0,traffic:1,film:null,tramHold:null});e.invalidate(true);if(cut!==false)e.cut()
+   for(let i=0;i<frames;i++){if(!alive())return false;e.frame(1/60,{still:i>1});if(i%3===2)await new Promise(k=>requestAnimationFrame(k))}
+   canvas.width=width;canvas.height=height;e.frame(1/60,{still:true});canvas.getContext('2d').drawImage(e.r.domElement,0,0,width,height)
+  }return true}finally{this.away=false;[this.rig.off,e.scale,e.tier.pixels]=keep;this.resize();e.cut();e.invalidate(true);this.changed()}
+ }
+}
+export {PI}

@@ -119,6 +119,21 @@ export class Engine{
   this.stillFrames=still?this.stillFrames+1:0
   this.post.render(this.scene,this.fx,cam,s,dt,still&&this.stillFrames>1,screen)
  }
+ // Compile every program and move all geometry to the graphics card before the first picture, so that nothing stutters later.
+ async warm(progress=()=>{}){
+  const r=this.r,sets=[[this.scene,this.post.gRT],[this.shadows.scene,this.shadows.rt],[this.fx,this.post.hdr]],seen=new Set(),tmp=new T.Scene(),jobs=[],rest=()=>new Promise(k=>setTimeout(k))
+  await Promise.all(sets.map(([s])=>r.compileAsync(s,this.camera)));progress(.4)
+  for(const [s,to] of sets)s.traverse(o=>{if((o.isMesh||o.isPoints)&&!seen.has(o.geometry)){seen.add(o.geometry);jobs.push([o,to])}})
+  let done=0
+  for(const [o,to] of jobs){
+   // One triangle of each is enough to send all of it across.
+   const g=o.geometry,range={...g.drawRange},m=o.isInstancedMesh?new T.InstancedMesh(g,o.material,1):o.isPoints?new T.Points(g,o.material):new T.Mesh(g,o.material)
+   if(o.isInstancedMesh){m.instanceMatrix=o.instanceMatrix;m.instanceColor=o.instanceColor}
+   m.frustumCulled=false;g.setDrawRange(0,3);tmp.add(m);r.setRenderTarget(to);r.render(tmp,this.camera);g.setDrawRange(range.start,range.count);tmp.clear()
+   if(++done%24===0){progress(.4+.6*done/jobs.length);await rest()}
+  }
+  r.setRenderTarget(null);progress(1)
+ }
  // Read the last frame back at the size it was drawn, for tests and exported stills.
  pixels(){const c=this.r.domElement;return c.toDataURL('image/png')}
  dispose(){this.r.dispose()}

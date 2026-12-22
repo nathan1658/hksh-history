@@ -1,17 +1,19 @@
 import {build} from 'esbuild'
 import fs from 'node:fs'
+import {fileURLToPath} from 'node:url'
 const read=f=>fs.readFileSync(f,'utf8')
-const materials=Object.fromEntries(fs.readdirSync('docs/materials').filter(f=>f.endsWith('.webp')).sort().map(f=>[f.slice(0,-5),'materials/'+f]))
-for(const f of ['model/campus.glb.gz','fonts/song.woff2','video/timelapse.mp4', ...Object.values(materials)]){
- if(!fs.statSync('docs/'+f).size)throw Error('Missing asset '+f)
+// Everything the page asks for at run time has to be in docs/ already; plugins lets a development build stand in for unfinished parts.
+export async function publish({out='docs/',plugins=[],minify=true,check=true}={}){
+ if(check)for(const f of ['data/city.bin.gz','fonts/song.woff2','video/timelapse.mp4','textures/manifest.json','audio/score.webm','audio/score.m4a'])if(!fs.existsSync('docs/'+f)||!fs.statSync('docs/'+f).size)throw Error('Missing asset '+f)
+ fs.mkdirSync(out+'fonts',{recursive:true})
+ for(const font of ['newsreader','manrope'])fs.copyFileSync('node_modules/@fontsource-variable/'+font+'/files/'+font+'-latin-'+(font==='manrope'?'wght':'standard')+'-normal.woff2',out+'fonts/'+font+'.woff2')
+ const made=await build({entryPoints:['src/app.js'],bundle:true,minify,target:'es2021',outfile:out+'site.js',legalComments:'inline',plugins,metafile:true})
+ const licenses=['three','@fontsource-variable/newsreader','@fontsource-variable/manrope','@fontsource/noto-serif-tc'].map(p=>p+'\n'+read('node_modules/'+p+'/LICENSE')).join('\n\n')
+ const html=read('src/template.html').replace('__FILM__',()=>read('src/film/screen.html')).replace('__THEATRE__',()=>read('src/cinema/screen.html')).replace('__LICENSES__',()=>licenses.replace(/<\/script/ig,'<\\/script'))
+ if(/__[A-Z]+__/.test(html))throw Error('Missing template value')
+ const ids=[...html.matchAll(/\sid="([^"]+)"/g)].map(m=>m[1]),twice=ids.filter((id,i)=>ids.indexOf(id)!==i);if(twice.length)throw Error('Id used twice: '+twice)
+ fs.writeFileSync(out+'site.css',read('src/screen.css')+'\n'+read('src/cinema/player.css')+'\n'+read('src/film/film.css'))
+ fs.writeFileSync(out+'index.html',html)
+ return made
 }
-for(const font of ['newsreader','manrope']){
- fs.copyFileSync('node_modules/@fontsource-variable/'+font+'/files/'+font+'-latin-'+(font==='manrope'?'wght':'standard')+'-normal.woff2','docs/fonts/'+font+'.woff2')
-}
-await build({entryPoints:['src/app.js'],bundle:true,minify:true,target:'es2021',outfile:'docs/site.js',legalComments:'inline',define:{__MATERIALS__:JSON.stringify(materials)}})
-const licenses=['three','fflate','@fontsource-variable/newsreader','@fontsource-variable/manrope','@fontsource/noto-serif-tc'].map(p=>p+'\n'+read('node_modules/'+p+'/LICENSE')).join('\n\n')
-const html=read('src/template.html').replace('__THEATRE__',()=>read('src/cinema/screen.html')).replace('__LICENSES__',()=>licenses.replace(/<\/script/ig,'<\\/script'))
-if(/__[A-Z]+__/.test(html))throw Error('Missing template value')
-fs.writeFileSync('docs/site.css',read('src/screen.css')+'\n'+read('src/cinema/player.css'))
-fs.writeFileSync('docs/index.html',html)
-console.log('Published files built in docs/')
+if(process.argv[1]===fileURLToPath(import.meta.url)){await publish();console.log('Published files built in docs/')}

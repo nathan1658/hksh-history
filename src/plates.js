@@ -1,25 +1,16 @@
 import {$,$$,icon} from './ui.js'
 import {chapters} from './history.js'
 import {views} from './views.js'
-export function exhibit(){
- const layer=$('#interpretation'),label=$('#renderBadge'),tab=$('#photoMode'),parent=$('.viewer')
+// The earlier AI pictures, kept as a labelled picture book apart from the measured model.
+export function gallery(){
  const shots=Array.from({length:16},(_,i)=>'images/'+(i<9?i:'v'+(i-8))+'.webp')
- let current=-1,display=-1
- const frames=shots.map((v,i)=>{
-  if(!v)return null
-  const m=new Image()
-  m.dataset.url=v
-  if(i===0)m.src=v
-  m.alt=title(i)+'，AI 寫實重構圖'
-  m.draggable=false
-  return m
- })
- function title(i){return i<9?chapters[i].year+' 年　'+chapters[i].topic:'2022 年　'+views[i-9].name}
+ let display=-1
+ const title=i=>i<9?chapters[i].year+' 年　'+chapters[i].topic:'2022 年　'+views[i-9].name
  const viewer=$('#stillViewer'),img=$('#inspectImage'),panel=$('#imagePan')
  const number=$('#plateTitle')
  function setDisplay(i){
   display=i
-  img.src=frames[i].dataset.url;img.alt=frames[i].alt
+  img.src=shots[i];img.alt=title(i)+'，AI 重構圖'
   number.textContent=title(i)
   zoom=1;draw()
  }
@@ -46,10 +37,7 @@ export function exhibit(){
  $('#rate').onclick=()=>magnify(1/zoom)
  function step(by){
   const start=display>=9?9:0,size=start?7:9
-  for(let j=1;j<=size;j++){
-   const next=(size+display-start+j*by)%size+start
-   if(frames[next]){setDisplay(next);break}
-  }
+  setDisplay((size+display-start+by)%size+start)
  }
  $('#lastPlate').onclick=()=>step(-1);$('#nextPlate').onclick=()=>step(1)
  viewer.onkeydown=e=>{
@@ -99,32 +87,5 @@ export function exhibit(){
   grab=null;draw()
  }
  new ResizeObserver(draw).observe(panel)
- function expand(){
-  if(current<0)return
-  viewer.showModal();setDisplay(current)
- }
- label.onclick=expand
- function show(i){
-  if(!frames[i])i=-1
-  if(i===current)return
-  const moving=i!==-1&&current!==-1&&!matchMedia("(prefers-reduced-motion: reduce)").matches
-  current=i
-  if(i!==-1){
-   if(!frames[i].src)frames[i].src=frames[i].dataset.url
-   const prev=layer.firstElementChild
-   layer.replaceChildren(frames[i])
-   if(moving&&prev){
-    const old=prev.cloneNode(false)
-    old.alt='';old.setAttribute('aria-hidden','true')
-    layer.append(old)
-    const transition=old.animate([{opacity:1},{opacity:0}],{duration:375,easing:'ease-in-out'})
-    transition.onfinish=()=>old.remove()
-   }
-   label.setAttribute('aria-label','放大'+frames[i].alt)
-   layer.dataset.card=i
-  }
-  layer.classList.toggle('reveal',i>=0);parent.classList.toggle('photographic',i>=0)
-  label.hidden=i<0;tab.classList.toggle('active',i>=0);tab.setAttribute('aria-pressed',i>=0)
- }
- return {show,expand,open:()=>viewer.open,active:()=>current>=0,has:i=>!!frames[i],frame:i=>frames[i]}
+ return {show(i){viewer.showModal();setDisplay(Math.max(0,Math.min(shots.length-1,i)))},open:()=>viewer.open}
 }
