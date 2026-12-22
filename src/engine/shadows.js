@@ -34,13 +34,13 @@ export class Shadows{
   this.r=renderer;this.scene=new T.Scene();this.scene.matrixWorldAutoUpdate=false;this.pairs=[]
   this.cams=[0,1,2,3].map(()=>{const c=new T.OrthographicCamera();c.matrixAutoUpdate=false;return c})
   this.uniforms={tShadow:U(null),uShM:U([0,1,2,3].map(()=>new T.Matrix4())),uShS:U([0,1,2,3].map(()=>new T.Vector4(1,1,1,0))),uShK:U(new T.Vector4(.0093,1/4096,0,0))}
-  this.far=1200;this.count=0;this.setSize(size)
+  this.far=1200;this.count=0;this.turns=[1,1,2,4];this.last=[];this.setSize(size)
  }
  setSize(size){
   this.size=size;this.rt?.dispose();this.rt?.depthTexture?.dispose()
   const d=depthTexture(size*2,size*2)
   this.rt=new T.WebGLRenderTarget(size*2,size*2,{depthTexture:d,depthBuffer:true,minFilter:T.NearestFilter,magFilter:T.NearestFilter,format:T.RedFormat,type:T.UnsignedByteType})
-  this.uniforms.tShadow.value=d;this.uniforms.uShK.value.y=1/(size*2);this.key=''
+  this.uniforms.tShadow.value=d;this.uniforms.uShK.value.y=1/(size*2);this.last=[]
  }
  add(mesh,depthMaterial,geometry=mesh.geometry){
   let twin
@@ -56,8 +56,9 @@ export class Shadows{
   }
  }
  // Practical split scheme; each slice is wrapped in a sphere so it never changes size while the camera turns.
- update(cam,sun,{near=1,far=this.far,lambda=.9}={}){
-  this.sync()
+ // Near slices are drawn for every picture, far ones in turn: they hold most of the town and change little. A jump or a quick turn redraws them at once.
+ update(cam,sun,{near=1,far=this.far,lambda=.9,all=false}={}){
+  this.sync();const now=this.count++
   const n=max(near,cam.near),splits=[n];for(let i=1;i<=4;i++){const u=i/4;splits.push(mix(n+(far-n)*u,n*Math.pow(far/n,u),lambda))}
   const th=Math.tan(cam.fov*Math.PI/360),tw=th*cam.aspect,k2=th*th+tw*tw
   Z.copy(sun).normalize();X.set(0,1,0);if(Math.abs(Z.y)>.99)X.set(1,0,0);X.cross(Z).normalize();Y.crossVectors(Z,X)
@@ -67,7 +68,9 @@ export class Shadows{
    const a=i?splits[i]*.92:0,b=splits[i+1]
    // smallest sphere around the frustum slice
    let d=(a+b)*.5*(1+k2),R;if(d>b){d=b;R=b*Math.sqrt(k2)}else R=Math.sqrt((b-d)**2+k2*b*b)
-   R=Math.ceil(R*2)/2;C.copy(eye).addScaledVector(fw,d)
+   if(this.turns[i]>1)R*=1.05;R=Math.ceil(R*2)/2;C.copy(eye).addScaledVector(fw,d)
+   const l=this.last[i];if(l&&!all&&(now+i)%this.turns[i]&&l.R===R&&l.C.distanceTo(C)<R*.04&&l.Z.dot(Z)>.99994)continue
+   this.last[i]={R,C:C.clone(),Z:Z.clone()}
    const tx=2*R/size,cx=Math.round(C.dot(X)/tx)*tx,cy=Math.round(C.dot(Y)/tx)*tx,cz=C.dot(Z),back=max(420,R),range=back+R+260
    const c=this.cams[i];c.left=-R;c.right=R;c.top=R;c.bottom=-R;c.near=0;c.far=range;c.updateProjectionMatrix()
    const pos=new T.Vector3().addScaledVector(X,cx).addScaledVector(Y,cy).addScaledVector(Z,cz+back)

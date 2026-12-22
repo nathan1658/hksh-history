@@ -115,7 +115,7 @@ export class Engine{
   const moved=this.light();this.scene.updateMatrixWorld();cam.updateMatrixWorld()
   if(this.tier.clouds){if(moved||this.dirty||(this.post.frame&7)===0&&!still)this.clouds.renderDome()}else if(this.dirty||this.fresh){this.clouds.renderDome();this.fresh=false}else if(!still)this.clouds.renderDome(8)
   if(this.dirty||this.visLeft>0){const n=this.dirty?this.probe.D:3;this.probe.updateVis(n);this.visLeft=max(0,(this.visLeft||0)-n)}
-  this.shadows.update(cam,this.shared.uSunDir.value,{near:cam.near,far:min(this.tier.far,cam.far)})
+  if(!still||this.dirty||this.stillFrames<4)this.shadows.update(cam,this.shared.uSunDir.value,{near:cam.near,far:min(this.tier.far,cam.far),all:still||this.dirty>0})
   const env=this.shared.tEnv,cube=env.value,mip=this.shared.uEnvA.value.w
   if(!still||this.dirty||this.stillFrames<8){env.value=this.dummy.texture;this.shared.uEnvA.value.w=-1;this.probe.update(this.scene,this.dirty>0);env.value=cube;this.shared.uEnvA.value.w=mip}
   if(this.dirty)this.dirty--

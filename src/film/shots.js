@@ -56,7 +56,7 @@ export const FILM={
    look:{hour:21.5,day:355,cover:.72,cloudBase:.9,cirrus:.2,haze:2.4,fog:.0034,fall:.02,ambient:.35,shaft:1,night:1,lamps:0,lit:0,moon:.8,moonAz:3.6,moonEl:.62,stars:.35,ev:-.25,saturation:.62,temperature:-.14,contrast:1.14,vignette:.6,wind:.25},
    traffic:0,fx(stage,u,x){lamp(stage,mix(.55,1,u),x,'central')}},
   // ---- 1953-56: peace
-  {name:'tram',t:[116,124],p:2.655,grip:'dolly',stop:3.4,traffic:.6,tram:{time:116,offset:58},cam:fly([[0,-2,-75.5,2.5, 14,-60,3.4, 28],[.5,24,-70.5,2.5, 36,-52,4.6, 28],[1,51,-67.5,2.7, 56,-40,9, 28]]),
+  {name:'tram',t:[116,124],p:2.655,grip:'dolly',stop:3.4,traffic:.6,tram:{time:116,offset:67},cam:fly([[0,-2,-75.5,2.5, 14,-60,3.4, 28],[.5,24,-70.5,2.5, 36,-52,4.6, 28],[1,51,-67.5,2.7, 56,-40,9, 28]]),
    look:{hour:8.1,day:150,cover:.34,cirrus:.5,haze:1.2,fog:.0004,fall:.03,temperature:.056,saturation:1.18,wind:.3}},
   {name:'south wing rises',t:[124,136],p:run(2.68,2.975),grip:'drone',stop:9,speed:6,clouds:70,traffic:.7,cam:orbit(46,-27,[[0,300,60,9, 47,-31,9, 30],[.5,279,58,20, 47,-31,15, 30],[1,254,60,34, 46,-30,20, 30]]),
    look:{hour:7,day:150,cover:.42,cirrus:.4,haze:1.2,fog:.0004,fall:.03,temperature:.032,saturation:1.18,wind:.3},to:{hour:11},turn:u=>u},
@@ -87,7 +87,7 @@ export const FILM={
    look:{hour:18.12,day:172,cover:.42,cirrus:1,haze:1.4,fog:.0003,fall:.01,shaft:1.2,temperature:.06,wind:.3}},
   // ---- 2022: dusk, night
   // The street of the tram shot again, 69 years on: along the footway by the racecourse, then the look goes up the tower while its windows come on.
-  {name:'blue hour',t:[224,236],p:8,grip:'dolly',stop:2.4,cam:fly([[0,-7.5,-89.2,2, 5,-50,7, 26],[.42,.5,-85.2,2.15, -1,-44,15, 25],[1,11,-80.7,2.4, -13,-24,56, 22]]),
+  {name:'blue hour',t:[224,236],p:8,grip:'dolly',stop:2.4,tram:{time:228,offset:70},cam:fly([[0,-7.5,-89.2,2, 5,-50,7, 26],[.42,.5,-85.2,2.15, -1,-44,15, 25],[1,11,-80.7,2.4, -13,-24,56, 22]]),
    look:{hour:17.95,day:300,cover:.42,cirrus:.9,haze:1.6,fog:.0006,fall:.03,ev:.35,temperature:-.02,wet:.6,puddles:.35,wind:.2},to:{hour:18.3,ev:.45},
    grade(L,u){L.lit=mix(.04,.56,smooth(.05,.95,u))}},
   {name:'race night',t:[236,252],p:8,grip:'drone',stop:8,race:u=>smooth(0,.12,u),cam:orbit(-10,-20,[[0,322,142,8, -14,-18,40, 30],[.5,300,150,34, -14,-18,48, 30],[1,274,158,74, -14,-18,56, 30]]),
