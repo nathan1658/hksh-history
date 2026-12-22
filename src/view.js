@@ -7,11 +7,11 @@ import {Rig} from './rig.js'
 import {PARTS} from './parts.js'
 // The five kinds of light on the page's switch.
 export const LIGHTS={
- dawn:['清晨',look({hour:6.75,day:172,cover:.34,cirrus:.7,haze:1.45,fog:.0009,fall:.03,shaft:1.25,temperature:.12,contrast:1.2,ev:.05,wind:.2})],
- day:['日間',look({hour:9.4,day:150,cover:.42,haze:1.15,fog:.00014,fall:.02})],
- dusk:['黃昏',look({hour:18.3,day:172,cover:.42,cirrus:.95,haze:1.5,fog:.0004,fall:.02,shaft:1.2,temperature:.13,ev:.1,streak:.03})],
- night:['入夜',look({hour:20,day:300,cover:.36,cirrus:.4,haze:1.6,fog:.0005,fall:.02,moon:2,moonAz:.1,moonEl:.6,sky:.6,glow:1.05,stars:.4,ev:-.5,bloom:.07,streak:.04,wind:.2})],
- rain:['雨天',look({hour:10.6,day:166,cover:1,cloudBase:.75,cloudThick:2.3,cirrus:0,haze:2.7,fog:.0011,fall:.012,ambient:.42,shaft:0,wet:1,rain:.8,puddles:.8,wind:1,saturation:1,temperature:-.04,ev:.1,lit:.3})]
+ dawn:['清晨',look({hour:6.75,day:172,cover:.34,cirrus:.7,haze:1.45,fog:.0009,fall:.03,shaft:1.25,temperature:.12,contrast:1.2,ev:.05,wind:.2,adapt:.8})],
+ day:['日間',look({hour:9.4,day:150,cover:.42,haze:1.15,fog:.00014,fall:.02,adapt:.8})],
+ dusk:['黃昏',look({hour:18.3,day:172,cover:.42,cirrus:.95,haze:1.5,fog:.0004,fall:.02,shaft:1.2,temperature:.13,ev:.1,streak:.03,adapt:.8})],
+ night:['入夜',look({hour:20,day:300,cover:.36,cirrus:.4,haze:1.6,fog:.0005,fall:.02,moon:.8,moonAz:.1,moonEl:.6,sky:.4,glow:1.3,stars:.4,ev:-.3,bloom:.07,streak:.04,wind:.2,adapt:.8,key:-3.7})],
+ rain:['雨天',look({hour:10.6,day:166,cover:1,cloudBase:.75,cloudThick:2.3,cirrus:0,haze:2.7,fog:.0011,fall:.012,ambient:.42,shaft:0,wet:1,rain:.8,puddles:.8,wind:1,saturation:1,temperature:-.04,ev:.1,lit:.3,adapt:.8})]
 }
 // On the page 1922 begins when the nursing home has put up its own name; the change of signboards belongs to the film.
 const since=p=>max(p,.05)

@@ -151,8 +151,13 @@ export class Post{
   this.streak=new Pass('anamorphic',COMMON+`uniform sampler2D tC;uniform vec3 uS;void main(){vec3 c=vec3(0.);float w=0.;for(int i=-6;i<=6;i++){float k=exp(-float(i*i)*.06);vec3 s=textureLod(tC,vUv+vec2(float(i)*uS.x,0.),0.).rgb;if(uS.y>0.)s=max(s-uS.y,vec3(0.));c+=s*k;w+=k;}oColor=vec4(c/w,1.);}`,{tC:U(null),uS:U(new T.Vector3())})
   this.flareRT=target(1,1,{type:T.HalfFloatType,filter:T.NearestFilter})
   this.flare=new Pass('flare-visibility',COMMON+`uniform sampler2D tDepth,tCloud,tDome;uniform vec4 uAt;uniform vec3 uDir;uniform float uHas;void main(){float v=0.;for(int i=0;i<16;i++){float a=float(i)*2.4,r=sqrt(float(i)/16.)*.011;vec2 u=uAt.xy+vec2(cos(a)*uAt.w,sin(a))*r;if(all(greaterThan(u,vec2(0.)))&&all(lessThan(u,vec2(1.)))){float o=step(1.,textureLod(tDepth,u,0.).r);if(uHas>.5)o*=textureLod(tCloud,u,0.).a;v+=o;}}oColor=vec4(v/16.*uAt.z);}`,{tDepth,tCloud:this.comp.u.tCloud,tDome:U(clouds.domeRT.texture),uAt:U(new T.Vector4()),uDir:U(new T.Vector3()),uHas:this.comp.u.uHasCloud})
+  // The eye gets used to shade and to glare: a slow meter over what is built, the sky hardly counts. Only where the look asks for it.
+  this.eyeA=target(1,1,{type:T.HalfFloatType,filter:T.NearestFilter});this.eyeB=target(1,1,{type:T.HalfFloatType,filter:T.NearestFilter})
+  this.meter=new Pass('eye',COMMON+`uniform sampler2D tC,tDepth,tOld;uniform vec4 uEye; // exposure, wanted mean, speed
+   void main(){float a=0.,w=0.;for(int j=0;j<8;j++)for(int i=0;i<12;i++){vec2 u=(vec2(i,j)+.5)/vec2(12.,8.);float k=mix(1.,.3,smoothstep(.15,.7,length((u-vec2(.5,.45))*vec2(1.3,1.))));if(textureLod(tDepth,u,0.).r>=1.)k*=.1;a+=k*log2(max(lum(textureLod(tC,u,0.).rgb)*uEye.x,1e-4));w+=k;}
+    a/=w;float v=clamp((uEye.y-a)*.62,-.9,1.35),o=texelFetch(tOld,ivec2(0),0).r;oColor=vec4(uEye.z>=1.?v:mix(o,v,uEye.z),a,0.,1.);}`,{tC:U(null),tDepth,tOld:U(null),uEye:U(new T.Vector4())})
   this.ldr=target(4,4,{type:T.UnsignedByteType})
-  this.finish=new Pass('film',COMMON+LDR+`uniform sampler2D tC,tBloom,tStreak,tHal,tFlare,tDepth;uniform vec4 uLook,uLook2,uFl;uniform vec3 uBal,uLift,uGamma,uGain,uSunC;uniform vec2 uAspect;uniform float uFade,uMono;
+  this.finish=new Pass('film',COMMON+LDR+`uniform sampler2D tC,tBloom,tStreak,tHal,tFlare,tDepth;uniform vec4 uLook,uLook2,uFl;uniform vec3 uBal,uLift,uGamma,uGain,uSunC;uniform vec2 uAspect;uniform float uFade,uMono,uAdapt;uniform sampler2D tEye;
    // exposure, contrast, saturation, black fade | bloom, streak, halation, vignette | sun uv, flare, aspect
    vec3 ghosts(vec2 uv){float v=texelFetch(tFlare,ivec2(0),0).r*uFl.z;if(v<=0.)return vec3(0.);vec2 s=uFl.xy-.5,p=uv-.5;p.x*=uFl.w;s.x*=uFl.w;vec3 c=vec3(0.);
     float K[6]=float[6](-.35,-.62,.38,-1.05,1.45,-1.6),R[6]=float[6](.05,.028,.018,.11,.07,.21);vec3 Q[6]=vec3[6](vec3(.9,.55,.25),vec3(.3,.8,.55),vec3(.95,.5,.2),vec3(.35,.45,.95),vec3(.8,.35,.2),vec3(.25,.35,.6));
@@ -167,13 +172,13 @@ export class Post{
     #endif
     vec3 b=textureLod(tBloom,vUv,0.).rgb;c=mix(c,b,uLook2.x);c+=textureLod(tStreak,vUv,0.).rgb*vec3(.42,.66,1.)*uLook2.y;
     vec3 h=textureLod(tHal,vUv,0.).rgb;c+=max(h-c*.55,vec3(0.))*vec3(1.,.28,.07)*uLook2.z;c+=ghosts(vUv);
-    c*=uLook.x*uBal;c*=mix(1.,pow(max(0.,1.-r2*.42),2.),uLook2.w);
+    c*=uLook.x*uBal;if(uAdapt>0.)c*=exp2(texelFetch(tEye,ivec2(0),0).r*uAdapt);c*=mix(1.,pow(max(0.,1.-r2*.42),2.),uLook2.w);
     float l=grey(c);c=max(mix(vec3(l),c,uLook.z),vec3(0.));
     vec3 v=clamp(agx(c,1.+(uLook.y-1.)*1.5),0.,1.);v=pow(v,uGamma)*uGain+uLift*(1.-v)*(1.-v);
     c=agxOut(clamp(v,0.,1.2));l=grey(c);c=mix(c,vec3(l)*vec3(1.07,1.,.87),uMono);
     c=c*(1.-uLook.w)+uLook.w*vec3(.035,.032,.03);c*=uFade;
     oColor=vec4(toSRGB(sat(c)),1.);
-   }`,{tC:U(null),tBloom:U(null),tStreak:U(this.stB.texture),tHal:U(this.bl[2].texture),tFlare:U(this.flareRT.texture),tDepth,uLook:U(new T.Vector4(1,1,1,0)),uLook2:U(new T.Vector4()),uFl:U(new T.Vector4()),uBal:U(new T.Vector3(1,1,1)),uLift:U(new T.Vector3()),uGamma:U(new T.Vector3(1,1,1)),uGain:U(new T.Vector3(1,1,1)),uSunC:U(new T.Vector3()),uAspect:U(new T.Vector2()),uFade:U(1),uMono:U(0)},{defines:tier.chroma?{CHROMA:''}:{}})
+   }`,{tC:U(null),tBloom:U(null),tStreak:U(this.stB.texture),tHal:U(this.bl[2].texture),tFlare:U(this.flareRT.texture),tDepth,uLook:U(new T.Vector4(1,1,1,0)),uLook2:U(new T.Vector4()),uFl:U(new T.Vector4()),uBal:U(new T.Vector3(1,1,1)),uLift:U(new T.Vector3()),uGamma:U(new T.Vector3(1,1,1)),uGain:U(new T.Vector3(1,1,1)),uSunC:U(new T.Vector3()),uAspect:U(new T.Vector2()),uFade:U(1),uMono:U(0),uAdapt:U(0),tEye:U(null)},{defines:tier.chroma?{CHROMA:''}:{}})
   this.heldRT=target(4,4,{type:T.UnsignedByteType});this.held=false
   this.out=new Pass('present',COMMON+`uniform sampler2D tC,tHeld,tBlue;uniform vec2 uPx;uniform vec4 uOut; // sharpen, grain, frame, share of the held picture
    void main(){vec3 a=textureLod(tC,vUv+vec2(0,-uPx.y),0.).rgb,b=textureLod(tC,vUv+vec2(-uPx.x,0),0.).rgb,c=textureLod(tC,vUv,0.).rgb,d=textureLod(tC,vUv+vec2(uPx.x,0),0.).rgb,e=textureLod(tC,vUv+vec2(0,uPx.y),0.).rgb;
@@ -229,6 +234,8 @@ export class Post{
   for(let i=n-2;i>=0;i--){const q=i===n-2?this.bl[n-1]:this.bu[i+1];this.up.u.tC.value=q.texture;this.up.u.tL.value=this.bl[i].texture;this.up.u.uPx.value.set(1/q.width,1/q.height);this.up.u.uK.value=s.look.spread??.62;this.up.render(r,this.bu[i])}
   if(s.look.streak>0){const k=this.streak.u;k.tC.value=this.bl[2].texture;k.uS.value.set(2.2/this.stA.width,5/s.exposure,0);this.streak.render(r,this.stA);k.tC.value=this.stA.texture;k.uS.value.set(9/this.stA.width,0,0);this.streak.render(r,this.stB)}
   const v=this.finish.u,L=s.look
+  if(L.adapt>0){const k=this.meter.u;k.tC.value=this.bl[min(3,n-1)].texture;k.tOld.value=this.eyeA.texture;k.uEye.value.set(s.exposure*(L.gain??1),L.key??-3.3,!this.seen||!this.valid?1:this.still?.3:1-Math.exp(-dt*1.7),0);this.meter.render(r,this.eyeB);[this.eyeA,this.eyeB]=[this.eyeB,this.eyeA];v.tEye.value=this.eyeA.texture;this.seen=true}else this.seen=false
+  v.uAdapt.value=L.adapt||0
   const at=new T.Vector3().copy(this.eye.value).addScaledVector(s.sun,1e4).applyMatrix4(VP),front=s.sun.dot(new T.Vector3(0,0,-1).applyQuaternion(cam.quaternion))>0&&s.sun.y>-.02
   this.flare.u.uAt.value.set(at.x*.5+.5,at.y*.5+.5,front?1:0,h/w);this.flare.render(r,this.flareRT)
   v.tC.value=cur;v.tBloom.value=this.bu[0].texture;v.uLook.value.set(s.exposure*(L.gain??1),L.contrast??1.17,L.saturation??1.13,L.fade??.0);v.uLook2.value.set(L.bloom??.05,L.streak||0,L.halation??.10,L.vignette??.25)

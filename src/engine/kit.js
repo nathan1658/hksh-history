@@ -148,7 +148,7 @@ export class Kit{
    f(x,z,x+frame,z+h);f(x+w-frame,z,x+w,z+h);f(x+frame,z,x+w-frame,z+frame);f(x+frame,z+h-frame,x+w-frame,z+h)
    this.fine(()=>{for(let i=1;i<cols;i++)f(x+w*i/cols-bar/2,z+frame,x+w*i/cols+bar/2,z+h-frame);const tz=transom?z+h*transom:z+h;if(transom)f(x+frame,tz-bar*.8,x+w-frame,tz+bar*.8);for(let j=1;j<rows;j++){const q=z+(tz-z)*j/rows;f(x+frame,q-bar/2,x+w-frame,q+bar/2)}})
    this.mt=o[0];this.tn=o[1]
-   if(sill){if(sillMat)this.mat(...sillMat);this.box(x-.06,-sillOut,z-sill,x+w+.06,y,z,'k');this.mt=o[0];this.tn=o[1]}
+   if(sill){if(sillMat)this.mat(...sillMat);this.box(x-.06,-sillOut,z-sill,x+w+.06,y,z+.012,'k');this.mt=o[0];this.tn=o[1]}
    if(shutters){this.mat('paint',shutterColour);for(const s of [-1,1]){const a=s<0?x-w/2-.02:x+w+.02;this.louvre(a,z,w/2,h,{y:-.055,deep:.05})}this.mt=o[0];this.tn=o[1]}
   })
  }

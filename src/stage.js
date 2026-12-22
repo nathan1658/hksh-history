@@ -12,6 +12,7 @@ import {yearOf} from './history.js'
 
 // Everything that decides how a moment looks, in plain numbers so that two moments can be blended.
 // night, lamps, lit and sky (city light on air and clouds) follow the sun and the year unless a look sets them itself.
+// adapt lets the eye get used to shade (0 for the film, whose exposures are set by hand), key is the brightness it aims at.
 // gap keeps cloud shadows away from the hospital: 1 waits for the sun like a film crew, 0 lets them pass.
 export const LOOK={
  hour:8.6,day:150,haze:1.15,rayleigh:1,moon:0,moonAz:2.2,moonEl:.7,stars:0,
@@ -20,7 +21,7 @@ export const LOOK={
  night:-1,lamps:-1,lit:-1,sky:-1,glow:.55,emit:1,wet:0,rain:0,puddles:0,wind:.35,flash:0,
  ev:0,meter:0,fade:1,ao:2.4,shutter:0,
  contrast:1.2,saturation:1.13,black:0,balance:.6,temperature:0,tint:0,lift:[0,0,0],gamma:[1,1,1],colour:[1,1,1],mono:0,
- bloom:.05,spread:.62,streak:0,halation:.1,vignette:.25,flare:.6,grain:.012,sharpen:.55
+ bloom:.05,spread:.62,streak:0,halation:.1,vignette:.25,flare:.6,grain:.012,sharpen:.55,adapt:0,key:-3.3
 }
 export function blend(a,b,t,out={}){
  if(t<=0)return Object.assign(out,a);if(t>=1)return Object.assign(out,b)
@@ -90,7 +91,7 @@ export class Stage{
   s.wet=l.wet;s.rain=l.rain;s.puddles=l.puddles;s.wind=l.wind;if(this.rain)this.rain.strength=l.rain
   s.gainEV=l.ev;s.exposureKey=l.meter;s.fade=l.fade;s.aoRadius=l.ao;s.shutter=l.shutter
   g.balance=l.balance;g.contrast=l.contrast;g.saturation=l.saturation;g.fade=l.black;g.temperature=l.temperature;g.tint=l.tint;g.lift=l.lift;g.gamma=l.gamma;g.colour=l.colour;g.mono=l.mono
-  g.bloom=l.bloom;g.spread=l.spread;g.streak=l.streak;g.halation=l.halation;g.vignette=l.vignette;g.flare=l.flare;g.grain=l.grain;g.sharpen=l.sharpen
+  g.bloom=l.bloom;g.spread=l.spread;g.streak=l.streak;g.halation=l.halation;g.vignette=l.vignette;g.flare=l.flare;g.grain=l.grain;g.sharpen=l.sharpen;g.adapt=l.adapt;g.key=l.key
  }
  // Height of the finished floor, undefined where no part has one of its own
  level(x,y,p){const lot=site.inside(site.LOT,x,y);for(const [name,f] of this.floors){if(name==='estate'&&!lot)continue;const z=f(x,y,p);if(z!==undefined&&z!==null)return z}}

@@ -91,7 +91,7 @@ function cladding(k,L,z0,z1,xs,zs,{g=.012,t=.035,tones=[GREY],mat='panel',hole}=
 // Round column cased in rolled metal: rings with open joints, two upright seams each, a shadow gap top and bottom.
 function casing(k,[u,v],z0,z1,joints,r=.865,seam=237){
  const H=[z0+.07,...joints.filter(z=>z>z0+.2&&z<z1-.2),z1-.06],n=max(8,Math.round(16*k.detail)),d=.4
- for(let i=0;i<H.length-1;i++)k.piece({},()=>{k.use('flat','#17191a',()=>k.cylinder(u,v,i?H[i]:z0,i<H.length-2?H[i+1]:z1,r-.028,r-.028,24,{caps:false}));k.use('panel',STEEL,()=>{for(const a of [seam,seam+180])k.cylinder(u,v,H[i]+.007,H[i+1]-.007,r,r,n,{caps:false,arc:[a+d,a+180-d]})})})
+ for(let i=0;i<H.length-1;i++)k.piece({},()=>{k.use('flat','#17191a',()=>k.cylinder(u,v,i?H[i]:z0,i<H.length-2?H[i+1]:z1,r-.028,r-.028,24,{caps:false}));k.use('brushed',STEEL,()=>{for(const a of [seam,seam+180])k.cylinder(u,v,H[i]+.007,H[i+1]-.007,r,r,n,{caps:false,arc:[a+d,a+180-d]})})})
 }
 // Recessed downlight in a ceiling at z: metal ring, dark throat and a lens that shines after dark.
 function spot(k,art,u,v,z,{r=.09,lens=.05,power=0,radius=8,colour=[1,.86,.66],tint='#fff0d2',by}={}){
