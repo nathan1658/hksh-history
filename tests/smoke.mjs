@@ -42,7 +42,7 @@ const visits={
  async street(){await visit('street',{size:[1280,800],hash:'#street-1'},async k=>{
   const {p,click,key,text,until,picture}=k;await opened(k);await until(()=>!document.querySelector('#survey').hidden);assert.match(await p.locator('#sv').getAttribute('href'),/^https:\/\/www\.google\./);await p.waitForTimeout(2500);await k.drawn();await picture('street')
   const first=await text('#siteName');await click('#nextPoint');assert.notEqual(await text('#siteName'),first);await key('Escape');await until(()=>document.querySelector('#survey').hidden);k.say('street comparison')
-  await click('[data-popup="compare"]');await until(()=>document.querySelector('#content canvas')&&!document.querySelector('#content .developing, #content .busy'));await picture('compare');await key('Escape');await until(()=>!document.querySelector('#popup').open);await k.drawn();k.say('then and now')
+  await click('[data-popup="compare"]');await until(()=>{const w=document.querySelector('#content .wipe');return w&&!w.classList.contains('busy')});await picture('compare');await key('Escape');await until(()=>!document.querySelector('#popup').open);await k.drawn();k.say('then and now')
  })},
  async film(){await visit('film',{size:[1280,720]},async k=>{
   const {p,click,key,text,until,asked,picture}=k;await opened(k);await click('#filmStart');await until(()=>document.querySelector('#slate').classList.contains('gone')||!document.querySelector('#slateStart').hidden)

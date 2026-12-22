@@ -1,6 +1,7 @@
 // 《山村道二號》 No. 2 Village Road. The whole film as data: 280 seconds, 60 beats a minute, cuts on four-second bars.
 // Site metres (x along the street toward the temple, y uphill, z up). Camera rows: [u, position, aim, focal length in mm].
 // Every period is lit as one part of a day, so that a hundred years pass from first light to night.
+// Hills stand east and west of the valley. On the longest day the sun reaches the hospital from 6.4 to 18.7 hours, in late September from 7 to 17.2.
 import {sat,mix,smooth,sin,PI,exp} from '../engine/util.js'
 import {fly,orbit,steps} from './path.js'
 import {garden} from '../campus/site.js'
@@ -18,17 +19,19 @@ export const FILM={
  shots:[
   {name:'mist',t:[0,20],p:0,grip:'drone',stop:11,speed:1,clouds:14,
    cam:fly([[0,690,-262,168, 240,-330,16, 26],[.35,475,-214,118, 96,-196,12, 27],[.7,268,-150,60, 12,-62,13, 30],[1,122,-98,21, -4,-22,14, 34]]),
-   look:{hour:5.62,day:172,cover:.34,cirrus:.8,cloudBase:1.6,haze:1.9,fog:.0062,fall:.034,fogBase:-3,ambient:.42,shaft:1.5,forward:.78,ev:.35,temperature:.04,saturation:1.05,lift:[.006,.008,.016],lit:.3,lamps:.5,night:.72,wind:.12},
-   to:{hour:6.02,fog:.0044,night:.42,ev:.2,temperature:.12}},
+   look:{hour:5.78,day:172,cover:.26,cirrus:.25,cloudBase:1.6,haze:1.5,fog:.0062,fall:.034,fogBase:-3,ambient:.5,shaft:1.3,forward:.78,ev:.85,temperature:-1.5,saturation:1.1,lift:[.004,.007,.016],lit:.3,lamps:.5,night:.72,wind:.12},
+   to:{hour:6.78,cirrus:.7,fog:.0036,night:0,lamps:0,lit:.1,ev:.2,temperature:.2},
+   // The sun clears the eastern hills as the title appears; until then the valley lies in blue shade and the lens is open wide.
+   grade(L,u){const k=smooth(.42,.72,u);L.ev=mix(1.5,.15,k);L.temperature=mix(-1.5,.2,smooth(.2,.66,u))}},
   // ---- 1922
   {name:'gate',t:[20,28],p:u=>.05*smooth(.3,.92,u),grip:'crane',stop:5.6,cam:fly([[0,36,-58,2.7, 5,-25,11, 30],[.5,27.8,-48.2,8.6, 1,-21,13, 31],[1,20.6,-41.2,12.4, -1.4,-19,14.6, 34]]),
-   look:{hour:6.35,day:172,cover:.3,cirrus:.6,haze:1.6,fog:.0034,fall:.06,shaft:1.35,forward:.7,ev:.1,temperature:.2,night:0,lit:.22,wind:.16,wet:.12},to:{hour:6.5,fog:.0024}},
+   look:{hour:6.8,day:172,cover:.3,cirrus:.6,haze:1.6,fog:.0034,fall:.06,shaft:1.35,forward:.7,ev:.1,temperature:.2,night:0,lit:.22,wind:.16,wet:.12},to:{hour:6.9,fog:.0024}},
   {name:'fountain',t:[28,36],p:.05,grip:'dolly',stop:1.9,cam:fly([[0,...at(13.4,20.2,9.75), ...at(9.2,3,11.4), 40],[1,...at(6.6,20.4,9.9), ...at(8.4,2,11.7), 40]]),focus:steps([[0,4.4],[.42,4.6],[.72,18.5],[1,19]]),
-   look:{hour:6.6,day:172,cover:.3,cirrus:.5,haze:1.5,fog:.002,fall:.06,shaft:1.2,temperature:.2,night:0,wind:.16,wet:.08},to:{hour:6.75}},
+   look:{hour:6.95,day:172,cover:.3,cirrus:.5,haze:1.5,fog:.002,fall:.06,shaft:1.2,temperature:.2,night:0,wind:.16,wet:.08},to:{hour:7.05}},
   {name:'verandah',t:[36,44],p:.05,grip:'crane',stop:3.2,cam:fly([[0,...at(15.5,7.6,10.3), ...at(4.5,.4,11.6), 32],[.55,...at(13.4,9.6,13.4), ...at(5.4,.2,13.6), 32],[1,...at(11.4,13.6,18.6), ...at(7,-3,15.6), 32]]),
-   look:{hour:6.9,day:172,cover:.32,cirrus:.5,haze:1.4,fog:.0013,fall:.05,temperature:.18,night:0,wind:.2}},
+   look:{hour:7.1,day:172,cover:.32,cirrus:.5,haze:1.4,fog:.0013,fall:.05,temperature:.18,night:0,wind:.2}},
   {name:'valley 1922',t:[44,52],p:.05,grip:'drone',stop:11,cam:fly([[0,-16,20,37, 6,-30,8, 26],[.5,-26,40,52, 34,-88,2, 26],[1,-40,64,72, 84,-190,0, 26]]),
-   look:{hour:7.2,day:172,cover:.36,cirrus:.5,haze:1.5,fog:.0011,fall:.022,fogBase:-3,shaft:1.2,temperature:.13,night:0,wind:.25},to:{hour:7.5}},
+   look:{hour:7.3,day:172,cover:.36,cirrus:.5,haze:1.5,fog:.0011,fall:.022,fogBase:-3,shaft:1.2,temperature:.13,night:0,wind:.25},to:{hour:7.6}},
   // ---- June 1925: the hillside comes down. October 1926: the patients come back.
   {name:'storm',t:[52,60],p:.68,grip:'hand',unrest:1.5,stop:4,cam:fly([[0,...at(17.5,21.5,10), ...at(8,-4,15.5), 28],[1,...at(14,17,10.1), ...at(7,-8,16), 30]]),
    look:{hour:5.35,day:166,cover:1,cloudBase:.55,cloudThick:2.4,cirrus:0,haze:3.2,fog:.0052,fall:.012,ambient:.4,shaft:0,night:.8,lit:.4,lamps:0,wet:1,rain:1,puddles:.9,wind:1.7,ev:.1,saturation:.82,temperature:-.12,contrast:1.24},
@@ -69,7 +72,7 @@ export const FILM={
    look:{hour:7.5,day:150,cover:.36,cirrus:.5,haze:1.4,fog:.0006,fall:.03,temperature:.1,wind:.3}},
   // ---- 1998-2000: Phase Two on the slope behind
   {name:'phase two',t:[172,184],p:run(4.62,5,.5),grip:'drone',stop:11,speed:6,clouds:80,cam:orbit(-34,14,[[0,196,118,98, -34,12,34, 30],[.5,160,108,92, -34,12,36, 30],[1,118,104,88, -30,6,38, 30]]),
-   look:{hour:7,day:290,cover:.36,cirrus:.6,haze:1.3,fog:.0004,fall:.02,temperature:.08,wind:.3},to:{hour:9.4},turn:u=>u},
+   look:{hour:7.4,day:290,cover:.36,cirrus:.6,haze:1.3,fog:.0004,fall:.02,temperature:.08,wind:.3},to:{hour:9.8},turn:u=>u},
   // ---- 2005-08: twenty storeys of steel over a working hospital, then the glass
   {name:'first steel',t:[184,192],p:run(5.5,5.68,.6),grip:'drone',stop:3,speed:2,clouds:30,cam:orbit(-22,-12,[[0,306,62,92, -22,-13,74, 42],[1,284,52,85, -22,-12,77, 42]]),
    look:{hour:5.15,day:262,cover:.4,cirrus:.6,haze:1.7,fog:.0005,fall:.01,night:.95,lit:.5,moon:.4,stars:.3,ev:.1,wind:.4},to:{hour:5.95,night:.55,lit:.35,temperature:.08},turn:u=>u},
@@ -82,7 +85,7 @@ export const FILM={
   {name:'2008',t:[220,224],p:7,grip:'drone',stop:16,cam:orbit(-22,-14,[[0,246,330,150, 6,-10,86, 28],[1,238,322,160, 6,-10,88, 28]]),
    look:{hour:18.6,day:172,cover:.42,cirrus:1,haze:1.5,fog:.0004,fall:.01,shaft:1.3,temperature:.26,wind:.3,ev:.1}},
   // ---- 2022: dusk, night
-  {name:'blue hour',t:[224,236],p:8,grip:'dolly',stop:2.4,cam:fly([[0,70,-73.5,1.7, 4,-26,24, 32],[1,56,-72.6,1.8, 0,-26,28, 32]]),
+  {name:'blue hour',t:[224,236],p:8,grip:'dolly',stop:2.4,cam:fly([[0,70,-71.5,1.7, 4,-26,24, 32],[1,56,-71.2,1.8, 0,-26,28, 32]]),
    look:{hour:18.12,day:300,cover:.42,cirrus:.9,haze:1.6,fog:.0006,fall:.03,ev:.2,temperature:-.02,wet:.25,puddles:.2,wind:.2},to:{hour:18.62,ev:.35},
    grade(L,u){L.lit=mix(.04,.56,smooth(.05,.95,u))}},
   {name:'race night',t:[236,252],p:8,grip:'drone',stop:8,race:u=>smooth(0,.12,u),cam:orbit(-10,-20,[[0,322,142,8, -14,-18,40, 30],[.5,300,150,34, -14,-18,48, 30],[1,274,158,74, -14,-18,56, 30]]),

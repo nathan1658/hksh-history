@@ -1,5 +1,5 @@
 // Render pictures from the engine without opening the site: node tools/render/shoot.mjs scene.js [--out dir] [--size 960x400] [--tier high] [--only a,b] [--base docs]
-// A scene file exports default async (engine, T, args) => [{name, frames?, still?, setup?(engine), tick?(engine, i)}].
+// A scene file exports default async (engine, T, args) => [{name, frames?, still?, size?: [w, h], type?: 'jpeg' | 'webp', quality?, setup?(engine), tick?(engine, i)}].
 import {build} from 'esbuild'
 import {createServer} from 'node:http'
 import {createRequire} from 'node:module'
@@ -25,10 +25,10 @@ try{
  await engine.load();engine.resize(W,H,1);window.engine=engine;log('engine ready',Math.round(performance.now()-t0)+' ms')
  const shots=await scene(engine,T,Object.fromEntries(q));log('scene ready',Math.round(performance.now()-t0)+' ms')
  for(const s of shots){if(only.length&&!only.includes(s.name))continue
-  const t1=performance.now();await s.setup?.(engine);engine.dirty=2;engine.cut();const n=+(q.get('frames')||s.frames||12)
+  const t1=performance.now();if(s.size)engine.resize(...s.size,1);await s.setup?.(engine);engine.dirty=2;engine.cut();const n=+(q.get('frames')||s.frames||12)
   for(let i=0;i<n;i++){s.tick?.(engine,i);engine.frame(s.dt??1/24,{still:s.still!==false&&i>1});if(i%4===3)await new Promise(r=>setTimeout(r))}
   const gl=engine.r.getContext(),e=gl.getError();if(e)log('GL error',e)
-  await window.__save(s.name,engine.pixels(),JSON.stringify({ms:Math.round(performance.now()-t1),frames:n,tris:engine.r.info.render.triangles,calls:engine.r.info.render.calls}))
+  await window.__save(s.name+'.'+(s.type==='jpeg'?'jpg':s.type||'png'),engine.pixels(s.type,s.quality),JSON.stringify({ms:Math.round(performance.now()-t1),frames:n,tris:engine.r.info.render.triangles,calls:engine.r.info.render.calls}))
  }
  await window.__done('ok')
 }catch(e){console.error(e.stack||e);await window.__done('failed')}
@@ -46,7 +46,7 @@ let code2=0
 try{
  const page=await browser.newPage({viewport:{width:Math.max(W,300),height:Math.max(H,200)}});let finish;const ended=new Promise(r=>finish=r)
  page.on('console',m=>{const t=m.text();if(/GPU stall|404/.test(t))return;console.log(m.type()==='error'||m.type()==='warning'?'! '+t.slice(0,6000):t)});page.on('pageerror',e=>{console.log('! page error',e.message);finish('failed')})
- await page.exposeFunction('__save',async(n,d,i)=>{await writeFile(join(out,n+'.png'),Buffer.from(d.split(',')[1],'base64'));console.log('saved',join(out,n+'.png'),i)})
+ await page.exposeFunction('__save',async(n,d,i)=>{const f=join(out,n);await mkdir(dirname(f),{recursive:true});await writeFile(f,Buffer.from(d.split(',')[1],'base64'));console.log('saved',f,i)})
  await page.exposeFunction('__done',r=>finish(r))
  const extra=process.argv.slice(3).flatMap((a,i,l)=>a.startsWith('--')?[[a.slice(2),l[i+1]]]:[])
  await page.goto(`http://127.0.0.1:${server.address().port}/?${new URLSearchParams({...Object.fromEntries(extra),w:W,h:H,tier,only:only.join(',')})}`)

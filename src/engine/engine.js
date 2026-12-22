@@ -100,8 +100,8 @@ export class Engine{
   h.uSunDir.value.copy(dir).normalize();h.uSunCol.value.set(col.r,col.g,col.b);this.sunNow=dir
   h.uScene.value.set(s.wet,s.night,s.time,this.post.frame%64);h.uRain.value.set(s.rain,s.puddles,s.time,0);h.uLampA.value.w=s.lamps;h.uEmit.value.setScalar(s.emit);h.uLit.value=s.lit;h.uGlow.value.setScalar(s.glow)
   s.exposure=(s.exposureKey||metered(s.sun,day,s.night))*Math.pow(2,s.gainEV||0)
-  // White balance: a camera set for the light of the day, but only part of the way, and hardly at all when the sun is on the horizon.
-  const a=this.atmo.sunColor,g=this.wb||(this.wb=[1,1,1]),l=max(1e-4,day),b=(s.look.balance??0)*(.42+.58*smooth(-.02,.3,s.sun.y))*smooth(-.2,-.05,s.sun.y),W=[a.r/l*.8+.13,a.g/l*.8+.2,a.b/l*.8+.31],y=lumOf({r:W[0],g:W[1],b:W[2]})
+  // White balance: a camera set for the light of the day, but only part of the way, less with the sun on the horizon and not at all before it is up.
+  const a=this.atmo.sunColor,g=this.wb||(this.wb=[1,1,1]),l=max(1e-4,day),b=(s.look.balance??0)*(.42+.58*smooth(-.02,.3,s.sun.y))*day/(day+.6),W=[a.r/l*.8+.13,a.g/l*.8+.2,a.b/l*.8+.31],y=lumOf({r:W[0],g:W[1],b:W[2]})
   for(let i=0;i<3;i++)g[i]=b>0?Math.pow(y/max(.05,W[i]),b):1;s.look.wb=g
   if(s.forge)h.uForge.value.set(...s.forge);else h.uForge.value.w=0;h.uWind.value.set(.8,.6,s.wind,0)
   this.probe.night.value.set(s.stars??0,s.city??s.night,s.night,s.time);h.uShK.value.x=s.key||day<.02?.02:.0093+.012*sat(c.cover-.45)
@@ -138,7 +138,7 @@ export class Engine{
   r.setRenderTarget(null);progress(1)
  }
  // Read the last frame back at the size it was drawn, for tests and exported stills.
- pixels(){const c=this.r.domElement;return c.toDataURL('image/png')}
+ pixels(type='png',quality=.9){return this.r.domElement.toDataURL('image/'+type,quality)}
  dispose(){this.r.dispose()}
 }
 const lumOf=c=>c.r*.2126+c.g*.7152+c.b*.0722
