@@ -9,19 +9,27 @@ const FILES={'HKSH Serif':'sign-serif.woff2','HKSH Sans':'sign-sans.woff2','HKSH
 export class Signs{
  constructor(engine,{size=engine.tier.signs||2048}={}){
   this.engine=engine;this.size=size;this.k=size/4096;const c=this.canvas=document.createElement('canvas');c.width=c.height=size;this.g=c.getContext('2d',{willReadFrequently:false})
-  this.rows=[];this.y=2;this.cache=new Map();this.used={serif:new Set(),sans:new Set(),roman:new Set(),grotesk:new Set()}
+  this.line=[[0,0,size]];this.gaps=[];this.cache=new Map();this.used={serif:new Set(),sans:new Set(),roman:new Set(),grotesk:new Set()}
   const t=this.tex=new T.CanvasTexture(c);t.flipY=false;t.premultiplyAlpha=true;t.colorSpace=T.SRGBColorSpace;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.anisotropy=min(8,engine.r.capabilities.getMaxAnisotropy())
  }
  // Load the lettering fonts before anything is drawn. Missing files fall back to the reader's own fonts.
  static async fonts(base=''){
   await Promise.all(Object.entries(FILES).map(async([n,f])=>{try{const h=await fetch(base+'fonts/'+f);if(!h.ok)return;const F=new FontFace(n,await h.arrayBuffer());await F.load();document.fonts.add(F)}catch{}}))
  }
+ // Find room for a sign. The sheet fills from the top like a street of houses of uneven depth; a sign goes where its lower
+ // edge stays highest, and the hollows it covers are kept for smaller signs.
  room(w,h){
-  w=ceil(w)+4;h=ceil(h)+4;if(w>this.size)return null
-  let r=this.rows.find(r=>r.h>=h&&r.h<h*1.35&&r.x+w<=this.size)
-  if(!r&&this.y+h>this.size)r=this.rows.find(r=>r.h>=h&&r.x+w<=this.size)
-  if(!r){if(this.y+h>this.size)return null;r={x:0,y:this.y,h};this.rows.push(r);this.y+=h}
-  const p={x:r.x+2,y:r.y+2};r.x+=w;return p
+  w=ceil(w)+4;h=ceil(h)+4;const L=this.line,F=this.gaps;let k=-1,best=null
+  for(let i=0;i<F.length;i++)if(F[i][2]>=w&&F[i][3]>=h&&(k<0||F[i][2]*F[i][3]<F[k][2]*F[k][3]))k=i
+  if(k>=0){const [x,y,a,b]=F.splice(k,1)[0],side=(a-w)*b>a*(b-h);for(const g of side?[[x+w,y,a-w,b],[x,y+h,w,b-h]]:[[x+w,y,a-w,h],[x,y+h,a,b-h]])if(g[2]>14&&g[3]>14)F.push(g);return {x:x+2,y:y+2}}
+  for(let i=0;i<L.length&&L[i][0]+w<=this.size;i++){
+   let y=0,lost=0;for(let j=i,n=w;n>0;n-=L[j++][2])y=max(y,L[j][1]);for(let j=i,n=w;n>0;n-=L[j++][2])lost+=(y-L[j][1])*min(n,L[j][2])
+   if(y+h<=this.size&&(!best||y+h<best.y+h||y===best.y&&lost<best.lost))best={i,y,lost}
+  }
+  if(!best)return null
+  const {i,y}=best,x=L[i][0];for(let n=w;n>0;){const s=L[i],m=min(n,s[2]);if(y-s[1]>14&&m>14)F.push([s[0],s[1],m,y-s[1]]);n-=m;if(m===s[2])L.splice(i,1);else{s[0]+=m;s[2]-=m}}
+  L.splice(i,0,[x,y+h,w]);for(let j=L.length-1;j>0;j--)if(L[j][1]===L[j-1][1]){L[j-1][2]+=L[j][2];L.splice(j,1)}
+  return {x:x+2,y:y+2}
  }
  // Custom artwork: fn(g,w,h) draws in a w by h pixel box.
  draw(key,w,h,fn){
