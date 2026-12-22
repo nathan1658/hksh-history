@@ -430,7 +430,7 @@ function boards(ctx,F){
 export function build(ctx){
  const {engine,S,site,detail,person}=ctx,F=site.TOWER.floors.map((z,i)=>i?z+UP:z),V=LEVELS(F),stands=site.stands
  const kits=[frame(ctx,F),skin(ctx,F),roofWorks(ctx),piling(ctx),falsework(ctx),climber(ctx),crane(ctx),scaffold(ctx,F),boards(ctx,F)]
- const built=kits.map((k,i)=>k.build(engine,{probe:i<2})),[body,white,top,rig,deck,climb,jib,cane,open]=built
+ const built=kits.map((k,i)=>k.build(engine,{probe:false})),[body,white,top,rig,deck,climb,jib,cane,open]=built
  const hub=S(HUB[0],HUB[1],0);jib.group.position.copy(hub)
  // gang at the piling rig, then workers on every third floor while it is the top one, and on the roof at the end
  const when=j=>3.64+.3*cyc(j)

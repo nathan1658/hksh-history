@@ -925,7 +925,11 @@ function planting({plant,person,car}){
  const C=1.97,M=2.68;for(const [x,y,s,v] of [[5.0,-20.4,.8,1],[4.4,-22,.7,7],[5.8,-26.2,.8,2],[6.4,-28.4,.8,6],[7.4,-16.6,.85,0],[7.2,-14.6,.8,3]])P('potted',x,y,C,H,{s,v});for(const s of [-1.95,1.95]){const [x,y]=from(4.55,s);P('topiary',x,y,C,H,{s:.6,v:1,dz:.98})}
  for(const [i,a] of [[3.2,1],[5.2,1.1],[7.4,1],[10,1.2]].entries()){const S=lengths(CWALL),[x,y,dx,dy]=along(CWALL,S,S.at(-1)*(.25+i*.2));P('creeper',x+dy*.03,y-dx*.03,C,H,{s:a[1],z:FLOOR+.06,rot:atan2(dy,dx)*DEG})}
  {const K=even([[24,-37.4],[16.4,-37.05],[14.6,-36.55]],.95);K.forEach(([x,y])=>P('hedge',x,y+.25,C,M,{s:.8,rot:2}));for(const [x,y,s] of [[18.4,-40.9,.7],[22,-42.6,.8],[14,-43.4,.75],[28.4,-41,.8]])P('shrub',x,y,C,M,{s});for(let i=0;i<4;i++)P('flowerbed',19.6+i*.28,-37.05,C,M,{s:.45,v:i%3,dz:.12})}
- P('tree',10.5,-38.7,1.5,H,{s:1.12,v:1,rot:30});P('areca',3.3,-42.4,1.5,H,{s:.84});P('areca',1.6,-41.7,1.5,H,{s:.7});P('frangipani',29.6,-37.6,C,M,{s:1.1})
+ P('acacia',9.1,-41.6,1.5,H,{s:1.28,v:1,rot:30}); // three photographs of 1956-58 put it here, 11.5 m high
+ P('areca',3.3,-42.4,1.5,H,{s:.84});P('areca',1.6,-41.7,1.5,H,{s:.7});P('frangipani',29.6,-37.6,C,M,{s:1.1})
+ // Read from the photographs of 1931 and 1958: a tall palm beside the house, trees before the wards, two palms higher up, bushes over the street wall
+ Q('palm',19.3,-.3,F,Y,{s:1.15,v:0});for(let i=0;i<5;i++)P('tree',-35.5+i*4.9,-20.5+i*.83,1.6,3.36,{s:.72+.06*(i*2%3),v:i%4});P('tree',-43,-17.5,1.6,H,{s:.78,v:2})
+ for(const [x,y,v] of [[-48.3,1,0],[-45.4,-2.6,1]])P('palm',x,y,2.3,3.6,{s:(24-zAt(x,y,2.3,3.6))/8.8,v});for(const [x,y,s] of [[-7.8,-43.7,1.05],[-5.4,-44.3,.9],[-3,-44.8,1.1],[-.6,-45.1,.95],[1.8,-45.4,1.1],[4,-45.6,.85]])P('shrub',x,y,1.5,3.3,{s,v:round(x)&3})
  // ---- the forecourt and stair of 1956
  const N=2.95,E=3.62;for(let x=25.1,i=0;x<59.4;x+=.7,i++)P('potted',x,-47.176+.52-x*.01946,N,E,{z:7.66,s:.78,v:[1,7,3,2,7,1,6][i%7]})
  const st=(x,y,z,i,s=.82)=>P('potted',x,-47.176+y-x*.01946,N,E,{z,s,v:[2,1,7,2,4][i%5]});const up=x=>max(0,11.5-x)*.0988;for(let i=0;i<6;i++){st(8.07+i*.605,.42+up(8.07+i*.605),copeZ(7.77+i*.605)+.08,i);st(17.72+i*.7,.42,copeZ(17.4+i*.7),i+2)}for(let i=0;i<7;i++)st(12.4+i*.7,.42,5.76,i+1);for(let i=0;i<3;i++)st(22.1+i*.75,.4,4.18,i+3);for(let i=0;i<7;i++)st(12.35+i*.7,1.9,6.3,i*3+1,.7);for(let i=0;i<5;i++)st(17.9+i*.75,1.9,5.6,i*2,.7)

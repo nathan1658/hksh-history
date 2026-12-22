@@ -86,16 +86,17 @@ export const FILM={
   {name:'2008',t:[220,224],p:7,grip:'drone',stop:16,cam:orbit(-10,-10,[[0,104,330,182, -6,-30,122, 24],[1,97,322,188, -6,-30,124, 24]]),
    look:{hour:18.12,day:172,cover:.42,cirrus:1,haze:1.4,fog:.0003,fall:.01,shaft:1.2,temperature:.06,wind:.3}},
   // ---- 2022: dusk, night
-  {name:'blue hour',t:[224,236],p:8,grip:'dolly',stop:2.4,cam:fly([[0,84,-77.5,3.6, 14,-28,17, 30],[.5,64,-76.8,4.4, 4,-26,22, 30],[1,45,-76.6,5.4, -6,-24,28, 30]]),
-   look:{hour:18.12,day:300,cover:.42,cirrus:.9,haze:1.6,fog:.0006,fall:.03,ev:.2,temperature:-.02,wet:.25,puddles:.2,wind:.2},to:{hour:18.62,ev:.35},
+  // The street of the tram shot again, 69 years on: along the footway by the racecourse, then the look goes up the tower while its windows come on.
+  {name:'blue hour',t:[224,236],p:8,grip:'dolly',stop:2.4,cam:fly([[0,-7.5,-89.2,2, 5,-50,7, 26],[.42,.5,-85.2,2.15, -1,-44,15, 25],[1,11,-80.7,2.4, -13,-24,56, 22]]),
+   look:{hour:17.95,day:300,cover:.42,cirrus:.9,haze:1.6,fog:.0006,fall:.03,ev:.35,temperature:-.02,wet:.6,puddles:.35,wind:.2},to:{hour:18.3,ev:.45},
    grade(L,u){L.lit=mix(.04,.56,smooth(.05,.95,u))}},
   {name:'race night',t:[236,252],p:8,grip:'drone',stop:8,race:u=>smooth(0,.12,u),cam:orbit(-10,-20,[[0,322,142,8, -14,-18,40, 30],[.5,300,150,34, -14,-18,48, 30],[1,274,158,74, -14,-18,56, 30]]),
-   look:{hour:18.35,day:300,cover:.4,cirrus:.7,haze:1.6,fog:.0006,fall:.02,night:1,lit:.6,ev:.4,moon:1,moonAz:3.9,moonEl:.5,stars:.4,wind:.2},to:{hour:18.6},
+   look:{hour:18.35,day:300,cover:.4,cirrus:.7,haze:1.6,fog:.0006,fall:.02,night:1,lit:.6,ev:.4,moon:3,moonAz:1.3,moonEl:.5,stars:.4,wind:.2},to:{hour:18.6},
    fx(stage,u,x,d){d.ghost?.set(smooth(8,13.5,x),smooth(8,12,x)*1.0)}},
   {name:'the lamp',t:[252,260],p:8,grip:'crane',stop:2.2,dissolve:1.2,cam:fly([[0,20,-52,16.2, 2,-22,15.4, 32],[1,11.5,-37,16.9, -.4,-17.8,16.7, 42]]),
-   look:{hour:18.66,day:300,cover:.4,cirrus:.5,haze:1.7,fog:.0012,fall:.03,night:1,lit:.42,ev:.35,moon:1,moonAz:3.9,moonEl:.5,stars:.5,wind:.15},fx(stage,u,x,d){d.ghost?.set(1,1.15);lamp(stage,1,x)}},
+   look:{hour:18.66,day:300,cover:.4,cirrus:.5,haze:1.7,fog:.0012,fall:.03,night:1,lit:.42,ev:.35,moon:3,moonAz:1.3,moonEl:.52,stars:.5,wind:.15},lamp:()=>1,fx(stage,u,x,d){d.ghost?.set(1,1.15);lamp(stage,1,x)}},
   {name:'epilogue',t:[260,280],p:8,grip:'drone',lean:.2,stop:9,dissolve:1.6,cam:fly([[0,16,-45,17, -1,-20,16, 32],[.4,46,-98,36, -6,-18,30, 29],[1,118,-250,138, -10,-8,62, 28]]),
-   look:{hour:18.72,day:300,cover:.3,cirrus:.4,haze:1.6,fog:.0006,fall:.016,night:1,lit:.5,ev:.35,moon:1,moonAz:3.9,moonEl:.5,stars:1,wind:.15},to:{hour:19},fx(stage,u,x,d){d.ghost?.set(1,1.1*(1-smooth(.15,.62,u)));lamp(stage,1-smooth(.4,.7,u),x)}}
+   look:{hour:18.72,day:300,cover:.3,cirrus:.4,haze:1.6,fog:.0006,fall:.016,night:1,lit:.5,ev:.35,moon:3,moonAz:1.3,moonEl:.54,stars:1,wind:.15},to:{hour:19},lamp:()=>1,fx(stage,u,x,d){d.ghost?.set(1,1.1*(1-smooth(.15,.62,u)));lamp(stage,1-smooth(.4,.7,u),x)}}
  ]
 }
 // The way of the camera in every shot, with the phases it passes. Plants keep an arm's length from it.

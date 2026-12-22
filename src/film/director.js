@@ -42,7 +42,7 @@ export class Director{
   const len=Math.hypot(c.aim[0]-c.at[0],c.aim[1]-c.at[1],c.aim[2]-c.at[2]),F=s.focus?s.focus(u,x,this):len,N=s.stop?(typeof s.stop==='function'?s.stop(u):s.stop):8,f=c.mm/1000*1.35
   st.dof.focus=F;st.dof.amount=N>20?0:f*f/(N*max(.2,F-f)*.036/e.camera.aspect*1.35)
   st.shutter=L.shutter||.5;st.dissolve=s.dissolve&&!jump?1-smooth(0,s.dissolve,x):0
-  const w=this.world||(this.world={});w.time=time;w.dt=dt*speed;w.race=s.race?(typeof s.race==='function'?s.race(u):s.race):0;w.traffic=s.traffic??1;w.film=s.name;w.tramHold=s.tram||null
+  const w=this.world||(this.world={});w.time=time;w.dt=dt*speed;w.race=s.race?(typeof s.race==='function'?s.race(u):s.race):0;w.traffic=s.traffic??1;w.film=s.name;w.tramHold=s.tram||null;w.lamp=s.lamp?.(x)
   this.stage.set(p,w);s.fx?.(this.stage,u,x,this)
   return s
  }
