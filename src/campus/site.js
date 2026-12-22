@@ -21,7 +21,7 @@ export const FOUNTAIN=garden(8.7,14.9),GATE=garden(8.7,41.3)
 // ---- Central Block 1932 (survey 336922), South Wing 1956 and North Wing 1967 (survey 336916). Solved together from the 1956
 // and 1957 photographs and nine Street View frames that show the same corners. The survey line at y -35.5 is the wall; balconies stand 3.4 m before it.
 export const CENTRAL={base:7.1,top:30.3,gable:[15.5,25,-35.7]}
-export const SOUTH={x0:24.55,x1:46.6,y:-39.05,wall:-35.6,floors:[7.1,10.2,13.56,16.92,20.31,23.74,27.15,30.57,34.1],tower:{x0:47.9,x1:55.7,y:-39.3,top:37.2},north:{x0:55.7,x1:75.8}}
+export const SOUTH={x0:24.55,x1:46.6,y:-39.05,wall:-35.6,floors:[7.1,10.2,13.56,16.92,20.31,23.74,27.15,30.57,34.1],tower:{x0:46.5,x1:54.3,y:-40.3,top:37.2},north:{x0:54.3,x1:75.8}}
 // ---- Li Shu Pui Block: Phase One's 18 storeys, then twenty of steel from the old roof
 const base=[16.1,19.7,23.2,26.5,29.9,33.2,36.5,41.5,45,48.6,52,55.5,58.9,62.4,66.2,70,73.4]
 export const TOWER={soffit:16.1,floors:[...base,...Array.from({length:20},(_,i)=>+(73.4+3.51*(i+1)).toFixed(2))],louvres:[64.5,67.9],slot:[70,72.7],phase1Roof:70.2,roof:143.6,crown:151,
