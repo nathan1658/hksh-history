@@ -42,10 +42,12 @@ export class Director{
   const len=Math.hypot(c.aim[0]-c.at[0],c.aim[1]-c.at[1],c.aim[2]-c.at[2]),F=s.focus?s.focus(u,x,this):len,N=s.stop?(typeof s.stop==='function'?s.stop(u):s.stop):8,f=c.mm/1000*1.35
   st.dof.focus=F;st.dof.amount=N>20?0:f*f/(N*max(.2,F-f)*.036/e.camera.aspect*1.35)
   st.shutter=L.shutter||.5;st.dissolve=s.dissolve&&!jump?1-smooth(0,s.dissolve,x):0
-  const w=this.world||(this.world={});w.time=time;w.dt=dt*speed;w.race=s.race?(typeof s.race==='function'?s.race(u):s.race):0;w.traffic=s.traffic??1;w.film=s.name;w.tramHold=s.tram?{time:s.world+(s.tram.time-s.t[0])*speed,offset:s.tram.offset}:null;w.lamp=s.lamp?.(x)
-  this.stage.set(p,w);s.fx?.(this.stage,u,x,this)
+  const w=this.world||(this.world={});w.time=time;w.dt=dt*speed;w.race=s.race?(typeof s.race==='function'?s.race(u):s.race):0;w.traffic=s.traffic??1;w.film=s.name;w.tramHold=s.tram?{time:s.world+(s.tram.time-s.t[0])*speed,offset:s.tram.offset}:null
+  this.stage.set(p,w);this.ghost?.set(0,0);s.fx?.(this.stage,u,x,this)
   return s
  }
+ // The film is over or closed: nothing it added may stay in the world.
+ rest(){this.shot?.leave?.(this.stage,this);this.shot=null;this.ghost?.set(0,0);const st=this.engine.state;st.points.length=0;st.forge=null;st.dissolve=0;st.fade=1;st.dof.amount=0;this.engine.post.release()}
  frame(dt,o){this.engine.frame(dt||1/60,o)}
 }
 export {LOOK}

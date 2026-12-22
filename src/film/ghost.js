@@ -40,15 +40,24 @@ export class Ghost{
   this.mesh=new T.Mesh(g,fxMaterial(e,{name:'house of light',add:true,uniforms:this.u,vertexShader:`in vec3 aA,aB;in vec2 aK;out vec3 vP;out vec2 q;out float vD,vS,vW;uniform highp sampler2D tDepth;
 void main(){vec3 a=(viewMatrix*vec4(aA,1.)).xyz,b=(viewMatrix*vec4(aB,1.)).xyz;if(a.z>-.15&&b.z>-.15){gl_Position=vec4(2.,2.,2.,1.);return;}
  float u0=0.,u1=1.;if(a.z>-.15){u0=(a.z+.15)/(a.z-b.z);a=mix(a,b,u0);}else if(b.z>-.15){float k=(b.z+.15)/(b.z-a.z);b=mix(b,a,k);u1=1.-k;}
- float t=position.x*.5+.5;vec3 p=mix(a,b,t);vec2 d=normalize(b.xy/-b.z-a.xy/-a.z+1e-7);float px=-p.z*2./projectionMatrix[1][1]/float(textureSize(tDepth,0).y),w=max(.03,px*1.5);
- vec3 c=p;c.xy+=vec2(-d.y,d.x)*position.y*w*2.;q=vec2(mix(u0,u1,t),position.y);vW=.03/w;vS=aK.x;vD=-p.z;vP=mix(aA,aB,q.x);vW=mix(1.,vW,.7)*aK.y;gl_Position=projectionMatrix*vec4(c,1.);}`,
+ float t=position.x*.5+.5;vec3 p=mix(a,b,t);vec2 d=normalize(b.xy/-b.z-a.xy/-a.z+1e-7);float px=-p.z*2./projectionMatrix[1][1]/float(textureSize(tDepth,0).y),w=max(.016,px*1.05);
+ vec3 c=p;c.xy+=vec2(-d.y,d.x)*position.y*w*2.;q=vec2(mix(u0,u1,t),position.y);vW=.016/w;vS=aK.x;vD=-p.z;vP=mix(aA,aB,q.x);vW=mix(1.,vW,.45)*aK.y;gl_Position=projectionMatrix*vec4(c,1.);}`,
    fragmentShader:`in vec3 vP;in vec2 q;in float vD,vS,vW;uniform vec4 uGhost;uniform vec3 uGold;
 void main(){float h=(vP.y-uGhost.x)/(uGhost.y-uGhost.x),f=uGhost.z*1.5-h*1.05-vS*.35,a=smoothstep(0.,.05,f);if(a<=0.)discard;
  float edge=exp(-f*f*160.)*4.,tw=.8+.2*sin(uTime*1.3+vS*50.)*sin(uTime*.7+vS*23.),c=exp(-q.y*q.y*9.)+.22*exp(-abs(q.y)*2.6);
- a*=mix(.16,1.,ahead(vD*.997,.06))*uGhost.w*tw*c*vW;oColor=vec4(uGold*(1.+edge)*a*2.6*hazeLeft(vP),0.);}`}))
+ a*=mix(.16,1.,ahead(vD*.997,.06))*uGhost.w*tw*c*vW;oColor=vec4(uGold*(1.+edge)*a*.85*hazeLeft(vP),0.);}`}))
   this.mesh.name='house of light';this.mesh.frustumCulled=false;this.mesh.visible=false;e.fx.add(this.mesh)
+  // The opal lamp in the fourth upper arch, on its chain. Its place is behind the glass of the entrance hall today, so it shines through the first three metres of anything.
+  const [lx,ly]=garden(10.1,-1.45);this.v={uLamp:U(new T.Vector4().copy({...S(lx,ly,OLD.z+8.2),w:0}))}
+  this.lamp=new T.Mesh(new T.PlaneGeometry(2,2),fxMaterial(e,{name:'lamp of light',add:true,uniforms:this.v,vertexShader:`uniform vec4 uLamp;out vec2 q;out vec3 vP;out float vD,vX;uniform highp sampler2D tDepth;
+void main(){vec4 c=viewMatrix*vec4(uLamp.xyz,1.);q=position.xy*3.2;vD=-c.z;vX=vD*2./projectionMatrix[1][1]/float(textureSize(tDepth,0).y);vec3 u=mat3(viewMatrix)*vec3(0.,1.,0.);vec2 y=normalize(u.xy+vec2(0.,1e-5));c.xy+=vec2(y.y,-y.x)*q.x+y*q.y;vP=uLamp.xyz;gl_Position=vD<.3?vec4(2.,2.,2.,1.):projectionMatrix*c;}`,
+   fragmentShader:`in vec2 q;in vec3 vP;in float vD,vX;uniform vec4 uLamp;
+void main(){float r=length(q),d=length(vec2(q.x/.17,(q.y+.012)/.16)),e=max(.06,vX/.17),bowl=1.-smoothstep(1.-e,1.+e,d),chain=(1.-smoothstep(.006,.006+vX*1.1,abs(q.x)))*step(.14,q.y)*step(q.y,1.25)*min(1.,.012/vX);
+ vec3 c=vec3(1.,.72,.42)*bowl*(2.2-1.1*d*d)+vec3(1.,.55,.24)*(chain*.16+.34*exp(-r*5.)+.075*exp(-r*1.5))*(1.-smoothstep(2.,3.2,r));
+ float a=ahead(vD-3.4,.6)*uLamp.w;if(a<.002)discard;oColor=vec4(c*a*hazeLeft(vP),0.);}`}))
+  this.lamp.name='lamp of light';this.lamp.frustumCulled=false;this.lamp.visible=false;e.fx.add(this.lamp)
   const [x,y]=garden(W/2,-D/2);this.dust=new Puffs(e,{name:'embers',count:260,from:[x-11,y-11,OLD.z],to:[x+11,y+11,OLD.z+9],velocity:[0,0,.45],spread:.35,life:7,size:[.022,.03],hot:[1.1,.6,.24],swirl:.9,seed:5});this.dust.strength=0
  }
- // reveal 0-1 draws the house from the ground up; power is its brightness.
- set(reveal,power){this.u.uGhost.value.z=reveal;this.u.uGhost.value.w=power;this.mesh.visible=reveal>0&&power>.002;this.dust.strength=reveal*Math.min(1,power)*.9}
+ // reveal 0-1 draws the house from the ground up; power is its brightness, flame that of the lamp in the arch.
+ set(reveal,power,flame=0){this.v.uLamp.value.w=flame;this.lamp.visible=flame>.002;this.u.uGhost.value.z=reveal;this.u.uGhost.value.w=power;this.mesh.visible=reveal>0&&power>.002;this.dust.strength=reveal*Math.min(1,power)*.9}
 }

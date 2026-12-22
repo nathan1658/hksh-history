@@ -82,7 +82,7 @@ export function theatre({canvas,load,governor,onOpen,onClose}){
   }catch(e){console.warn('Film unavailable:',e.message);$('#slateText').textContent='這部裝置未能即時運算影片，請使用支援 WebGL 2 的瀏覽器。'}
  }
  function leave(){
-  if(!open)return;pause();sound.close();open=false;cancelAnimationFrame(raf);const p=director&&stage?director.phase(director.at(t),t):null;stage?.engine.post.release()
+  if(!open)return;pause();sound.close();open=false;cancelAnimationFrame(raf);const p=director&&stage?director.phase(director.at(t),t):null;director?.rest()
   if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});mark.replaceWith(canvas);room.hidden=true;document.body.classList.remove('screening');onClose?.({p,t})
  }
  const full=()=>document.fullscreenElement?document.exitFullscreen():room.requestFullscreen?.().catch(()=>{})
