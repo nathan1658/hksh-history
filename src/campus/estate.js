@@ -5,6 +5,8 @@ import {T,U,sat,mix,smooth,min,max,abs,sin,cos,PI,hypot,rng} from '../engine/uti
 import {MAT} from '../engine/surface.js'
 import {tone} from '../engine/kit.js'
 import {LOT,OLD,RING,garden,lawn,hillside,inside,edge,ground} from './site.js'
+import {bed as frontBed,HOLLOW} from './frontage.js'
+import {bed as hallBed} from './podium.js'
 const {round,floor,ceil,atan2}=Math,DEG=180/PI
 
 // ---------------------------------------------------------------- plan helpers
@@ -124,8 +126,11 @@ const PLAN=[
   if(inside(TOPRUN,x,y))return [zFloor,S.concrete]
   const a=PLAN[1](x,y);if(a[0]!==z31)return x>30&&a[0]!==zHill?[zHill,S.slope]:a
   const m=inside(DRIVE56,x,y)?S.concrete:a[1]===S.path||inside(DRIVE31,x,y)?S.lawn:a[1];return [inside(SLOPE,x,y)?zBank56:zLawn,m]},
- (x,y)=>inside(MODERN,x,y)&&!inside(FOOT,x,y)?[zModern,S.earth]:[zHill,wild(x,y)]
+ (x,y)=>{
+  const [z,m]=inside(MODERN,x,y)&&!inside(FOOT,x,y)?[zModern,S.earth]:[zHill,wild(x,y)],b=cap(x,y);return b<z(x,y)-.03?[sunk(b),S.earth]:[z,m]}
 ]
+// Today the ground also has to stay below the car park, the ramp, the drive and the floor of the entrance hall.
+const cap=(x,y)=>min(frontBed(x,y,8)??99,hallBed(x,y,8)??99),sunk=b=>(x,y)=>{const v=cap(x,y);return abs(v-b)<1.2?v:b}
 // When the ground changes from one plan to the next (phase axis).
 const TURN=[[1.03,1.2],[1.405,1.48],[2.64,2.73],[3.6,3.7]]
 const stageOf=p=>{let s=0;while(s<4&&p>=(TURN[s][0]+TURN[s][1])/2)s++;return s}
@@ -153,7 +158,7 @@ const MOVE=`void displace(inout vec3 p,inout vec3 n){
 }`
 function skin({engine,detail}){
  const xs=[],ys=[],fine=detail>.6;for(let x=-68;x<=80;x+=fine&&x>=-18&&x<36?1:2)xs.push(x);for(let y=-50;y<=46;y+=fine&&y>=-48&&y<-10?1:2)ys.push(y)
- const nx=xs.length-1,ny=ys.length-1,rings=[LOT,FOOT,TERR,CUTTING,WELL,YARD,DECK,TRENCH,TOPRUN,MODERN,SLOPE,HOUSE,MAIN,SOUTH56,YARD22,TEA,WARDYARD,TENNIS.ring,DRIVE31,WALK31,PATHDOOR,WALK32,STRIP32,DRIVE56,
+ const nx=xs.length-1,ny=ys.length-1,rings=[LOT,FOOT,...HOLLOW,TERR,CUTTING,WELL,YARD,DECK,TRENCH,TOPRUN,MODERN,SLOPE,HOUSE,MAIN,SOUTH56,YARD22,TEA,WARDYARD,TENNIS.ring,DRIVE31,WALK31,PATHDOOR,WALK32,STRIP32,DRIVE56,
   circle(...ISLAND,2.35,20),circle(...FOUNT,4.25,28),circle(...FOUNT,5.6,20),circle(...BASIN,4.4,28),[[13.4,-41.6],[31.5,-41.6],[31.5,-39.3]],[[29,-41.6],[29,-39.3],[29.01,-39.3]],[[14.4,-39.3],[14.4,-24],[14.41,-24]],[[14.4,-36.4],[5,-36.4],[5,-36.41]],[[14.4,-35.7],[42.4,-35.7],[42.4,-35.71]],[[24.6,-36.15],[14.4,-36.15],[24.6,-36.16]],[[24.6,-36.15],[24.6,1.2],[24.61,1.2]]]
  // Which ring edges cross which cell.
  const cell=new Map(),low=(a,v)=>{let i=0,j=a.length-2;while(i<j){const m=i+j+1>>1;a[m]<=v?i=m:j=m-1}return i}

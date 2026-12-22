@@ -5,6 +5,7 @@
 // sits where it can be checked against a photograph.
 import {MAT} from '../engine/surface.js'
 import {tone} from '../engine/kit.js'
+import {inside,street} from './site.js'
 const {min,max,abs,hypot,ceil,round,floor,sin,cos,atan2,PI}=Math,DEG=180/PI
 const TILE='#d8d5cd',CONC='#9c978c',DARK='#3e3735',IRON='#3a3d3f',GALV='#94978f',WHITE='#ddd8cc',DECK=7.14
 // Wall tiles are laid on a module of 100 by 50 mm without bond, one course on end along every edge; 32 courses between the edges
@@ -146,6 +147,14 @@ const bar=(k,sec,x0,x1)=>k.one(()=>{sec.forEach((a,i)=>{const b=sec[(i+1)%sec.le
 const flatPoly=(k,ring,z)=>k.prism(ring,z-.3,z,{sides:false})
 const loft=(k,A,B,seg=1)=>{for(let i=0;i<A.length-1;i++)for(let j=0;j<seg;j++){const m=(p,q,t)=>p.map((v,n)=>v+(q[n]-v)*t),t0=j/seg,t1=(j+1)/seg;k.face([m(A[i],B[i],t0),m(A[i],B[i],t1),m(A[i+1],B[i+1],t1),m(A[i+1],B[i+1],t0)])}}
 
+// Level of the ramp at a plan position, undefined beside it.
+const rampZ=(x,y,w=3.35)=>{const P=RAMP.p;for(let i=0;i<P.length-1;i++){const X=P[i+1][0]-P[i][0],Y=P[i+1][1]-P[i][1],L=X*X+Y*Y,t=((x-P[i][0])*X+(y-P[i][1])*Y)/L;if(t>=-.02&&t<=1.02&&abs((x-P[i][0])*Y-(y-P[i][1])*X)/Math.sqrt(L)<w)return RAMPZ[i]+(RAMPZ[i+1]-RAMPZ[i])*t}}
+const onApron=(x,y)=>inside(APRON,x,y),dz=(x,y)=>4-.07*min(1,max(0,((x+50)*.755+(y+26)*.656)/14))
+const frontY=x=>x<-9.3?BAND.yAt(x):x<60.5?PAR.yAt(x):-51,footY=x=>x<2.7?STONE.yAt(x):x<8.4?-45.2:x<15?JAMB.yAt(x):x<29.6?-47.77:x<36?-47.9:x<60.7?lotY(x):-48.6
+// Highest the natural ground may stand behind this wall: it has to stay clear of the car park, the cut and the drive.
+export function bed(x,y,p){if(p<3.68)return undefined;const f=footY(x);if(x>-31.4&&x<77.6&&y>f-1.5&&y<f+(x>-12.6&&x<-6.2?3.6:1.2))return street(x,f-1)-.2;if(x>-6.6&&x<60.6&&y>f&&y<(x<10.6?-17.5:-37))return x<10.6&&y>-36?-2.6:-.8;if(x<-31)return onApron(x,y)?dz(x,y)-.15:undefined;const z=rampZ(x,y,5.4);return z!==undefined?z-.5:x<78.2&&y>f&&y<-35?DECK-.4:undefined}
+// The outlines of what is hollow under the forecourt, for a ground sheet that wants to be cut along them.
+export const HOLLOW=[[[-6.6,-17.5],[10.6,-17.5],[10.6,-37],[60.6,-37],[60.6,-46.4],[10.6,-46.2],[-6.6,-44]],APRON]
 export function build(ctx){
  const {engine,Kit,site,signs,detail,rng,plant,person,car}=ctx,{street,span}=site
  const foot=p=>street(p.x+p.nx*.6,p.y+p.ny*.6)-.12,low=(x,y)=>street(x,y)-.45
@@ -590,16 +599,10 @@ export function build(ctx){
  all.forEach(([b],i)=>{if(when[i])for(const l of b.lights)out.push({...l,from:when[i][0],to:when[i][1]})})
 
  greenery(plant,rng(77));traffic(car,person,street,cpFloor)
- // Level of the ramp at a plan position, undefined beside it.
- const rampZ=(x,y,w=3.35)=>{const P=RAMP.p;for(let i=0;i<P.length-1;i++){const X=P[i+1][0]-P[i][0],Y=P[i+1][1]-P[i][1],L=X*X+Y*Y,t=((x-P[i][0])*X+(y-P[i][1])*Y)/L;if(t>=-.02&&t<=1.02&&abs((x-P[i][0])*Y-(y-P[i][1])*X)/Math.sqrt(L)<w)return RAMPZ[i]+(RAMPZ[i+1]-RAMPZ[i])*t}}
- const onApron=(x,y)=>site.inside(APRON,x,y),dz=(x,y)=>4-.07*min(1,max(0,((x+50)*.755+(y+26)*.656)/14))
- const frontY=x=>x<-9.3?BAND.yAt(x):x<60.5?PAR.yAt(x):-51,footY=x=>x<2.7?STONE.yAt(x):x<8.4?-45.2:x<15?JAMB.yAt(x):x<29.6?-47.77:x<36?-47.9:x<60.7?lotY(x):-48.6
  return {name:'frontage',tris:all.reduce((n,[b])=>n+b.tris,0),lights:out,
   anchors:{streetSign:[-28.2,-37.75,6.6],outpatientDoor:[32.1,-48.4,street(32.1,-48.8)],deck:[20,-42,DECK],carpark:[5.6,-47.5,street(5.6,-47.5)],drive:[-48.9,-25,4],lobbyLoop:[1,-27.3,DECK],canopy:[12.8,-46.1,DECK],tent:[53.13,-45.4,DECK]},
   // Walking level on the drive and the deck; undefined elsewhere.
   level(x,y,p){if(p<3.86)return undefined;if(x<-31)return onApron(x,y)?dz(x,y):undefined;const z=rampZ(x,y);if(z!==undefined)return z;if(x<-9.4)return x>-24&&y>-30.4&&y<-20-(x+9.4)*-.87?DECK:undefined;return x<78.2&&y>frontY(x)+.3&&y<(x<5.6?-24.6:x<12?-22-(x-5.6)*1.9:-35.6)?DECK:undefined},
-  // Highest the natural ground may stand behind this wall: it has to stay clear of the car park, the cut and the drive.
-  bed(x,y,p){if(p<3.68)return undefined;const f=footY(x);if(x>-31.4&&x<77.6&&y>f-1.5&&y<f+(x>-12.6&&x<-6.2?3.6:1.2))return street(x,f-1)-.2;if(x>-6.6&&x<60.6&&y>f&&y<(x<10.6?-17.5:-37))return x<10.6&&y>-36?-2.6:-.8;if(x<-31)return onApron(x,y)?dz(x,y)-.15:undefined;const z=rampZ(x,y,5.4);return z!==undefined?z-.5:x<78.2&&y>f&&y<-35?DECK-.4:undefined},
   update(s){for(let i=0;i<all.length;i++){const a=all[i];a[0].set(a[1](s.p),a[2])}}}
 }
 
