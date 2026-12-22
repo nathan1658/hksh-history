@@ -48,7 +48,7 @@ export class Stage{
   const total=this.list.reduce((a,p)=>a+p[2],0);let done=0;progress(0);await breathe()
   for(const [name,module,share,label] of this.list){
    progress(done/total,label);await breathe();const t=performance.now()
-   try{const r=await module.build(ctx);this.parts.push(r);this.by[name]=r;this.anchors[name]=r.anchors||{};this.stats.push([name,Math.round(performance.now()-t),r.tris||0])}
+   try{const r=await module.build(ctx);this.parts.push(r);this.by[name]=r;this.anchors[name]=r.anchors||{};engine.scene.traverse(o=>{if(o.isMesh)o.userData.part??=name});this.stats.push([name,Math.round(performance.now()-t),r.tris||0])}
    catch(e){this.failed.push([name,e.message]);console.error('Part left out:',name,e.stack||e)}
    done+=share
   }

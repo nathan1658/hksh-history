@@ -13,6 +13,8 @@ export const LIGHTS={
  night:['入夜',look({hour:20,day:300,cover:.36,cirrus:.4,haze:1.6,fog:.0005,fall:.02,moon:.45,moonAz:3.9,moonEl:.5,stars:.25,ev:.2,bloom:.07,streak:.04,wind:.2})],
  rain:['雨天',look({hour:10.6,day:166,cover:1,cloudBase:.75,cloudThick:2.3,cirrus:0,haze:2.7,fog:.0011,fall:.012,ambient:.42,shaft:0,wet:1,rain:.8,puddles:.8,wind:1,saturation:1,temperature:-.04,ev:.1,lit:.3})]
 }
+// On the page 1922 begins when the nursing home has put up its own name; the change of signboards belongs to the film.
+const since=p=>max(p,.05)
 export class View{
  constructor(canvas,changed){this.canvas=canvas;this.changed=changed;this.governor=new Governor();this.light='dawn';this.from=this.to=LIGHTS.dawn[1];this.now={...this.to};this.k=1;this.race=0;this.listeners=new Set();this.camera=new T.PerspectiveCamera()}
  // Opens the set once; whoever asks later hears the same progress.
@@ -40,7 +42,7 @@ export class View{
   if(r.cut){r.cut=false;e.cut()}
   if(this.k<1){this.k=min(1,this.k+max(dt,.001)/this.time);blend(this.from,this.to,smoother(0,1,this.k),this.now);const a=this.from,b=this.to;if(b.hour-a.hour>5&&a.rain===0&&b.rain===0)this.now.hour=mix(a.hour,b.hour,smooth(0,1,this.k));this.now.night=this.now.lamps=this.now.lit=this.now.sky=-1;moving=true}
   s.light(this.now,{time,dt});e.state.dof.amount=0;e.state.points.length=0;e.state.dissolve=0
-  s.set(p,{time,dt,race:this.now.hour>18.6||this.now.hour<5?1:0,traffic:1,film:null,tramHold:null});e.frame(max(dt,1/240),{still:still&&!moving});return moving
+  s.set(since(p),{time,dt,race:this.now.hour>18.6||this.now.hour<5?1:0,traffic:1,film:null,tramHold:null});e.frame(max(dt,1/240),{still:still&&!moving});return moving
  }
  // Where a site point falls on the page: [x px, y px, depth -1 to 1].
  project([x,y,z]){const v=S(x,y,z).project(this.engine.camera);return [(v.x*.5+.5)*this.canvas.clientWidth,(.5-v.y*.5)*this.canvas.clientHeight,v.z]}
@@ -51,7 +53,7 @@ export class View{
  async develop(shots,{frames=26,width,height,light=this.now,alive=()=>true}={}){
   const e=this.engine,s=this.stage,cam=e.camera,keep=[this.rig.off,e.scale,e.tier.pixels];this.away=true;this.rig.off=true;e.scale=1;e.tier.pixels=max(e.tier.pixels,width*height);e.resize(width,height,1)
   try{for(const {p,pose,canvas,cut} of shots){
-   const r=Object.create(this.rig);r.now=pose.slice();r.goal=pose.slice();r.k=1;r.free=true;r.aspect=width/height;r.update(p,0,cam);s.light(light,{time:12});e.state.dof.amount=0;s.set(p,{time:12,dt:0,race:0,traffic:1,film:null,tramHold:null});e.invalidate(true);if(cut!==false)e.cut()
+   const r=Object.create(this.rig);r.now=pose.slice();r.goal=pose.slice();r.k=1;r.free=true;r.aspect=width/height;r.update(p,0,cam);s.light(light,{time:12});e.state.dof.amount=0;s.set(since(p),{time:12,dt:0,race:0,traffic:1,film:null,tramHold:null});e.invalidate(true);if(cut!==false)e.cut()
    for(let i=0;i<frames;i++){if(!alive())return false;e.frame(1/60,{still:i>1});if(i%3===2)await new Promise(k=>requestAnimationFrame(k))}
    canvas.width=width;canvas.height=height;e.frame(1/60,{still:true});canvas.getContext('2d').drawImage(e.r.domElement,0,0,width,height)
   }return true}finally{this.away=false;[this.rig.off,e.scale,e.tier.pixels]=keep;this.resize();e.cut();e.invalidate(true);this.changed()}
