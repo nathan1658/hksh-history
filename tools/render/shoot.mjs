@@ -1,5 +1,6 @@
 // Render pictures from the engine without opening the site: node tools/render/shoot.mjs scene.js [--out dir] [--size 960x400] [--tier high] [--only a,b] [--base docs] [--limits 1]
 // --limits lists the shaders that come close to what every WebGL 2 device guarantees: 16 textures, 16 attributes, 15 values handed from vertex to pixel.
+// --set '{"tex":512}' overrides single values of the quality tier.
 // A scene file exports default async (engine, T, args) => [{name, frames?, still?, size?: [w, h], type?: 'jpeg' | 'webp', quality?, setup?(engine), tick?(engine, i)}].
 import {build} from 'esbuild'
 import {createServer} from 'node:http'
@@ -22,7 +23,7 @@ const q=new URLSearchParams(location.search),only=(q.get('only')||'').split(',')
 const canvas=document.querySelector('canvas');canvas.width=W;canvas.height=H
 const log=(...a)=>console.log('[shoot]',...a)
 try{
- const t0=performance.now(),engine=new Engine(canvas,{tier:q.get('tier'),base:'/base/',preserve:true});engine.tier.pixels=1e9
+ const t0=performance.now(),engine=new Engine(canvas,{tier:q.get('tier'),base:'/base/',preserve:true});engine.tier.pixels=1e9;Object.assign(engine.tier,JSON.parse(q.get('set')||'{}'))
  await engine.load();engine.resize(W,H,1);window.engine=engine;log('engine ready',Math.round(performance.now()-t0)+' ms')
  const shots=await scene(engine,T,Object.fromEntries(q));log('scene ready',Math.round(performance.now()-t0)+' ms')
  for(const s of shots){if(only.length&&!only.includes(s.name))continue

@@ -54,6 +54,7 @@ export class Stage{
    progress(done/total,label);await breathe();const t=performance.now()
    try{const r=await module.build(ctx);this.parts.push(r);this.by[name]=r;this.anchors[name]=r.anchors||{};engine.scene.traverse(o=>{if(o.isMesh)o.userData.part??=name});this.stats.push([name,Math.round(performance.now()-t),r.tris||0])}
    catch(e){this.failed.push([name,e.message]);console.error('Part left out:',name,e.stack||e)}
+   engine.r.getContext().flush() // hand the drawing of textures over now: too much waiting at once makes some devices drop work
    done+=share
   }
   progress(1);letGo(engine.scene)
