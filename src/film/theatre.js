@@ -13,6 +13,7 @@ export function theatre({canvas,load,governor,onOpen,onClose}){
  const room=$('#film'),frame=$('#frame'),reel=$('#reel'),deck=$('#deck'),slate=$('#slate'),seek=$('#filmSeek'),sound=new Sound(),home=canvas.parentNode,mark=document.createComment('canvas')
  let open=false,playing=false,t=0,last=0,director=null,stage=null,line=0,raf=0,idle=0,dragging=false,view={yaw:0,pitch:0,push:0},ended=false,want=0,wasPlaying=false,sleep,dirty=true
  PARTS.forEach(([at,year,name],i)=>{const b=document.createElement('button');b.style.left=at/FILM.length*100+'%';b.innerHTML='<b>'+year+'</b><span>'+name+'</span>';b.title=year+'　'+name;b.onclick=()=>go(at+.02);$('#filmParts').append(b)})
+ {const [,,,zh,en]=WORDS.find(w=>w[5]==='title');$('#titleCard b').textContent=zh;$('#titleCard span').textContent=en}
  const part=x=>{let i=PARTS.length-1;while(i>0&&x<PARTS[i][0])i--;return i}
  function fit(){
   if(!open)return;const w=innerWidth,h=innerHeight,tall=h>w,r=tall?max(1.05,w/(h*.52)):RATIO,W=min(w,h*r),H=W/r;frame.style.width=W+'px';frame.style.height=H+'px';frame.classList.toggle('tall',tall)
@@ -100,6 +101,8 @@ export function theatre({canvas,load,governor,onOpen,onClose}){
  }
  frame.onpointerup=frame.onpointercancel=e=>{const had=fingers.delete(e.pointerId);if(had&&e.type==='pointerup'&&!frame.dataset.moved&&slate.classList.contains('gone')){sound.open();playing?pause():play()}span=0}
  frame.addEventListener('wheel',e=>{if(playing||!director)return;e.preventDefault();view.push=max(-30,min(120,view.push-e.deltaY*.02));dirty=true},{passive:false})
+ // A click with the mouse hands the keyboard back to the film, so that the space bar goes on meaning pause.
+ room.addEventListener('click',e=>{if(e.detail&&e.target.closest('button'))room.focus({preventScroll:true})})
  room.onpointermove=wake;addEventListener('resize',fit);document.addEventListener('visibilitychange',()=>{if(open&&document.hidden&&playing)pause()})
  addEventListener('keydown',e=>{
   if(!open||e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key.toLowerCase()

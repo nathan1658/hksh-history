@@ -52,7 +52,7 @@ export class View{
  smoothMode(on){const g=this.governor;g.auto=true;g.floor=on?.4:.6;g.goal=on?1/55:1/42;g.fell=0;g.scale=on?.7:1;this.engine.scale=g.scale;this.resize()}
  apply(scale){this.engine.scale=scale;this.resize()}
  // Develop finished stills at phase p from one viewpoint and hand them to 2D canvases (for comparisons and saved pictures).
- async develop(shots,{frames=26,width,height,light=this.now,alive=()=>true}={}){
+ async develop(shots,{frames=this.engine.tier.name==='low'?12:26,width,height,light=this.now,alive=()=>true}={}){
   const e=this.engine,s=this.stage,cam=e.camera,keep=[this.rig.off,e.scale,e.tier.pixels];this.away=true;this.rig.off=true;e.scale=1;e.tier.pixels=max(e.tier.pixels,width*height);e.resize(width,height,1)
   try{for(const {p,pose,canvas,cut} of shots){
    const r=Object.create(this.rig);r.now=pose.slice();r.goal=pose.slice();r.k=1;r.free=true;r.aspect=width/height;r.update(p,0,cam);s.light(light,{time:12});e.state.dof.amount=0;s.set(since(p),{time:12,dt:0,race:0,traffic:1,film:null,tramHold:null});e.invalidate(true);if(cut!==false)e.cut()

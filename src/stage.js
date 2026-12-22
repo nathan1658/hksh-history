@@ -34,6 +34,9 @@ export const darkness=sun=>1-smooth(-.13,.035,sun.y)
 // How much light the town throws into the night sky, by phase.
 const CITY=steps([[0,.1],[2,.18],[2.7,.26],[3.2,.5],[4,.85],[5,1]])
 const breathe=()=>new Promise(r=>setTimeout(r))
+// Once a finished shape is on the graphics card, the copy in ordinary memory (some 300 MB in all) is let go. Shapes that change were already changed before they were sent.
+function sent(){if(this.version===0)this.array=null}
+function letGo(scene){scene.traverse(o=>{const g=o.geometry;if(!g||g.isInstancedBufferGeometry)return;if(!g.boundingSphere)g.computeBoundingSphere();for(const a of [g.index,...Object.values(g.attributes)])if(a?.isBufferAttribute&&!a.isInstancedBufferAttribute&&a.usage===T.StaticDrawUsage)a.onUpload(sent)})}
 export class Stage{
  // parts: [name, module, share of the loading bar, label]. A part that fails is reported and left out; the rest still opens.
  constructor(engine,parts,{detail=engine.tier.density||1,opts={}}={}){
@@ -53,7 +56,7 @@ export class Stage{
    catch(e){this.failed.push([name,e.message]);console.error('Part left out:',name,e.stack||e)}
    done+=share
   }
-  progress(1)
+  progress(1);letGo(engine.scene)
   this.rain=new Rain(engine,{count:Math.round(5200*mix(.5,1,this.detail))})
   return this
  }
