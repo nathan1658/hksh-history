@@ -36,7 +36,9 @@ const CITY=steps([[0,.1],[2,.18],[2.7,.26],[3.2,.5],[4,.85],[5,1]])
 const breathe=()=>new Promise(r=>setTimeout(r))
 // Once a finished shape is on the graphics card, the copy in ordinary memory (some 300 MB in all) is let go. Shapes that change were already changed before they were sent.
 function sent(){if(this.version===0)this.array=null}
-function letGo(scene){scene.traverse(o=>{const g=o.geometry;if(!g||g.isInstancedBufferGeometry)return;if(!g.boundingSphere)g.computeBoundingSphere();for(const a of [g.index,...Object.values(g.attributes)])if(a?.isBufferAttribute&&!a.isInstancedBufferAttribute&&a.usage===T.StaticDrawUsage)a.onUpload(sent)})}
+// Sizes are measured first, for the simpler shadow shapes too: they can share the numbers that are about to go.
+function letGo(scene,...more){for(const s of [scene,...more])s.traverse(o=>{const g=o.geometry;if(g&&!g.isInstancedBufferGeometry&&!g.boundingSphere&&g.attributes.position)g.computeBoundingSphere()})
+ scene.traverse(o=>{const g=o.geometry;if(!g||g.isInstancedBufferGeometry)return;for(const a of [g.index,...Object.values(g.attributes)])if(a?.isBufferAttribute&&!a.isInstancedBufferAttribute&&a.usage===T.StaticDrawUsage)a.onUpload(sent)})}
 export class Stage{
  // parts: [name, module, share of the loading bar, label]. A part that fails is reported and left out; the rest still opens.
  constructor(engine,parts,{detail=engine.tier.density||1,opts={}}={}){
@@ -60,7 +62,7 @@ export class Stage{
    engine.r.getContext().flush() // hand the drawing of textures over now: too much waiting at once makes some devices drop work
    done+=share
   }
-  progress(1);letGo(engine.scene)
+  progress(1);letGo(engine.scene,engine.shadows.scene,engine.fx)
   this.rain=new Rain(engine,{count:Math.round(5200*mix(.5,1,this.detail))})
   return this
  }
