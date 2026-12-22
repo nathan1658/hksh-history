@@ -9,10 +9,10 @@ import {surfaces,makeMaterial} from './surface.js'
 import {windowUniforms} from './facade.js'
 import {Signs} from './signs.js'
 export const TIERS={
- ultra:{name:'ultra',shadow:2048,taps:8,ao:3,aoSteps:6,ssr:true,vol:26,volScale:2,clouds:true,cloudScale:2,dof:92,dofMax:34,tex:1024,probe:512,pixels:3.7e6,far:1500,chroma:true,density:1},
- high:{name:'high',shadow:2048,taps:8,ao:2,aoSteps:5,ssr:true,vol:18,volScale:2,clouds:true,cloudScale:3,dof:56,dofMax:26,tex:1024,probe:512,pixels:2.1e6,far:1300,chroma:true,density:.85},
- medium:{name:'medium',shadow:1536,taps:6,ao:1,aoSteps:5,ssr:false,vol:12,volScale:3,clouds:true,cloudScale:4,dof:36,dofMax:18,tex:512,probe:256,pixels:1.3e6,far:900,chroma:false,density:.6},
- low:{name:'low',shadow:1024,taps:4,ao:0,aoSteps:4,ssr:false,vol:8,volScale:4,clouds:false,cloudScale:4,dof:24,dofMax:12,tex:512,probe:128,pixels:.8e6,far:600,chroma:false,density:.35}
+ ultra:{name:'ultra',signs:4096,shadow:2048,taps:8,ao:3,aoSteps:6,ssr:true,vol:26,volScale:2,clouds:true,cloudScale:2,dof:92,dofMax:34,tex:1024,probe:512,pixels:3.7e6,far:1500,chroma:true,density:1},
+ high:{name:'high',signs:4096,shadow:2048,taps:8,ao:2,aoSteps:5,ssr:true,vol:18,volScale:2,clouds:true,cloudScale:3,dof:56,dofMax:26,tex:1024,probe:512,pixels:2.1e6,far:1300,chroma:true,density:.85},
+ medium:{name:'medium',signs:2048,shadow:1536,taps:6,ao:1,aoSteps:5,ssr:false,vol:12,volScale:3,clouds:true,cloudScale:4,dof:36,dofMax:18,tex:512,probe:256,pixels:1.3e6,far:900,chroma:false,density:.6},
+ low:{name:'low',signs:2048,shadow:1024,taps:4,ao:0,aoSteps:4,ssr:false,vol:8,volScale:4,clouds:false,cloudScale:4,dof:24,dofMax:12,tex:512,probe:128,pixels:.8e6,far:600,chroma:false,density:.35}
 }
 // Sun and moon for Hong Kong, as three.js directions. day is 1-365, hour is local time (UTC+8).
 const LAT=22.2693*PI/180,LON=114.1829

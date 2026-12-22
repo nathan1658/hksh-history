@@ -5,9 +5,10 @@ const {ceil}=Math
 const STACK={serif:"'HKSH Serif','Noto Serif CJK HK','Noto Serif CJK TC','Noto Serif HK','Songti TC',serif",sans:"'HKSH Sans','Noto Sans CJK HK','Noto Sans CJK TC','Noto Sans HK','PingFang HK',sans-serif",
  roman:"'HKSH Roman','HKSH Serif','Noto Serif CJK HK',Georgia,serif",grotesk:"'HKSH Sans','Noto Sans CJK HK',Arial,sans-serif"}
 const FILES={'HKSH Serif':'sign-serif.woff2','HKSH Sans':'sign-sans.woff2','HKSH Roman':'sign-roman.woff2'}
+// Artwork is laid out for a 4096 atlas; smaller atlases keep the same layout at a lower resolution.
 export class Signs{
- constructor(engine,{size=2048}={}){
-  this.engine=engine;this.size=size;const c=this.canvas=document.createElement('canvas');c.width=c.height=size;this.g=c.getContext('2d',{willReadFrequently:false})
+ constructor(engine,{size=engine.tier.signs||2048}={}){
+  this.engine=engine;this.size=size;this.k=size/4096;const c=this.canvas=document.createElement('canvas');c.width=c.height=size;this.g=c.getContext('2d',{willReadFrequently:false})
   this.rows=[];this.y=2;this.cache=new Map();this.used={serif:new Set(),sans:new Set(),roman:new Set(),grotesk:new Set()}
   const t=this.tex=new T.CanvasTexture(c);t.flipY=false;t.premultiplyAlpha=true;t.colorSpace=T.SRGBColorSpace;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.anisotropy=min(8,engine.r.capabilities.getMaxAnisotropy())
  }
@@ -16,15 +17,18 @@ export class Signs{
   await Promise.all(Object.entries(FILES).map(async([n,f])=>{try{const h=await fetch(base+'fonts/'+f);if(!h.ok)return;const F=new FontFace(n,await h.arrayBuffer());await F.load();document.fonts.add(F)}catch{}}))
  }
  room(w,h){
-  w=ceil(w)+4;h=ceil(h)+4;if(w>this.size)throw Error('Sign is wider than the atlas')
+  w=ceil(w)+4;h=ceil(h)+4;if(w>this.size)return null
   let r=this.rows.find(r=>r.h>=h&&r.h<h*1.35&&r.x+w<=this.size)
-  if(!r){if(this.y+h>this.size)throw Error('Sign atlas is full');r={x:0,y:this.y,h};this.rows.push(r);this.y+=h}
+  if(!r&&this.y+h>this.size)r=this.rows.find(r=>r.h>=h&&r.x+w<=this.size)
+  if(!r){if(this.y+h>this.size)return null;r={x:0,y:this.y,h};this.rows.push(r);this.y+=h}
   const p={x:r.x+2,y:r.y+2};r.x+=w;return p
  }
  // Custom artwork: fn(g,w,h) draws in a w by h pixel box.
  draw(key,w,h,fn){
-  if(this.cache.has(key))return this.cache.get(key);const {x,y}=this.room(w,h),g=this.g;g.save();g.translate(x,y);g.beginPath();g.rect(0,0,w,h);g.clip();fn(g,w,h);g.restore();this.tex.needsUpdate=true
-  const s=this.size,e={u0:x/s,v0:y/s,u1:(x+w)/s,v1:(y+h)/s,aspect:w/h};this.cache.set(key,e);return e
+  if(this.cache.has(key))return this.cache.get(key);let k=this.k,at=this.room(w*k,h*k);while(!at&&k>.02){k*=.7;at=this.room(w*k,h*k)}
+  if(!at){console.warn('Sign atlas is full');return {u0:0,v0:0,u1:0,v1:0,aspect:w/h}}if(k<this.k*.6)console.warn('Sign atlas is nearly full, drawn small:',key.slice(0,60))
+  const {x,y}=at,g=this.g;g.save();g.translate(x,y);g.scale(k,k);g.beginPath();g.rect(0,0,w,h);g.clip();fn(g,w,h);g.restore();this.tex.needsUpdate=true
+  const s=this.size,e={u0:x/s,v0:y/s,u1:(x+w*k)/s,v1:(y+h*k)/s,aspect:w/h};this.cache.set(key,e);return e
  }
  // One or more lines of text. back paints a board behind it; without it the letters are cut out.
  text(str,{font='serif',weight=700,size=88,colour='#ffffff',back=null,padX=.14,padY=.1,gap=0,lead=1.14,align='center',vertical=false,border=null,stretch=1}={}){
