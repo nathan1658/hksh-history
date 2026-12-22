@@ -6,7 +6,7 @@ uniform sampler2D tSky,tDome;uniform vec4 uNightSky; // stars, city glow, darkne
 vec3 stars(vec3 d){vec3 c=vec3(0.);for(int k=0;k<2;k++){vec3 q=d*(110.+70.*float(k));vec3 i=floor(q);vec3 h=hash32(i.xy+i.z*37.+float(k)*17.);if(h.x>.988){vec3 o=(i+.5+(hash32(i.zx+i.y*11.)-.5)*.5)/length(q);float s=1.-smoothstep(.0,.0019,length(d-normalize(o)));c+=s*(pow(h.y,9.)*1.3+.03)*mix(vec3(1.,.8,.62),vec3(.7,.83,1.),h.z);}}return c;}
 vec3 skyBase(vec3 d){
  vec3 c=textureLod(tSky,skyUv(d),0.).rgb;float h=exp(-max(d.y,0.)*5.);
- c+=(uNightSky.z*vec3(.0045,.0058,.0095)+uNightSky.y*(vec3(.0034,.0040,.0058)+vec3(.030,.0195,.0125)*h*h))*smoothstep(-.3,.0,d.y);
+ c+=(uNightSky.z*vec3(.0072,.0112,.0212)+uNightSky.y*(vec3(.0072,.0080,.0105)+vec3(.038,.0265,.0185)*h*h))*smoothstep(-.3,.0,d.y);
  return c;
 }
 // Smooth (B-spline) reading of the cloud dome, for tiers that show it directly.

@@ -1,5 +1,6 @@
 // Fly every shot of the documentary and measure how close the camera comes to anything standing at that moment.
 //   node tools/render/flight.mjs [--shots mist,gate] [--per 14] [--reach 4] [--tier low]
+//   --path 'x,y,z;x,y,z' --p 8 measures a straight line at one moment instead, to find room for a new camera; every step is listed.
 // Prints the closest approach of each shot; exits with 1 when a camera comes nearer than its mount allows.
 import {writeFile,mkdtemp,rm} from 'node:fs/promises'
 import {existsSync,readFileSync} from 'node:fs'
@@ -27,8 +28,9 @@ function reach(px,py,pz,A,B,C){
 }
 export default async(engine,T,q)=>{
  const stage=new Stage(engine,[${use.map(([n])=>`['${n}',${n},1,'']`).join(',')}]);await stage.build();if(stage.failed.length)console.log('FAILED',JSON.stringify(stage.failed))
- const d=new Director(stage,FILM),only=(q.shots||'').split(',').filter(Boolean),per=+(q.per||14),RANGE=+(q.reach||4),CELL=RANGE,list=[]
- for(const s of FILM.shots)if(!only.length||only.includes(s.name))for(let i=0;i<=per;i++){const t=s.t[0]+(s.t[1]-s.t[0]-.02)*i/per+.01,c=d.place(s,t);list.push({s,t,x:c.at[0],y:c.at[2],z:-c.at[1],near:[1e9,'']})}
+ const line=q.path?.split(';').map(v=>v.split(',').map(Number)),film=line?{...FILM,shots:[{name:'line',t:[0,10],p:+(q.p||8),grip:'dolly',look:{},cam:u=>{const i=Math.min(line.length-2,Math.floor(u*(line.length-1))),k=u*(line.length-1)-i,v=line[i].map((a,j)=>a+(line[i+1][j]-a)*k);return [...v,0,-20,20,30]}}]}:FILM
+ const d=new Director(stage,film),only=(q.shots||'').split(',').filter(Boolean),per=+(q.per||14),RANGE=+(q.reach||4),CELL=RANGE,list=[]
+ for(const s of film.shots)if(!only.length||only.includes(s.name))for(let i=0;i<=per;i++){const t=s.t[0]+(s.t[1]-s.t[0]-.02)*i/per+.01,c=d.place(s,t);list.push({s,t,x:c.at[0],y:c.at[2],z:-c.at[1],near:[1e9,'']})}
  // One pass over all standing geometry: keep only what lies in cells a camera passes.
  const cells=new Map(),key=(i,j,k)=>i+','+j+','+k;for(const p of list){const i=Math.floor(p.x/CELL),j=Math.floor(p.y/CELL),k=Math.floor(p.z/CELL);p.cells=[];for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)for(let c=-1;c<2;c++){const n=key(i+a,j+b,k+c);if(!cells.has(n))cells.set(n,[]);p.cells.push(n)}}
  const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];for(const p of list)[p.x,p.y,p.z].forEach((v,i)=>{lo[i]=Math.min(lo[i],v-RANGE*2);hi[i]=Math.max(hi[i],v+RANGE*2)})
@@ -55,6 +57,7 @@ export default async(engine,T,q)=>{
     const P=g.attributes.position,I=g.index,n=(I||P).count/3,t=[new T.Vector3(),new T.Vector3(),new T.Vector3()];for(let f=0;f<n;f++){for(let j=0;j<3;j++)t[j].fromBufferAttribute(P,I?I.getX(f*3+j):f*3+j).applyMatrix4(M);const m=reach(p.x,p.y,p.z,...t.map(q=>[q.x,q.y,q.z]));if(m<RANGE)say(m,o)}}}
   p.ground=c.y-stage.roof(c.x,-c.z,stage.s.p)
  }
+ if(line)for(const p of list)console.log([p.x,-p.z,p.y].map(v=>v.toFixed(1)).join(', ').padEnd(20),p.near[0]<RANGE?p.near[0].toFixed(2)+' m '+p.near[1]:'free','| over ground',p.ground.toFixed(1))
  let bad=0;for(const s of new Set(list.map(p=>p.s))){const l=list.filter(p=>p.s===s),m=l.reduce((a,b)=>b.near[0]<a.near[0]?b:a),g=l.reduce((a,b)=>b.ground<a.ground?b:a),lim=ALLOWED[s.grip||'drone'],hit=m.near[0]<lim||g.ground<.4;if(hit)bad++
   console.log((hit?'!! ':'ok ')+s.name.padEnd(20)+(m.near[0]<RANGE?m.near[0].toFixed(2)+' m from '+m.near[1]+' at t='+m.t.toFixed(1)+' ('+[m.x,-m.z,m.y].map(v=>v.toFixed(1)).join(', ')+')':'nothing within '+RANGE+' m')+'; lowest over ground '+g.ground.toFixed(1)+' m'+(hit?'   all: '+l.filter(p=>p.near[0]<lim||p.ground<.4).map(p=>p.t.toFixed(1)+':'+Math.min(p.near[0],p.ground).toFixed(1)).join(' '):''))}
  console.log(bad?bad+' shots too close':'every path is clear');return []

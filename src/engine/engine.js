@@ -70,13 +70,13 @@ export class Engine{
   if(probe)mesh.layers.enable(1);parent.add(mesh);return mesh
  }
  setHeight(tex,x,z,size){this.shared.tHeight.value=tex;this.shared.uHeightA.value.set(x,z,size,1)}
- // Street lighting as a top-down map of light on the ground: [x, z, r, g, b, radius] in world space.
+ // Street lighting as a top-down map of light on the ground: [x, z, r, g, b, radius, height of the lantern] in world space.
  setLamps(list,x=-300,z=-300,size=600){
   const n=list.length;if(!this.lampPass){this.lampScene=new T.Scene();this.lampCam=new T.OrthographicCamera(0,1,0,1,-1,1)}
   this.lampScene.clear();const g=new T.InstancedBufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array([-1,-1,0,1,-1,0,1,1,0,-1,1,0]),3));g.setIndex([0,1,2,0,2,3])
-  const a=new Float32Array(n*3),c=new Float32Array(n*3);list.forEach((l,i)=>{a.set([(l[0]-x)/size,(l[1]-z)/size,l[5]/size],i*3);c.set([l[2],l[3],l[4]],i*3)})
-  g.setAttribute('aAt',new T.InstancedBufferAttribute(a,3));g.setAttribute('aCol',new T.InstancedBufferAttribute(c,3));g.instanceCount=n
-  const m=new T.ShaderMaterial({glslVersion:T.GLSL3,vertexShader:'in vec3 aAt,aCol;out vec2 q;out vec3 c;void main(){q=position.xy;c=aCol;gl_Position=vec4((aAt.xy+position.xy*aAt.z)*2.-1.,0.,1.);}',fragmentShader:'precision highp float;in vec2 q;in vec3 c;layout(location=0) out vec4 o;void main(){float d=dot(q,q);if(d>1.)discard;float h=.13;o=vec4(c*pow(h/(d+h),1.5)*(1.-d)*(1.-d),1.);}',blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,depthTest:false,depthWrite:false,side:T.DoubleSide})
+  const a=new Float32Array(n*3),c=new Float32Array(n*4);list.forEach((l,i)=>{a.set([(l[0]-x)/size,(l[1]-z)/size,l[5]/size],i*3);c.set([l[2],l[3],l[4],l[6]??4],i*4)})
+  g.setAttribute('aAt',new T.InstancedBufferAttribute(a,3));g.setAttribute('aCol',new T.InstancedBufferAttribute(c,4));g.instanceCount=n
+  const m=new T.ShaderMaterial({glslVersion:T.GLSL3,vertexShader:'in vec3 aAt;in vec4 aCol;out vec2 q;out vec4 c;void main(){q=position.xy;c=aCol;gl_Position=vec4((aAt.xy+position.xy*aAt.z)*2.-1.,0.,1.);}',fragmentShader:'precision highp float;in vec2 q;in vec4 c;layout(location=0) out vec4 o;void main(){float d=dot(q,q);if(d>1.)discard;float h=.13;vec3 e=c.rgb*pow(h/(d+h),1.5)*(1.-d)*(1.-d);o=vec4(e,dot(e,vec3(.2126,.7152,.0722))*c.a);}',blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,depthTest:false,depthWrite:false,side:T.DoubleSide})
   const q=new T.Mesh(g,m);q.frustumCulled=false;this.lampScene.add(q)
   const r=this.r,ac=r.autoClear;r.autoClear=false;r.setRenderTarget(this.lampRT);r.setClearColor(0,1);r.clear();r.render(this.lampScene,this.lampCam);r.autoClear=ac;g.dispose();m.dispose()
   this.shared.uLampA.value.set(x,z,size,0)
@@ -96,7 +96,7 @@ export class Engine{
   this.shared.uTime.value=s.time
   const day=lumOf(this.atmo.sunColor);let dir=s.sun,col=this.atmo.sunColor
   const moonlit=day<.02&&s.moonPower>0;this.clouds.set({time:s.time,...c,power:moonlit?s.moonPower*.06:s.power,tintLight:moonlit?[.62,.76,1]:null,city:s.city??s.night},moonlit?s.moon:s.sun,e)
-  if(s.key){dir=s.key.dir;col=s.key.color}else if(day<.02&&s.moonPower>0){dir=s.moon;col=(this.mc||(this.mc=new T.Color())).setRGB(.62,.76,1).multiplyScalar(s.moonPower*.045)}
+  if(s.key){dir=s.key.dir;col=s.key.color}else if(day<.02&&s.moonPower>0){dir=s.moon;col=(this.mc||(this.mc=new T.Color())).setRGB(.62,.76,1).multiplyScalar(s.moonPower*.12)}
   h.uSunDir.value.copy(dir).normalize();h.uSunCol.value.set(col.r,col.g,col.b);this.sunNow=dir
   h.uScene.value.set(s.wet,s.night,s.time,this.post.frame%64);h.uRain.value.set(s.rain,s.puddles,s.time,0);h.uLampA.value.w=s.lamps;h.uEmit.value.setScalar(s.emit);h.uLit.value=s.lit;h.uGlow.value.setScalar(s.glow)
   s.exposure=(s.exposureKey||metered(s.sun,day,s.night))*Math.pow(2,s.gainEV||0)

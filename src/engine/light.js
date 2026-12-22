@@ -23,7 +23,10 @@ vec3 envBRDF(vec3 F0,float r,float nv){vec4 q=r*vec4(-1.,-.0275,-.572,.022)+vec4
 float ggx(float nh,float a){float a2=a*a,d=nh*nh*(a2-1.)+1.;return a2/(PI*d*d);}
 float smithV(float nv,float nl,float a){float k=a*.5;return .25/((nv*(1.-k)+k)*(nl*(1.-k)+k));}
 struct Mat{vec3 alb;float rough;float metal;float ao;float f0;float trans;float sun;};
-vec3 lamps(vec3 P,vec3 N){vec2 u=(P.xz+N.xz*1.2-uLampA.xy)/uLampA.z;if(any(lessThan(u,vec2(0.)))||any(greaterThan(u,vec2(1.))))return vec3(0.);return textureLod(tLamp,u,0.).rgb*uLampA.w*exp(-max(0.,P.y-1.)/5.5)*(.42+.58*max(0.,N.y));}
+// Street lamps come from a map seen from above; its fourth value is the height of the lanterns. Above them the light falls away.
+// Below, overlapping lanterns even it out, and a post right under one is not burnt out.
+vec3 lamps(vec3 P,vec3 N){vec2 u=(P.xz+N.xz*1.2-uLampA.xy)/uLampA.z;if(uLampA.w<=0.||any(lessThan(u,vec2(0.)))||any(greaterThan(u,vec2(1.))))return vec3(0.);
+ vec4 t=textureLod(tLamp,u,0.);float l=lum(t.rgb),up=max(0.,N.y);if(l<1e-5)return vec3(0.);return t.rgb*uLampA.w*exp(-max(0.,P.y-t.a/l)/4.5)*(.42+.58*up)/(1.+l*uLampA.w*mix(.7,.28,up));}
 vec3 shade(vec3 P,vec3 N,vec3 Ng,vec3 V,Mat m,out float amb,out float rw){
  float nv=clamp(dot(N,V),.02,1.);vec3 F0=mix(vec3(m.f0),m.alb,m.metal),dif=m.alb*(1.-m.metal);vec3 L=uSunDir;float nl=dot(N,L),ngl=dot(Ng,L);
  float rnd=fract(texelFetch(tBlue,ivec2(gl_FragCoord.xy)&127,0).r+uScene.w*.61803399);

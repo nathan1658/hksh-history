@@ -71,7 +71,7 @@ export class Stage{
  }
  streetlight(p){
   const list=[],race=this.s.race
-  for(const m of this.parts)for(const l of m.lights||[])if((l.from===undefined||p>=l.from)&&(l.to===undefined||p<l.to)){const k=(l.power??1)*12*(l.race?race:1);if(k>0)list.push([l.at[0],-l.at[1],l.colour[0]*k,l.colour[1]*k,l.colour[2]*k,l.radius??9])}
+  for(const m of this.parts)for(const l of m.lights||[])if((l.from===undefined||p>=l.from)&&(l.to===undefined||p<l.to)){const k=(l.power??1)*12*(l.race?race:1);if(k>0)list.push([l.at[0],-l.at[1],l.colour[0]*k,l.colour[1]*k,l.colour[2]*k,l.radius??9,l.at[2]])}
   this.engine.setLamps(list)
  }
  // Turn a look into sun, sky, air, lamps and film stock.
