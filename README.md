@@ -1,27 +1,43 @@
 # 養和醫院建築史　1922–2022
 
-[開啟互動網頁](https://nathan1658.github.io/hksh-history/)　·　[觀看兩分鐘工程延時](https://nathan1658.github.io/hksh-history/#cinema)
+[開啟互動網頁](https://nathan1658.github.io/hksh-history/)　·　[觀看紀錄片《山村道二號》](https://nathan1658.github.io/hksh-history/#documentary)
 
-從跑馬地馬場望向山村道，沿着一百年的時間軸，看看花園旁的療養院如何發展成今日的院舍。這是獨立製作的歷史重構，並非院方出版物。
+從跑馬地馬場望向山村道，沿着一百年的時間軸，看花園旁的療養院如何一步步長成今日的院舍。整個跑馬地是一個即時運算的三維場景：1922 年的拱廊大宅、1932 年的中院、五十年代的李樹芬院，直到 2008 年的玻璃高樓，都按舊照片和街景逐幢量度重建。這是獨立製作的歷史重構，並非院方出版物。
 
-![馬場定鏡重構，2007 年李樹培院加建工程](docs/frames/2007.webp)
+![2007 年，李樹培院加建工程](docs/frames/2007.webp)
 
 ## 導覽
 
-- 拖動時間軸，或按左右方向鍵切換九個歷史節點。按 **P** 切換寫實重構圖與可旋轉的 3D 模型。
-- 按 **T** 觀看固定機位的工程延時。影片長 120 秒，1080p、24 fps，包含八個工程章節。進入播放器才會載入影片。
-- 影片內按 **C** 切換工程字幕，**M** 切換配樂，**I** 開啟史料核對。暫停後可以按逗號或句號逐格查看。
-- 在主畫面按 **V** 可對照七個街道位置。院方歷史照片和 Google 街景均在原網站開啟。
+| 按鍵 | 作用 |
+| --- | --- |
+| 左右方向鍵、空白鍵 | 切換九個歷史節點、播放院史 |
+| **T** | 紀錄片《山村道二號》，片長 4 分 40 秒 |
+| **L** | 清晨、日間、黃昏、入夜、雨天 |
+| **V** | 街景對照：站在七個 Google 街景位置，朝同一方向看模型 |
+| **C** | 今昔對照：同一機位的兩個年代 |
+| **Q** | 精細或流暢模式 |
+| **P** | 早前製作的 AI 重構圖冊，與三維模型分開存放 |
 
-## 製作與史料
+## 紀錄片
 
-工程時序參考[養和百周年年表](https://www.hksh.com/A100/en/a100.html)、[護士學校歷史](https://www.hksh.com/education-training/hksh-school-of-nursing/history)、[王歐陽工程紀錄](https://www.wongouyang.com/projects/hong-kong-sanatorium-hospital-phase-i-ii-iii-redevelopment/?lang=zh-hant)及其他院史資料。詳見 [history.js](src/history.js) 和 [timeline.js](src/cinema/timeline.js)。
+影片並非預先輸出。畫面、光線、天氣、施工過程和鏡頭都在瀏覽器即時運算，所以任何一刻都可以停下來，拖動畫面環視四周。鏡頭以航拍、吊臂、軌道和手持四種方式運動，每一段歷史佔一日裏的一個時份，一百年由破曉走到入夜。配樂和環境聲為影片而作。
 
-三維模型以 Three.js 顯示。定鏡影片以 Blender Cycles 渲染，結合動態投影、三維建築與 AI 生成材質。機位、舊樓外觀、每層施工時間、人車和光影均有推演成分。影片不能用來量度實際工期或建築尺寸。網頁內的對照圖取自重構影片，另有連結可查閱院方歷史照片。
+空白鍵播放或暫停，左右鍵跳章，加按 Shift 移動四秒，**C** 切換字幕，**M** 開關聲音，**F** 全螢幕，**Esc** 離開。
+
+早前以 Blender 輸出的[兩分鐘工程延時](https://nathan1658.github.io/hksh-history/#cinema)仍可在「史料來源」內開啟。
+
+## 模型根據甚麼重建
+
+- **位置與高度**：地政總署的建築物輪廓及標高，加上 OpenStreetMap 和 Overture Maps 的街道資料。
+- **立面**：已拆卸的部分，先由舊照片反算相機位置，再把模型和照片重疊校正。現存的部分以 Google 街景核對。
+- **施工次序**：參考百周年年表、王歐陽工程紀錄和當年的照片。
+- **推算的部分**：沒有照片的背面、室內、用色、每層的施工時間、人車和天氣，都是按年代合理推測。詳見 [MODEL.md](MODEL.md)。
+
+模型不能用來量度實際工期或建築尺寸。院方照片和 Google 街景只提供連結，沒有收入本倉庫。各項史料的出處見 [history.js](src/history.js) 和網頁內的「史料來源」。
 
 ## Local development
 
-Use Node.js 22 or newer and a local installation of Google Chrome for the tests.
+Node.js 22 or newer.
 
 ```sh
 npm ci
@@ -29,13 +45,34 @@ npm run build
 npm start
 ```
 
-Visit http://127.0.0.1:4173/hksh-history/ or run `npm test` to start a separate local test server and check desktop and mobile navigation. Set `SITE_URL=https://nathan1658.github.io/hksh-history/` when running the tests against the live deployment.
+Visit http://127.0.0.1:4173/hksh-history/. The source is in `src/`; GitHub Pages publishes `docs/` from `main`, so rebuild after editing and commit both.
 
-The source lives in `src/`. GitHub Pages publishes `docs/` from `main`. Rebuild after editing and commit the updated files in both directories. The model, pre-rendered film, textures, stills and font subset are ready-to-serve assets in `docs/`. The repository contains the web app and its playback assets. It excludes production project files and hospital archive photographs.
+```sh
+npm test
+```
+
+runs the page in the installed Google Chrome: a desktop, a street comparison, the film, a phone, and the picture fallback for browsers without WebGL 2. `CHROME=/path/to/chrome` picks another browser, `SITE_URL=https://nathan1658.github.io/hksh-history/` checks the published copy, and `npm test film` runs one part only.
+
+### Where things are
+
+| | |
+| --- | --- |
+| `src/engine/` | Renderer on three.js: sky, volumetric clouds, sun shadows, light probe, haze, lens and film stock, façade shaders, a small modelling kit |
+| `src/campus/` | The hospital, one file per building, in site metres. `site.js` holds the plan, the levels and the dates |
+| `src/world/` | Terrain, streets, racecourse, city, neighbours, plants, vehicles and people, each for any year from 1922 to 2022 |
+| `src/stage.js` | Puts all parts at one moment in time and turns an hour, a date and a weather into light |
+| `src/film/` | The documentary: `shots.js` is the whole film as data (cameras, lenses, light, words) |
+| `tools/render/` | `film.mjs` draws stills of any second, `flight.mjs` checks that no camera path touches anything |
+| `tools/city/`, `tools/textures/`, `tools/score/`, `tools/fonts/` | How the map data, the surfaces, the music and the fonts were made |
+
+A quality tier is chosen by timing the graphics card. Add `?tier=low`, `medium`, `high` or `ultra` to the address to set it by hand.
 
 ## Credits
 
-- Building footprints and elevations adapted from the [Lands Department Buildings dataset](https://portal.csdi.gov.hk/csdi-webpage/metadata/landsd_rcd_1637211194312_35158/html) via the Hong Kong [CSDI Portal](https://portal.csdi.gov.hk/csdi-webpage/doc/TNC). © Government of the Hong Kong SAR and relevant organisations.
-- Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under ODbL. See [map.json](src/map.json) for the local extract, which also contains terrain data from [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/).
-- Selected textures and sky from [Poly Haven](https://polyhaven.com/license), CC0. Third-party software and font licence notices are embedded in the page under 史料來源.
-- Linked historical photographs remain the property of their respective rights holders.
+- Building outlines and levels adapted from the [Lands Department Buildings dataset](https://portal.csdi.gov.hk/csdi-webpage/metadata/landsd_rcd_1637211194312_35158/html) via the Hong Kong [CSDI Portal](https://portal.csdi.gov.hk/csdi-webpage/doc/TNC). © Government of the Hong Kong SAR and relevant organisations.
+- Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and [Overture Maps Foundation](https://overturemaps.org/), ODbL. The files `docs/data/city.bin.gz` and `src/map.json` are derived databases under the same licence.
+- Further footprints by Shi et al. ([doi:10.5281/zenodo.8174931](https://doi.org/10.5281/zenodo.8174931)), land cover © ESA WorldCover project 2021, canopy height by Meta and Taylor Geospatial, all CC BY 4.0. Terrain from [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), SRTM courtesy of the U.S. Geological Survey. Details in [tools/city/ATTRIBUTION.md](tools/city/ATTRIBUTION.md).
+- Surfaces partly based on [Poly Haven](https://polyhaven.com/license) textures, CC0; the rest are generated by `tools/textures/`.
+- Score and sound written for this film. Piano: Salamander Grand Piano by Alexander Holm, CC BY 3.0. Other instruments are listed in [tools/score/README.md](tools/score/README.md).
+- Fonts: Noto Serif and Sans CJK, Newsreader, Manrope, Libre Baskerville, SIL Open Font License. Software and font notices are embedded in the page.
+- Historic photographs belong to their respective owners and are only linked.

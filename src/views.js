@@ -11,7 +11,7 @@ export const views=[
  ['印度廟旁','從巴士站向東南望，橙色印度廟較貼近行人路，高座從後方露出。電車線沿馬場彎曲。',22.2703271,114.1825232,150,19,'Ne5fAqaTv99GrGPq1Qu1Ug',2.76,86]
 ].map(([name,note,lat,lon,hd,pitch,id,height,vfov])=>{
  const E=(lon-114.18294)*103069,N=(lat-22.26931)*110740
- const x=-.74968*E+.6618*N,y=-.6618*E-.74968*N,az=Math.PI*2-2.41839-hd*Math.PI/180,el=-pitch*Math.PI/180,d=15
- const pose=[x-d*Math.cos(el)*Math.sin(az),y+d*Math.cos(el)*Math.cos(az),height-d*Math.sin(el),az,el,d,vfov]
+ // Where the rig stands: site x and y, no height (it takes the street's own), the bearing it looks back from, tilt, and a distance of nothing.
+ const x=-.74968*E+.6618*N,y=-.6618*E-.74968*N,pose=[x,y,null,((131.4-hd)%360+360)%360,-pitch,0,vfov]
  return {name,note,lat,lon,hd,pitch,pose,E,N,id,url:'https://www.google.com/maps/@?api=1&map_action=pano&pano='+id+'&viewpoint='+lat+','+lon+'&heading='+hd+'&pitch='+pitch+'&fov=90'}
 })

@@ -16,7 +16,9 @@ export const LIGHTS={
 // On the page 1922 begins when the nursing home has put up its own name; the change of signboards belongs to the film.
 const since=p=>max(p,.05)
 export class View{
- constructor(canvas,changed){this.canvas=canvas;this.changed=changed;this.governor=new Governor();this.light='dawn';this.from=this.to=LIGHTS.dawn[1];this.now={...this.to};this.k=1;this.race=0;this.listeners=new Set();this.camera=new T.PerspectiveCamera()}
+ constructor(canvas,changed){this.canvas=canvas;this.changed=changed;this.governor=new Governor();this.light='dawn';this.from=this.to=LIGHTS.dawn[1];this.now={...this.to};this.k=1;this.race=0;this.listeners=new Set();this.camera=new T.PerspectiveCamera()
+  // A phone may take the graphics card away. Everything on it is gone then, so the page has to start again.
+  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();if(this.live){this.live=false;this.onlost?.()}})}
  // Opens the set once; whoever asks later hears the same progress.
  load(progress){
   if(progress){this.listeners.add(progress);if(this.told)progress(...this.told)}

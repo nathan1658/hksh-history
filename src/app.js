@@ -281,6 +281,9 @@ function begin(){
  if(ready)return;ready=true;view.resize();const want=view.light;view.light='dawn';if(want!=='dawn')setLight(want,true)
  view.render(p,time,0);locate();$('#wait').classList.add('gone');setTimeout(()=>{$('#wait').hidden=true},900);lastRendered=performance.now();touched=lastRendered;requestAnimationFrame(frame)
 }
+view.onlost=()=>{
+ ready=false;if(film.active())film.leave();const w=$('#wait');w.hidden=false;w.classList.remove('gone');w.classList.add('lost');w.style.setProperty('--load','0%');$('#waitText').textContent='顯示卡中斷了三維畫面';$('#again').hidden=false;$('#again').onclick=()=>location.reload()
+}
 async function start(){
  const hash=location.hash
  try{

@@ -41,6 +41,8 @@ main{display:grid;grid-template-columns:minmax(0,1fr) var(--aside);min-height:0}
 .loadingline{height:2px;background:#ffffff26;width:min(260px,60%);overflow:hidden}
 .loadingline span{display:block;height:100%;width:var(--load);background:var(--lightgold);transition:width .35s ease}
 #waitText{min-height:1.6em;color:#dcdcc9}
+#wait.lost .loadingline{display:none}
+#again{padding:11px 26px;border:1px solid #ebce8f88;border-radius:99px;color:#fffdf2;background:#ffffff14;font:600 14px/1.4 inherit;letter-spacing:.12em;cursor:pointer}#again:hover{background:#ffffff2a}#again[hidden]{display:none}
 .modes{top:25px;left:27px;gap:2px;background:#fbf9f1f7;box-shadow:0 3px 18px #071f151b;padding:4px;border-radius:9px;color:var(--pine)}
 .modes button{gap:6px;border-radius:6px;padding:0 15px;font-size:14px;letter-spacing:.03em;height:35px;font-weight:570}
 .modes i{font-size:18px}.modes .active{background:var(--pine);color:var(--ivory)}

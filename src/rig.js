@@ -19,7 +19,8 @@ export class Rig{
  }
  // Fly to a view. Without a view: the standard one for the mode, which then follows the time bar.
  move(mode,view=null,{time=1.7,cut=false}={}){
-  this.mode=mode;this.free=!!view;const to=(view||this.standard(mode)).slice();to[3]=this.now[3]+wrap(to[3]-this.now[3])
+  this.mode=mode;this.free=!!view;const to=(view||this.standard(mode)).slice();if(to[2]===null)to[2]=this.stage.ground.height(to[0],to[1])+2.5 // the height of a panorama car
+  to[3]=this.now[3]+wrap(to[3]-this.now[3])
   if(cut){this.now=to.slice();this.goal=to;this.from=null;this.k=1;this.jumped=true}else{this.from=this.now.slice();this.to=to;this.k=0;this.speed=1/time;this.goal=to.slice()}this.changed()
  }
  dolly(f){const g=this.goal;this.free=true;if(g[5]<1){this.walk(f<1?5:-5);return}g[5]=min(1400,max(5,g[5]*f));this.changed()}
