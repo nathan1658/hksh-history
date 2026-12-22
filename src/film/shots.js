@@ -47,9 +47,9 @@ export const FILM={
   // ---- 1931-32: the Central Block goes up behind bamboo
   {name:'central rises',t:[72,84],p:run(1.40,1.80),grip:'drone',stop:9,speed:6,clouds:70,cam:orbit(14,-22,[[0,214,66,27, 12,-21,13, 32],[.5,236,60,30, 13,-21,17, 32],[1,262,56,36, 14,-20,20, 32]]),
    look:{hour:6.6,day:150,cover:.45,cirrus:.4,haze:1.3,fog:.0006,fall:.03,temperature:.04,wind:.3},to:{hour:11.2,temperature:0},turn:u=>u},
-  {name:'scaffold',t:[84,92],p:run(1.80,1.965),grip:'dolly',stop:5,speed:3,clouds:50,cam:fly([[0,-3.5,-38.5,9.1, 14.5,-23,19, 24],[1,5.5,-34.5,9.5, 14.5,-22,21.5, 24]]),
+  {name:'scaffold',t:[84,92],p:run(1.80,1.965),grip:'dolly',stop:5,speed:3,clouds:50,cam:fly([[0,-1.5,-40.5,12.2, 14.5,-22.5,18, 24],[1,3.5,-38.5,16.5, 14.5,-22,22, 24]]),
    look:{hour:8.4,day:150,cover:.4,cirrus:.4,haze:1.3,fog:.0006,fall:.03,wind:.3},to:{hour:10.4},turn:u=>u},
-  {name:'opening 1932',t:[92,100],p:2,grip:'crane',stop:6.5,cam:fly([[0,4.6,-24.4,9.2, 13.4,-18.4,10.4, 28],[.45,2.2,-31,14, 14,-20,15, 28],[1,-3.5,-45,27, 15,-18,19, 28]]),
+  {name:'opening 1932',t:[92,100],p:2,grip:'crane',stop:6.5,cam:fly([[0,3.4,-27.4,10.3, 13.2,-18.6,9.7, 24],[.45,2.2,-31.4,14.4, 14,-20,14.4, 26],[1,-3.5,-45,27, 15,-18,19, 28]]),
    look:{hour:7.6,day:138,cover:.36,cirrus:.5,haze:1.3,fog:.0007,fall:.03,temperature:.048,wind:.25}},
   // ---- 1941-45: darkness, and one window
   {name:'occupation',t:[100,116],p:u=>mix(2.215,2.25,u),grip:'dolly',stop:4,cam:fly([[0,-26,-104,27, 10,-24,16, 34],[.5,-9,-66,22.6, 13.6,-21.8,18.4, 42],[1,4.4,-35.4,19.9, 14.2,-21.6,19.2, 58]]),
@@ -72,7 +72,7 @@ export const FILM={
   {name:'1993',t:[168,172],p:4,grip:'crane',stop:7,cam:fly([[0,58,-168,5, 2,-20,30, 34],[1,52,-154,7, 0,-20,33, 34]]),
    look:{hour:7.5,day:150,cover:.36,cirrus:.5,haze:1.4,fog:.0006,fall:.03,temperature:.04,wind:.3}},
   // ---- 1998-2000: Phase Two on the slope behind
-  {name:'phase two',t:[172,184],p:run(4.62,5,.5),grip:'drone',stop:11,speed:6,clouds:80,cam:orbit(-34,14,[[0,196,118,98, -34,12,34, 30],[.5,160,108,92, -34,12,36, 30],[1,118,104,88, -30,6,38, 30]]),
+  {name:'phase two',t:[172,184],p:run(4.62,5,.5),grip:'drone',stop:11,speed:6,clouds:80,cam:orbit(-34,14,[[0,62,120,104, -28,4,34, 30],[.5,82,110,95, -29,4,38, 30],[1,100,102,88, -28,4,42, 30]]),
    look:{hour:11.6,day:290,cover:.36,cirrus:.6,haze:1.3,fog:.0004,fall:.02,temperature:.02,wind:.3},to:{hour:15.6,temperature:.05},turn:u=>u},
   // ---- 2005-08: twenty storeys of steel over a working hospital, then the glass
   {name:'first steel',t:[184,192],p:run(5.5,5.68,.6),grip:'drone',stop:3,speed:2,clouds:30,cam:orbit(-22,-12,[[0,306,62,92, -22,-13,74, 42],[1,284,52,85, -22,-12,77, 42]]),

@@ -78,7 +78,7 @@ class Quarter{
   this.meshes=[];L.forEach((b,j)=>{
    if(!b.i)return;const g=b.geometry(),id=new Float32Array(b.n);for(const s of this.sets)id.fill(s.id,s.parts[j][0],s.parts[j][1]);g.setAttribute('aSet',new T.BufferAttribute(id,1))
    if(paints&&j<2){const t=g.attributes.aTint.array,c=[1,2].map(()=>t.slice());for(const s of this.sets)if(s.swap){const [a,e]=s.parts[j],M=s.swap.map(m=>new Map(Object.entries(m).map(([k,v])=>[tone(k).join(),tone(v)])));for(let v=a;v<e;v++){const key=t[v*4]+','+t[v*4+1]+','+t[v*4+2];let last=null;M.forEach((m,i)=>{const q=m.get(key)||last;if(q){c[i].set(q,v*4);last=q}});if(M.length<2&&last)c[1].set(last,v*4)}}g.setAttribute('aNew',new T.BufferAttribute(c[0],4,true));g.setAttribute('aNext',new T.BufferAttribute(c[1],4,true))}
-   const all=g.index.array.slice();g.boundingSphere.radius+=6;const m=new T.Mesh(g);m.name=name;m.matrixAutoUpdate=false;engine.add(m,kinds[j][0](),{...kinds[j][1],parent:group});this.meshes.push({m,g,all,j})
+   const all=g.index.array.slice();g.boundingSphere.radius+=6;const m=new T.Mesh(g);m.name=name;m.matrixAutoUpdate=false;engine.add(m,kinds[j][0](),{...kinds[j][1],parent:group});this.meshes.push({m,g,all,j});m.userData.stands=v=>this.town.sets[id[v]].live // for whoever measures the scene
   });this.k.all=null
  }
  // Copy the index ranges of everything that stands into the front of the index list.
