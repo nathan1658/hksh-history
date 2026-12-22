@@ -1,0 +1,126 @@
+// The renderer the whole site shares: owns the frame, the light and the common shader uniforms.
+import {T,Pass,target,U,S,sat,mix,max,min,sin,cos,PI,gunzip,bitmap,smooth} from './util.js'
+import {Atmosphere} from './atmosphere.js'
+import {Clouds} from './clouds.js'
+import {Shadows} from './shadows.js'
+import {Probe} from './probe.js'
+import {Post} from './post.js'
+import {surfaces,makeMaterial} from './surface.js'
+import {windowUniforms} from './facade.js'
+import {Signs} from './signs.js'
+export const TIERS={
+ ultra:{name:'ultra',shadow:2048,taps:8,ao:3,aoSteps:6,ssr:true,vol:26,volScale:2,clouds:true,cloudScale:2,dof:92,dofMax:34,tex:1024,probe:512,pixels:3.7e6,far:1500,chroma:true,density:1},
+ high:{name:'high',shadow:2048,taps:8,ao:2,aoSteps:5,ssr:true,vol:18,volScale:2,clouds:true,cloudScale:3,dof:56,dofMax:26,tex:1024,probe:512,pixels:2.1e6,far:1300,chroma:true,density:.85},
+ medium:{name:'medium',shadow:1536,taps:6,ao:1,aoSteps:5,ssr:false,vol:12,volScale:3,clouds:true,cloudScale:4,dof:36,dofMax:18,tex:512,probe:256,pixels:1.3e6,far:900,chroma:false,density:.6},
+ low:{name:'low',shadow:1024,taps:4,ao:0,aoSteps:4,ssr:false,vol:8,volScale:4,clouds:false,cloudScale:4,dof:24,dofMax:12,tex:512,probe:128,pixels:.8e6,far:600,chroma:false,density:.35}
+}
+// Sun and moon for Hong Kong, as three.js directions. day is 1-365, hour is local time (UTC+8).
+const LAT=22.2693*PI/180,LON=114.1829
+const compass=(az,el)=>{const E=sin(az)*cos(el),N=cos(az)*cos(el);return S(-.74968*E+.6618*N,-.6618*E-.74968*N,sin(el)).normalize()}
+export function solar(hour,day=172){
+ const g=2*PI/365*(day-1+(hour-12)/24),dec=.006918-.399912*cos(g)+.070257*sin(g)-.006758*cos(2*g)+.000907*sin(2*g)-.002697*cos(3*g)+.00148*sin(3*g)
+ const eq=229.18*(.000075+.001868*cos(g)-.032077*sin(g)-.014615*cos(2*g)-.040849*sin(2*g)),H=((hour*60+eq+4*(LON-120))/4-180)*PI/180
+ const el=Math.asin(sin(LAT)*sin(dec)+cos(LAT)*cos(dec)*cos(H)),az=Math.atan2(-sin(H)*cos(dec),sin(dec)*cos(LAT)-cos(dec)*sin(LAT)*cos(H))
+ return compass(az,el)
+}
+// Film exposure for a sun height: the eye adapts most of the way, so dusk still looks darker than noon.
+export function metered(sun,sunLum,night=0){const y=max(0,sun.y),sky=sun.y>-.12?(.2+Math.pow(y,.75))*smooth(-.12,.02,sun.y)+.004:.004,E=sunLum/PI*.75+sky+night*.05;return min(5.5,.22*Math.pow(4/E,.72))}
+export {compass}
+export const defaults=()=>({
+ time:0,sun:solar(9.2,300),power:20,haze:1.2,rayleigh:1,moon:compass(2.2,.7),moonPower:0,key:null,flash:0,
+ clouds:{cover:.42,base:1.3,thick:1.7,density:1,cirrus:.35,shadow:.7},
+ fog:{density:.00012,falloff:.012,base:0,air:.000045,ambient:.3,sun:1,g:.72,tint:[1,1,1]},
+ night:0,lamps:0,emit:1,lit:.12,glow:.55,wet:0,rain:0,puddles:0,wind:.35,forge:null,points:[],
+ exposure:.2,exposureKey:0,gainEV:0,fade:1,dof:{focus:80,amount:0},shutter:0,look:{},aoRadius:2.4
+})
+export class Engine{
+ constructor(canvas,{tier='high',base='',preserve=false}={}){
+  this.tier=typeof tier==='string'?{...TIERS[tier]}:tier;this.base=base
+  const r=this.r=new T.WebGLRenderer({canvas,antialias:false,alpha:false,depth:false,stencil:false,powerPreference:'high-performance',preserveDrawingBuffer:preserve})
+  r.outputColorSpace=T.LinearSRGBColorSpace;r.toneMapping=T.NoToneMapping;r.shadowMap.enabled=false;r.info.autoReset=false;r.setPixelRatio(1);r.sortObjects=true
+  if(!r.extensions.has('EXT_color_buffer_float')&&!r.extensions.has('EXT_color_buffer_half_float'))throw Error('float buffers unavailable')
+  r.extensions.has('OES_texture_float_linear')
+  this.scene=new T.Scene();this.fx=new T.Scene();this.scene.matrixWorldAutoUpdate=true
+  this.camera=new T.PerspectiveCamera(40,1.6,.5,16000);this.state=defaults();this.mats=[];this.hooks=[];this.dirty=2;this.stillFrames=0;this.scale=1
+ }
+ async load(progress=()=>{}){
+  const r=this.r,b=this.base+'textures/',aniso=min(8,r.capabilities.getMaxAnisotropy())
+  const vol=async(name,n)=>{const d=await gunzip(b+'noise/'+name);const t=new T.Data3DTexture(d,n,n,n);t.format=d.length>=n*n*n*4?T.RGBAFormat:T.RedFormat;t.type=T.UnsignedByteType;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.wrapS=t.wrapT=t.wrapR=T.RepeatWrapping;t.generateMipmaps=true;t.needsUpdate=true;t.unpackAlignment=1;return t}
+  const img=async(name,o={})=>{const t=new T.Texture(await bitmap(b+'noise/'+name));t.flipY=false;t.colorSpace=T.NoColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;Object.assign(t,o);t.needsUpdate=true;return t}
+  await Signs.fonts(this.base);this.signs=new Signs(this)
+  const [shape,detail,weather,blue]=await Promise.all([vol('cloud_shape_64.bin.gz',64),vol('cloud_detail_32.bin.gz',32),img('weather_512.webp',{minFilter:T.LinearMipmapLinearFilter,generateMipmaps:true}),img('blue_128.png',{minFilter:T.NearestFilter,magFilter:T.NearestFilter,generateMipmaps:false})])
+  progress(.2)
+  this.atmo=new Atmosphere(r);this.clouds=new Clouds(r,this.atmo,{shape,detail,weather,blue});this.shadows=new Shadows(r,this.tier.shadow);this.shadows.far=this.tier.far
+  this.probe=new Probe(r,this.atmo,this.clouds,this.shadows,{size:this.tier.probe})
+  const surf=await surfaces(r,{base:b,size:this.tier.tex,aniso});progress(.55);this.surf=surf
+  const grey=new T.DataTexture(new Float32Array([0]),1,1,T.RedFormat,T.FloatType);grey.needsUpdate=true;this.dummy=new T.WebGLCubeRenderTarget(1)
+  this.lampRT=target(512,512)
+  this.shared={...surf.uniforms,...windowUniforms(),uGlow:U(new T.Vector3(1,1,1)),...this.shadows.uniforms,...this.clouds.field,...this.probe.uniforms,uCloudShadow:this.clouds.shadow,
+   uSunDir:U(new T.Vector3(0,1,0)),uSunCol:U(new T.Vector3()),tBlue:U(blue),tLamp:U(this.lampRT.texture),uLampA:U(new T.Vector4(-300,-300,600,0)),uScene:U(new T.Vector4()),
+   tHeight:U(grey),uHeightA:U(new T.Vector4(0,0,1,0)),uRain:U(new T.Vector4()),uEmit:U(new T.Vector3(1,1,1)),uForge:U(new T.Vector4()),uTime:U(0),uWind:U(new T.Vector4(.8,.6,.3,0)),
+   uPt:U([0,1,2,3].map(()=>new T.Vector4())),uPc:U([0,1,2,3].map(()=>new T.Vector4()))}
+  this.post=new Post(r,{atmo:this.atmo,clouds:this.clouds,shadows:this.shadows,probe:this.probe,blue,shared:this.shared,tier:this.tier});this.blue=blue
+  this.fxU={tDepth:this.post.tDepth,uClip:this.post.aoBlur.u.uClip,uFog:this.post.fog,uFog2:this.post.fog2}
+  return this
+ }
+ // A lit material with its shadow twin. See surface.js for the hooks a module can supply.
+ material(o){const m=makeMaterial(this.shared,{...o,defines:{SHTAPS:this.tier.taps,SHSIZE:this.tier.shadow,...o.defines}});this.mats.push(m);return m}
+ add(mesh,mat,{cast=true,proxy,probe=false,parent=this.scene}={}){
+  if(mat){mesh.material=mat.main;if(cast)this.shadows.add(mesh,mat.depth,proxy||mesh.geometry)}
+  if(probe)mesh.layers.enable(1);parent.add(mesh);return mesh
+ }
+ setHeight(tex,x,z,size){this.shared.tHeight.value=tex;this.shared.uHeightA.value.set(x,z,size,1)}
+ // Street lighting as a top-down map of light on the ground: [x, z, r, g, b, radius] in world space.
+ setLamps(list,x=-300,z=-300,size=600){
+  const n=list.length;if(!this.lampPass){this.lampScene=new T.Scene();this.lampCam=new T.OrthographicCamera(0,1,0,1,-1,1)}
+  this.lampScene.clear();const g=new T.InstancedBufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array([-1,-1,0,1,-1,0,1,1,0,-1,1,0]),3));g.setIndex([0,1,2,0,2,3])
+  const a=new Float32Array(n*3),c=new Float32Array(n*3);list.forEach((l,i)=>{a.set([(l[0]-x)/size,(l[1]-z)/size,l[5]/size],i*3);c.set([l[2],l[3],l[4]],i*3)})
+  g.setAttribute('aAt',new T.InstancedBufferAttribute(a,3));g.setAttribute('aCol',new T.InstancedBufferAttribute(c,3));g.instanceCount=n
+  const m=new T.ShaderMaterial({glslVersion:T.GLSL3,vertexShader:'in vec3 aAt,aCol;out vec2 q;out vec3 c;void main(){q=position.xy;c=aCol;gl_Position=vec4((aAt.xy+position.xy*aAt.z)*2.-1.,0.,1.);}',fragmentShader:'precision highp float;in vec2 q;in vec3 c;layout(location=0) out vec4 o;void main(){float d=dot(q,q);if(d>1.)discard;float h=.13;o=vec4(c*pow(h/(d+h),1.5)*(1.-d)*(1.-d),1.);}',blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,depthTest:false,depthWrite:false,side:T.DoubleSide})
+  const q=new T.Mesh(g,m);q.frustumCulled=false;this.lampScene.add(q)
+  const r=this.r,ac=r.autoClear;r.autoClear=false;r.setRenderTarget(this.lampRT);r.setClearColor(0,1);r.clear();r.render(this.lampScene,this.lampCam);r.autoClear=ac;g.dispose();m.dispose()
+  this.shared.uLampA.value.set(x,z,size,0)
+ }
+ resize(cssW,cssH,dpr=1){
+  this.css=[cssW,cssH];const full=cssW*cssH*dpr*dpr,k=min(1,Math.sqrt(this.tier.pixels/max(1,full)))
+  this.r.setSize(max(1,Math.round(cssW*dpr*min(1,k*1.35))),max(1,Math.round(cssH*dpr*min(1,k*1.35))),false)
+  this.post.resize(Math.round(cssW*dpr*k*this.scale),Math.round(cssH*dpr*k*this.scale));this.camera.aspect=cssW/max(1,cssH);this.camera.updateProjectionMatrix();this.stillFrames=0
+ }
+ // A camera cut: nothing on the last frame may leak into the next.
+ cut(){this.post.valid=false;this.clouds.valid=0;this.stillFrames=0}
+ // Geometry has changed: rebuild the sky-visibility volume and let accumulation restart.
+ invalidate(now=false){this.visLeft=this.probe.D;if(now)this.dirty=2;this.stillFrames=0}
+ light(){
+  const s=this.state,h=this.shared,e=max(.02,this.camera.position.y*.001+.03),c=s.clouds
+  const moved=this.atmo.update(s.sun,{haze:s.haze,rayleigh:s.rayleigh,power:s.power,height:e})
+  this.clouds.set({...c,time:s.time,power:s.power},s.sun,e)
+  this.shared.uTime.value=s.time
+  const day=lumOf(this.atmo.sunColor);let dir=s.sun,col=this.atmo.sunColor
+  if(s.key){dir=s.key.dir;col=s.key.color}else if(day<.02&&s.moonPower>0){dir=s.moon;col=(this.mc||(this.mc=new T.Color())).setRGB(.62,.76,1).multiplyScalar(s.moonPower*.045)}
+  h.uSunDir.value.copy(dir).normalize();h.uSunCol.value.set(col.r,col.g,col.b);this.sunNow=dir
+  h.uScene.value.set(s.wet,s.night,s.time,this.post.frame%64);h.uRain.value.set(s.rain,s.puddles,s.time,0);h.uLampA.value.w=s.lamps;h.uEmit.value.setScalar(s.emit);h.uLit.value=s.lit;h.uGlow.value.setScalar(s.glow)
+  s.exposure=(s.exposureKey||metered(s.sun,day,s.night))*Math.pow(2,s.gainEV||0)
+  if(s.forge)h.uForge.value.set(...s.forge);else h.uForge.value.w=0;h.uWind.value.set(.8,.6,s.wind,0)
+  this.probe.night.value.set(s.stars??0,s.night,0,s.time);h.uShK.value.x=s.key||day<.02?.02:.0093+.012*sat(c.cover-.45)
+  for(let i=0;i<4;i++){const p=s.points[i];if(p){h.uPt.value[i].set(p.at.x,p.at.y,p.at.z,p.radius);h.uPc.value[i].set(p.color[0],p.color[1],p.color[2],p.haze??1)}else h.uPt.value[i].w=0}
+  s.sunTint=(this.st||(this.st=new T.Vector3())).set(this.atmo.sunColor.r,this.atmo.sunColor.g,this.atmo.sunColor.b).multiplyScalar(1/max(1e-4,s.power));s.disc=min(3.2e4,s.power/6.8e-5*.12)
+  return moved
+ }
+ // One picture. dt is film time in seconds; still asks for accumulation instead of motion.
+ frame(dt=1/60,{still=false,screen=null}={}){
+  const cam=this.camera,s=this.state;this.r.info.reset();for(const f of this.hooks)f(s,cam,dt)
+  const moved=this.light();this.scene.updateMatrixWorld();cam.updateMatrixWorld()
+  if(moved||this.dirty||(this.post.frame&7)===0&&!still)this.clouds.renderDome()
+  if(this.dirty||this.visLeft>0){const n=this.dirty?this.probe.D:3;this.probe.updateVis(n);this.visLeft=max(0,(this.visLeft||0)-n)}
+  this.shadows.update(cam,this.shared.uSunDir.value,{near:cam.near,far:min(this.tier.far,cam.far)})
+  const env=this.shared.tEnv,cube=env.value,mip=this.shared.uEnvA.value.w
+  if(!still||this.dirty||this.stillFrames<8){env.value=this.dummy.texture;this.shared.uEnvA.value.w=-1;this.probe.update(this.scene,this.dirty>0);env.value=cube;this.shared.uEnvA.value.w=mip}
+  if(this.dirty)this.dirty--
+  this.stillFrames=still?this.stillFrames+1:0
+  this.post.render(this.scene,this.fx,cam,s,dt,still&&this.stillFrames>1,screen)
+ }
+ // Read the last frame back at the size it was drawn, for tests and exported stills.
+ pixels(){const c=this.r.domElement;return c.toDataURL('image/png')}
+ dispose(){this.r.dispose()}
+}
+const lumOf=c=>c.r*.2126+c.g*.7152+c.b*.0722

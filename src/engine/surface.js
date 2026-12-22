@@ -1,0 +1,158 @@
+// Materials. Every opaque surface goes through one lit fragment shader; a module supplies only the parts that
+// differ (vertex motion, surface pattern, cut-out alpha). A matching depth twin is made for the shadow maps.
+import {T,Pass,target,U,bitmap,max} from './util.js'
+import {LIGHT,GBUF} from './light.js'
+export const LAYERS=['lime','render','mosaic','granite','stoneclad','concrete','asphalt','paver','turf','ground','rooftile','gravelroof','timber','bark','metal']
+// name: [texture, roughness, metal, normal strength, mottling, streaking, wet response, texture contrast, emissive]
+export const MATS={
+ limewash:['lime',1,0,1,.55,.5,.8,1,0],stucco:['render',1,0,.8,.4,.42,.8,.9,0],paintwall:['render',.86,0,.35,.22,.3,.55,.5,0],
+ mosaic:['mosaic',1,0,.8,.18,.35,.3,.9,0],granite:['granite',1,0,1,.25,.3,.7,1,0],ashlar:['stoneclad',1,0,1,.25,.35,.7,1,0],
+ stonepanel:['stoneclad',.7,0,.45,.12,.14,.45,.7,0],polished:['granite',.32,0,.08,.06,.04,.2,.8,0],
+ concrete:['concrete',1,0,1,.4,.55,.9,1,0],asphalt:['asphalt',1,0,1,.4,0,1,1,0],paver:['paver',1,0,1,.35,0,.9,1,0],
+ turf:['turf',1,0,1,.5,0,.4,1,0],ground:['ground',1,0,1,.5,0,1,1,0],rooftile:['rooftile',1,0,1,.4,.12,.7,1,0],
+ gravel:['gravelroof',1,0,1,.4,0,.9,1,0],timber:['timber',1,0,1,.3,.15,.8,1,0],varnish:['timber',.62,0,.5,.15,.1,.4,.9,0],
+ paint:['timber',.72,0,.35,.1,.12,.3,.28,0],bark:['bark',1,0,1,.3,0,.8,1,0],
+ iron:['metal',.8,0,.35,.1,.12,.3,.3,0],steel:['metal',.62,.85,.5,.12,.08,.2,.7,0],alu:['metal',.55,.8,.25,.05,.05,.1,.35,0],
+ panel:['metal',.6,.0,.12,.05,.07,.15,.15,0],chrome:['metal',.22,1,.1,0,0,0,.2,0],gold:['metal',.42,1,.25,.05,0,.05,.4,0],
+ rust:['metal',1.25,.1,1,.7,.3,.5,1,0],bamboo:['timber',.75,0,.3,.35,0,.4,.6,0],net:['render',1,0,.4,.3,0,.3,.5,0],
+ cloth:['render',1.1,0,.3,.2,0,.3,.4,0],plastic:['metal',.7,0,.05,.05,0,.1,.1,0],rubber:['asphalt',1,0,.2,.1,0,.3,.3,0],
+ flat:['',.7,0,0,.05,0,.2,0,0],skin:['',.55,0,0,0,0,0,0,0],glow:['',.6,0,0,0,0,0,0,1],sign:['',.5,0,0,0,0,0,0,.35],lamp:['',.5,0,0,0,0,0,0,2]
+}
+export const MAT=Object.fromEntries(Object.keys(MATS).map((k,i)=>[k,i]))
+const NM=Object.keys(MATS).length
+export async function surfaces(renderer,{base='textures/',size=1024,aniso=8}={}){
+ const n=LAYERS.length,mk=(srgb)=>{const rt=new T.WebGLArrayRenderTarget(size,size,n,{depthBuffer:false,generateMipmaps:false,minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter,wrapS:T.RepeatWrapping,wrapT:T.RepeatWrapping,colorSpace:srgb?T.SRGBColorSpace:T.NoColorSpace,anisotropy:aniso});return rt}
+ const alb=mk(true),nrm=mk(false);let info={}
+ try{info=await(await fetch(base+'manifest.json')).json()}catch{}
+ const metas=LAYERS.map(k=>info.surfaces?.[k]||info[k]||{size_m:2,mean_albedo:[.5,.5,.5]})
+ const blit=new Pass('texture-layer',`uniform sampler2D t;uniform vec4 uFill;void main(){oColor=uFill.a>0.?uFill:vec4(texture(t,vUv).rgb,1.);}`,{t:U(null),uFill:U(new T.Vector4())})
+ const put=async(rt,i,url,srgb,fill,last)=>{
+  let tx=null
+  try{tx=new T.Texture(await bitmap(url));tx.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;tx.flipY=false;tx.generateMipmaps=true;tx.minFilter=T.LinearMipmapLinearFilter;tx.needsUpdate=true}catch{}
+  blit.u.t.value=tx;blit.u.uFill.value.set(...(tx?[0,0,0,0]:fill));rt.texture.generateMipmaps=last;blit.render(renderer,rt,i);renderer.setRenderTarget(null);tx?.image.close?.();tx?.dispose()
+ }
+ const urls=LAYERS.map(k=>[base+k+'.webp',base+k+'_n.webp'])
+ // Upload in order: the mip chain is built once, after the last layer.
+ for(let i=0;i<n;i++)await put(alb,i,urls[i][0],true,[...metas[i].mean_albedo,1],i===n-1)
+ for(let i=0;i<n;i++)await put(nrm,i,urls[i][1],false,[.5,.5,.8,1],i===n-1)
+ blit.dispose()
+ return {alb,nrm,metas,uniforms:surfaceUniforms(alb.texture,nrm.texture,metas)}
+}
+function surfaceUniforms(alb,nrm,metas){
+ const a=[],b=[],l=[]
+ for(const k in MATS){const [t,r,m,nn,mo,st,w,c,e]=MATS[k],i=LAYERS.indexOf(t),z=i<0?1:1/(metas[i].size_m?.[0]??metas[i].size_m??2);a.push(new T.Vector4(i,z,r,m));b.push(new T.Vector4(nn,mo,st,w));l.push(new T.Vector4(...(i<0?[1,1,1]:metas[i].mean_albedo),c+4*e))}
+ return {tAlb:U(alb),tNrm:U(nrm),uMatA:U(a),uMatB:U(b),uMatC:U(l)}
+}
+export const SURF=`
+uniform sampler2DArray tAlb,tNrm;uniform vec4 uMatA[${NM}],uMatB[${NM}],uMatC[${NM}];
+uniform highp sampler2D tHeight;uniform vec4 uHeightA; // ground height map: origin xz, size, valid
+uniform vec4 uRain; // rain amount, puddles, ripple time, snow-free
+struct Surf{vec3 alb;vec3 n;vec3 ng;float rough;float metal;float ao;float f0;float trans;vec3 emit;float sun;};
+float groundY(vec2 xz){vec2 u=(xz-uHeightA.xy)/uHeightA.z;return textureLod(tHeight,u,0.).r;}
+mat3 tangentFrame(vec3 N,vec3 p,vec2 uv){
+ vec3 a=dFdx(p),b=dFdy(p);vec2 c=dFdx(uv),d=dFdy(uv);vec3 q=cross(b,N),r=cross(N,a);vec3 t=q*c.x+r*d.x,o=q*c.y+r*d.y;
+ float k=inversesqrt(max(max(dot(t,t),dot(o,o)),1e-20));return mat3(t*k,o*k,N);
+}
+vec3 texA(int layer,vec2 uv){return texture(tAlb,vec3(uv,float(layer))).rgb;}
+vec3 texN(int layer,vec2 uv){vec3 q=texture(tNrm,vec3(uv,float(layer))).rgb;return vec3(q.xy*2.-1.,q.z);}
+vec3 bump(mat3 F,vec2 n,float k){n*=k;return normalize(F*vec3(n,sqrt(max(.05,1.-dot(n,n)))));}
+// Wall and roof surfaces from the material table, with weather, dirt and damp.
+void tableSurface(inout Surf s,int id,vec2 uv,vec3 P,vec3 tint){
+ vec4 a=uMatA[id],b=uMatB[id],c=uMatC[id];float e=floor(c.w*.25+.001),con=c.w-floor(c.w*.25+.0001)*4.;
+ int layer=int(a.x);vec3 col=tint;float rough=a.z;mat3 F=tangentFrame(s.ng,P,uv);
+ float up=s.ng.y,gy=uHeightA.w>0.?max(0.,P.y-groundY(P.xz)):8.;
+ if(layer>=0){
+  vec2 t=uv*a.y;vec3 q=texA(layer,t)/max(c.rgb,vec3(.02));vec3 n=texN(layer,t);
+  col*=mix(vec3(1.),q,con);rough=clamp(n.z*a.z,.04,1.);s.n=bump(F,n.xy,b.x);
+ }else rough=clamp(a.z,.04,1.);
+ // Broad mottling, rain streaks down walls and splash dirt at the foot.
+ vec2 w=abs(s.ng.y)>.7?P.xz:vec2(dot(P.xz,normalize(vec2(-s.ng.z,s.ng.x)+1e-5)),P.y);
+ float m=fbm2(w*.21)-.5,m2=vnoise(w*1.7)-.5;col*=1.+b.y*(m*.62+m2*.16);
+ if(abs(up)<.5){float st=vnoise(vec2(w.x*3.4,w.y*.11))*vnoise(vec2(w.x*.9+9.,w.y*.06));col*=1.-b.z*smoothstep(.24,.70,st)*.26;col=mix(col,col*vec3(.60,.56,.48),b.z*exp(-gy*1.5)*.55);}
+ else if(up>.5)col*=1.-b.y*.24*smoothstep(.45,.75,vnoise(w*.55));
+ s.ao*=mix(.72,1.,smoothstep(0.,.5,gy+step(.5,up)));
+ float wet=uScene.x*b.w;if(wet>0.){float sh=smoothstep(-.35,.45,up);wet*=mix(.62,1.,sh);col*=mix(1.,.56,wet);rough=mix(rough,.24,wet*.85);
+  if(up>.92){float pd=smoothstep(.52,.62,fbm2(P.xz*.33)+uRain.y*.22-.08)*uRain.y*b.w;rough=mix(rough,.045,pd);s.n=normalize(mix(s.n,s.ng,pd*.95));col*=mix(1.,.72,pd);s.f0=mix(s.f0,.022,pd);}}
+ s.alb=clamp(col,vec3(.008),vec3(.92));s.rough=rough;s.metal=a.w;
+ if(e>0.)s.emit+=tint*e*uEmit;
+}
+`
+// Pieces arrive one by one: grown from their base, lowered in, slid home or simply shown.
+export const ASSEMBLE=`
+#ifdef ASSEMBLED
+in vec4 aPiece;uniform vec4 uBuild,uCentre; // progress, spread, lift, _ | building centre xz, time, _
+float ease(float t){return 1.-pow(1.-t,3.);}
+float settle(float t){float u=1.-t;return 1.-u*u*u*cos(t*5.2);}
+vec3 assemble(vec3 p,out float t){
+ float w=max(aPiece.w,0.),st=floor(w*.5),b=w-st*2.;t=(uBuild.x*(1.+uBuild.y)-b)/max(uBuild.y,1e-4);
+ if(uBuild.x>=1.)t=1.;t=clamp(t,0.,1.);if(t>=1.)return p;if(t<=0.)return aPiece.xyz;
+ vec3 q=p-aPiece.xyz;vec2 o=aPiece.xz-uCentre.xy;o/=max(length(o),.01);
+ if(st<.5)return aPiece.xyz+vec3(q.x,q.y*ease(t),q.z);
+ if(st<1.5){float s=smoothstep(0.,.18,t);return aPiece.xyz+q*s+vec3(0.,(1.-settle(t))*uBuild.z,0.);}
+ if(st<2.5){float s=smoothstep(0.,.25,t);return aPiece.xyz+q*s+vec3(o.x,.22,o.y)*(1.-settle(t))*uBuild.z*.8;}
+ if(st<3.5)return aPiece.xyz+q*settle(t);
+ return p;
+}
+#endif
+`
+const HEAD='precision highp float;precision highp int;precision highp sampler3D;precision highp sampler2DArray;precision highp samplerCube;\n'
+export function vertexShader({attributes='',vertex='',vmain=''},depth){return HEAD+`
+#ifdef TINTED
+in vec4 aTint;
+#endif
+${depth?'':'out vec3 vP,vN;out vec4 vTint;flat out int vM;out float vBorn;'}out vec2 vUv;uniform float uTime;
+${ASSEMBLE}${attributes}
+${vertex||'void displace(inout vec3 p,inout vec3 n){}'}
+void main(){
+ vec3 p=position,n=normal;vUv=uv;float born=1.;
+ #ifdef ASSEMBLED
+ p=assemble(p,born);
+ #endif
+ displace(p,n);
+ vec4 w=vec4(p,1.);
+ #ifdef USE_INSTANCING
+ w=instanceMatrix*w;n=mat3(instanceMatrix)*n;
+ #endif
+ w=modelMatrix*w;n=mat3(modelMatrix)*n;
+ ${depth?'':`vP=w.xyz;vN=normalize(n);vBorn=born;
+ #ifdef TINTED
+ vTint=vec4(aTint.rgb,1.);vM=int(aTint.a*255.+.5);
+ #else
+ vTint=vec4(1.);vM=0;
+ #endif`}
+ ${vmain}
+ gl_Position=projectionMatrix*viewMatrix*w;
+}`}
+export function fragmentShader({varyings='',surface,fmain=''}){return HEAD+`
+in vec3 vP,vN;in vec4 vTint;flat in int vM;in vec2 vUv;in float vBorn;uniform float uTime;uniform vec3 uEmit;uniform vec4 uForge;
+${LIGHT}${GBUF}${SURF}
+uniform vec4 uPt[4],uPc[4];
+${varyings}
+${surface||'void surface(inout Surf s){tableSurface(s,vM,vUv,vP,vTint.rgb*vTint.rgb);}'}
+void main(){
+ vec3 V=normalize(cameraPosition-vP),Ng=normalize(vN);
+ #ifdef DOUBLE_SIDED
+ if(!gl_FrontFacing)Ng=-Ng;
+ #endif
+ Surf s=Surf(vec3(.5),Ng,Ng,.8,0.,1.,.04,0.,vec3(0.),1.);
+ surface(s);
+ vec3 N=normalize(s.n);float nv=dot(N,V);if(nv<.02)N=normalize(N+V*(.02-nv));
+ vec3 dn=fwidth(N);float rough=sqrt(sat(s.rough*s.rough+min(.35*dot(dn,dn),.2)));
+ float amb,rw;vec3 c=shade(vP,N,normalize(s.ng),V,Mat(s.alb,rough,s.metal,s.ao,s.f0,s.trans,s.sun),amb,rw);
+ for(int i=0;i<4;i++)if(uPt[i].w>0.){vec3 l=uPt[i].xyz-vP;float d2=dot(l,l),r=uPt[i].w;if(d2<r*r){l/=sqrt(d2);c+=s.alb/PI*uPc[i].rgb*max(0.,dot(N,l)*.85+.15)/(d2+.4)*sq(1.-d2/(r*r));}}
+ #ifdef ASSEMBLED
+ if(uForge.a>0.&&vBorn<1.){float h=pow(1.-vBorn,1.6);c+=uForge.rgb*uForge.a*h*(.35+pow(1.-sat(dot(N,V)),2.)*2.2);}
+ #endif
+ ${fmain}
+ emitPixel(c+s.emit,N,rough,amb,rw);
+}`}
+const DEPTH_FRAG=(alpha='')=>HEAD+`in vec2 vUv;layout(location=0) out highp vec4 oColor;${alpha?alpha:'void cut(){}'}\nvoid main(){cut();oColor=vec4(1.);}`
+export function makeMaterial(shared,o){
+ const {name='surface',defines={},uniforms={},side=T.FrontSide,tinted=true,assembled=false,cut='',shadowSide,extra={}}=o
+ const d={SHTAPS:8,SHSIZE:2048,...defines};if(tinted)d.TINTED='';if(assembled)d.ASSEMBLED='';if(side===T.DoubleSide)d.DOUBLE_SIDED=''
+ const u={...shared,...uniforms}
+ const main=new T.ShaderMaterial({name,glslVersion:T.GLSL3,vertexShader:vertexShader(o,false),fragmentShader:fragmentShader(o),uniforms:u,defines:d,side,toneMapped:false,blending:T.NoBlending,...extra})
+ const dd={...defines};if(tinted)dd.TINTED='';if(assembled)dd.ASSEMBLED=''
+ const depth=new T.ShaderMaterial({name:name+'-shadow',glslVersion:T.GLSL3,vertexShader:vertexShader(o,true),fragmentShader:DEPTH_FRAG(cut),uniforms:u,defines:dd,side:shadowSide??T.DoubleSide,toneMapped:false,blending:T.NoBlending})
+ return {main,depth}
+}
