@@ -8,7 +8,7 @@
 Every stage leaves its result in the cache folder, so a stage can be repeated on its own.
 
 Sources (licences and credits: tools/city/ATTRIBUTION.md)
-  * src/skyline.json, src/blocks.json   Lands Department building survey (CSDI): outline, base and roof level
+  * tools/city/skyline.json, src/blocks.json   Lands Department building survey (CSDI): outline, base and roof level
   * Overture Maps                       buildings, building parts, roads, coast, land use, vegetation
   * Mapzen terrarium tiles              surface model (SRTM in Hong Kong, so it contains towers and tree tops)
   * Meta canopy height map v2           1.2 m canopy heights, used for the vegetation masks and the tree list
@@ -215,7 +215,7 @@ class Layer:
 
 def read_survey():
     """Lands Department outlines: [id, ring, base z, top z, floors]. 'blocks' are drawn by the near scene and only used as evidence here."""
-    sky = [(q[0], q[4], q[1], q[2], q[3]) for q in json.load(open(os.path.join(ROOT, 'src/skyline.json')))['polys']]
+    sky = [(q[0], q[4], q[1], q[2], q[3]) for q in json.load(open(os.path.join(ROOT, 'tools/city/skyline.json')))['polys']]
     blocks = [(k, v[4], v[1], v[2], v[3], v[0]) for k, v in json.load(open(os.path.join(ROOT, 'src/blocks.json')))['blocks'].items()]
     return sky, blocks
 
