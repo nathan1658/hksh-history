@@ -14,18 +14,18 @@ const stroke=x=>x<0?0:exp(-x*16)+.75*exp(-Math.abs(x-.16)*30)+.5*exp(-Math.abs(x
 const LAMP=[1,.55,.2]
 export const FILM={
  length:280,bpm:60,title:'山村道二號',
- base:{grain:.02,vignette:.42,halation:.16,bloom:.065,contrast:1.2,flare:.8,streak:.05,shutter:.5},
+ base:{grain:.02,vignette:.42,halation:.16,bloom:.065,contrast:1.32,saturation:1.15,balance:.75,ev:.28,flare:.8,streak:.05,shutter:.5},
  fade:steps([[0,0],[3.2,1],[63.6,1],[64.1,0],[64.9,0],[67.5,1],[272,1],[278.4,0],[280,0]]),
  shots:[
   {name:'mist',t:[0,20],p:0,grip:'drone',stop:11,speed:1,clouds:14,
    cam:fly([[0,690,-262,168, 240,-330,16, 26],[.35,475,-214,118, 96,-196,12, 27],[.7,268,-150,60, 12,-62,13, 30],[1,122,-98,21, -4,-22,14, 34]]),
    look:{hour:5.78,day:172,cover:.26,cirrus:.25,cloudBase:1.6,haze:1.5,fog:.0062,fall:.034,fogBase:-3,ambient:.5,shaft:1.3,forward:.78,ev:.85,temperature:-1.5,saturation:1.1,lift:[.004,.007,.016],lit:.3,lamps:.5,night:.72,wind:.12},
-   to:{hour:6.78,cirrus:.7,fog:.0036,night:0,lamps:0,lit:.1,ev:.2,temperature:.2},
+   to:{hour:6.78,cirrus:.7,fog:.0026,night:0,lamps:0,lit:.1,ev:.2,temperature:.2},
    // The sun clears the eastern hills as the title appears; until then the valley lies in blue shade and the lens is open wide.
-   grade(L,u){const k=smooth(.42,.72,u);L.ev=mix(1.5,.15,k);L.temperature=mix(-1.5,.2,smooth(.2,.66,u))}},
+   grade(L,u){const k=smooth(.42,.72,u);L.ev=mix(1.55,.4,k);L.temperature=mix(-1.5,.2,smooth(.2,.66,u))}},
   // ---- 1922
   {name:'gate',t:[20,28],p:u=>.05*smooth(.3,.92,u),grip:'crane',stop:5.6,cam:fly([[0,36,-58,2.7, 5,-25,11, 30],[.5,27.8,-48.2,8.6, 1,-21,13, 31],[1,20.6,-41.2,12.4, -1.4,-19,14.6, 34]]),
-   look:{hour:6.8,day:172,cover:.3,cirrus:.6,haze:1.6,fog:.0034,fall:.06,shaft:1.35,forward:.7,ev:.1,temperature:.2,night:0,lit:.22,wind:.16,wet:.12},to:{hour:6.9,fog:.0024}},
+   look:{hour:6.8,day:172,cover:.3,cirrus:.6,haze:1.6,fog:.0034,fall:.06,shaft:1.35,forward:.7,ev:.38,temperature:.2,night:0,lit:.22,wind:.16,wet:.12},to:{hour:6.9,fog:.0024}},
   {name:'fountain',t:[28,36],p:.05,grip:'dolly',stop:1.9,cam:fly([[0,...at(13.4,20.2,9.75), ...at(9.2,3,11.4), 40],[1,...at(6.6,20.4,9.9), ...at(8.4,2,11.7), 40]]),focus:steps([[0,4.4],[.42,4.6],[.72,18.5],[1,19]]),
    look:{hour:6.95,day:172,cover:.3,cirrus:.5,haze:1.5,fog:.002,fall:.06,shaft:1.2,temperature:.2,night:0,wind:.16,wet:.08},to:{hour:7.05}},
   {name:'verandah',t:[36,44],p:.05,grip:'crane',stop:3.2,cam:fly([[0,...at(15.5,7.6,10.3), ...at(4.5,.4,11.6), 32],[.55,...at(13.4,9.6,13.4), ...at(5.4,.2,13.6), 32],[1,...at(11.4,13.6,18.6), ...at(7,-3,15.6), 32]]),
