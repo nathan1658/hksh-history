@@ -25,7 +25,7 @@ export class Rig{
  }
  dolly(f){const g=this.goal;this.free=true;if(g[5]<1){this.walk(f<1?5:-5);return}g[5]=min(1400,max(5,g[5]*f));this.changed()}
  walk(m){const g=this.goal,a=(g[3]+180)*R,x=g[0]+cos(a)*m,y=g[1]+sin(a)*m;if(this.open(x,y)){g[0]=x;g[1]=y;g[2]=this.stage.roof(x,y,this.p)+1.66}this.free=true;this.changed()}
- open(x,y){const s=this.stage;return abs(x)<560&&abs(y)<560&&(s.top?.(x,y,this.p)??0)-s.ground.height(x,y)<2.5}
+ open(x,y){const s=this.stage;return abs(x)<560&&abs(y)<560&&s.top(x,y,this.p)-s.ground.height(x,y)<2.5}
  turn(dx,dy){
   const g=this.goal,eye=g[5]<1;this.free=true;this.from=null;this.k=1;const v=eye?g[6]/(this.canvas.clientHeight||600):.24
   g[3]+=eye?dx*v:-dx*v;g[4]=min(eye?70:86,max(eye?-70:-8,g[4]+(eye?-dy:dy)*v));this.changed()

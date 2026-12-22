@@ -86,18 +86,24 @@ export const FILM={
   {name:'2008',t:[220,224],p:7,grip:'drone',stop:16,cam:orbit(-10,-10,[[0,104,330,182, -6,-30,122, 24],[1,97,322,188, -6,-30,124, 24]]),
    look:{hour:18.12,day:172,cover:.42,cirrus:1,haze:1.4,fog:.0003,fall:.01,shaft:1.2,temperature:.06,wind:.3}},
   // ---- 2022: dusk, night
-  {name:'blue hour',t:[224,236],p:8,grip:'dolly',stop:2.4,cam:fly([[0,70,-71.5,1.7, 4,-26,24, 32],[1,56,-71.2,1.8, 0,-26,28, 32]]),
+  {name:'blue hour',t:[224,236],p:8,grip:'dolly',stop:2.4,cam:fly([[0,84,-77.5,3.6, 14,-28,17, 30],[.5,64,-76.8,4.4, 4,-26,22, 30],[1,45,-76.6,5.4, -6,-24,28, 30]]),
    look:{hour:18.12,day:300,cover:.42,cirrus:.9,haze:1.6,fog:.0006,fall:.03,ev:.2,temperature:-.02,wet:.25,puddles:.2,wind:.2},to:{hour:18.62,ev:.35},
    grade(L,u){L.lit=mix(.04,.56,smooth(.05,.95,u))}},
   {name:'race night',t:[236,252],p:8,grip:'drone',stop:8,race:u=>smooth(0,.12,u),cam:orbit(-10,-20,[[0,322,142,8, -14,-18,40, 30],[.5,300,150,34, -14,-18,48, 30],[1,274,158,74, -14,-18,56, 30]]),
    look:{hour:18.35,day:300,cover:.4,cirrus:.7,haze:1.6,fog:.0006,fall:.02,night:1,lit:.6,ev:.4,moon:1,moonAz:3.9,moonEl:.5,stars:.4,wind:.2},to:{hour:18.6},
    fx(stage,u,x,d){d.ghost?.set(smooth(8,13.5,x),smooth(8,12,x)*1.0)}},
-  {name:'the lamp',t:[252,260],p:8,grip:'crane',stop:2.2,dissolve:1.2,cam:fly([[0,30,-56,4.4, 0,-22,13.2, 33],[1,25,-49.5,5.2, -1,-20,13.6, 35]]),
+  {name:'the lamp',t:[252,260],p:8,grip:'crane',stop:2.2,dissolve:1.2,cam:fly([[0,20,-52,16.2, 2,-22,15.4, 32],[1,11.5,-37,16.9, -.4,-17.8,16.7, 42]]),
    look:{hour:18.66,day:300,cover:.4,cirrus:.5,haze:1.7,fog:.0012,fall:.03,night:1,lit:.42,ev:.35,moon:1,moonAz:3.9,moonEl:.5,stars:.5,wind:.15},fx(stage,u,x,d){d.ghost?.set(1,1.15);lamp(stage,1,x)}},
-  {name:'epilogue',t:[260,280],p:8,grip:'drone',lean:.2,stop:9,dissolve:1.6,cam:fly([[0,30,-58,7, -2,-22,14, 30],[.4,52,-104,34, -6,-18,30, 29],[1,118,-250,138, -10,-8,62, 28]]),
+  {name:'epilogue',t:[260,280],p:8,grip:'drone',lean:.2,stop:9,dissolve:1.6,cam:fly([[0,16,-45,17, -1,-20,16, 32],[.4,46,-98,36, -6,-18,30, 29],[1,118,-250,138, -10,-8,62, 28]]),
    look:{hour:18.72,day:300,cover:.3,cirrus:.4,haze:1.6,fog:.0006,fall:.016,night:1,lit:.5,ev:.35,moon:1,moonAz:3.9,moonEl:.5,stars:1,wind:.15},to:{hour:19},fx(stage,u,x,d){d.ghost?.set(1,1.1*(1-smooth(.15,.62,u)));lamp(stage,1-smooth(.4,.7,u),x)}}
  ]
 }
+// The way of the camera in every shot, with the phases it passes. Plants keep an arm's length from it.
+export const ways=(step=.5)=>FILM.shots.map(s=>{
+ const d=s.t[1]-s.t[0],P=u=>typeof s.p==='function'?s.p(u,s.t[0]+u*d,d):s.p,pts=[];let a=null
+ for(let i=0;i<=400;i++){const [x,y,z]=s.cam(i/400,d*i/400);if(!a||i===400||Math.hypot(x-a[0],y-a[1],z-a[2])>step)pts.push(a=[x,y,z])}
+ return {name:s.name,p:[P(0),P(.5),P(1)],pts}
+})
 // The motif of the film: one lamp in one window.
 function lamp(stage,k,x,where='mansion'){
  const a=stage.anchor(where,'lamp',where==='central'?[14.25,-21.55,19.35]:at(10.1,-1.45,17.1));if(k<=0)return

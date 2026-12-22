@@ -49,10 +49,13 @@ export class Stage{
   const city=this.city=await loadCity(engine.base+'data/city.bin.gz'),ground=this.ground=buildGround(city);site.setHill(ground.height)
   const asked=this.asked={plants:[],people:[],cars:[]},put=list=>(kind,x,y,z,o={})=>{list.push({kind,x,y,z,...o})}
   const ctx={engine,T,S,Kit,site,city,ground,height:ground.height,detail:this.detail,rng,asked,signs,opts:this.opts,plant:put(asked.plants),person:put(asked.people),car:put(asked.cars)}
+  // Feet, wheels and trunks stand on the finished floor of whichever part covers the spot; what is built later counts first.
+  const floors=this.floors=[],own={...this.opts};ctx.opts=own;ctx.level=(x,y,p)=>this.level(x,y,p)
+  own.level??=(x,y,p)=>this.level(x,y,p)??site.ground(x,y,p);own.turf??=(x,y,p)=>this.by.estate?.turf?.(x,y,p)??0;own.top??=(x,y,year)=>this.by.city?.top?.(x,y,year)??-99
   const total=this.list.reduce((a,p)=>a+p[2],0);let done=0;progress(0);await breathe()
   for(const [name,module,share,label] of this.list){
    progress(done/total,label);await breathe();const t=performance.now()
-   try{const r=await module.build(ctx);this.parts.push(r);this.by[name]=r;this.anchors[name]=r.anchors||{};engine.scene.traverse(o=>{if(o.isMesh)o.userData.part??=name});this.stats.push([name,Math.round(performance.now()-t),r.tris||0])}
+   try{const r=await module.build(ctx);this.parts.push(r);this.by[name]=r;this.anchors[name]=r.anchors||{};if(r.level)floors.unshift([name,r.level]);engine.scene.traverse(o=>{if(o.isMesh)o.userData.part??=name});this.stats.push([name,Math.round(performance.now()-t),r.tris||0])}
    catch(e){this.failed.push([name,e.message]);console.error('Part left out:',name,e.stack||e)}
    engine.r.getContext().flush() // hand the drawing of textures over now: too much waiting at once makes some devices drop work
    done+=share
@@ -87,7 +90,11 @@ export class Stage{
   g.balance=l.balance;g.contrast=l.contrast;g.saturation=l.saturation;g.fade=l.black;g.temperature=l.temperature;g.tint=l.tint;g.lift=l.lift;g.gamma=l.gamma;g.colour=l.colour;g.mono=l.mono
   g.bloom=l.bloom;g.spread=l.spread;g.streak=l.streak;g.halation=l.halation;g.vignette=l.vignette;g.flare=l.flare;g.grain=l.grain;g.sharpen=l.sharpen
  }
- // Highest thing under a point at phase p, so that no camera ends up inside a wall.
- roof(x,y,p){return max(this.ground.height(x,y),site.inside(site.LOT,x,y)?site.ground(x,y,p):-99,this.top?.(x,y,p)??-99)}
+ // Height of the finished floor, undefined where no part has one of its own
+ level(x,y,p){const lot=site.inside(site.LOT,x,y);for(const [name,f] of this.floors){if(name==='estate'&&!lot)continue;const z=f(x,y,p);if(z!==undefined&&z!==null)return z}}
+ // Roofs of the town, -99 where none stands
+ top(x,y,p){return this.by.city?.top?.(x,y,yearOf(p))??-99}
+ // Highest thing under a point, so that no camera ends up inside a wall
+ roof(x,y,p){return max(this.level(x,y,p)??(site.inside(site.LOT,x,y)?site.ground(x,y,p):this.ground.height(x,y)),this.top(x,y,p))}
 }
 export {defaults}

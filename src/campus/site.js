@@ -33,7 +33,7 @@ export const WHEN={
  central:{in:[1.42,1.97]},centralGlazed:{in:[3.3,3.6]},rightWing:{in:[2.5,2.62]},
  south:{in:[2.7,2.98]},north:{in:[3.08,3.17]},southGlazed:{in:[3.2,3.5]},front1950:{in:[2.68,2.97],out:[3.64,3.76]},
  phase1:{in:[3.64,3.94]},phase1Skin:{in:[3.74,3.94],out:[5.46,6.1]},frontage:{in:[3.7,3.97]},
- lungTsim:{in:[-2,-1],out:[4.6,4.72]},phase2:{in:[4.72,5]},
+ lungTsim:{in:[.9,1.3],out:[4.6,4.72]},phase2:{in:[4.72,5]},
  steel:{in:[5.5,6.25]},curtain:{in:[5.8,6.88]},crown:{in:[6.3,6.95]},temple:{in:[2.6,2.65]}
 }
 export const span=(p,[a,b])=>b<=a?(p>=a?1:0):sat((p-a)/(b-a))
