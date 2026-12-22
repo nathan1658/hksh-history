@@ -68,7 +68,8 @@ export class Post{
     float d=textureLod(tDepth,vUv,0.).r;vec3 P=worldPos(vUv,min(d,.9999999)),v=P-uEye;float T1=length(v);v/=T1;bool sky=d>=1.;if(sky)T1=6500.;T1=min(T1,9000.);
     float j=fract(texelFetch(tBlue,ivec2(gl_FragCoord.xy)&127,0).r+uFr*.61803399),c=dot(v,uSunDir);
     float ph=mix(hg(c,uFog.w),hg(c,-.18),.38)*4.*PI;vec3 up=irr(vec3(0,1,0)),sd=irr(normalize(vec3(v.x,.35,v.z)));
-    vec3 beam=uSunCol*uFog2.z/(4.*PI);{float l=lum(beam),low=1.-smoothstep(.02,.34,uSunDir.y);vec3 u=up/max(lum(up),1e-5);beam=mix(beam,l*mix(vec3(1.06,.98,.92),u,.35),.62*low);} // light that has bounced from drop to drop loses its redvec3 amb=mix(up,sd,.6)*uFog2.y+uFog2.w;
+    vec3 beam=uSunCol*uFog2.z/(4.*PI);{float l=lum(beam),low=1.-smoothstep(.02,.34,uSunDir.y);vec3 u=up/max(lum(up),1e-5);beam=mix(beam,l*mix(vec3(1.06,.98,.92),u,.35),.62*low);} // light that has bounced from drop to drop loses its red
+    vec3 amb=mix(up,sd,.6)*uFog2.y+uFog2.w;
     vec3 L=vec3(0.);float Tr=1.,prev=0.,near=min(T1,1100.);
     for(int i=0;i<VSTEPS;i++){
      float a=(float(i)+1.)/float(VSTEPS),t=near*a*a,dt=t-prev;vec3 p=uEye+v*(prev+dt*j);float s=fogAt(p.y)+(sky?0.:uFog2.x);prev=t;
