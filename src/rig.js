@@ -1,0 +1,64 @@
+// The visitor's camera: orbiting a point, or standing in the street and looking round. Angles in degrees.
+// bearing is where the camera stands as seen from its target: 270 = over the racecourse, 0 = temple side, 90 = up the hill.
+import {S,sat,mix,smoother,damp,max,min,abs,sin,cos,exp,hypot,PI} from './engine/util.js'
+import {steps} from './film/path.js'
+const R=PI/180,wrap=a=>((a%360)+540)%360-180
+// Standard views follow the buildings as they grow. [target x,y,z, bearing, elevation, distance, vertical field of view]
+const WIDE=steps([[0,[-1,-22,12.5,300,13,78,34]],[1,[-2,-21,12.5,298,14,84,34]],[2,[8,-17,15,292,14,112,34]],[3,[26,-22,17,288,12,136,34]],[3.6,[8,-16,24,292,14,170,34]],[4,[2,-14,36,294,9,215,34]],[5,[0,-12,36,296,11,230,34]],[6,[-6,-12,66,300,6,330,32]],[8,[-6,-12,68,300,6,345,32]]])
+const ABOVE=steps([[0,[-2,-14,8,292,56,120,36]],[2,[8,-10,10,290,56,140,36]],[4,[6,-6,20,290,54,200,36]],[6,[-2,-2,44,290,50,300,36]],[8,[-2,-2,44,290,50,310,36]]])
+const NEAR=[[-2,-20,14,312,10,34,38],[-26,-6,13,300,18,44,38],[18,-16,17,298,9,52,38],[46,-34,20,284,8,62,38],[-10,-20,40,302,7,118,36],[-40,14,34,140,22,120,38],[-24,-12,108,304,8,130,36],[-20,-14,78,306,3,170,36],[24,-16,24,262,30,120,38]]
+const EYE=[62,-72.6,0,268,-9,0,62]
+export class Rig{
+ constructor(canvas,stage,changed){
+  Object.assign(this,{canvas,stage,changed});this.mode=0;this.p=0;this.free=false;this.now=WIDE(0).slice();this.goal=this.now.slice();this.from=null;this.k=1;this.speed=1;this.shake=0;this.bind()
+ }
+ standard(mode=this.mode,p=this.p){
+  if(mode===2)return ABOVE(p);if(mode===1)return NEAR[min(8,Math.round(p))]
+  if(mode===3)return [EYE[0],EYE[1],this.stage.ground.height(EYE[0],EYE[1])+1.66,EYE[3],EYE[4],0,EYE[6]]
+  const v=WIDE(p).slice(),a=this.aspect||1.6;v[5]*=max(1,(p>5.2?.62:1.15)/a);return v // a narrow window has to stand farther back
+ }
+ // Fly to a view. Without a view: the standard one for the mode, which then follows the time bar.
+ move(mode,view=null,{time=1.7,cut=false}={}){
+  this.mode=mode;this.free=!!view;const to=(view||this.standard(mode)).slice();to[3]=this.now[3]+wrap(to[3]-this.now[3])
+  if(cut){this.now=to.slice();this.goal=to;this.from=null;this.k=1;this.jumped=true}else{this.from=this.now.slice();this.to=to;this.k=0;this.speed=1/time;this.goal=to.slice()}this.changed()
+ }
+ dolly(f){const g=this.goal;this.free=true;if(g[5]<1){this.walk(f<1?5:-5);return}g[5]=min(1400,max(5,g[5]*f));this.changed()}
+ walk(m){const g=this.goal,a=(g[3]+180)*R,x=g[0]+cos(a)*m,y=g[1]+sin(a)*m;if(this.open(x,y)){g[0]=x;g[1]=y;g[2]=this.stage.roof(x,y,this.p)+1.66}this.free=true;this.changed()}
+ open(x,y){const s=this.stage;return abs(x)<560&&abs(y)<560&&(s.top?.(x,y,this.p)??0)-s.ground.height(x,y)<2.5}
+ turn(dx,dy){
+  const g=this.goal,eye=g[5]<1;this.free=true;this.from=null;this.k=1;const v=eye?g[6]/(this.canvas.clientHeight||600):.24
+  g[3]+=eye?dx*v:-dx*v;g[4]=min(eye?70:86,max(eye?-70:-8,g[4]+(eye?-dy:dy)*v));this.changed()
+ }
+ slide(dx,dy){const g=this.goal;if(g[5]<1)return;this.free=true;this.from=null;this.k=1;const k=g[5]*2*Math.tan(g[6]/2*R)/(this.canvas.clientHeight||600),a=g[3]*R;g[0]+=(sin(a)*dx+cos(a)*-dy*.9)*k;g[1]+=(-cos(a)*dx+sin(a)*-dy*.9)*k;g[0]=max(-900,min(900,g[0]));g[1]=max(-900,min(900,g[1]));this.changed()}
+ bind(){
+  const c=this.canvas,f=new Map();let span=0,mid=null
+  c.addEventListener('contextmenu',e=>e.preventDefault())
+  c.addEventListener('pointerdown',e=>{if(this.off)return;f.set(e.pointerId,[e.clientX,e.clientY]);try{c.setPointerCapture(e.pointerId)}catch{}c.classList.add('dragging');span=0;mid=null})
+  c.addEventListener('pointermove',e=>{const q=f.get(e.pointerId);if(!q||this.off)return;const dx=e.clientX-q[0],dy=e.clientY-q[1];q[0]=e.clientX;q[1]=e.clientY
+   if(f.size>1){const [a,b]=[...f.values()],d=hypot(a[0]-b[0],a[1]-b[1]),m=[(a[0]+b[0])/2,(a[1]+b[1])/2];if(span)this.dolly(span/max(d,20));if(mid)this.slide(m[0]-mid[0],m[1]-mid[1]);span=d;mid=m}
+   else if(e.shiftKey||e.buttons===2||e.buttons===4)this.slide(dx,dy);else this.turn(dx,dy)})
+  const up=e=>{f.delete(e.pointerId);span=0;mid=null;if(!f.size)c.classList.remove('dragging')};c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up)
+  c.addEventListener('wheel',e=>{if(this.off)return;e.preventDefault();const k=e.deltaMode===1?30:1;if(this.goal[5]<1)this.walk(-e.deltaY*k*.025);else this.dolly(exp(max(-120,min(120,e.deltaY*k))*.0016))},{passive:false})
+ }
+ // Advance the camera; true while it is still moving.
+ update(p,dt,camera){
+  if(p!==this.p){this.p=p;if(!this.free&&(this.mode===0||this.mode===2)){const g=this.standard();g[3]=this.now[3]+wrap(g[3]-this.now[3]);if(this.k<1){this.to=g.slice();this.goal=g.slice()}else{this.goal=g.slice();if(dt>.0)for(let i=0;i<7;i++)this.now[i]=mix(this.now[i],g[i],.5)}}}
+  const n=this.now,g=this.goal;let moving=false
+  if(this.k<1){
+   this.k=min(1,this.k+dt*this.speed);const t=smoother(0,1,this.k),a=this.from,b=this.to
+   if(a[5]>4&&b[5]>4){for(let i=0;i<7;i++)n[i]=mix(a[i],b[i],t);n[5]=exp(mix(Math.log(a[5]),Math.log(b[5]),t))*(1+.12*sin(PI*t));n[4]=mix(a[4],b[4],t)+5*sin(PI*t)}
+   else{const A=place(a),B=place(b),h=.22*hypot(A[0]-B[0],A[1]-B[1]);for(let i=0;i<3;i++)n[i]=mix(A[i],B[i],t);n[2]+=h*sin(PI*t);n[3]=mix(a[3],b[3],t);n[4]=mix(a[4],b[4],t)+(a[5]>4?12*sin(PI*t):0);n[5]=0;n[6]=mix(a[6],b[6],t);if(this.k>=1)for(let i=0;i<7;i++)n[i]=b[i]}
+   moving=true;if(this.k>=1)this.goal=b.slice()
+  }else for(let i=0;i<7;i++){const d=abs(g[i]-n[i]);if(d>(i===5?.004:.0025)){n[i]=damp(n[i],g[i],i===5?9:12,max(dt,.001));moving=true}else n[i]=g[i]}
+  const q=place(n);if(n[5]>1){const f=this.stage.roof(q[0],q[1],p)+1.6;if(q[2]<f)q[2]=f}
+  camera.up.set(0,1,0);camera.position.copy(S(q[0],q[1],q[2]));const e=n[4]*R,a=(n[3]+180)*R
+  if(n[5]>1)camera.lookAt(S(n[0],n[1],n[2]));else camera.lookAt(S(q[0]+cos(a)*cos(e),q[1]+sin(a)*cos(e),q[2]-sin(e)))
+  const wide=this.lock?this.lock/(this.aspect||1.6):0;camera.fov=wide?2*Math.atan(wide)/R:n[6];camera.near=min(2,max(.15,n[5]*.004));camera.far=16000;camera.updateProjectionMatrix();camera.updateMatrixWorld()
+  if(this.jumped){this.jumped=false;this.cut=true}
+  return moving
+ }
+ // Compass bearing the camera looks along, for the page's north arrow, in radians.
+ heading(){return (360+131.4-this.now[3])*R}
+}
+const place=v=>{const e=v[4]*R,a=v[3]*R;return [v[0]+v[5]*cos(a)*cos(e),v[1]+v[5]*sin(a)*cos(e),v[2]+v[5]*sin(e)]}
+export {sat}

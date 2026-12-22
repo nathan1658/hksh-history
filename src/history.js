@@ -32,13 +32,16 @@ export const references=[
 export const milestones=chapters.map(c=>c.year)
 // Room is reserved for the actual construction transitions, keeping the displayed years monotonic.
 const knots=[[0,1922],[1,1927],[1.26,1928],[1.39,1931],[1.5,1931],[2,1932],[2.45,1950],[2.62,1953],[3,1956],[3.32,1979],[3.45,1986],[3.94,1991],[4,1993],[5,2000],[5.1,2003],[5.24,2005],[5.64,2006],[5.94,2007],[6.92,2007],[7,2008],[8,2022]]
-export function yearAt(t){
+// The year as a running number, for things that grow smoothly; yearAt is what the page prints.
+export function yearOf(t){
+ if(t<=0)return 1922
  for(let i=1;i<knots.length;i++){
-  let [u,a]=knots[i-1],[v,b]=knots[i]
-  if(t<=v)return Math.floor(a+(t-u)/(v-u)*(b-a)+.000001)
+  const [u,a]=knots[i-1],[v,b]=knots[i]
+  if(t<=v)return a+(t-u)/(v-u)*(b-a)
  }
  return 2022
 }
+export const yearAt=t=>Math.floor(yearOf(t)+.000001)
 export function status(p){
  if(p>1.02&&p<1.3)return '增建私人病房'
  if(p>1.3&&p<2)return '中院工程示意'

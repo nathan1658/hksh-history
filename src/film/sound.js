@@ -1,0 +1,57 @@
+// Score, ambience and a few single sounds, kept in step with the film clock.
+import {steps} from './path.js'
+const EXT=()=>{const a=document.createElement('audio');return a.canPlayType('audio/webm; codecs="opus"')?'.webm':'.m4a'}
+// How loud each bed of ambience is through the film.
+const BEDS={
+ dawn:[[0,0],[3,.85],[17,.7],[24,.6],[44,.5],[51.4,.12],[52,0],[65.5,0],[69,.6],[72,.18],[75,0],[91,0],[95,.35],[100,0]],
+ rain:[[51.8,0],[52.4,.95],[63.8,1],[64.1,0]],
+ street:[[115.6,0],[117,.5],[143,.45],[146,.6],[158,.4],[172,.45],[184,.12],[224,.1],[226,.5],[250,.32],[262,.12],[272,0]],
+ site:[[72,0],[74.5,.36],[91,.32],[93.5,0],[124,0],[126,.3],[135,.22],[137,0],[152,.1],[154,.42],[167,.4],[169,0],[173,.2],[183,.16],[185.5,.42],[203,.5],[206,.3],[219,0]],
+ night:[[99,0],[102,.34],[114,.2],[116,0],[184,.3],[192,0],[224,.22],[238,.55],[262,.6],[273,.3],[279,0]]
+}
+const HITS=[[55,'sfx_thunder1',.9],[59.9,'sfx_thunder2',1],[117.6,'sfx_tram_bell',.42],[144,'sfx_whoosh_low',.5],[192,'sfx_whoosh_low',.55],[204,'sfx_impact_soft',.85],[226.2,'sfx_tram_bell',.36]]
+export class Sound{
+ constructor(base='audio/'){
+  this.base=base;this.on=true;this.level=1;this.playing=false;this.ready=false;this.failed=false;this.t=0;this.mark=0;this.length=280
+  this.beds=Object.fromEntries(Object.entries(BEDS).map(([k,v])=>[k,{f:steps(v,false),node:null,gain:null}]));this.shots={}
+ }
+ // Has to be called from a click or key press; browsers keep sound locked until then.
+ open(){
+  if(this.ctx)return this.ctx.resume().catch(()=>{})
+  const C=window.AudioContext||window.webkitAudioContext;if(!C){this.failed=true;return}
+  const c=this.ctx=new C(),x=EXT();this.master=c.createGain();this.master.gain.value=this.on?this.level:0;this.master.connect(c.destination)
+  const s=this.score=new Audio(this.base+'score'+x);s.preload='auto';s.onerror=()=>{this.failed=true};s.onplaying=()=>{this.ready=true;this.sync()};s.onwaiting=()=>{this.ready=false}
+  const m=c.createMediaElementSource(s);this.music=c.createGain();m.connect(this.music).connect(this.master)
+  const get=async n=>{const r=await fetch(this.base+n+x);if(!r.ok)throw Error(n);return c.decodeAudioData(await r.arrayBuffer())}
+  for(const [k,b] of Object.entries(this.beds))get('amb_'+k).then(buf=>{b.buffer=buf;b.gain=c.createGain();b.gain.gain.value=0;b.gain.connect(this.master);if(this.playing)this.bed(b)}).catch(()=>{})
+  for(const n of new Set(HITS.map(h=>h[1])))get(n).then(buf=>{this.shots[n]=buf}).catch(()=>{})
+  return c.resume().catch(()=>{})
+ }
+ bed(b){if(b.node||!b.buffer)return;const n=b.node=this.ctx.createBufferSource();n.buffer=b.buffer;n.loop=true;n.connect(b.gain);n.start()}
+ // The film's clock. While the score plays it leads; otherwise ordinary time does. Small differences are eased away.
+ sync(){this.t=this.score?.currentTime||this.t;this.mark=performance.now()}
+ time(){
+  if(!this.playing)return this.t
+  const now=performance.now();let t=this.t+(now-this.mark)/1000;const s=this.score
+  if(s&&this.ready&&!s.paused&&!this.failed){const d=s.currentTime-t;if(Math.abs(d)>.12)t=s.currentTime;else t+=d*.04}
+  this.t=Math.min(this.length,t);this.mark=now;return this.t
+ }
+ play(t=this.t){
+  this.t=t;this.last=t;this.mark=performance.now();this.playing=true;const s=this.score;if(!s||this.failed)return Promise.resolve(false)
+  for(const b of Object.values(this.beds))this.bed(b)
+  if(Math.abs(s.currentTime-t)>.03)s.currentTime=t
+  return s.play().then(()=>{this.sync();return true}).catch(()=>{this.blocked=true;return false})
+ }
+ pause(){this.time();this.playing=false;this.score?.pause();this.hush(.25);for(const n of this.live||[])try{n.stop(this.ctx.currentTime+.3)}catch{}this.live=[]}
+ seek(t){this.t=t;this.last=t;this.mark=performance.now();if(this.score&&!this.failed)this.score.currentTime=Math.min(t,this.length-.05)}
+ hush(s){if(!this.ctx)return;for(const b of Object.values(this.beds))b.gain?.gain.setTargetAtTime(0,this.ctx.currentTime,s)}
+ mute(on){this.on=on;this.master?.gain.setTargetAtTime(on?this.level:0,this.ctx.currentTime,.06)}
+ // Called for every picture: levels follow the film, single sounds fire as their moment passes.
+ follow(t){
+  if(!this.ctx||!this.playing)return;const now=this.ctx.currentTime
+  for(const b of Object.values(this.beds)){this.bed(b);b.gain?.gain.setTargetAtTime(b.f(t)*.55,now,.12)}
+  if(t>this.last&&t-this.last<.6)for(const [at,n,k] of HITS)if(at>this.last&&at<=t&&this.shots[n]){const s=this.ctx.createBufferSource(),g=this.ctx.createGain();g.gain.value=k;s.buffer=this.shots[n];s.connect(g).connect(this.master);s.start();(this.live||(this.live=[])).push(s)}
+  this.last=t
+ }
+ close(){this.pause();for(const b of Object.values(this.beds)){try{b.node?.stop()}catch{}b.node=null}this.ctx?.suspend().catch(()=>{})}
+}

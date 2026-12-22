@@ -1,0 +1,84 @@
+// The set: one engine, every part of the world, and the light for any hour of any year.
+// The interactive view and the documentary both draw from it.
+import {solar,compass,defaults} from './engine/engine.js'
+import {T,S,rng,mix,smooth,max} from './engine/util.js'
+import {Kit} from './engine/kit.js'
+import {Rain} from './engine/fx.js'
+import * as site from './campus/site.js'
+import {loadCity} from './world/data.js'
+import {buildGround} from './world/ground.js'
+import {yearOf} from './history.js'
+
+// Everything that decides how a moment looks, in plain numbers so that two moments can be blended.
+// night, lamps and lit follow the sun unless a look sets them itself.
+export const LOOK={
+ hour:8.6,day:150,haze:1.15,rayleigh:1,moon:0,moonAz:2.2,moonEl:.7,stars:0,
+ cover:.4,cloudBase:1.3,cloudThick:1.7,cloud:1,cirrus:.35,shade:.7,cloudSpeed:1,
+ fog:.00012,fall:.012,fogBase:0,air:.000045,ambient:.3,shaft:1,forward:.72,fogTint:[1,1,1],
+ night:-1,lamps:-1,lit:-1,glow:.55,emit:1,wet:0,rain:0,puddles:0,wind:.35,flash:0,
+ ev:0,meter:0,fade:1,ao:2.4,shutter:0,
+ contrast:1.17,saturation:1.13,black:0,temperature:0,tint:0,lift:[0,0,0],gamma:[1,1,1],colour:[1,1,1],mono:0,
+ bloom:.05,spread:.62,streak:0,halation:.1,vignette:.25,flare:.6,grain:.012,sharpen:.55
+}
+export function blend(a,b,t,out={}){
+ if(t<=0)return Object.assign(out,a);if(t>=1)return Object.assign(out,b)
+ for(const k in LOOK){const u=a[k],v=b[k];out[k]=u===v?u:Array.isArray(u)?u.map((x,i)=>mix(x,v[i],t)):(k==='night'||k==='lamps'||k==='lit')&&(u<0||v<0)?(t<.5?u:v):mix(u,v,t)}
+ return out
+}
+export const look=o=>({...LOOK,...o})
+// How dark it is for people: lamps come on a little after sunset and go off a little before sunrise.
+export const darkness=sun=>1-smooth(-.13,.035,sun.y)
+
+const breathe=()=>new Promise(r=>setTimeout(r))
+export class Stage{
+ // parts: [name, module, share of the loading bar]. A part that fails is reported and left out; the rest still opens.
+ constructor(engine,parts,{detail=engine.tier.density||1,opts={}}={}){
+  Object.assign(this,{engine,list:parts,detail,opts});this.parts=[];this.by={};this.anchors={};this.failed=[];this.stats=[];this.extra={}
+  this.s={p:0,year:1922,time:0,dt:0,night:0,wet:0,race:0,traffic:1,state:engine.state,camera:engine.camera}
+  this.lampKey='';this.cloudTime=0;this.now=look()
+ }
+ async build(progress=()=>{}){
+  const {engine}=this,signs=engine.signs
+  const city=this.city=await loadCity(engine.base+'data/city.bin.gz'),ground=this.ground=buildGround(city);site.setHill(ground.height)
+  const asked=this.asked={plants:[],people:[],cars:[]},put=list=>(kind,x,y,z,o={})=>{list.push({kind,x,y,z,...o})}
+  const ctx={engine,T,S,Kit,site,city,ground,height:ground.height,detail:this.detail,rng,asked,signs,opts:this.opts,plant:put(asked.plants),person:put(asked.people),car:put(asked.cars)}
+  const total=this.list.reduce((a,p)=>a+p[2],0);let done=0;progress(0);await breathe()
+  for(const [name,module,share] of this.list){
+   const t=performance.now()
+   try{const r=await module.build(ctx);this.parts.push(r);this.by[name]=r;this.anchors[name]=r.anchors||{};this.stats.push([name,Math.round(performance.now()-t),r.tris||0])}
+   catch(e){this.failed.push([name,e.message]);console.error('Part left out:',name,e.stack||e)}
+   done+=share;progress(done/total);await breathe()
+  }
+  this.rain=new Rain(engine,{count:Math.round(5200*mix(.5,1,this.detail))})
+  return this
+ }
+ part(name){return this.by[name]||{}}
+ anchor(part,name,fallback){return this.anchors[part]?.[name]||fallback}
+ // Put the world at phase p. The camera has to be in place first: trees, traffic and people choose their detail by it.
+ set(p,o){
+  const s=this.s,moved=Math.abs(p-s.p)>1e-5||!this.placed;s.p=p;s.year=yearOf(p);if(o)Object.assign(s,o);s.night=this.engine.state.night;s.wet=this.engine.state.wet
+  for(const m of this.parts)m.update?.(s)
+  if(moved){this.placed=true;this.engine.invalidate()}
+  if(s.night>.01){const key=Math.round(p*250)+'/'+(s.race>0?Math.round(s.race*8):0);if(key!==this.lampKey){this.lampKey=key;this.streetlight(p)}}
+ }
+ streetlight(p){
+  const list=[],race=this.s.race
+  for(const m of this.parts)for(const l of m.lights||[])if((l.from===undefined||p>=l.from)&&(l.to===undefined||p<l.to)){const k=(l.power??1)*12*(l.race?race:1);if(k>0)list.push([l.at[0],-l.at[1],l.colour[0]*k,l.colour[1]*k,l.colour[2]*k,l.radius??9])}
+  this.engine.setLamps(list)
+ }
+ // Turn a look into sun, sky, air, lamps and film stock.
+ light(l,{time=this.s.time,dt=0}={}){
+  const s=this.engine.state,c=s.clouds,f=s.fog,g=s.look,sun=solar(l.hour,l.day),dark=l.night>=0?l.night:darkness(sun);this.now=l
+  s.time=time;s.sun=sun;s.haze=l.haze;s.rayleigh=l.rayleigh;s.moon=compass(l.moonAz,l.moonEl);s.moonPower=l.moon;s.stars=l.stars*smooth(.3,1,dark);s.flash=l.flash
+  this.cloudTime+=dt*l.cloudSpeed;c.time=this.cloudTime;c.cover=l.cover;c.base=l.cloudBase;c.thick=l.cloudThick;c.density=l.cloud;c.cirrus=l.cirrus;c.shadow=l.shade
+  f.density=l.fog;f.falloff=l.fall;f.base=l.fogBase;f.air=l.air;f.ambient=l.ambient;f.sun=l.shaft;f.g=l.forward;f.tint=l.fogTint
+  s.night=dark;s.lamps=l.lamps>=0?l.lamps:smooth(.35,.8,dark);s.lit=l.lit>=0?l.lit:mix(.08,.6,smooth(.3,.9,dark));s.glow=l.glow;s.emit=l.emit
+  s.wet=l.wet;s.rain=l.rain;s.puddles=l.puddles;s.wind=l.wind;if(this.rain)this.rain.strength=l.rain
+  s.gainEV=l.ev;s.exposureKey=l.meter;s.fade=l.fade;s.aoRadius=l.ao;s.shutter=l.shutter
+  g.contrast=l.contrast;g.saturation=l.saturation;g.fade=l.black;g.temperature=l.temperature;g.tint=l.tint;g.lift=l.lift;g.gamma=l.gamma;g.colour=l.colour;g.mono=l.mono
+  g.bloom=l.bloom;g.spread=l.spread;g.streak=l.streak;g.halation=l.halation;g.vignette=l.vignette;g.flare=l.flare;g.grain=l.grain;g.sharpen=l.sharpen
+ }
+ // Highest thing under a point at phase p, so that no camera ends up inside a wall.
+ roof(x,y,p){return max(this.ground.height(x,y),site.inside(site.LOT,x,y)?site.ground(x,y,p):-99,this.top?.(x,y,p)??-99)}
+}
+export {defaults}

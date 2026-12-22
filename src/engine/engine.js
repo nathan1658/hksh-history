@@ -93,7 +93,7 @@ export class Engine{
  light(){
   const s=this.state,h=this.shared,e=max(.02,this.camera.position.y*.001+.03),c=s.clouds
   const moved=this.atmo.update(s.sun,{haze:s.haze,rayleigh:s.rayleigh,power:s.power,height:e})
-  this.clouds.set({...c,time:s.time,power:s.power},s.sun,e)
+  this.clouds.set({time:s.time,...c,power:s.power},s.sun,e)
   this.shared.uTime.value=s.time
   const day=lumOf(this.atmo.sunColor);let dir=s.sun,col=this.atmo.sunColor
   if(s.key){dir=s.key.dir;col=s.key.color}else if(day<.02&&s.moonPower>0){dir=s.moon;col=(this.mc||(this.mc=new T.Color())).setRGB(.62,.76,1).multiplyScalar(s.moonPower*.045)}
