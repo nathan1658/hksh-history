@@ -50,7 +50,7 @@ export class Engine{
   await Signs.fonts(this.base);this.signs=new Signs(this)
   const [shape,detail,weather,blue]=await Promise.all([vol('cloud_shape_64.bin.gz',64),vol('cloud_detail_32.bin.gz',32),img('weather_512.webp',{minFilter:T.LinearMipmapLinearFilter,generateMipmaps:true}),img('blue_128.png',{minFilter:T.NearestFilter,magFilter:T.NearestFilter,generateMipmaps:false})])
   progress(.2)
-  this.atmo=new Atmosphere(r);this.clouds=new Clouds(r,this.atmo,{shape,detail,weather,blue});this.shadows=new Shadows(r,this.tier.shadow);this.shadows.far=this.tier.far
+  this.atmo=new Atmosphere(r);this.clouds=new Clouds(r,this.atmo,{shape,detail,weather,blue},{dome:this.tier.clouds?[512,160]:[1024,288]});this.shadows=new Shadows(r,this.tier.shadow);this.shadows.far=this.tier.far
   this.probe=new Probe(r,this.atmo,this.clouds,this.shadows,{size:this.tier.probe})
   const surf=await surfaces(r,{base:b,size:this.tier.tex,aniso});progress(.55);this.surf=surf
   const grey=new T.DataTexture(new Float32Array([0]),1,1,T.RedFormat,T.FloatType);grey.needsUpdate=true;this.dummy=new T.WebGLCubeRenderTarget(1)
@@ -87,21 +87,21 @@ export class Engine{
   this.post.resize(Math.round(cssW*dpr*k*this.scale),Math.round(cssH*dpr*k*this.scale));this.camera.aspect=cssW/max(1,cssH);this.camera.updateProjectionMatrix();this.stillFrames=0
  }
  // A camera cut: nothing on the last frame may leak into the next.
- cut(){this.post.valid=false;this.clouds.valid=0;this.stillFrames=0}
+ cut(){this.fresh=true;this.post.valid=false;this.clouds.valid=0;this.stillFrames=0}
  // Geometry has changed: rebuild the sky-visibility volume and let accumulation restart.
  invalidate(now=false){this.visLeft=this.probe.D;if(now)this.dirty=2;this.stillFrames=0}
  light(){
   const s=this.state,h=this.shared,e=max(.02,this.camera.position.y*.001+.03),c=s.clouds
   const moved=this.atmo.update(s.sun,{haze:s.haze,rayleigh:s.rayleigh,power:s.power,height:e})
-  this.clouds.set({time:s.time,...c,power:s.power},s.sun,e)
   this.shared.uTime.value=s.time
   const day=lumOf(this.atmo.sunColor);let dir=s.sun,col=this.atmo.sunColor
+  const moonlit=day<.02&&s.moonPower>0;this.clouds.set({time:s.time,...c,power:moonlit?s.moonPower*.06:s.power,tintLight:moonlit?[.62,.76,1]:null,city:s.city??s.night},moonlit?s.moon:s.sun,e)
   if(s.key){dir=s.key.dir;col=s.key.color}else if(day<.02&&s.moonPower>0){dir=s.moon;col=(this.mc||(this.mc=new T.Color())).setRGB(.62,.76,1).multiplyScalar(s.moonPower*.045)}
   h.uSunDir.value.copy(dir).normalize();h.uSunCol.value.set(col.r,col.g,col.b);this.sunNow=dir
   h.uScene.value.set(s.wet,s.night,s.time,this.post.frame%64);h.uRain.value.set(s.rain,s.puddles,s.time,0);h.uLampA.value.w=s.lamps;h.uEmit.value.setScalar(s.emit);h.uLit.value=s.lit;h.uGlow.value.setScalar(s.glow)
   s.exposure=(s.exposureKey||metered(s.sun,day,s.night))*Math.pow(2,s.gainEV||0)
   if(s.forge)h.uForge.value.set(...s.forge);else h.uForge.value.w=0;h.uWind.value.set(.8,.6,s.wind,0)
-  this.probe.night.value.set(s.stars??0,s.night,0,s.time);h.uShK.value.x=s.key||day<.02?.02:.0093+.012*sat(c.cover-.45)
+  this.probe.night.value.set(s.stars??0,s.city??s.night,s.night,s.time);h.uShK.value.x=s.key||day<.02?.02:.0093+.012*sat(c.cover-.45)
   for(let i=0;i<4;i++){const p=s.points[i];if(p){h.uPt.value[i].set(p.at.x,p.at.y,p.at.z,p.radius);h.uPc.value[i].set(p.color[0],p.color[1],p.color[2],p.haze??1)}else h.uPt.value[i].w=0}
   s.sunTint=(this.st||(this.st=new T.Vector3())).set(this.atmo.sunColor.r,this.atmo.sunColor.g,this.atmo.sunColor.b).multiplyScalar(1/max(1e-4,s.power));s.disc=min(3.2e4,s.power/6.8e-5*.12)
   return moved
@@ -110,7 +110,7 @@ export class Engine{
  frame(dt=1/60,{still=false,screen=null}={}){
   const cam=this.camera,s=this.state;this.r.info.reset();for(const f of this.hooks)f(s,cam,dt)
   const moved=this.light();this.scene.updateMatrixWorld();cam.updateMatrixWorld()
-  if(moved||this.dirty||(this.post.frame&7)===0&&!still)this.clouds.renderDome()
+  if(this.tier.clouds){if(moved||this.dirty||(this.post.frame&7)===0&&!still)this.clouds.renderDome()}else if(this.dirty||this.fresh){this.clouds.renderDome();this.fresh=false}else if(!still)this.clouds.renderDome(8)
   if(this.dirty||this.visLeft>0){const n=this.dirty?this.probe.D:3;this.probe.updateVis(n);this.visLeft=max(0,(this.visLeft||0)-n)}
   this.shadows.update(cam,this.shared.uSunDir.value,{near:cam.near,far:min(this.tier.far,cam.far)})
   const env=this.shared.tEnv,cube=env.value,mip=this.shared.uEnvA.value.w

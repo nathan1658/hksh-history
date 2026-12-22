@@ -2,14 +2,17 @@
 import {T,Pass,target,depthTexture,U,S} from './util.js'
 import {COMMON,SKYMAP} from './glsl.js'
 export const SKYBACK=COMMON+SKYMAP+`
-uniform sampler2D tSky,tDome;uniform vec4 uNightSky; // stars, city glow, moon, time
-vec3 stars(vec3 d){vec3 c=vec3(0.);for(int k=0;k<2;k++){vec3 q=d*(110.+70.*float(k));vec3 i=floor(q);vec3 h=hash32(i.xy+i.z*37.+float(k)*17.);if(h.x>.988){vec3 o=(i+.5+(hash32(i.zx+i.y*11.)-.5)*.5)/length(q);float s=1.-smoothstep(.0,.0026,length(d-normalize(o)));c+=s*pow(h.y,5.)*mix(vec3(1.,.8,.62),vec3(.7,.83,1.),h.z);}}return c;}
+uniform sampler2D tSky,tDome;uniform vec4 uNightSky; // stars, city glow, darkness, time
+vec3 stars(vec3 d){vec3 c=vec3(0.);for(int k=0;k<2;k++){vec3 q=d*(110.+70.*float(k));vec3 i=floor(q);vec3 h=hash32(i.xy+i.z*37.+float(k)*17.);if(h.x>.988){vec3 o=(i+.5+(hash32(i.zx+i.y*11.)-.5)*.5)/length(q);float s=1.-smoothstep(.0,.0019,length(d-normalize(o)));c+=s*(pow(h.y,9.)*1.3+.03)*mix(vec3(1.,.8,.62),vec3(.7,.83,1.),h.z);}}return c;}
 vec3 skyBase(vec3 d){
- vec3 c=textureLod(tSky,skyUv(d),0.).rgb;float n=uNightSky.y,h=exp(-max(d.y,0.)*5.);
- c+=n*(vec3(.0125,.0145,.021)+vec3(.075,.047,.026)*h*h)*smoothstep(-.3,.0,d.y);
+ vec3 c=textureLod(tSky,skyUv(d),0.).rgb;float h=exp(-max(d.y,0.)*5.);
+ c+=(uNightSky.z*vec3(.0045,.0058,.0095)+uNightSky.y*(vec3(.0034,.0040,.0058)+vec3(.030,.0195,.0125)*h*h))*smoothstep(-.3,.0,d.y);
  return c;
 }
-vec4 domeCloud(vec3 d){if(d.y<=.002)return vec4(0,0,0,1);vec2 u=vec2(fract(atan(d.z,d.x)/(2.*PI)+1.),asin(d.y)/(PI*.5));vec4 c=textureLod(tDome,u,0.);return mix(vec4(0,0,0,1),c,smoothstep(.002,.03,d.y));}
+// Smooth (B-spline) reading of the cloud dome, for tiers that show it directly.
+vec4 domeRead(vec2 u,bool fine){if(!fine)return textureLod(tDome,u,0.);vec2 n=vec2(textureSize(tDome,0)),q=u*n-.5,f=fract(q);q-=f;vec2 a=f*f,b=a*f,w0=(1.-f)*(1.-f)*(1.-f)/6.,w1=(4.-6.*a+3.*b)/6.,w3=b/6.,w2=1.-w0-w1-w3,g0=w0+w1,g1=w2+w3,h0=w1/g0-.5,h1=w3/g1+1.5;
+ return (textureLod(tDome,(q+vec2(h0.x,h0.y))/n,0.)*g0.x+textureLod(tDome,(q+vec2(h1.x,h0.y))/n,0.)*g1.x)*g0.y+(textureLod(tDome,(q+vec2(h0.x,h1.y))/n,0.)*g0.x+textureLod(tDome,(q+h1)/n,0.)*g1.x)*g1.y;}
+vec4 domeCloud(vec3 d,bool fine){if(d.y<=.002)return vec4(0,0,0,1);vec2 u=vec2(fract(atan(d.z,d.x)/(2.*PI)+1.),sqrt(asin(d.y)/(PI*.5)));vec4 c=domeRead(u,fine);return mix(vec4(0,0,0,1),c,smoothstep(.002,.03,d.y));}
 `
 const FACES=[[1,0,0,0,1,0],[-1,0,0,0,1,0],[0,1,0,0,0,-1],[0,-1,0,0,0,1],[0,0,1,0,1,0],[0,0,-1,0,1,0]]
 export class Probe{
@@ -19,7 +22,7 @@ export class Probe{
   this.pos=S(-24,-14,46)
   this.cams=FACES.map(([x,y,z,a,b,c])=>{const k=new T.PerspectiveCamera(-90,1,2,15000);k.up.set(a,b,c);k.position.copy(this.pos);k.lookAt(this.pos.x+x,this.pos.y+y,this.pos.z+z);k.layers.set(1);k.updateMatrixWorld();return k})
   this.night=U(new T.Vector4())
-  this.back=new Pass('probe-sky',SKYBACK+`uniform mat4 uInvVP;uniform vec3 uEye,uGround;void main(){vec4 q=uInvVP*vec4(vUv*2.-1.,1.,1.);vec3 d=normalize(q.xyz/q.w-uEye);vec3 c=skyBase(d);vec4 k=domeCloud(d);c=c*k.a+k.rgb;
+  this.back=new Pass('probe-sky',SKYBACK+`uniform mat4 uInvVP;uniform vec3 uEye,uGround;void main(){vec4 q=uInvVP*vec4(vUv*2.-1.,1.,1.);vec3 d=normalize(q.xyz/q.w-uEye);vec3 c=skyBase(d);vec4 k=domeCloud(d,false);c=c*k.a+k.rgb;
    if(d.y<0.)c=mix(c,uGround,smoothstep(0.,-.06,d.y));oColor=vec4(c,0.);}`,{tSky:U(atmo.skyRT.texture),tDome:U(clouds.domeRT.texture),uNightSky:this.night,uInvVP:U(new T.Matrix4()),uEye:U(this.pos),uGround:U(new T.Vector3(.1,.1,.1))})
   this.irrRT=target(24,24)
   this.irr=new Pass('probe-irradiance',COMMON+`uniform samplerCube tEnv;uniform float uMip;void main(){vec3 n=octDec((vUv-1./24.)*(24./22.)),t,b;basis(n,t,b);vec3 s=vec3(0.);const int N=64;

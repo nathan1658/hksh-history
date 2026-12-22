@@ -18,9 +18,10 @@ const A=OLD.deg*PI/180
 // Plan position of a point u metres along the front and v metres out into the garden.
 export const garden=(u,v)=>[OLD.x+u*Math.cos(A)+v*Math.sin(A),OLD.y+u*Math.sin(A)-v*Math.cos(A)]
 export const FOUNTAIN=garden(8.7,14.9),GATE=garden(8.7,41.3)
-// ---- Central Block 1932 (survey 336922), South Wing 1956 and North Wing 1967 (survey 336916)
-export const CENTRAL={base:7.1,top:30.3,gable:[15.5,25,-35]}
-export const SOUTH={x0:24.7,x1:45.2,y:-37.4,floors:[6,9.85,13.7,17.25,20.85,24.45,28,31.6,35.1],tower:{x0:45.3,x1:53.6,y:-38.2,top:38.2},north:{x0:53.6,x1:76.4}}
+// ---- Central Block 1932 (survey 336922), South Wing 1956 and North Wing 1967 (survey 336916). Solved together from the 1956
+// and 1957 photographs and nine Street View frames that show the same corners. The survey line at y -35.5 is the wall; balconies stand 3.4 m before it.
+export const CENTRAL={base:7.1,top:30.3,gable:[15.5,25,-35.7]}
+export const SOUTH={x0:24.55,x1:46.6,y:-39.05,wall:-35.6,floors:[7.1,10.2,13.56,16.92,20.31,23.74,27.15,30.57,34.1],tower:{x0:47.9,x1:55.7,y:-39.3,top:37.2},north:{x0:55.7,x1:75.8}}
 // ---- Li Shu Pui Block: Phase One's 18 storeys, then twenty of steel from the old roof
 const base=[16.1,19.7,23.2,26.5,29.9,33.2,36.5,41.5,45,48.6,52,55.5,58.9,62.4,66.2,70,73.4]
 export const TOWER={soffit:16.1,floors:[...base,...Array.from({length:20},(_,i)=>+(73.4+3.51*(i+1)).toFixed(2))],louvres:[64.5,67.9],slot:[70,72.7],phase1Roof:70.2,roof:143.6,crown:151,
@@ -47,12 +48,14 @@ const GARDEN=[[-44,-29.6],[-25,-39],[-10.7,-44],[-3.7,-45.6],[11.5,-47.3],[36,-4
 const YARD=[[13,-46],[27.5,-46.5],[42.5,-20],[42.5,3],[27,16],[14,23],[1,4],[1,-7],[6,-12],[13,-26]]
 const DECK=[[12,-47.3],[78.3,-48.6],[78.6,-12],[62.6,-9.6],[45,-9],[42,-14],[12,-34]]
 const MODERN=[[-59.6,-22.6],[-25,-39],[-10.7,-44],[-3.7,-45.6],[11.5,-47.4],[78.3,-48.6],[78.6,-12],[45,-9],[42.5,3],[27,16],[14,23],[-25,9],[-42.7,-8.1]]
+// The 1922 garden fell gently from the house to the gate: level v metres out from the front, read from the 1922 photograph.
+export function lawn(v){const k=[[0,8.95],[14.9,7.7],[19,7.55],[34,6.7],[41.3,6.2]];if(v<=0)return 8.95;let i=0;while(i<3&&v>k[i+1][0])i++;return mix(k[i][1],k[i+1][1],sat((v-k[i][0])/(k[i+1][0]-k[i][0])))}
 const cut=(r,x,y,soft=1)=>inside(r,x,y)?1:1-smooth(0,soft,edge(r,x,y))
 export function ground(x,y,p){
  let z=hill(x,y)
- if(p<3.7){const v=(x-OLD.x)*Math.sin(A)-(y-OLD.y)*Math.cos(A);z=mix(z,OLD.z-1.4*smooth(14,34,v),cut(GARDEN,x,y,2.5))}
+ if(p<3.7){const v=(x-OLD.x)*Math.sin(A)-(y-OLD.y)*Math.cos(A);z=mix(z,lawn(v),cut(GARDEN,x,y,2.5))}
  if(p>1.4)z=mix(z,7.1,cut(YARD,x,y))
- if(p>2.66)z=mix(z,6,cut(DECK,x,y))
+ if(p>2.66)z=mix(z,7.1,cut(DECK,x,y))
  if(p>3.66)z=mix(z,7.1,cut(MODERN,x,y)*smooth(-58,-14,x+Math.max(0,y+20)*.4)*(p>3.66?1:0))
  return z
 }

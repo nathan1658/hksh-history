@@ -106,7 +106,7 @@ export class Post{
      vec3 dir=normalize(worldPos(vUv,1.)-uEye);c=skyBase(dir);float n=uNightSky.y;
      c+=stars(dir)*uNightSky.x*smoothstep(.02,.25,dir.y)+moon(dir);
      float a=acos(min(dot(dir,uSunDisc.xyz),1.));float mu=sqrt(max(0.,1.-sq(a/.00475)));if(a<.00475)c+=textureLod(tSky,skyUv(dir),0.).rgb*0.+uSunDisc.w*vec3(1.)*pow(vec3(max(mu,.02)),vec3(.42,.5,.62))*uSunTint;
-     vec4 k=uHasCloud>.5?textureLod(tCloud,vUv,0.):domeCloud(dir);c=c*k.a+k.rgb*(1.+uFlash*3.);
+     vec4 k=uHasCloud>.5?textureLod(tCloud,vUv,0.):domeCloud(dir,true);c=c*k.a+k.rgb*(1.+uFlash*3.);
      if(dir.y<0.)c=mix(c,textureLod(tSky,skyUv(vec3(dir.x,.01,dir.z)),0.).rgb,smoothstep(0.,-.02,dir.y));
     }
     oColor=vec4(c*v.a+v.rgb,1.);
