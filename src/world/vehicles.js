@@ -231,7 +231,7 @@ function artwork(engine){
 // ---- Parts shared by many vehicles
 const SKIN=['#c79d79','#b88b67','#d0a783','#bd9270'],HAIR='#1c1917'
 function wheel(m,x,y,r,w,{style='steel',steer=false,hub='#a3a6a8',spin=true}={}){
- const n=[20,11,8][m.q],s=w/2,A=(k,c,p,e=n)=>m.with(typeof k==='string'?M(k,c):k,()=>m.lathe(p.map(v=>v&&[v[0]*r,v[1]*s]),e,{axis:'y'})),draw=()=>m.place({x,y,z:r,flip:y<0},()=>{
+ const n=[20,16,10][m.q],s=w/2,A=(k,c,p,e=n)=>m.with(typeof k==='string'?M(k,c):k,()=>m.lathe(p.map(v=>v&&[v[0]*r,v[1]*s]),e,{axis:'y'})),draw=()=>m.place({x,y,z:r,flip:y<0},()=>{
   if(style==='rail'){ // steel tyre with a flange on the inner side
    A('iron','#4a4038',[[.5,-1],[1.06,-1],null,[1.06,-1],[1.06,-.55],[1.0,-.4],[1,1],null,[1,1],[.84,1],null,[.84,1],[.8,.45],[.36,.3],[.3,.9],null,[.3,.9],[0,.9]]);return}
   if(m.q){const open=style==='spokes'||style==='wire',dark=style==='alloy'?.55:.8;A(TYRE,0,m.q>1?[[1,-1],[1,.7],null,[1,1],[.62,1]]:[[1,-1],[1,.62],[.94,1],[.63,.9]]);A(open?'wood':'alu',open?'#3a3026':hub,m.q>1?[[.64,.8],[0,.7]]:[[.64,.86],[.5,.3],[0,dark]]);return}
@@ -310,7 +310,7 @@ function car(m,c){
   if(q<2)for(const xw of ax){const e=range(0,PI,N).map(a=>[xw+ra*cos(a),R+ra*sin(a)]);e.unshift([e[0][0],max(low(e[0][0]),R-.12)]);e.push([e.at(-1)[0],max(low(e.at(-1)[0]),R-.12)]);const P=e.map(([x,z])=>body.at([x],(z-low(x))/(top(x)-low(x))))
    m.grid(e.length,2,(i,j)=>[P[i][0],P[i][1]+(j?.002:-.045),P[i][2]],null,{flip:true});m.with(BLACK,()=>{m.grid(e.length,2,(i,j)=>[P[i][0],P[i][1]-(j?.045:.42),P[i][2]],null,{flip:true})})}
  })
- m.with(BLACK,()=>{m.box(xa+.25,-W+.12,g+.03,xb-.25,W-.12,g+.06,'u');if(q<1)for(const xw of ax)m.box(xw-ra,-W+.42,g+.05,xw+ra,W-.42,top(xw)-.12,'du')})
+ m.with(BLACK,()=>{m.box(xa+.25,-W+.12,g+.03,xb-.25,W-.12,g+.06,'u');if(q!==1)for(const xw of ax)m.box(xw-ra,-W+(q?.3:.42),g+.05,xw+ra,W-(q?.3:.42),q?R+ra:top(xw)-.12,q?'dufb':'du')})
  // glasshouse
  const pn=q>1?[[k.panes[0][0],k.panes.at(-1)[1]]]:k.panes,E=[[0,.5,.85],[0,.85],[0,.85]][q].filter(t=>t<k.bq-.05),cs=[...(q>1?[0]:E),k.bq,...(q?[]:[(k.bq+2)/2]),2],kind=cs.map(t=>typeof t==='number'&&t<k.bq-1e-6?1:0)
  for(const p of pn){cs.push(p[0]);kind.push(2);if(!q&&p[1][0]-p[0][0]>.75){cs.push([(p[0][0]+p[1][0])/2,(p[0][1]+p[1][1])/2]);kind.push(2)}cs.push(p[1]);kind.push(0)}
@@ -606,7 +606,7 @@ function coach(m,c){
    for(const [rq,a,b] of RW){const f=[0,...[.5,1,1.5].filter(t=>t<rq-.05),rq];for(const z of [a,b])L(f.map(t=>[t,z]));L([[rq,a],[rq,b]])}}
   for(const d of c.doors?.[sd>0?'l':'r']||[])doorway(m,s,d)
  })
- m.with(BLACK,()=>m.box(xa+.12,-W+.1,z0+.02,xb-.12,W-.1,z0+.07,'u'))
+ m.with(BLACK,()=>{m.box(xa+.12,-W+.1,z0+.02,xb-.12,W-.1,z0+.07,'u');if(q>1)for(const [x,r] of c.axles)if(x+ra<xb-.02)m.box(x-ra,-W+.4,z0+.04,x+ra,W-.4,r+ra,'dufb')})
  for(const [x,r,w,style,steer] of c.axles)for(const e of [1,-1])wheel(m,x,e*(W-w/2-.03),r,w,{style:style||'truck',steer:!!steer,hub:c.hub||'#8f9294'})
  m.shells={body:s,cab:s};c.extra?.(m,s,c);return s
 }
@@ -811,11 +811,23 @@ TRAM.tram50=m=>{
  truck(m,2.59,{front:4.44})
 }
 // ---- Rebuilt body of 1986-92: skirts, doors, printed all over.
+// What keeps the long sides of the later trams from looking like a box: the rails that hold the printed panel between the decks,
+// joints between the sheets, a bead below each row of windows and the number near the front. a and b are the sills of the two rows.
+function sides(m,s,{a,b,top,foot,gaps=[],num}){
+ const q=m.q;if(q>1)return;const AL=M('alu','#aeb3b2'),H=M('hull'),J=M('rubber','#0b1510'),round=z=>{for(const l of [[2,2.5,3,3.5,4,4.5,5],[0,.5,1,1.5,2]])s.line(m,l.map(t=>[t,z]),.028,{off:.004,thick:.012,mat:H})}
+ m.both(sd=>{const free=x=>sd<0||!gaps.some(g=>x>g[0]-.06&&x<g[1]+.06)
+  for(const z of [b-.80,b-.10])s.line(m,[[[-3.9],z],[[3.9],z]],.032,{off:.004,thick:.009,mat:AL});round(b-.03);round(top)
+  if(q)return
+  for(let x=-3.25;x<3.3;x+=1.3)s.line(m,[[[x],b-.785],[[x],b-.115]],.009,{off:.002,mat:J})
+  for(let x=-2.6;x<2.7;x+=1.3)if(free(x))s.line(m,[[[x],foot],[[x],a-.10]],.009,{off:.002,mat:J})
+  s.line(m,[[[-2.95],a-.07],[[2.85],a-.07]],.026,{off:.004,thick:.012,mat:H});s.line(m,[[[-2.95],foot+.03],[[2.85],foot+.03]],.03,{off:.004,thick:.014,mat:AL})})
+ if(num)for(const e of [1,-1]){const p=s.at([2.6],num)[1]+.006;digits(m,[e>0?2.74:2.44,e*p,num],[-e*.1,0,0],[0,0,.165],'#f2f1ea',{gap:1.08})}
+}
 TRAM.tram87=m=>{
  const q=m.q,H=M('hull'),AL=M('alu','#a7abad'),E=5-.36/.82,F=5-.43/.82,K=3.94,Z=[[1.46,2.34],[3.32,4.12]],up=[[3.42,3.92],...bay(-3.95,3.34,7,.07)].map(p=>[p[0],p[1],3.32,4.10]),low=l=>l.map(p=>[p[0],p[1],1.48,2.34])
  coach(m,{...POST,z:[.42,4.40],side:[[.42,.02],[.7,0],[4.15,.02],[4.31,.05],[4.40,.13]],tail:[[.42,.03],[.8,0],[4.2,.03],[4.40,.13]],nose:[[.42,.03],[.8,0],[4.2,.03],[4.40,.13]],bands:[[.52,BLACK],[9,H]],roof:H,trimLow:M('coat','#9fb8a6'),ws:endWins(false,Z,E,F,K),rw:endWins(true,Z,E,F,K),axles:[],gaps:{l:[],r:[]},doors:{l:[[3.0,3.68,.66,2.38,2,M('alu','#3a3f42')],[-4.0,-3.2,.66,2.38,2,M('alu','#3a3f42')]]},panes:{l:[...up,...low([[-3.05,-1.75],[-1.67,-.37],[-.29,1.01],[1.09,2.39]])],r:[...up,...low([[-3.95,-3.35],[-1.67,-.37],[-.29,1.01],[1.09,2.39],[2.98,3.66]])]},
   sash:{frame:AL,fw:.04,low:{r:.07,top:.24,er:.12},up:{r:.07,top:.22,er:.12},split:1.2},extra(m,s){
-   if(q<2){for(const e of [1,-1])m.place({yaw:e>0?0:180},()=>{const x=s.at(5,1.1)[0]+.006;roundLamp(m,x,0,.98,.11,{deep:.05});m.with(H,()=>m.pad(3.95,-.66,2.52,4.56,.66,2.98,.07,q?0:2,{under:true}));m.word(ART.tram50,[4.564,-.56,2.59],[0,1.12,0],[0,0,.32],'#ffffff',3);if(e>0){m.with(H,()=>m.pad(3.25,-.52,4.40,4.1,.52,4.74,.05,q?0:2));digits(m,[4.104,-.21,4.46],[0,.135,0],[0,0,.22],'#f2f1ea',{gap:1.08})}m.both(()=>{s.patch(m,2,2,(u,v)=>[mix(4.2,4.4,u),mix(.94,1.04,v)],{off:.006,mat:M('amber')});if(e<0)s.patch(m,2,2,(u,v)=>[mix(3.95,4.15,u),mix(.94,1.04,v)],{off:.006,mat:M('tail')})})});slogans(m,s,2.56,3.22)}
+   if(q<2){for(const e of [1,-1])m.place({yaw:e>0?0:180},()=>{const x=s.at(5,1.1)[0]+.006;roundLamp(m,x,0,.98,.11,{deep:.05});m.with(H,()=>m.pad(3.95,-.66,2.52,4.56,.66,2.98,.07,q?0:2,{under:true}));m.word(ART.tram50,[4.564,-.56,2.59],[0,1.12,0],[0,0,.32],'#ffffff',3);if(e>0){m.with(H,()=>m.pad(3.25,-.52,4.40,4.1,.52,4.74,.05,q?0:2));digits(m,[4.104,-.21,4.46],[0,.135,0],[0,0,.22],'#f2f1ea',{gap:1.08})}m.both(()=>{s.patch(m,2,2,(u,v)=>[mix(4.2,4.4,u),mix(.94,1.04,v)],{off:.006,mat:M('amber')});if(e<0)s.patch(m,2,2,(u,v)=>[mix(3.95,4.15,u),mix(.94,1.04,v)],{off:.006,mat:M('tail')})})});slogans(m,s,2.56,3.22)}sides(m,s,{a:1.48,b:3.32,top:4.18,foot:.54,gaps:[[3.0,3.68],[-4.0,-3.2]],num:.86})
    for(const p of [[3.0,3.68],[-4.0,-3.2]])if(q<1)m.with(M('iron','#24272a'),()=>m.box(p[0],.86,.40,p[1],1.02,.43));decks(m,s,{lamps:5,seed:81,pal:'#7c8f88',top:4.45});if(q<2)cab(m,3.62,.86,{y:-.05,hat:null,top:'#e5e8ea'});trolley(m,-.35,4.52,{plank:3.6,len:4.7})}})
  truck(m,2.59,{front:4.3,tray:false})
 }
@@ -826,7 +838,7 @@ TRAM.tram11=m=>{
   sash:{frame:FR,fw:.03,low:{r:.05,top:.26,er:.13},up:{r:.05,top:.26,er:.13}},extra(m,s){
    if(q<2){for(const e of [1,-1])m.place({yaw:e>0?0:180},()=>{const x=s.at(5,1.0)[0]+.006;roundLamp(m,x,0,.96,.115,{deep:.05});m.both(()=>{const p=s.at(...[5-.60/.84,.96]);roundLamp(m,p[0]+.006,.60,.96,.05,{kind:e>0?'amber':'tail',rim:M('chrome','#a9acae')})});m.with(BLACK,()=>m.pad(4.2,-.60,2.56,4.50,.60,2.98,.04,q?0:2,{under:true}));m.word(ART.tram11,[4.504,-.56,2.62],[0,1.12,0],[0,0,.30],'#ffffff',3);digits(m,[s.at(5-.42/.84,.5)[0]+.008,.40,.42],[0,.075,0],[0,0,.125],'#f2f1ec',{gap:1.1,on:2});digits(m,[s.at(5,3.1)[0]+.006,-.155,3.02],[0,.1,0],[0,0,.18],'#f2f1ec',{gap:1.06});if(!q)m.with(M('iron','#1a1b1c'),()=>m.tube([[4.47,-.3,1.5],[4.46,.1,1.95]],.007,3))})
     for(const e of [1,-1]){const p=s.at([3.0],.5)[1]+.006;digits(m,[e>0?2.6:2.2,e*p,.41],[-e*.085,0,0],[0,0,.14],'#f2f1ec',{gap:1.08,on:2})}
-    if(!q)m.both(sd=>{if(sd<0)for(const x of [3.34,3.98,-3.55,-3.0])s.line(m,range(.6,2.36,3).map(z=>[[x],z]),.012,{off:.002,mat:FR})});slogans(m,s,2.44,3.16)}
+    if(!q)m.both(sd=>{if(sd<0)for(const x of [3.34,3.98,-3.55,-3.0])s.line(m,range(.6,2.36,3).map(z=>[[x],z]),.012,{off:.002,mat:FR})});slogans(m,s,2.44,3.16)}sides(m,s,{a:1.40,b:3.28,top:4.28,foot:.64,gaps:[[2.86,3.76],[-3.95,-3.10]]})
    decks(m,s,{lamps:6,seed:23,pal:'#4d6b60',top:4.38});if(q<1)m.inside(()=>{for(const y of [.3,-.3]){lampBar(m,-3.2,3.2,y,2.53);lampBar(m,-3.4,3.4,y,4.40)}});if(q<2)cab(m,3.62,.86,{y:-.05,hat:null,top:'#6f8fae'});trolley(m,-.35,4.50,{plank:3.0,len:4.7})}})
  truck(m,2.59,{front:4.2,tray:false})
 }
@@ -886,7 +898,7 @@ void surface(inout Surf s){
  if(m==K_PAINT)lacquer(s,vA.rgb*t,vA.w,V,vE.w);
  else if(m==K_PAINT2)lacquer(s,vB.rgb*t,0.,V,vE.w);
  else if(m==K_COAT)lacquer(s,t,0.,V,min(vE.w,.9));
- else if(m==K_HULL){int id=int(vE.x+.5);vec3 c=vA.rgb*t;if(id>0)c=wrap(id,c,vec2(vL.x*(vL.z<0.?1.:-1.),vL.y));lacquer(s,c,0.,V,id>0&&id<10?.55:vE.w);}
+ else if(m==K_HULL){int id=int(vE.x+.5);vec3 c=vA.rgb*t;if(id>0)c=wrap(id,c,vec2(vL.x*(vL.z<0.?1.:-1.),vL.y));else c*=.93+.14*hash12(vec2(floor(vL.x/1.3+20.),floor(vL.y/.82)+sign(vL.z)*7.));lacquer(s,c,0.,V,id>0&&id<10?.55:vE.w);}
  else if(m==K_CHROME){s.alb=t;s.metal=1.;s.rough=.09+.12*vnoise(vL.xy*60.);}
  else if(m==K_ALU){s.alb=t*.8;s.metal=.85;s.rough=.36;}
  else if(m==K_RUBBER){s.alb=t*(.8+.4*vnoise(vL.xy*40.));s.rough=.82;s.f0=.03;}
@@ -1233,8 +1245,8 @@ export function build(ctx){
    // the one to ride beside comes first
    const key=o=>hold&&o.id===0?-1:abs(o.s-track.mark);for(let i=1;i<tramN;i++){const o=trams[i];let j=i;while(j&&key(trams[j-1])>key(o)){trams[j]=trams[j-1];j--}trams[j]=o}
    // levels of detail, nearest first, within the triangle budget
-   for(const k in kinds)kinds[k].reset();const zoom=cam.tv/.364*.58/mix(.5,1,sat((detail-.35)/.65));let left=mix(26000,90000,sat((detail-.35)/.65)),rest=0,sum=0;for(let i=0;i<count;i++)if(order[i].seen)rest+=order[i].k.tri[3]
-   for(let i=0;i<count;i++){const e=order[i],K=e.k,d=e.d*zoom,t=K.tri;let l=2;if(e.seen){rest-=t[3];if(d<K.near&&left-t[0]>rest)l=0;else if(d<K.mid&&left-t[1]>rest)l=1;else if(d>K.far||left-t[2]<rest)l=3;left-=t[l];sum+=t[l]}else if(e.d<14)l=1
+   for(const k in kinds)kinds[k].reset();const zoom=cam.tv/.364*.58/mix(.5,1,sat((detail-.35)/.65));let left=mix(26000,90000,sat((detail-.35)/.65)),rest=0,sum=0;const half=left*.5;for(let i=0;i<count;i++)if(order[i].seen)rest+=order[i].k.tri[3]
+   for(let i=0;i<count;i++){const e=order[i],K=e.k,d=e.d*zoom,t=K.tri;let l=2;if(e.seen){rest-=t[3];if(d<K.near&&left-t[0]>rest||d<K.near*1.6&&left-t[0]>rest+half)l=0;else if(d<K.mid&&left-t[1]>rest)l=1;else if(d>K.far||left-t[2]<rest)l=3;left-=t[l];sum+=t[l]}else if(e.d<14)l=1
     K.put(l,e.v,e.s);if(e.seen&&l<3)pools.put(K,l)}
    for(const k in kinds)kinds[k].flush();pools.flush();api.tris=sum
   }}

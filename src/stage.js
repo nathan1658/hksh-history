@@ -19,7 +19,7 @@ export const LOOK={
  cover:.4,cloudBase:1.3,cloudThick:1.7,cloud:1,cirrus:.35,shade:.7,gap:1,cloudSpeed:1,
  fog:.00012,fall:.012,fogBase:0,air:.000045,ambient:.3,shaft:1,forward:.72,fogTint:[1,1,1],
  night:-1,lamps:-1,lit:-1,sky:-1,glow:.55,emit:1,wet:0,rain:0,puddles:0,wind:.35,flash:0,
- ev:0,meter:0,fade:1,ao:2.4,shutter:0,
+ ev:0,meter:0,fade:1,ao:2.4,shutter:0,late:0,
  contrast:1.2,saturation:1.13,black:0,balance:.6,temperature:0,tint:0,lift:[0,0,0],gamma:[1,1,1],colour:[1,1,1],mono:0,
  bloom:.05,spread:.62,streak:0,halation:.1,vignette:.25,flare:.6,grain:.012,sharpen:.55,adapt:0,key:-3.3
 }

@@ -35,7 +35,7 @@ export function theatre({canvas,load,governor,onOpen,onClose,older}){
   const [,zh,en]=LINES[line];let c=null,k=0,title=0,centre=null,ck=0
   for(const w of WORDS){if(t<w[0]||t>w[1])continue;if(w[5]==='title')title=presence(w[0],w[1],t,2.2,1.6);else if(w[5]){centre=w;ck=presence(w[0],w[1],t,1.6,1.2)}else{c=w;k=presence(w[0],w[1],t)}}
   const T=$('#titleCard');T.style.opacity=title;T.style.letterSpacing=(.3-.06*title)+'em';T.style.filter=title<1&&title>0?'blur('+(1-title)*5+'px)':'none'
-  const e=$('#subtitle');if(c&&e.dataset.id!==''+c[0]){e.dataset.id=c[0];e.children[0].textContent=c[2];e.children[1].textContent=c[3];e.children[2].textContent=c[4]}
+  const e=$('#subtitle');if(c&&e.dataset.id!==''+c[0]){e.dataset.id=c[0];e.children[0].innerHTML=c[2].replace('約','<small>約</small>');e.children[1].textContent=c[3];e.children[2].textContent=c[4]}
   e.style.opacity=k;e.style.transform='translateY('+(1-smooth(0,1,k))*8+'px)';e.children[1].hidden=!zh||!c?.[3];e.children[2].hidden=!en||!c?.[4];e.children[2].ariaHidden=zh?'true':null;e.style.visibility=k>0?'':'hidden'
   const d=$('#dedication');if(centre&&d.dataset.id!==''+centre[0]){d.dataset.id=centre[0];d.children[0].textContent=centre[3];d.children[1].textContent=centre[4];d.classList.toggle('small',centre[5]==='credits')}
   d.style.opacity=ck;d.style.visibility=ck>0?'':'hidden';d.children[1].hidden=!en&&zh
