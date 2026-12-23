@@ -3,11 +3,11 @@
 // measured in street panoramas of 2009 and 2026 and in the photographs of 1924, 1931, about 1958, 1993 and 2008.
 // Each building is a set with its own dates. All sets share a few meshes, and their index lists hold only what stands at the moment.
 import blocks from '../blocks.json'
-import {T,U,sat,mix,min,max,hypot,rng,PI} from '../engine/util.js'
+import {T,U,sat,mix,smooth,min,max,hypot,rng,PI} from '../engine/util.js'
 import {MAT} from '../engine/surface.js'
 import {ST,GL,facadeMaterial,glassMaterial} from '../engine/facade.js'
 import {Kit,tone} from '../engine/kit.js'
-import {inside,span,RING,WHEN} from '../campus/site.js'
+import {inside,span,garden,OLD,RING,WHEN} from '../campus/site.js'
 const {floor,round,abs,sin,cos,atan2}=Math
 const B=blocks.blocks,ring=id=>B[id][4],topOf=id=>B[id][2]-8.1
 // ---- years on the page's time axis (the same knots as history.js)
@@ -533,6 +533,29 @@ function lungTsim(q){
  screens(1,{up:[up[1]-.02,up[1]+.03],down:gone});screens(2,{up:gone,down:[down[0],down[0]+.04]})
  q.town.ctx.plant&&[[2,5.2,'shrub',1],[5,6,'shrub',.9],[7.5,5,'frangipani',.8],[10,6.4,'shrub',1.1],[13,5.8,'shrub',.8],[16,6.6,'shrub',1],[19,5.5,'fanpalm',.9],[22,6.4,'shrub',1.1],[25,5.6,'shrub',.8],[-3,2,'shrub',1],[-3.4,8,'tree',.45]].forEach(([u,v,kind,s])=>{const a=deg*PI/180;q.town.ctx.plant(kind,x+u*cos(a)+v*sin(a),y+u*sin(a)-v*cos(a),LEVELS.knee,{s,rot:u*47,from:up[1],to:down[0]})})
 }
+// The wooded knoll behind the garden house. The photograph of about 1920 shows a terrace on its edge, left of the house and level with
+// the first-floor rail in the picture: white balusters between square piers above a planted bank, dark trees behind. The line of sight puts the
+// rail 14.5 to 15.5 m up on the boundary of the lot, where the ground is only 4 to 10 m high today: the spur went when the terrace houses
+// were built on its place in 1923. In the house's frame: u along the front, w metres behind it.
+function knoll(q){
+ const h=q.town.height,Z=14.75,GONE=[1923,1923.6],lump=(u,w)=>.5*sin(u*.43+1.3)*sin(w*.37)+.25*sin(u*1.1+w*.7)
+ const top=(u,w)=>(w<37.7?mix(8.5,Z-.12,sat((w-32.6)/5.1)):Z+4.9*smooth(42.6,60,w)-13*smooth(74,98,w)+(w>43?.6*lump(u,w):0))-.92*max(0,-17.2-u)-.4*max(0,u-4),z=(u,w)=>{const p=garden(u,-w);return max(top(u,w),h(...p)-.05)}
+ q.add({up:[-2,-1],down:during(GONE),z0:4,z1:20},k=>{
+  const D=1.55,TONE=['#4f4b33','#5a5638','#625941','#474a30'].map(tone),shade=(u,w)=>{const a=sat(.5+.9*lump(u*1.7,w*1.3)),b=sat(.5+.8*lump(w*.9+4,u*1.2)),t=[0,1,2].map(i=>mix(mix(TONE[0][i],TONE[2][i],a),mix(TONE[1][i],TONE[3][i],a),b));return w>37.8&&w<42.4&&u>-17?t.map((v,i)=>mix(v,[142,134,116][i],.75)):t}
+  for(let i=0;i<34;i+=4)for(let j=0;j<44;j+=4)k.piece({birth:.9-.8*j/44},()=>{use(k,C('ground','#5a5638'));for(let a=i;a<min(34,i+4);a++)for(let b=j;b<min(44,j+4);b++){
+   const Q=[[a,b+1],[a+1,b+1],[a+1,b],[a,b]].map(([m,n])=>[-36+m*D,31.2+n*D]);if(Q.every(([u,w])=>top(u,w)<h(...garden(u,-w))-.5))continue
+   const P=Q.map(([u,w])=>[...garden(u,-w),top(u,w)]),N=Q.map(([u,w])=>{const e=.4,x=(top(u-e,w)-top(u+e,w))/(2*e),y=(top(u,w+e)-top(u,w-e))/(2*e),A=OLD.deg*PI/180,X=x*cos(A)+y*sin(A),Y=x*sin(A)-y*cos(A),l=hypot(X,Y,1);return [X/l,Y/l,1/l]}),n=k.solid.n
+   k.face([P[3],P[2],P[1],P[0]],{normals:[N[3],N[2],N[1],N[0]],uv:[P[3],P[2],P[1],P[0]].map(v=>[v[0],v[1]])});for(const [e,g] of [[0,3],[1,2],[2,1],[3,0]]){const t=shade(...Q[g]);for(let c=0;c<3;c++)k.solid.tint[(n+e)*4+c]=t[c]}}})
+  const W=C('limewash','#ddd8cb'),rail=(L,n)=>{for(let i=0;i<=n;i++)k.piece({birth:.97},()=>{const x=L*i/n;use(k,W);bx(k,x-.22,-.06,Z-.5,x+.22,.38,Z+1.02,'b');bx(k,x-.28,-.12,Z+1.02,x+.28,.44,Z+1.13,'b')});for(let i=0;i<n;i++)k.piece({birth:.96},()=>{const a=L*i/n+.22,b=L*(i+1)/n-.22;use(k,W);bx(k,a,-.04,Z-.34,b,.34,Z+.06,'klr');railing(k,a,b,Z+.04,W,'turned',W)})}
+  k.frame(...garden(-16.7,-37.9),0,OLD.deg,()=>rail(27.2,9));k.frame(...garden(-16.7,-42.5),0,OLD.deg-90,()=>rail(4.4,2))
+ })
+ // Plants of the bank, the wood on the knoll and the grove beside it down to Shan Kwong Road, which the view of 1924 still shows
+ const plant=q.town.ctx.plant;if(!plant)return;const r=rng(1920),to=during(GONE)[0]+.02,P=(kind,u,w,s,o)=>{const [x,y]=garden(u,-w);plant(kind,x,y,z(u,w)-.05,{s,rot:r()*360,from:-2,to,...o})}
+ for(let u=-20;u<8;u+=.95)for(const [w,s,e] of [[33.2,1,.4],[34.3,.95,.4],[35.4,.8,.35],[36.5,.66,.25],[37.35,.5,.1]])P(r()<.5?'shrub':r()<.45?'fern':'brush',u+r.range(-.45,.45),w+r.range(-e,e),s*r.range(.78,1.1))
+ for(const [u,w,k,s] of [[-20.6,44.5,'tree',.95],[-16.4,46.8,'tree',1.06],[-12.2,45.4,'tree',.9],[-8,47.2,'banyan',.62],[-3.4,46,'tree',1],[1.8,47.4,'tree',.95],[6.6,48.5,'acacia',1],[-18.6,52,'tree',1.1],[-13.6,53.4,'acacia',1.15],[-8.6,54.5,'tree',1.12],[-3.2,53.5,'tree',1.05],[2.4,55.5,'pine',1.1],[-16,60,'tree',1],[-10,62,'pine',1.15],[-4,61,'tree',1],[3,63.5,'acacia',1],[-13,69,'tree',1],[-6,70,'tree',1.05],[1,71.5,'pine',1],[-22.4,38.4,'tree',.86],[-24.8,49,'tree',1.05],[-26.5,58,'acacia',1]])P(k,u,w,s,{v:floor(r()*4)})
+ for(let i=0;i<26;i++)P(r()<.6?'shrub':'brush',r.range(-24,8),r.range(43.5,72),r.range(.6,1))
+ for(let u=-54;u<-25;u+=5.6)for(let w=37;w<78;w+=5.8)if(r()<.86){const a=u+r.range(-1.5,1.5),b=w+r.range(-1.5,1.5),[x,y]=garden(a,-b);plant(r()<.72?'tree':r()<.5?'acacia':'bamboo',x,y,h(x,y)-.05,{s:r.range(.78,1.12),rot:r()*360,v:floor(r()*4),from:-2,to:at(1928.4)})}
+}
 // White flats of the late 1940s on the corner: corner windows, a recessed balcony with small windows, a column of portholes.
 function portholes(q){
  const r=[[-27.2,-77.9],[-4.1,-64.9],[-6.6,-60.7],[-13.2,-58],[-33.3,-67]],w=C('stucco','#d9d7cf'),t=C('stucco','#e4e2da'),S={ring:r,base:.95+.05,fh:3.15,n:4,from:[1946,1948.2],to:[1969.6,1970.4],wall:w,low:C('stucco','#b7b1a3'),sill:.85,head:2.45,fc:C('paint','#d9d8d0'),glass:'old',tint:OLDGLASS,lw:.75,sillc:t,ac:0,bal:w,par:.95,lip:.12,cope:t,attic:{w:3.4,d:3,h:2.4,tanks:1},works:1}
@@ -609,7 +632,8 @@ function before(town,south,hill,back){
  {villa(hill,{x:-113.5,y:-25,deg:-40,w:12,d:10.5,fl:2,from:[1908,1910],to:[1954.6,1955.6],wall:'#d8cfb8'})
   const block=(r,n,from,to,base,c,fh=3.07)=>{const top=base+n*fh;hill.add({up:during(from),down:during(to),z0:base-3,z1:top+3},(k,w)=>{const S={wall:C('stucco',c),lip:.2};w.block(r,min(...r.map(p=>h(...p)))-.6,base,top,fh,'slab',c,{ac:.25,seed:.31});roofline(k,r,top,1,S);attic(k,r,top,S,{w:5,d:4,h:3,tanks:2});edges(r).forEach(e=>{if(e.L>8)k.side(...e.a,...e.b,0,L=>{for(let j=1;j<n;j++)for(const x of [L*.16,L*.62])k.piece({},()=>{const z=base+j*fh;use(k,S.wall);bx(k,x,-1.05,z-.12,x+3.4,0,z,'k');bx(k,x,-1.05,z,x+3.4,-.95,z+.95,'b')})})})});works(hill,{r,foot:base-2,base:base+fh,fh:fh*2,n:floor((n-1)/2),I:during(from),S:{}})}
   const B0=[[-112.6,-28.3],[-99.4,-29.9],[-88.4,-19.3],[-97.6,-10.4]],B1=[[-111,-26.6],[-89,-19],[-97.6,-10.4],[-104.5,-18.2]];block(B0,12,[1955,1957],[1989,1990.2],7.2,'#d9d8d2');block(B1,2,[1955.6,1957.2],[1988.8,1989.6],44.2,'#d9d8d2');block([[-130.6,-14.2],[-121,-22.8],[-110,-12],[-119.6,-3.4]],11,[1954.6,1956.6],[1968.6,1969.6],8.9,'#d6d4cc')}
- villa(hill,{x:-63.4,y:-15.6,deg:41,w:12.5,d:11,fl:2,from:[1912,1913],to:[1974.8,1976],base:6.6,arch:1,wall:'#dad2bd'});villa(hill,{x:-71,y:-4.6,deg:41,w:15,d:11.5,fl:2,from:[1919,1921],to:[1971.8,1973],base:8.8,wall:'#d5cdb9',tile:'#7c5140'})
+ // two villas between the hospital and the road: trees in the views of about 1920 and 1924, hidden in all later ones, so their years are a guess
+ villa(hill,{x:-63.4,y:-15.6,deg:41,w:12.5,d:11,fl:2,from:[1928.6,1929.8],to:[1974.8,1976],base:6.6,arch:1,wall:'#dad2bd'});villa(hill,{x:-71,y:-4.6,deg:41,w:15,d:11.5,fl:2,from:[1929,1930.2],to:[1971.8,1973],base:8.8,wall:'#d5cdb9',tile:'#7c5140'})
  {const e=inset(E('317725',1),1.5,.5,.5),f=inset(E('317725',4),2,2,2);for(const [g,b,to] of [[e,7.4,1954],[f,8.6,1968]])row3(hill,g,12.5,{from:[1929,1930.6],to:[to,to+1],R,base:b,wall:'#d2c8b2'})}
  {const e=inset(E('92459',2),1,.3,.3);row3(back,e,13,{from:[1929.6,1930.8],to:[1982.8,1983.8],R,base:6.2});const g=inset(E('212837',6),.6,.2,.2);verandahs(hill,{...g,n:3,d:11,fl:3,fh:3.8,base:4.6,bays:1,guard:'solid',from:[1929,1930.4],to:[1963.6,1964.8],shop:1,wall:'#cdbf9f',roof:'tile'})}
  // Fung Fai Terrace: the lower row of 1924 behind its balustrade, the upper row a few years later
@@ -617,7 +641,7 @@ function before(town,south,hill,back){
  ;[['213067',[1977,1978]],['213301',[1977.4,1978.4]],['213299',[1972,1973]],['73574',[1973.2,1974.4]],['93572',[1964.6,1965.8]]].forEach(([id,to],i)=>{const r=ring(id),e=edges(r),f=id==='73574'?e[0]:id==='93572'?null:e[0],g=f||{a:[-127.5,57],b:[-120.4,48.7]},a=[g.a[0],g.a[1]],b=[g.b[0],g.b[1]]
   verandahs(hill,{a,b,n:2,d:id==='73574'?19:19.4,fl:3,fh:3.85,base:12.5+(i&1?.35:0),bays:1,arch:i?[]:[0],guard:'turned',from:[1922.9+i*.12,1923.9+i*.15],to,wall:i&1?'#e2dfd5':'#dedacd',side:'villa',rear:'villa',par:1.2,deep:1.8})})
  ;[['301528',1,1926,0],['301527',10,1926.4,0],['301529',1,1926.8,1963],['213298',2,1927.2,1966],['213300',3,1927.6,1968.2],['213302',6,1928,1961.2],['213303',11,1928.4,0],['73576',11,1928.8,0],['87768',3,1929.2,1968.8]].forEach(([id,i,y,to],j)=>{const e=E(id,i);verandahs(hill,{a:e.a,b:e.b,n:id==='213302'?2:1,d:to?22.5:21.4,fl:3,fh:3.76,base:21.1,foot:20.4,bays:2,glazed:j%3===1?[1,2]:j%3===2?[2]:[1],guard:'solid',from:[y,y+1.5],to:to&&[to,to+1],wall:j&1?'#d8d2c2':'#dcd7ca',side:j%8?'blank':'villa',par:1,deep:1.7})})
- lungTsim(hill)
+ lungTsim(hill);knoll(hill)
 }
 // People before the shops and doors: plot, side, place along it, who, how far turned from the street, from and until when.
 const FOLK=[['231234',0,.3,'amah',60,-1,2.6],['231234',0,.7,'coolie',-20,-1,2.4],['212828',3,.5,'visitor1920',90,-1,1.9],['212826',5,.4,'visitor1950',-60,2.3,3.3],['231234',0,.5,'visitor1950',100,2.5,3.35],['212830',0,.35,'visitor1950',170,2.45,3.2],['212830',0,.44,'amah',-10,2.45,3.3],

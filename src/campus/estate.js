@@ -945,10 +945,10 @@ function planting({plant,person,car}){
  for(const [x,z,s,b] of [[-40.5,5.2,1.7,3.62],[-38.6,6.4,1.3,3.62],[-31.5,4.4,1.5,3.62],[-22,5,1.4,3.62],[-20.6,3.7,1.6,3.62],[-13,4.6,1.3,3.62],[-2.2,3.6,1.2,3.62],[6,2.4,1.5,3.62],[14.7,3,1.2,2.66],[25.4,3.2,1.4,2.66]]){const y=streetY(x);P('creeper',x,y-.04,-2,b,{z,s,rot:atan2(streetY(x+.5)-streetY(x-.5),1)*DEG})}
  // ---- 1922: trees and beds of the pleasure garden
  const F=-2,O=1.05,Y=1.42,H=3.56 // from the start; to the first change, to the digging of the yard, to the end of the garden
- P('flame',-11.8,-29.2,F,1.12,{s:.74});P('flame',-11.8,-29.2,1.1,H,{s:.98})
+ P('flame',-11.8,-29.2,.36,.7,{s:.36});P('flame',-11.8,-29.2,.68,1.12,{s:.7});P('flame',-11.8,-29.2,1.1,H,{s:.98}) // the photograph of about 1920 looks through here, that of 1931 shows it grown
  Q('tree',19.8,10.6,F,O,{s:.84,v:2});Q('tree',22.6,20.6,F,Y,{s:.9,v:0});Q('acacia',29.6,3.6,F,Y,{s:.9});Q('tree',17.2,23.8,F,O,{s:.62,v:3});Q('palm',20.6,2.4,F,O,{s:.98});Q('palm',25.2,17.6,F,O,{s:.86});Q('areca',18.9,4.2,F,Y,{s:.92});Q('areca',19.9,-3.2,F,Y,{s:.85})
  Q('tree',-3.4,17.4,F,O,{s:.66,v:1});Q('tree',-1.6,25.6,F,O,{s:.6,v:3});Q('bauhinia',-9.4,14.6,F,H,{s:.95});Q('acacia',-14.6,12.0,F,H,{s:.62})
- P('banyan',-39.4,-21.6,F,H,{s:.66,v:1});P('tree',-46.2,-22.8,F,H,{s:.72,v:0});P('tree',-26,-1.6,F,1.0,{s:.8,v:2});P('tree',-35.6,-2.4,F,1.0,{s:.85,v:0});P('bamboo',-41.2,-9.6,F,H,{s:.8});P('bauhinia',-55.6,-18.2,F,H,{s:.8});P('sapling',-50.4,-24,F,H,{s:.9})
+ P('banyan',-39.4,-21.6,F,H,{s:.66,v:1});P('tree',-46.2,-22.8,F,H,{s:.72,v:0});P('tree',-26,-1.6,F,1.0,{s:.8,v:2});P('tree',-35.6,-2.4,F,1.0,{s:.85,v:0});P('bamboo',-41.2,-9.6,.36,H,{s:.8});P('bauhinia',-55.6,-18.2,F,H,{s:.8});P('sapling',-50.4,-24,F,H,{s:.9})
  const fill=(poly,n,from,to,kinds,lv)=>{const X=poly.map(p=>p[0]),V=poly.map(p=>p[1]);let i=0;for(let g=0;g<n*30&&i<n;g++){const u=r.range(min(...X),max(...X)),v=r.range(min(...V),max(...V));if(!inside(poly,u,v)||edge(poly,u,v)<.16)continue;const [k,s,o]=kinds[i%kinds.length];Q(k,u,-v,from,to,{...o,s:s*r.range(.85,1.15),dz:.1});i++}}
  LENSES.forEach(([a,b,w],i)=>fill(lens(a,b,w),i<2?20:15,F,O,[['shrub',.62],['shrub',.55],['flowerbed',.8,{v:3}],['shrub',.5],['fern',.7],['shrub',.5,{v:3}]]))
  HOUSEBEDS.forEach((p,i)=>fill(p,11,F,O,[['shrub',.6],['flowerbed',.85,{v:i?0:2}],['fern',.8],['shrub',.5]]))

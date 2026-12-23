@@ -26,7 +26,7 @@ const CELLS={
  pine:[6,0,0,.5,.5,1],cypress:[6,.5,0,.5,.5,1],acacia:[6,0,.5,.5,.5,1,'acaciafar'],bamboo:[6,.5,.5,.5,.5,1],
  plumeria:[7,0,0,.5,.5,1],fern:[7,.5,0,.5,.5,1],ivy:[7,0,.5,.5,.5,1],
  red:[7,.5,.5,.25,.25,1],yellow:[7,.75,.5,.25,.25,1],white:[7,.5,.75,.25,.25,1],sprig:[7,.75,.75,.25,.25,1],
- broadfar:[8,0,0,.5,.5,1],finefar:[8,.5,0,.5,.5,1],pinkfar:[8,0,.5,.5,.5,1],acaciafar:[8,.5,.5,.5,.5,1]
+ broadfar:[8,0,0,.5,.5,1],finefar:[8,.5,0,.5,.5,1],pinkfar:[8,0,.5,.5,.5,1],acaciafar:[8,.5,.5,.5,.5,1],flame:[7,.5,0,.5,.5,1,'acaciafar']
 }
 const NAMES=Object.keys(CELLS),CELL=Object.fromEntries(NAMES.map((k,i)=>[k,i])),LAYERS=9
 class Sheet{
@@ -264,7 +264,7 @@ const KINDS={
  }],
  acacia:[3,(M,v)=>{M.tint=[[.98,1,.86],[.9,.95,.82],[1.08,1.05,.86]][v];M.flex=1.1;M.air=.4
   leafy(M,{H:[9,7.6,10][v],W:[7.4,7.4,6.6][v],low:[2.4,1.7,3][v],n:[16,16,17][v],ball:[1.3,1.25,1.2][v],per:46,cell:'acacia',h:.42,fork:[.2,.12,.26][v],stems:[2,3,1][v],tip:.044,flat:.66,lob:.24,sag:.35})}],
- flame:[1,M=>{M.tint=[.95,1,.85];M.air=.4;leafy(M,{H:6.6,W:10.5,low:2.6,n:24,ball:1.5,per:22,cell:'fern',h:.52,fork:.24,tip:.05,flat:.34,up:.8,sag:.1,lob:.15,style:STYLE.pale})}],
+ flame:[1,M=>{M.tint=[.95,1,.85];M.air=.4;leafy(M,{H:6.6,W:10.5,low:2.6,n:24,ball:1.5,per:22,cell:'flame',h:.52,fork:.24,tip:.05,flat:.34,up:.8,sag:.1,lob:.15,style:STYLE.pale})}],
  pine:[3,(M,v)=>{ // red pine of the bare hills: open whorls, needles in pads at the ends
   const r=M.r,H=[8,6.6,9.4][v],lx=r.range(-.09,.09)*H,lz=r.range(-.09,.09)*H,at=t=>[lx*t*t+.12*sin(t*5+v)*t,H*t,lz*t*t],R=t=>mix(.16,.025,t);M.tint=[1,1,.95];M.flex=1.1;M.air=.5
   const T=[];for(let k=0;k<=8;k++)T.push([...at(k/8).map((q,i)=>i===1&&!k?-.4:q),R(k/8)]);M.run(T,STYLE.pinebark)
@@ -304,7 +304,7 @@ const KINDS={
    const x=unit(f[2]*1,0,-f[0]*1),t=unit(d[0],d[1]-.35,d[2]),n=unit(f[0]-t[0]*(f[0]*t[0]+f[1]*t[1]+f[2]*t[2]),f[1]-t[1]*(f[0]*t[0]+f[1]*t[1]+f[2]*t[2]),f[2]-t[2]*(f[0]*t[0]+f[1]*t[1]+f[2]*t[2]));M.card('fan',[p[0]+t[0]*h*.12,p[1]+t[1]*h*.12,p[2]+t[2]*h*.12],h,n,{roll:rollFor(n,t),bend:.26,c:[d[0]*.7,d[1]*.4+.7,d[2]*.7],ao:mix(1,.6,k)})}
  }],
  bamboo:[2,(M,v)=>{
-  const r=M.r,H=[9,6.5][v],n=[34,24][v];M.tint=[1.02,1.02,.86];M.flex=1.7;M.air=.35
+  const r=M.r,H=[9,6.5][v],n=[34,24][v];M.tint=[1.02,1.02,.86];M.flex=1.7;M.air=.35;M.least=84
   for(let i=0;i<n;i++){const a=i*GOLD,q=.62*sqrt((i+.5)/n)*(v?.8:1),h=H*r.range(.72,1.06),o=h*r.range(.1,.34)*(.5+q),c=cos(a),s=sin(a),P=[];for(let k=0;k<=6;k++){const t=k/6,f=t*t*t;P.push([c*(q+o*f),mix(-.2,h*(1-.1*f*(1+o*.3)),t),s*(q+o*f),mix(.036,.008,t)])}M.run(P,STYLE.culm)
    for(let k=0;k<15;k++){const t=mix(.36,1,Math.pow((k+r())/15,.8)),f=t*t*t,b=a+r.range(-1.9,1.9),d=r.range(.1,.62)*(1.25-t*.5),p=[c*(q+o*f)+cos(b)*d,h*t*(1-.1*f)+r.range(-.2,.15),s*(q+o*f)+sin(b)*d];M.card('bamboo',p,r.range(.38,.54),[cos(b)*.7,r.range(.1,.8),sin(b)*.7],{roll:r.range(-.4,.4),bend:.3,c:[cos(b)*.4+c*.5,.6,sin(b)*.4+s*.5]});if(k%5===0)M.balls.push([p[0],p[1],p[2],.5])}}
  }],
@@ -622,7 +622,7 @@ export async function build(ctx){
  const LOOSE_CAP=Math.round(100*detail),spray=detail<.5?null:new Layer(engine,sprayChunk(SPRAY),undefined,engine.material({name:'single leaves',tinted:false,side,uniforms,attributes:SPRAYV,vertex:SPRAYD,varyings:LEAFF,surface:SPRAYS,fmain:'amb*=.4;'}),LOOSE_CAP,SPRAY,{cast:false}),all=[near,far,fronds,limb,stick,...(spray?[spray]:[])]
  // ---- choosing what to draw
  const eye=new T.Vector3(1e9,0,0),dir=new T.Vector3(),last={p:-9,x:1e9,y:0,z:0,d:new T.Vector3(),fov:0},stats={}
- const K=.55+.45*detail,BUDGET=(detail<.6?270000:430000)*(.3+.7*detail)
+ const K=.55+.45*detail,BUDGET=detail<.6?270000*(.3+.7*detail):310000+1.1e6*(detail-.6)
  function pick(p,year,cam,reach,full){
   for(const l of all)l.n=0
   uniforms.uNear.value=0;if(spray)leaves(p,year,floor(LOOSE_CAP*max(.2,Math.pow(reach/full,1.5))))
