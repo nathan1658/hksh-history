@@ -619,7 +619,7 @@ export async function build(ctx){
  const uniforms={...await leafTextures(engine),tPlant:U(plantTex),uEye:U(new T.Vector3()),uReach:U(1),uNear:U(0)},side=T.DoubleSide
  const leaf=o=>engine.material({name:'leaves',tinted:false,side,uniforms,attributes:LEAFV,vertex:LEAFD,varyings:LEAFF,surface:LEAFS,fmain:'amb*=.4;',cut:LEAFCUT,...o}),card=leaf({}),fr=leaf({name:'fronds',defines:{FROND:''}}),wood=engine.material({name:'wood',tinted:false,uniforms,defines:{AMB:'1.5'},attributes:WOODV,vertex:WOODD,varyings:WOODF,surface:WOODS,fmain:'amb*=.6;'})
  const near=new Layer(engine,cardChunk(32,2),cardChunk(14,1,.5,32/14),card,1800,32),far=new Layer(engine,cardChunk(32,1),cardChunk(13,1,.55,32/13),card,9000,32,{probe:true})
- const fronds=new Layer(engine,frondChunk(12,6),frondChunk(12,3,.001),fr,400,12),limb=new Layer(engine,woodChunk(8,11),woodChunk(8,5),wood,900,8),stick=new Layer(engine,woodChunk(8,5),woodChunk(8,3),wood,5000,8)
+ const fronds=new Layer(engine,frondChunk(12,6),frondChunk(12,3,.001),fr,600,12),limb=new Layer(engine,woodChunk(8,11),woodChunk(8,5),wood,900,8),stick=new Layer(engine,woodChunk(8,5),woodChunk(8,3),wood,5000,8)
  const LOOSE_CAP=Math.round(100*detail),spray=detail<.5?null:new Layer(engine,sprayChunk(SPRAY),undefined,engine.material({name:'single leaves',tinted:false,side,uniforms,attributes:SPRAYV,vertex:SPRAYD,varyings:LEAFF,surface:SPRAYS,fmain:'amb*=.4;'}),LOOSE_CAP,SPRAY,{cast:false}),all=[near,far,fronds,limb,stick,...(spray?[spray]:[])]
  // ---- choosing what to draw
  const eye=new T.Vector3(1e9,0,0),dir=new T.Vector3(),last={p:-9,x:1e9,y:0,z:0,d:new T.Vector3(),fov:0},stats={}
@@ -637,7 +637,7 @@ export async function build(ctx){
    const f=min(1,Math.pow(reach/d,1.35)*1.17)
    if(m.nc)(d<1.05?near:far).put(q,g,m.c0,m.nc,min(m.nc,max(m.least*1.17,m.nc*f)))
    if(m.nf)fronds.put(q,g,m.f0,m.nf,min(m.nf,max(m.least*1.17,m.nf*f)))
-   if(m.nw&&(m.stem*g>D*.0016||D<60)){const n=min(m.nw,max(8,m.nw*f)),t=D<9+m.stem*g*45?min(m.thick,n):0;if(t)limb.put(q,g,m.w0,m.nw,t,7);if(n>t)stick.put(q,g,m.w0,m.nw,n,7,t)}
+   if(m.nw&&(m.stem*g>D*.0016||D<60)){const few=m.nw<=24,n=few?m.nw:min(m.nw,max(8,m.nw*f)),t=D<9+m.stem*g*45?min(m.thick,n):0,l=few?m.nw:7;if(t)limb.put(q,g,m.w0,m.nw,t,l);if(n>t)stick.put(q,g,m.w0,m.nw,n,l,t)} // a palm is one stem: were its thin end left out, the crown would hang in the air
   }
   if(blades&&ey<60)grass(p,reach,cone,ex,ey,ez)
   let t=0;for(const l of all)t+=l.n*l.tris;return t

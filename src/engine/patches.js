@@ -139,8 +139,8 @@ export class Patches{
    if(l.length>1||o.userData.stands){
     if(l.length>1&&new Set(l.map(m=>m.geometry)).size<l.length)continue
     const stands=o.userData.stands,h=new T.BufferGeometry(),big=l.some(m=>m.geometry.index.array.BYTES_PER_ELEMENT>2);for(const k in g.attributes)h.setAttribute(k,g.attributes[k])
-    q=new Shape(g,l.map(m=>({I:m.geometry.index.array,...(stands?{sets:g.attributes.aSet.array,stands}:{alive:()=>shown(m)})})),big?4:2);h.setIndex(new T.BufferAttribute(q.index,1));q.index=null;h.boundingSphere=round(g).clone();for(const m of l)h.boundingSphere.union(round(m.geometry))
-    if(stands){if(t&&t.geometry===g)t.geometry=h;o.geometry=h}
+    q=new Shape(g,l.map(m=>({I:m.userData.all||m.geometry.index.array,...(stands?{sets:g.attributes.aSet.array,stands}:{alive:()=>shown(m)})})),big?4:2);h.setIndex(new T.BufferAttribute(q.index,1));q.index=null;h.boundingSphere=round(g).clone();for(const m of l)h.boundingSphere.union(round(m.geometry))
+    if(stands){if(t&&t.geometry===g)t.geometry=h;o.geometry=h;o.userData.all=null} // all: the whole index list, of which its own holds only what stands today
     else{const j=new T.Mesh(h,o.material);j.name=o.name;j.renderOrder=o.renderOrder;j.layers.mask=o.layers.mask;j.matrixAutoUpdate=false;Object.assign(j.userData,{part:o.userData.part,cut:true,joined:l});o.parent.add(j);if(t){const d=e.shadows.add(j,t.material,h);for(const m of l){const w=twin.get(m);if(w)w.layers.disableAll()}t=d}for(const m of l){m.layers.disableAll();m.userData.cut=true}o=j}
    }else q=shape(g,grown.has(o)?{grown:g}:null)
    o.userData.cut=true;if(q){this.plain.push(new Sheet(o,q,o,false));q.sphere=round(o.geometry)}

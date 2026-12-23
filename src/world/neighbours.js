@@ -78,12 +78,15 @@ class Quarter{
   this.meshes=[];L.forEach((b,j)=>{
    if(!b.i)return;const g=b.geometry(),id=new Float32Array(b.n);for(const s of this.sets)id.fill(s.id,s.parts[j][0],s.parts[j][1]);g.setAttribute('aSet',new T.BufferAttribute(id,1))
    if(paints&&j<2){const t=g.attributes.aTint.array,c=[1,2].map(()=>t.slice());for(const s of this.sets)if(s.swap){const [a,e]=s.parts[j],M=s.swap.map(m=>new Map(Object.entries(m).map(([k,v])=>[tone(k).join(),tone(v)])));for(let v=a;v<e;v++){const key=t[v*4]+','+t[v*4+1]+','+t[v*4+2];let last=null;M.forEach((m,i)=>{const q=m.get(key)||last;if(q){c[i].set(q,v*4);last=q}});if(M.length<2&&last)c[1].set(last,v*4)}}g.setAttribute('aNew',new T.BufferAttribute(c[0],4,true));g.setAttribute('aNext',new T.BufferAttribute(c[1],4,true))}
-   const all=g.index.array.slice();g.boundingSphere.radius+=6;const m=new T.Mesh(g);m.name=name;m.matrixAutoUpdate=false;engine.add(m,kinds[j][0](),{...kinds[j][1],parent:group});this.meshes.push({m,g,all,j});m.userData.stands=v=>this.town.sets[id[v]].live // for whoever measures the scene
+   const all=g.index.array.slice();g.boundingSphere.radius+=6;const m=new T.Mesh(g);m.name=name;m.matrixAutoUpdate=false;engine.add(m,kinds[j][0](),{...kinds[j][1],parent:group});this.meshes.push({m,g,all,j});m.userData.all=all;m.userData.stands=v=>this.town.sets[id[v]].live // for whoever measures the scene
   });this.k.all=null
  }
  // Copy the index ranges of everything that stands into the front of the index list.
  pack(){
-  this.dirty=false;let tris=0;for(const {m,g,all,j} of this.meshes){const o=g.index.array;let n=0;for(const s of this.sets)if(s.live){const [,,a,b]=s.parts[j];if(b>a){o.set(all.subarray(a,b),n);n+=b-a}}g.setDrawRange(0,n);g.index.clearUpdateRanges?.();g.index.addUpdateRange?.(0,n);g.index.needsUpdate=true;m.visible=n>0;tris+=n/3}
+  this.dirty=false;let tris=0;for(const e of this.meshes){
+   const {m,g,j}=e,own=m.geometry===g,o=g.index.array;let n=0;if(!own)e.all=null // cut into patches (engine/patches.js), which ask for themselves what stands
+   for(const s of this.sets)if(s.live){const [,,a,b]=s.parts[j];if(b>a){if(own)o.set(e.all.subarray(a,b),n);n+=b-a}}
+   if(own){g.setDrawRange(0,n);g.index.clearUpdateRanges?.();g.index.addUpdateRange?.(0,n);g.index.needsUpdate=true}m.visible=n>0;tris+=n/3}
   this.shown=tris
  }
 }
