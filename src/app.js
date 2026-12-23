@@ -76,12 +76,20 @@ function sync(force=false,yearOverride){
  controls();invalidate()
 }
 function setP(value,yearOverride){p=Math.min(last,Math.max(0,value));sync(false,yearOverride)}
+// The name of the building stands above its point. Where it would leave the picture or cover the buttons at the upper left it stands beside
+// the point, on the side with room for it; a point behind the buttons has none.
+let taken={}
 function locate(){
- const [x,y,z]=view.project(pin(p,(part,name)=>view.stage.anchor(part,name)).at),w=canvas.clientWidth,h=canvas.clientHeight
- const show=marks&&mode!==3&&site<0&&z<1&&z>-1&&x>66&&y>6&&y<h-41&&x<w-58&&!(y<114&&x<Math.min(w*.73,408)&&mode!==2)
+ const [x,y,z]=view.project(pin(p,(part,name)=>view.stage.anchor(part,name)).at),w=canvas.clientWidth,h=canvas.clientHeight,name=label.textContent
+ if(taken.name!==name||taken.w!==w||taken.h!==h){
+  const b=$('.views');locator.hidden=false;locator.classList.remove('lateral')
+  taken={name,w,h,x:b.offsetLeft+b.offsetWidth+7,y:b.offsetTop+b.offsetHeight+7,wide:label.offsetWidth,flat:label.offsetHeight/2,tall:locator.offsetHeight-6}
+ }
+ const show=marks&&mode!==3&&site<0&&z<1&&z>-1&&x>66&&y>6&&y<h-41&&x<w-58&&!(x<taken.x&&y-taken.flat<taken.y)
  locator.hidden=!show
  if(show){
-  locator.classList.toggle('lateral',y<132)
+  locator.classList.toggle('lateral',y<132||y-taken.tall<taken.y&&x-taken.wide/2<taken.x)
+  locator.classList.toggle('turned',x+taken.wide+46>w)
   locator.style.left=x+'px';locator.style.bottom=(h-y-5.5)+'px'
  }
 }

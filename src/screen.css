@@ -126,6 +126,7 @@ footer{--pct:0%;background:var(--dark);padding:0 var(--edge);color:var(--ivory);
 .speed button{font-size:15px;font-weight:650;width:52px;height:35px;border:1px solid #cddac963;border-radius:6px;letter-spacing:.04em}
 #locator.lateral{flex-direction:row-reverse;transform:translate(-5.5px,12px)}
 #locator.lateral .labelrod{height:1px;width:30px}
+#locator.lateral.turned{flex-direction:row;transform:translate(calc(5.5px - 100%),12px)}
 .unavailable{width:min(355px,85%);line-height:1.8;display:grid;gap:16px;letter-spacing:.04em}
 .unavailable button{border:1px solid;border-radius:5px;padding:8px}
 dialog{color:var(--pine);background:var(--paper);width:min(630px,92vw);max-height:90dvh;border:0;border-radius:12px;padding:0;box-shadow:0 25px 85px #091d1b33;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
