@@ -766,15 +766,22 @@ function rearYard(k){
    for(let j=0;j<n;j++)k.piece({style:'grow'},()=>k.use('concrete',COL,()=>{const N=4,M=5,g=(u,v)=>{const x=mix(L*j/n+(j?.008:0),L*(j+1)/n,u/N),t=v/M,z=mix(foot-.1,T(x),t);return [x,lean(t)-(v&&v<M?.09*vn(x*1.7+i*9,z*2.1):0),z]};for(let u=0;u<N;u++)for(let v=0;v<M;v++){const q=[g(u,v),g(u+1,v),g(u+1,v+1),g(u,v+1)];k.face(q);stain(k,q.map(p=>shade(COL,(.74+.4*vn(p[0]*.8+i*5,p[2]*.35))*(1-.25*sat(1-(p[2]-foot)/.7)))))}}))
    k.fine(()=>{for(let x=1.2;x<L-.6;x+=2.4)for(const [d,h] of [[0,.7],[1.1,2.2],[0,3.7]]){const X=min(L-.4,x+d),t=h/(T(X)-foot);if(t<.92)k.piece({birth:.95},()=>weep(k,X,foot+h,lean(t)-.06))}})})}
   k.use('concrete','#bcb6a9',()=>cope(k,even(P,2.4).map(p=>[...p,top(...p)]),COPE(.5),9));k.use('concrete','#b9b3a6',()=>kerb(k,[[-18.6,25.4],[-12,27.2],[-2,27.6],[7,27],[15.4,23]],hillside,{w:.55,h:.12,colour:'#b9b3a6',mat:'concrete'}))
-  k.use('steel','#9aa09f',()=>{const o=off(even(P,2.4),.25);for(let i=0;i<o.length-1;i++)k.piece({},()=>{for(const h of [.55,1.05])k.tube([o[i],o[i+1]].map(p=>[...p,top(...p)+h]),.02,5);k.cylinder(o[i][0],o[i][1],top(...o[i]),top(...o[i])+1.07,.022,.022,6)})})
+  k.use('steel','#9aa09f',()=>{const o=off(even(P,2.4),.25);for(let i=0;i<o.length-1;i++)if(o[i][1]<23||abs((o[i][0]+o[i+1][0])/2+8.6)>1.3)k.piece({},()=>{for(const h of [.55,1.05])k.tube([o[i],o[i+1]].map(p=>[...p,top(...p)+h]),.02,5);k.cylinder(o[i][0],o[i][1],top(...o[i]),top(...o[i])+1.07,.022,.022,6)})})
  })
- // the stair: two flights' worth of steel treads between channel stringers, posts, a roof of blue-grey sheets
- turn(k,[.8,1],(x,y,z)=>sat((z-14)/8),()=>{const x0=-3.6,y0=21.5,n=26,go=.285,zt=top(4.4,24)+.03,up=(zt-foot)/n,X=i=>x0+go*i,W=1.25,Z=x=>foot+up*(x-x0)/go,x1=X(n)
-  k.use('steel','#7b8488',()=>{for(const y of [y0,y0+W])k.piece({},()=>k.side(x0,y+(y===y0?-.03:.03),x1,y+(y===y0?-.03:.03),0,L=>{for(const s of [0,1]){const f=[[0,s?.05:0,foot-.02],[L,s?.05:0,zt-.12],[L,s?.05:0,zt+.12],[0,s?.05:0,foot+.24]];k.face(s?f.reverse():f)}k.face([[0,0,foot+.24],[L,0,zt+.12],[L,.05,zt+.12],[0,.05,foot+.24]])}))
-   for(let i=1;i<=n;i++)k.piece({},()=>k.box(X(i-1)-.02,y0,foot+up*i-.035,X(i)+.02,y0+W,foot+up*i,''))
-   k.piece({},()=>k.box(x1-.02,y0,zt-.1,x1+1.3,23.95,zt,''));for(let i=0;i<=4;i++)for(const y of [y0-.06,y0+W+.06]){const x=mix(x0+.1,x1+.1,i/4);k.piece({},()=>k.box(x-.04,y-.04,foot,x+.04,y+.04,Z(x)+2.5,'b'))}
-   for(const y of [y0-.06,y0+W+.06])k.piece({},()=>{for(const h of [.55,1])k.tube([[x0,y,foot+h],[x1,y,zt+h]],.02,5)})})
-  for(let i=0;i<8;i++)k.piece({},()=>k.use('panel',i&1?'#7f929c':'#87999f',()=>{const a=mix(x0-.3,x1+.5,i/8),b=mix(x0-.3,x1+.5,(i+1)/8),z=x=>Z(x)+2.55,A=y0-.4,D=y0+W+.4;k.face([[a,A,z(a)],[b,A,z(b)],[b,D,z(b)+.12],[a,D,z(a)+.12]]);k.face([[a,D,z(a)+.09],[b,D,z(b)+.09],[b,A,z(b)-.03],[a,A,z(a)-.03]]);k.face([[a,A,z(a)-.03],[b,A,z(b)-.03],[b,A,z(b)],[a,A,z(a)]])}))})
+ // The steel stair up to the slope (read from the view from above, about 2015): a flight out of the corner of the yard, a long landing, then a
+ // second one that turns up the hill over the wall; all on tall posts under blue-grey ribbed sheets.
+ turn(k,[.8,1],(x,y,z)=>sat((z-14)/8),()=>{const W=1.3,A=21.7,XA=-16.4,XB=-11.8,XC=-6.9,END=[-10.5,27.3],zt=hillside(...END)+.06,zm=min(18.1,zt-1),HI=2.5,RIB=['#87999f','#7f929c','#8ba0a8']
+  const bar=(x0,z0,x1,z1,y0,y1,lo,hi)=>{const [l,a,r,b]=x0<x1?[x0,z0,x1,z1]:[x1,z1,x0,z0],q=(x,y,z)=>[x,y,z];k.face([q(l,y0,a+lo),q(r,y0,b+lo),q(r,y0,b+hi),q(l,y0,a+hi)]);k.face([q(r,y1,b+lo),q(l,y1,a+lo),q(l,y1,a+hi),q(r,y1,b+hi)]);k.face([q(l,y0,a+hi),q(r,y0,b+hi),q(r,y1,b+hi),q(l,y1,a+hi)]);k.face([q(l,y1,a+lo),q(r,y1,b+lo),q(r,y0,b+lo),q(l,y0,a+lo)])}
+  // steps from z0 to z1, or a deck where they are equal; low(x,y) is what the posts stand on
+  const walk=(x0,z0,x1,z1,y0,low,posts)=>{const n=round((z1-z0)/.178),Z=x=>mix(z0,z1,(x-x0)/(x1-x0)),D=x1-x0,m=max(3,round(abs(D)/.6))
+   k.use('steel','#7b8488',()=>{for(const y of [y0-.05,y0+W])k.piece({},()=>bar(x0,z0,x1,z1,y,y+.05,-.12,.14));if(!n)k.piece({},()=>k.box(x0,y0,z0-.04,x1,y0+W,z0,''));for(let i=1;i<=n;i++){const a=x0+D*(i-1)/n,b=x0+D*i/n;k.piece({},()=>k.box(min(a,b)-.02,y0,z0+(z1-z0)*i/n-.035,max(a,b)+.02,y0+W,z0+(z1-z0)*i/n,''))}
+    for(const x of posts)for(const y of [y0-.12,y0+W+.12])k.piece({},()=>k.box(x-.05,y-.05,low(x,y),x+.05,y+.05,Z(x)+HI,'b'));for(const y of [y0-.1,y0+W+.1])k.piece({},()=>{for(const h of [.55,1.02])k.tube([[x0,y,z0+h],[x1,y,z1+h]],.02,5)})})
+   for(let i=0;i<m;i++)k.piece({},()=>k.use('panel',RIB[i%3],()=>{const a=mix(x0,x1,i/m),b=mix(x0,x1,(i+1)/m),c=mix(a,b,.16);bar(a,Z(a)+HI,b,Z(b)+HI,y0-.45,y0+W+.45,0,.05);bar(a,Z(a)+HI,c,Z(c)+HI,y0-.45,y0+W+.45,.05,.09)}))}
+  const yard=()=>foot,S=[XC-W/2,A+W+.05],L=hypot(END[0]-S[0],END[1]-S[1]),c=(END[0]-S[0])/L,s=(END[1]-S[1])/L
+  walk(XA,foot,XB,zm,A,yard,[XA+.3,XB-1.6,XB]);walk(XB,zm,XC,zm,A,yard,[-9.4,XC-.05])
+  k.frame(...S,0,atan2(s,c)*180/PI,()=>walk(0,zm,L,zt,-W/2,(x,y)=>{const X=S[0]+x*c-y*s,Y=S[1]+x*s+y*c;return Y<24?foot:hillside(X,Y)-.15},[.5,L-.3]))
+  k.use('steel','#7b8488',()=>{for(const y of [A-.12,A+W+.12])for(const [a,b,h] of [[XB,-9.4,0],[-9.4,XC,1]])k.piece({},()=>k.tube([[a,y,h?foot+.3:zm-.2],[b,y,h?zm-.2:foot+.3]],.028,5))}) // braces under the landing
+ })
 }
 // ---------------------------------------------------------------- the street front of the 1950s
 // Read from the photograph of 1957. Frame: x is the site's x, y 0 the lot line, the street on the negative side.
