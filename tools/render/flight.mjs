@@ -37,7 +37,8 @@ export default async(engine,T,q)=>{
  // One pass over all standing geometry: keep only what lies in cells a camera passes.
  const cells=new Map(),key=(i,j,k)=>i+','+j+','+k;for(const p of list){const i=Math.floor(p.x/CELL),j=Math.floor(p.y/CELL),k=Math.floor(p.z/CELL);p.cells=[];for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)for(let c=-1;c<2;c++){const n=key(i+a,j+b,k+c);if(!cells.has(n))cells.set(n,[]);p.cells.push(n)}}
  const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];for(const p of list)[p.x,p.y,p.z].forEach((v,i)=>{lo[i]=Math.min(lo[i],v-RANGE*2);hi[i]=Math.max(hi[i],v+RANGE*2)})
- const plain=[],many=[];engine.scene.updateMatrixWorld(true);engine.scene.traverse(o=>{if(o.isInstancedMesh)many.push(o);else if(o.isMesh)plain.push(o)})
+ const plain=[],many=[];engine.scene.updateMatrixWorld(true);engine.scene.traverse(o=>{if(o.userData.moves)return // ground that is dug and filled: its height at the moment comes from stage.roof below
+  if(o.isInstancedMesh)many.push(o);else if(o.isMesh)plain.push(o)})
  let kept=0;for(const o of plain){
   const g=o.geometry,P=g.attributes.position,W=g.attributes.aPiece,I=g.index,n=(I||P).count/3,v=new T.Vector3(),tri=[[0,0,0],[0,0,0],[0,0,0]]
   for(let f=0;f<n;f++){
