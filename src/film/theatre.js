@@ -59,10 +59,10 @@ export function theatre({canvas,load,governor,onOpen,onClose,older}){
  }
  // A cut or a jump changes the sun at once, but what walls and windows receive from their surroundings is otherwise renewed bit by bit:
  // the houses of a night would stand in the daylight of the shot before for a quarter of a second. So all of it is made anew here.
- // The first round is still lit by the old light, and that picture is painted over before anybody sees it.
+ // The first round still lacks the light thrown back and forth between the walls; that picture is painted over before anybody sees it.
  // While the film plays only cuts and the visitor's own jumps count: a machine that needs a second for a picture has enough to do.
  function relight(shot){
-  const jumped=!playing&&abs(t-litAt)>.6;litAt=t;if(shot===lit&&!jumped)return;lit=shot;const e=stage.engine;e.invalidate(true);e.frame(1/240);e.cut()
+  const jumped=!playing&&abs(t-litAt)>.6;litAt=t;if(shot===lit&&!jumped)return;lit=shot;const e=stage.engine;e.invalidate(true);e.cut();e.frame(1/240);e.cut(true)
  }
  function tick(){
   if(!open)return;raf=requestAnimationFrame(tick);if(!director||document.hidden)return

@@ -52,7 +52,7 @@ export class View{
   if(r.cut){r.cut=false;e.cut()}
   if(this.k<1){this.k=min(1,this.k+max(dt,.001)/this.time);const t=smoother(0,1,this.k);blend(this.from,this.to,t,this.now);const a=this.from,b=this.to;if(b.hour-a.hour>5&&a.rain===0&&b.rain===0)this.now.hour=mix(a.hour,b.hour,smooth(0,1,this.k));this.now.night=-1;this.now.ease=this.k<1?{from:this.was,to:b,k:t}:null;moving=true}
   s.light(lightAt(this.now,p,this.lit||={}),{time,dt:flow});e.state.dof.amount=0;e.state.points.length=0;e.state.dissolve=0
-  s.set(since(p),{time,dt:flow,race:this.now.hour>18.6||this.now.hour<5?1:0,traffic:1,film:null,tramHold:null,clear:r.lock?7:r.now[5]<1?1.5:0});e.frame(max(dt,1/240),{still:still&&!moving});return moving
+  s.set(since(p),{time,dt:flow,real:dt,race:this.now.hour>18.6||this.now.hour<5?1:0,traffic:1,film:null,tramHold:null,clear:r.lock?7:r.now[5]<1?1.5:0});moving||=s.s.pace!==0;e.frame(max(dt,1/240),{still:still&&!moving});return moving
  }
  // Where a site point falls on the page: [x px, y px, depth -1 to 1].
  project([x,y,z]){const v=S(x,y,z).project(this.engine.camera);return [(v.x*.5+.5)*this.canvas.clientWidth,(.5-v.y*.5)*this.canvas.clientHeight,v.z]}

@@ -24,7 +24,8 @@ export class Probe{
   this.night=U(new T.Vector4())
   this.back=new Pass('probe-sky',SKYBACK+`uniform mat4 uInvVP;uniform vec3 uEye,uGround;void main(){vec4 q=uInvVP*vec4(vUv*2.-1.,1.,1.);vec3 d=normalize(q.xyz/q.w-uEye);vec3 c=skyBase(d);vec4 k=domeCloud(d,false);c=c*k.a+k.rgb;
    if(d.y<0.)c=mix(c,uGround,smoothstep(0.,-.06,d.y));oColor=vec4(c,0.);}`,{tSky:U(atmo.skyRT.texture),tDome:U(clouds.domeRT.texture),uNightSky:this.night,uInvVP:U(new T.Matrix4()),uEye:U(this.pos),uGround:U(new T.Vector3(.1,.1,.1))})
-  this.irrRT=target(24,24)
+  this.irrRT=target(24,24);this.irrA=target(24,24);this.irrB=target(24,24);this.k=1 // the light in use, and that of the last two rounds
+  this.flow=new Pass('probe-flow','uniform sampler2D tA,tB;uniform float uK;void main(){ivec2 q=ivec2(gl_FragCoord.xy);oColor=mix(texelFetch(tA,q,0),texelFetch(tB,q,0),uK);}',{tA:U(null),tB:U(null),uK:U(1)})
   this.irr=new Pass('probe-irradiance',COMMON+`uniform samplerCube tEnv;uniform float uMip;void main(){vec3 n=octDec((vUv-1./24.)*(24./22.)),t,b;basis(n,t,b);vec3 s=vec3(0.);const int N=64;
    for(int i=0;i<N;i++){float u=(float(i)+.5)/float(N),p=float(i)*2.39996323,r=sqrt(u);vec3 d=normalize(t*r*cos(p)+b*r*sin(p)+n*sqrt(1.-u));s+=min(textureLod(tEnv,d,uMip).rgb,vec3(60.));}oColor=vec4(s/float(N),1.);}`,{tEnv:U(this.cube.texture),uMip:U(Math.max(0,Math.log2(size)-4))})
   this.face=0
@@ -49,11 +50,18 @@ export class Probe{
   t.generateMipmaps=last;if(scene)r.render(scene,c);else if(last){this.back.render(r,this.cube,i)}
   t.generateMipmaps=true;r.autoClear=ac
  }
- // Spread the work: a face per call while time runs, everything at once for a still.
+ // Forget the light received so far.
+ dark(){const r=this.r;r.setRenderTarget(this.irrRT);r.setClearColor(0,1);r.clear(true,false,false);r.setClearColor(0,0)}
+ // Spread the work: a face per call while time runs, everything at once for a still. What a round has gathered comes in bit by bit during the
+ // next one: at daybreak, or when the hours fly, the light on the walls would otherwise rise in steps.
  update(scene,all=false){
-  if(all){for(let i=0;i<6;i++)this.renderFace(scene,i,i===5);this.irr.render(this.r,this.irrRT);return}
-  this.renderFace(scene,this.face,this.face===5);this.face=(this.face+1)%6
-  if(!this.face)this.irr.render(this.r,this.irrRT)
+  if(all){for(let i=0;i<6;i++)this.renderFace(scene,i,i===5);this.irr.render(this.r,this.irrB);this.k=1}
+  else{
+   this.renderFace(scene,this.face,this.face===5);this.face=(this.face+1)%6
+   if(!this.face){[this.irrA,this.irrB]=[this.irrB,this.irrA];this.irr.render(this.r,this.irrB);this.k=0}else if(this.k>=1)return
+   this.k=Math.min(1,this.k+1/6)
+  }
+  const u=this.flow.u;u.tA.value=this.irrA.texture;u.tB.value=this.irrB.texture;u.uK.value=this.k;this.flow.render(this.r,this.irrRT)
  }
  updateVis(count=this.D){
   const r=this.r

@@ -91,9 +91,10 @@ export class Engine{
   this.r.setSize(max(1,Math.round(cssW*dpr*min(1,k*1.35))),max(1,Math.round(cssH*dpr*min(1,k*1.35))),false)
   this.post.resize(Math.round(cssW*dpr*k*this.scale),Math.round(cssH*dpr*k*this.scale));this.camera.aspect=cssW/max(1,cssH);this.camera.updateProjectionMatrix();this.stillFrames=0
  }
- // A camera cut: nothing on the last frame may leak into the next.
- cut(){this.fresh=true;this.post.valid=false;this.clouds.valid=0;this.stillFrames=0}
- // Geometry has changed: rebuild the sky-visibility volume and let accumulation restart.
+ // A camera cut: nothing on the last frame may leak into the next. After a picture drawn only to prepare the light, same=true lets the mirrors use it.
+ cut(same=false){this.fresh=true;this.post.valid=false;this.post.same=same;this.clouds.valid=0;this.stillFrames=0}
+ // Geometry has changed: rebuild the sky-visibility volume and let accumulation restart. With now, the light has changed as well: it is made anew in
+ // two rounds, and the first begins in darkness, or some of the day would go on shining in the night.
  invalidate(now=false){this.visLeft=this.probe.D;if(now)this.dirty=2;this.stillFrames=0}
  light(){
   const s=this.state,h=this.shared,e=max(.02,this.camera.position.y*.001+.03),c=s.clouds
@@ -124,7 +125,7 @@ export class Engine{
   const env=this.shared.tEnv,cube=env.value,mip=this.shared.uEnvA.value.w
   // The mirror stands still: with the light at rest and nothing being built only the traffic changes in it, and a third of the pace will do
   this.stir=moved||this.visLeft>0||this.dirty?this.weak?18:12:max(0,(this.stir??12)-1)
-  if((!still||this.dirty||this.stillFrames<8)&&(still||this.dirty||this.post.frame%(this.stir?this.weak?2:1:3)===0)){for(const [m,q] of this.doubles){q.count=m.count;q.visible=m.visible}env.value=this.dummy.texture;this.shared.uEnvA.value.w=-1;this.probe.update(this.scene,this.dirty>0);env.value=cube;this.shared.uEnvA.value.w=mip}
+  if((!still||this.dirty||this.stillFrames<20)&&(still||this.dirty||this.post.frame%(this.stir?this.weak?2:1:3)===0)){for(const [m,q] of this.doubles){q.count=m.count;q.visible=m.visible}env.value=this.dummy.texture;this.shared.uEnvA.value.w=-1;if(this.dirty>1)this.probe.dark();this.probe.update(this.scene,this.dirty>0);env.value=cube;this.shared.uEnvA.value.w=mip}
   if(this.dirty)this.dirty--
   this.stillFrames=still?this.stillFrames+1:0
   this.post.render(this.scene,this.fx,cam,s,dt,still&&this.stillFrames>1,screen)

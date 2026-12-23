@@ -1,6 +1,7 @@
 // Plays the documentary: for any second of film time it sets the year, the light, the lens and the camera.
 import {T,S,sat,mix,smooth,max,min,abs,PI} from '../engine/util.js'
 import {look,blend,LOOK} from '../stage.js'
+import {yearOf} from '../history.js'
 import {drift,weight} from './path.js'
 const HALF=18 // half the width of a full-frame negative, mm
 export class Director{
@@ -11,6 +12,8 @@ export class Director{
  }
  at(t){const l=this.shots;let i=l.length-1;while(i>0&&t<l[i].t[0])i--;return l[i]}
  phase(s,t){const u=(t-s.t[0])/(s.t[1]-s.t[0]);return typeof s.p==='function'?s.p(sat(u),t,s.t[1]-s.t[0]):s.p}
+ // Years that pass in nine tenths of a second, beat and rest taken together.
+ pace(s,x){if(typeof s.p!=='function')return 0;const d=s.t[1]-s.t[0],a=max(0,x-.5),b=min(d,x+.5),y=x=>yearOf(this.phase(s,s.t[0]+x));return abs(y(b)-y(a))/(b-a)*.9}
  // Camera for time t: position, aim, millimetres. Moving mounts add their own weight, banking and small unrest.
  place(s,t,out={}){
   const d=s.t[1]-s.t[0],ease=s.ease||(s.ease=weight(...(s.soft||[0,0]))),row=(x)=>s.cam(ease(x/d),x,this),x=t-s.t[0]
@@ -43,13 +46,13 @@ export class Director{
   const len=Math.hypot(c.aim[0]-c.at[0],c.aim[1]-c.at[1],c.aim[2]-c.at[2]),F=s.focus?s.focus(u,x,this):len,N=s.stop?(typeof s.stop==='function'?s.stop(u):s.stop):8,f=c.mm/1000*1.35
   st.dof.focus=F;st.dof.amount=N>20?0:f*f/(N*max(.2,F-f)*.036/e.camera.aspect*1.35)
   st.shutter=L.shutter||.5;st.dissolve=s.dissolve&&!jump?1-smooth(0,s.dissolve,x):0
-  const w=this.world||(this.world={});w.time=time;w.dt=dt*speed;w.race=s.race?(typeof s.race==='function'?s.race(u):s.race):0;w.traffic=s.traffic??1;w.film=s.name;w.clear=0;w.cue=x*speed;w.people=s.people??(speed>2?.3:1) // while years pass nobody hurries along the footways like an ant
+  const w=this.world||(this.world={});w.time=time;w.dt=dt*speed;w.pace=this.pace(s,x);w.race=s.race?(typeof s.race==='function'?s.race(u):s.race):0;w.traffic=s.traffic??1;w.film=s.name;w.clear=0;w.cue=x*speed;w.people=s.people??(speed>2?.3:1) // while years pass nobody hurries along the footways like an ant
   w.tramHold=s.tram?{time:s.world+(s.tram.time-s.t[0])*speed,offset:s.tram.offset}:null
   this.stage.set(p,w);this.ghost?.set(0,0);s.fx?.(this.stage,u,x,this)
   return s
  }
  // The film is over or closed: nothing it added may stay in the world.
- rest(){Object.assign(this.stage.s,{cue:undefined,people:1,film:null,tramHold:null});this.shot?.leave?.(this.stage,this);this.shot=null;this.ghost?.set(0,0);const st=this.engine.state;st.points.length=0;st.forge=st.key=null;st.dissolve=0;st.fade=1;st.dof.amount=0;this.engine.post.release()}
+ rest(){Object.assign(this.stage.s,{pace:0,cue:undefined,people:1,film:null,tramHold:null});this.shot?.leave?.(this.stage,this);this.shot=null;this.ghost?.set(0,0);const st=this.engine.state;st.points.length=0;st.forge=st.key=null;st.dissolve=0;st.fade=1;st.dof.amount=0;this.engine.post.release()}
  frame(dt,o){this.engine.frame(dt||1/60,o)}
 }
 export {LOOK}

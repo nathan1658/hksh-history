@@ -44,8 +44,8 @@ export class Stage{
  // parts: [name, module, share of the loading bar, label]. A part that fails is reported and left out; the rest still opens.
  constructor(engine,parts,{detail=engine.tier.density||1,opts={}}={}){
   Object.assign(this,{engine,list:parts,detail,opts});this.parts=[];this.by={};this.anchors={};this.failed=[];this.stats=[];this.extra={}
-  this.s={p:0,year:1922,time:0,dt:0,night:0,wet:0,race:0,traffic:1,state:engine.state,camera:engine.camera}
-  this.lampKey='';this.cloudTime=0;this.now=look()
+  this.s={p:0,year:1922,pace:0,time:0,dt:0,night:0,wet:0,race:0,traffic:1,state:engine.state,camera:engine.camera}
+  this.lampKey='';this.cloudTime=0;this.rush=0;this.now=look()
  }
  async build(progress=()=>{}){
   const {engine}=this,signs=engine.signs
@@ -72,7 +72,11 @@ export class Stage{
  anchor(part,name,fallback){return this.anchors[part]?.[name]||fallback}
  // Put the world at phase p. The camera has to be in place first: trees, traffic and people choose their detail by it.
  set(p,o){
-  const s=this.s,moved=Math.abs(p-s.p)>1e-5||!this.placed;s.p=p;s.year=yearOf(p);if(o)Object.assign(s,o);s.night=this.engine.state.night;s.wet=this.engine.state.wet
+  const s=this.s,{p:from,year,pace}=s,dt=o?.real??o?.dt??0;let moved=Math.abs(p-s.p)>1e-5||!this.placed;s.p=p;s.year=yearOf(p);if(o)Object.assign(s,o)
+  // pace: the years that pass in about a second, negative back in time. The film names it; on the page it follows the time bar and dies away
+  // when that rests. A jump to another year has none, and below .8 it makes no difference: no house is built in less.
+  if(o?.pace===undefined){const r=this.rush=this.placed&&dt>0&&dt<.3&&Math.abs(p-from)<4*dt?(this.rush+s.year-year)*Math.exp(-dt/.9):0;s.pace=Math.abs(r)<.8?0:r}else this.rush=0
+  if(s.pace!==pace)moved=true;s.night=this.engine.state.night;s.wet=this.engine.state.wet
   for(const m of this.parts)m.update?.(s)
   if(moved){this.placed=true;this.engine.invalidate()}
   if(s.night>.01){const key=Math.round(p*250)+'/'+(s.race>0?Math.round(s.race*8):0);if(key!==this.lampKey){this.lampKey=key;this.streetlight(p)}}

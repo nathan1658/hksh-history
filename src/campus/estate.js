@@ -985,7 +985,9 @@ function planting({plant,person,car}){
  // Right of the South Wing the slope was cut to the bare rock while it was built (photograph of 1958). The slide of 1925 took the trees in its way.
  const swept=(x,y,m=5.2)=>abs(near(FLOWP,FLOWS,x,y)[0])<m
  const wood=(x,y,d,kind,o)=>windows(x,y,d,(a,b)=>{
-  const z=(a<1?level(x,y,0):hillside(x,y))-.05,cut=x>54&&y>-34||x>43&&y>-8;if(d>1&&below(x,y)||trodden(x,y))b=min(b,7.05);if(inside(CLEARED,x,y)||inside(PANELS,x,y))b=min(b,5.4);if(b<=a)return;const put=(u,v,q)=>{if(x>36&&y>-34&&u<1.42){P(kind,x,y,u,min(v,1.42),{...q,s:q.s*(d>1?.46:.8)});if(v<=1.42)return;u=1.42}if(cut&&u<3.3&&v>2.6){if(u<2.6)P(kind,x,y,u,2.6,q);if(v>3.3)P(kind,x,y,3.3,v,q)}else P(kind,x,y,u,v,q)}
+  const z=(a<1?level(x,y,0):hillside(x,y))-.05,cut=x>54&&y>-34||x>43&&y>-8;if(d>1&&below(x,y)||trodden(x,y))b=min(b,7.05);if(inside(CLEARED,x,y)||inside(PANELS,x,y))b=min(b,5.4);if(b<=a)return
+  // Low and thin on the right-hand slope in the views up to 1931. What follows comes up slowly around it while the Central Block is built.
+  const put=(u,v,q)=>{let w=q;if(x>36&&y>-34&&u<1.42){P(kind,x,y,u,min(v,1.62),{...q,s:q.s*(d>1?.46:.8)});if(v<=1.42)return;u=1.42;w={...q,span:.3}}if(cut&&u<3.3&&v>2.6){if(u<2.6)P(kind,x,y,u,2.6,w);if(v>3.3)P(kind,x,y,3.3,v,q)}else P(kind,x,y,u,v,w)}
   if(swept(x,y)&&a<.66){put(a,min(b,.675),{...o,z});if(b>1.42)put(1,b,{...o,s:o.s*.55,z})}else put(a,b,{...o,z})})
  // Since the stair and the path were laid: ferns, weeds and low bushes on the slope between them, cut back now and then
  {const g=rng(2014);for(let i=0;i<620;i++){const x=27+g()*45,y=-7+g()*19.4,q=g(),s=g();if(inside(GREEN4,x,y)&&edge(GREEN4,x,y)>.35&&!trodden(x,y))P(q<.42?'fern':q<.74?'brush':q<.9?'grass':'shrub',x,y,7.06+g()*.12,9,{z:hillside(x,y)-.06,s:q<.42?.6+.7*s:q<.74?.32+.34*s:q<.9?.7+.6*s:.4+.35*s,rot:floor(g()*360),v:floor(g()*4)})}}
@@ -1044,7 +1046,7 @@ function planting({plant,person,car}){
  for(const [i,s] of [1,1.1,1,1.2].entries()){const S=lengths(CWALL),[x,y,dx,dy]=along(CWALL,S,S.at(-1)*(.3+i*.17));P('creeper',x+dy*.03,y-dx*.03,C,H,{s,z:FLOOR+.06,rot:atan2(dy,dx)*DEG})}
  BEDS33.forEach((p,i)=>{for(let g=0,n=0;g<400&&n<[16,14,9][i];g++){const X=p.map(q=>q[0]),V=p.map(q=>q[1]),x=r.range(min(...X),max(...X)),y=r.range(min(...V),max(...V));if(!inside(p,x,y)||edge(p,x,y)<.3)continue;P(n%3?'shrub':'flowerbed',x,y,1.99,M,{s:n%3?r.range(.45,.75):.9,v:n%4,dz:.08});n++}})
  {const K=even([[24.6,-37.4],[16.4,-37.05],[14.6,-36.55]],.95);K.forEach(([x,y])=>P('hedge',x,y+.25,C,M,{s:.8,rot:2}));for(const [x,y,s] of [[18.4,-40.9,.7],[22,-42.6,.8],[14,-43.4,.75],[30.6,-40.4,.8]])P('shrub',x,y,C,M,{s});for(let i=0;i<4;i++)P('flowerbed',19.6+i*.28,-37.05,C,M,{s:.45,v:i%3,dz:.12})}
- P('acacia',7.3,-43.9,1.5,H,{s:1.36,v:1,rot:30}) // the views of 1956 to 1960 put it here, 10.5 m high
+ P('acacia',7.3,-43.9,1.36,H,{s:1.36,v:1,rot:30}) // the views of 1956 to 1960 put it here, 10.5 m high; it stands before the building of the Central Block begins
  P('tree',10.8,-33.4,1.97,W,{s:.72,v:3}) // the dark tree before the entrance front in the view of 1932-33
  P('areca',2,-43.4,1.5,H,{s:.84});P('areca',.4,-42.2,1.5,H,{s:.7});P('frangipani',29.6,-37.6,C,M,{s:1.1})
  // trees round the car park, from the view of about 1960, and bushes over the street wall

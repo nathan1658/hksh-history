@@ -622,7 +622,7 @@ export async function build(ctx){
  const fronds=new Layer(engine,frondChunk(12,6),frondChunk(12,3,.001),fr,600,12),limb=new Layer(engine,woodChunk(8,11),woodChunk(8,5),wood,900,8),stick=new Layer(engine,woodChunk(8,5),woodChunk(8,3),wood,5000,8)
  const LOOSE_CAP=Math.round(100*detail),spray=detail<.5?null:new Layer(engine,sprayChunk(SPRAY),undefined,engine.material({name:'single leaves',tinted:false,side,uniforms,attributes:SPRAYV,vertex:SPRAYD,varyings:LEAFF,surface:SPRAYS,fmain:'amb*=.4;'}),LOOSE_CAP,SPRAY,{cast:false}),all=[near,far,fronds,limb,stick,...(spray?[spray]:[])]
  // ---- choosing what to draw
- const eye=new T.Vector3(1e9,0,0),dir=new T.Vector3(),last={p:-9,x:1e9,y:0,z:0,d:new T.Vector3(),fov:0},stats={}
+ const eye=new T.Vector3(1e9,0,0),dir=new T.Vector3(),last={p:-9,pace:0,x:1e9,y:0,z:0,d:new T.Vector3(),fov:0},stats={}
  const K=.55+.45*detail,BUDGET=detail<.6?270000*(.3+.7*detail):310000+1.1e6*(detail-.6)
  function pick(p,year,cam,reach,full){
   for(const l of all)l.n=0
@@ -673,8 +673,9 @@ export async function build(ctx){
  }
  // How far the camera may move before the choice is made again: more when it flies high
  const step=y=>2.4+.04*max(0,y-25)
+ let pace=0 // years that pass in about a second: when they rush by, nothing shoots up or is gone from one picture to the next
  const size=(q,p,year)=>{
-  let g=q.size;if(year<q.y0)return 0;if(q.tau){const a=year-q.y0;g*=mix(.14,1,1-Math.exp(-a/q.tau))*sat(a/1.2)}if(year>q.y1)g*=1-sat((year-q.y1)/.7)
+  let g=q.size;if(year<q.y0)return 0;if(q.tau){const a=year-q.y0;g*=mix(.14,1,1-Math.exp(-a/q.tau))*sat(a/max(1.2,pace*.8))}if(year>q.y1)g*=1-sat((year-q.y1)/max(.7,pace*.35))
   if(q.from>0)g*=smooth(q.from,q.from+q.span,p);if(q.to<9)g*=1-smooth(q.to-.04,q.to,p);return g
  }
  // The ways of the film camera, as far as they run low enough to meet a tree
@@ -685,12 +686,15 @@ export async function build(ctx){
     for(const l of [m.cards,m.fronds])for(const c of l)if(hypot(g*(q.c*c.p[0]+q.lx*c.p[1]+q.s*c.p[2])-x,g*c.p[1]-y,g*(-q.s*c.p[0]+q.lz*c.p[1]+q.c*c.p[2])-z)<.7+c.h*g*.6)return true}}
   return false}
  {let n=0;for(const q of plants)if(!touches(q))plants[n++]=q;plants.length=n}
+ // The stretches of time in which something planted by the other parts comes up or goes: there the choice is made anew in every picture
+ const busy=[];for(const q of plants){if(q.from>0)busy.push([q.from,q.from+q.span]);if(q.to<9)busy.push([q.to-.04,q.to])}busy.sort((a,b)=>a[0]-b[0]);{let n=0;for(const b of busy)if(n&&b[0]<=busy[n-1][1]+.004)busy[n-1][1]=max(busy[n-1][1],b[1]);else busy[n++]=b;busy.length=n}
+ const astir=(p,q)=>busy.some(([a,b])=>max(p,q)>a&&min(p,q)<b)
  // Trunk positions the other parts may want: the big street trees
  const anchors={banyan:[-41,-132.5,height(-41,-132.5)],junctionTree:[50,-71.8,height(50,-71.8)]}
  const part={name:'vegetation',tris:0,anchors,plants,stats,kinds:Object.keys(KINDS),update(s){
   const c=s.camera||engine.camera,p=s.p,e=c.getWorldPosition(eye);c.getWorldDirection(dir);uniforms.uEye.value.copy(e)
-  const turn=dir.dot(last.d),moved=hypot(e.x-last.x,e.y-last.y,e.z-last.z);if(moved<step(e.y)&&turn>.9925&&abs(p-last.p)<.004&&abs(c.fov/last.fov-1)<.03)return
-  Object.assign(last,{p,x:e.x,y:e.y,z:e.z,fov:c.fov});last.d.copy(dir);const year=yearAt(p);const full=K*min(2.6,max(1,.42/Math.tan(c.fov*PI/360)));let k=full,t=pick(p,year,c,k,full);for(let i=0;i<4&&t>BUDGET;i++){k*=max(.45,Math.pow(BUDGET/t,1.25)*.97);t=pick(p,year,c,k,full)} // a long lens brings the trees nearer: they keep more of their leaves
+  const turn=dir.dot(last.d),moved=hypot(e.x-last.x,e.y-last.y,e.z-last.z);if(moved<step(e.y)&&turn>.9925&&abs(p-last.p)<(astir(p,last.p)?.0004:.004)&&abs((s.pace||0)-last.pace)<.1&&abs(c.fov/last.fov-1)<.03)return
+  pace=s.pace||0;Object.assign(last,{p,pace,x:e.x,y:e.y,z:e.z,fov:c.fov});last.d.copy(dir);const year=yearAt(p);const full=K*min(2.6,max(1,.42/Math.tan(c.fov*PI/360)));let k=full,t=pick(p,year,c,k,full);for(let i=0;i<4&&t>BUDGET;i++){k*=max(.45,Math.pow(BUDGET/t,1.25)*.97);t=pick(p,year,c,k,full)} // a long lens brings the trees nearer: they keep more of their leaves
   uniforms.uReach.value=k;for(const l of all)l.flush();part.tris=stats.tris=t;stats.chunks=all.map(l=>l.n)
  }}
  return part

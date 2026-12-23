@@ -191,7 +191,7 @@ export class Post{
     c+=(texelFetch(tBlue,ivec2(gl_FragCoord.xy)&127,0).rgb-.5)/255.;oColor=vec4(c,1.);}`,{tC:U(this.ldr.texture),tHeld:U(this.heldRT.texture),tBlue,uPx:U(new T.Vector2()),uOut:U(new T.Vector4(.6,0,0,0))})
  }
  resize(w,h){
-  w=max(8,w|0);h=max(8,h|0);if(this.w===w&&this.h===h)return;this.w=w;this.h=h;this.valid=false;this.still=0
+  w=max(8,w|0);h=max(8,h|0);if(this.w===w&&this.h===h)return;this.w=w;this.h=h;this.valid=this.same=false;this.still=0
   const hw=Math.ceil(w/2),hh=Math.ceil(h/2),vs=this.tier.volScale||2,vw=Math.ceil(w/vs),vh=Math.ceil(h/vs)
   this.gRT.setSize(w,h);this.hdr.setSize(w,h)
   for(const t of [this.hA,this.hB,this.lensRT,this.mbRT,this.ldr,this.heldRT])t.setSize(w,h);this.held=false
@@ -221,7 +221,8 @@ export class Post{
   if(t.ao){this.ao.u.uAO.value.set(s.aoRadius??2.4,s.aoPower??1.3,half*.5,f%64);this.ao.render(r,this.aoA);this.aoBlur.render(r,this.aoB)}else{r.setRenderTarget(this.aoB);r.setClearColor(0xffffff,1);r.clear(true,false,false);r.setClearColor(0,0)}
   const g=s.fog;this.fog.value.set(g.density,g.falloff,g.base,g.g??.72);this.fog2.value.set(g.air,g.ambient??.30,g.sun??1,s.flash*2.2);this.fogCol.value.set(...(g.tint||[1,1,1]))
   this.vol.u.uFr.value=f%64;this.vol.render(r,this.volA);this.volBlur.render(r,this.volB)
-  if(this.ssr&&this.valid){this.ssr.u.tHist.value=this.hA.texture;this.ssr.u.uFr.value=f%64;this.ssr.render(r,this.ssrRT)}
+  // Mirrors show the picture before. After a cut there is none, and what they last held belongs to another place.
+  if(this.ssr){if(this.valid||this.same){this.ssr.u.tHist.value=this.hA.texture;this.ssr.u.uFr.value=f%64;this.ssr.render(r,this.ssrRT)}else{r.setRenderTarget(this.ssrRT);r.clear(true,false,false)}}
   const c=this.comp.u
   if(t.clouds){const rot=this.prevRotVP||(this.prevRotVP=new T.Matrix4());c.tCloud.value=this.clouds.renderView(cam,this.invVP.value,this.valid?rot:VP,this.gRT.depthTexture,f,this.still?1/min(this.still+1,40):.16);c.uHasCloud.value=1}else c.uHasCloud.value=0
   c.uSunDisc.value.set(s.sun.x,s.sun.y,s.sun.z,s.disc??1);c.uSunTint.value.copy(s.sunTint);c.uMoon.value.set(s.moon.x,s.moon.y,s.moon.z,s.moonPower??0);c.uFlash.value=s.flash
@@ -247,6 +248,6 @@ export class Post{
   const wb=L.temperature||0,ti=L.tint||0;const wh=L.wb||[1,1,1];v.uBal.value.set((1+wb*.16)*wh[0],(1-ti*.06)*wh[1],(1-wb*.2)*wh[2]);v.uLift.value.set(...(L.lift||[0,0,0]));v.uGamma.value.set(...(L.gamma||[1,1,1]));v.uGain.value.set(...(L.colour||[1,1,1]));v.uFade.value=s.fade??1;v.uMono.value=L.mono||0
   this.finish.render(r,this.ldr)
   const o=this.out.u;o.tC.value=this.ldr.texture;o.tHeld.value=this.heldRT.texture;o.uOut.value.set(L.sharpen??.55,L.grain??.012,f%97,this.held?s.dissolve||0:0);this.out.render(r,screen)
-  r.autoClear=ac;this.prevVP.copy(VP);(this.prevRotVP||(this.prevRotVP=new T.Matrix4())).multiplyMatrices(cam.projectionMatrix,ROT.copy(cam.matrixWorldInverse).setPosition(0,0,0));this.valid=true
+  r.autoClear=ac;this.prevVP.copy(VP);(this.prevRotVP||(this.prevRotVP=new T.Matrix4())).multiplyMatrices(cam.projectionMatrix,ROT.copy(cam.matrixWorldInverse).setPosition(0,0,0));this.valid=true;this.same=false
  }
 }

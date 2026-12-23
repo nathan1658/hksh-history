@@ -477,7 +477,7 @@ export function build(ctx){
    // the floor being made: assembled, poured, struck, then everything jumps to the next level
    const n=V.length-1,j=min(n,floor((q-.22)/CYCLE)+1),f=(q-cyc(j))/CYCLE,up=p<4&&q>.2&&q<cyc(n)+CYCLE
    for(const [d,use] of [[deck,j>5],[deck0,j<6]])if(up&&j>=1&&use){const h=V[j]-V[j-1];d.set(f<.55?sat(f/.52):f<.9?1:1-sat((f-.9)/.1),quick);d.group.position.y=V[j];d.group.scale.y=h/3.5}else d.set(0)
-   rig.set(p<4?site.span(p,[3.659,3.666])*(1-site.span(p,[3.676,3.683])):0,quick)
+   rig.set(p<4?site.span(p,[3.654,3.665])*(1-site.span(p,[3.676,3.687])):0,{spread:.8,lift:2})
    // core form and crane climb a storey ahead of the slabs
    if(p<4&&q>.1){const i=max(1,min(n,j)),z=q<.22?lerp(8,V[0],ease((q-.1)/.1)):lerp(V[i-1],V[i],ease(f/.4)),gone=1-sat((p-3.925)/.02),y=min(z,V[n]);climb.set((q>cyc(n)+CYCLE*.9?.42:1)*sat((q-.1)/.05)*gone,quick);climb.group.position.y=y
     jib.set(sat((q-.13)/.06)*(1-sat((p-3.915)/.02)),slow);jib.group.position.y=y+MAST;jib.group.rotation.y=.55+.9*sin(p*61)+.35*sin((time||0)*.09)}

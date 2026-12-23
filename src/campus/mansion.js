@@ -22,7 +22,7 @@ const WALL='#dcd5c4',TRIM='#e8e2d5',ARCHI='#cfc7b5',INNER='#b4a991',DIM='#6d6657
 const BRICK=['#958578','#9d8e7f','#88776b','#a59687','#7c6d62','#978979'],BURNT='#66594e',ROOFS=['#a69b8b','#988d7d','#b1a696','#8d8273','#a0927f'],TILES=['#97796a','#8b6d5f','#a08474','#806358']
 const LEAF='#70775f',SASH='#d9d2c2',PIPE='#5e5d59',POLE='#cfc8b9',IRON='#3b3c3a',BOARD='#b3aa97',CANE='#a5957b',TIMBER='#8c8880',BLIND='#979184'
 // When the parts stand, on the page's phase axis. The first three are in site.js; these are this house's own changes.
-const TIME={boards:[.004,.02],sign:[.014,.04],signOff:[1.24,1.3],awning:[.014,.046],gable:[.3,.42],hoods:[.35,.5],later:[1.17,1.28],
+const TIME={boards:[.004,.02],sign:[.014,.04],signOff:[1.24,1.3],awning:[.012,.049],gable:[.3,.42],hoods:[.35,.5],later:[1.17,1.28],
  bare:[2.66,2.71],clay:[2.7,2.8],hung:[2.71,2.79],flat:[2.8,2.95], // awning and gable off, clay roofs and timber gallery down, flat roof and concrete gallery up
  cast:[2.44,2.49],shut:[2.48,2.57],upper:[3.026,3.042],hut:[3.42,3.51]} // second house: rail off, balcony closed; storey on the white block; pavilion down
 
@@ -501,23 +501,25 @@ const POLES=[-.42,1.92,4.1,6.43,8.75,11.1,13.36,15.38,18.1],grade=y=>.05+min(0,y
 function awning(k){
  // canvas over light rafters, returned a little way round both corners. zt at the wall, ze at the outer edge, e: end poles
  const zt=6,ze=5.52,o=2,s=1.56,e={x:1.6,y:.92,z:5.62},r={y:3.06,z:5.7},put=(x,y,z0,b,{q=.031,top=ze-.04,g=z0}={})=>k.piece({birth:b,style:'grow'},()=>k.use('paint',POLE,()=>{k.cylinder(x,y,z0,top,q,q*.9,8);k.cylinder(x,y,g,g+.035,.062,.05,8)}))
- for(const x of POLES){const b=.02+x*.004,newel=x===4.1||x===13.36;if(newel)put(x,-2.07,1.33,b);else if(x===6.43||x===11.1)put(x,-1.9,2.15,b);else{const y=x===8.75?-2.06:-1.9;put(x,y,grade(y)-.3,b,{q:x===8.75?.045:.031,g:grade(y)})}}
- for(const x of [-e.x,W+e.x])put(x,e.y,-2.3,.07,{top:e.z-.04,g:.03})
+ for(const x of POLES){const b=.004+x*.002,newel=x===4.1||x===13.36;if(newel)put(x,-2.07,1.33,b);else if(x===6.43||x===11.1)put(x,-1.9,2.15,b);else{const y=x===8.75?-2.06:-1.9;put(x,y,grade(y)-.3,b,{q:x===8.75?.045:.031,g:grade(y)})}}
+ for(const x of [-e.x,W+e.x])put(x,e.y,-2.3,.04,{top:e.z-.04,g:.03})
  const lines=[[0,-s],[.05,-.42],...POLES.slice(1,8).map(x=>[x,x]),[W-.05,18.1],[W,W+s]],low=p=>[p[0],p[1],p[2]-.055]
- k.piece({birth:.1},()=>k.use('timber','#a29a8a',()=>{
+ k.piece({birth:.04},()=>k.use('timber','#a29a8a',()=>{
   k.tube([[-e.x,e.y,e.z],[-s,-o,ze],[W+s,-o,ze],[W+e.x,e.y,e.z]].map(low),.03,6);for(const [a,b] of lines)k.tube([[a,-.02,zt],[b,-o+.02,ze]].map(low),.024,5)
   for(const d of [-1,1]){const w=d<0?-.02:W+.02,p=d<0?-e.x:W+e.x;k.tube([[w,.95,zt-.12],[p,e.y,e.z]].map(low),.024,5);k.tube([[w,r.y,r.z],[p,e.y,e.z]].map(low),.028,5)}}))
- // one panel of canvas between two rafters: a, b at the wall, c, d at the outer edge, left to right as seen from outside
- const mid=(p,q,t)=>p.map((v,i)=>v+(q[i]-v)*t),panel=(a,b,c,d,hem)=>{
-  const n=5,m=4,P=(i,j)=>{const u=i/n,v=j/m,p=mid(mid(c,d,u),mid(a,b,u),v);p[2]-=.04*sin(PI*u)*sin(PI*(.12+v*.76));return p}
-  k.mat('cloth','#b9b4a6');for(let i=0;i<n;i++)for(let j=0;j<m;j++)k.face([P(i,j),P(i+1,j),P(i+1,j+1),P(i,j+1)])
-  k.mat('cloth','#a3a298');for(let i=0;i<n;i++)for(let j=0;j<m;j++)k.face([P(i,j+1),P(i+1,j+1),P(i+1,j),P(i,j)].map(p=>[p[0],p[1],p[2]-.006]))
-  // white hem along the garden side, never quite even
-  if(hem){k.mat('cloth','#f4f0e6');const H=u=>.135+.035*sin((a[0]+(b[0]-a[0])*u)*1.1)+.012*sin(u*9+a[0]*3);for(let i=0;i<n;i++){const p=P(i,0),q=P(i+1,0);sheet(k,[[p[0],p[1],p[2]-H(i/n)],[q[0],q[1],q[2]-H((i+1)/n)],[q[0],q[1],q[2]+.012],[p[0],p[1],p[2]+.012]],0)}}
+ // One panel of canvas between two rafters: a, b at the wall, c, d at the outer edge, left to right as seen from outside.
+ // It is drawn out from the wall strip by strip.
+ const mid=(p,q,t)=>p.map((v,i)=>v+(q[i]-v)*t),panel=(born,a,b,c,d,hem)=>{
+  const n=5,m=6,P=(i,j)=>{const u=i/n,v=j/m,p=mid(mid(c,d,u),mid(a,b,u),v);p[2]-=.04*sin(PI*u)*sin(PI*(.12+v*.76));return p}
+  for(let j=0;j<m;j++)k.piece({birth:born+(m-1-j)*.011,style:'show'},()=>{
+   k.mat('cloth','#b9b4a6');for(let i=0;i<n;i++)k.face([P(i,j),P(i+1,j),P(i+1,j+1),P(i,j+1)])
+   k.mat('cloth','#a3a298');for(let i=0;i<n;i++)k.face([P(i,j+1),P(i+1,j+1),P(i+1,j),P(i,j)].map(p=>[p[0],p[1],p[2]-.006]))
+   // white hem along the garden side, never quite even
+   if(hem&&!j){k.mat('cloth','#f4f0e6');const H=u=>.135+.035*sin((a[0]+(b[0]-a[0])*u)*1.1)+.012*sin(u*9+a[0]*3);for(let i=0;i<n;i++){const p=P(i,0),q=P(i+1,0);sheet(k,[[p[0],p[1],p[2]-H(i/n)],[q[0],q[1],q[2]-H((i+1)/n)],[q[0],q[1],q[2]+.012],[p[0],p[1],p[2]+.012]],0)}}})
  }
  k.use('cloth','#918d82',()=>{
-  for(let i=0;i<lines.length-1;i++){const [a,c]=lines[i],[b,d]=lines[i+1];k.piece({birth:.14+i*.006,style:'show'},()=>panel([a,-.01,zt],[b,-.01,zt],[c,-o,ze],[d,-o,ze],true))}
-  k.piece({birth:.2,style:'show'},()=>{panel([W+.01,0,zt],[W+.01,r.y,r.z],[W+s,-o,ze],[W+e.x,e.y,e.z]);panel([-.01,r.y,r.z],[-.01,0,zt],[-e.x,e.y,e.z],[-s,-o,ze])})})
+  for(let i=0;i<lines.length-1;i++){const [a,c]=lines[i],[b,d]=lines[i+1];panel(.115+i*.0125,[a,-.01,zt],[b,-.01,zt],[c,-o,ze],[d,-o,ze],true)}
+  panel(.105,[-.01,r.y,r.z],[-.01,0,zt],[-e.x,e.y,e.z],[-s,-o,ze]);panel(.235,[W+.01,0,zt],[W+.01,r.y,r.z],[W+s,-o,ze],[W+e.x,e.y,e.z])})
 }
 // Thin hoods linked from arch to arch.
 function hoods(k){

@@ -11,17 +11,19 @@ import {inside} from './data.js'
 import * as site from '../campus/site.js'
 import blocks from '../blocks.json'
 const NEVER=2077,round=Math.round
-// Years of work for a building of height h, and years to clear it away. The shader uses the same rule.
+// Years of work for a building of height h, and years to clear it away. The shader uses the same rule, but lets both take longer when
+// the years rush by: uPace is what passes in about a second, and no house goes up or down faster than the eye can follow. Back in time
+// it is negative, and a house keeps its height until its own year is reached.
 const rise=h=>.8+h*.014,fall=h=>.45+h*.006
 
 // ---- shaders
-const LIFE='in vec4 aLife;out float vNet,vAge;uniform float uYear; // works begin, clearance begins (1950 + n/256) | foot, roof (n/32 m)\n'
+const LIFE='in vec4 aLife;out float vNet,vAge;uniform float uYear,uPace; // works begin, clearance begins (1950 + n/256) | foot, roof (n/32 m)\n'
 const GROW=`void displace(inout vec3 p,inout vec3 n){
  float a=1950.+aLife.x/256.,b=1950.+aLife.y/256.,f=aLife.z/32.,top=aLife.w/32.,h=top-f,y=p.y;vNet=-1.;vAge=uYear-a;
- float up=clamp((uYear-a)/(.8+h*.014),0.,1.),dn=clamp((uYear-b)/(.45+h*.006),0.,1.);
+ float r1=.8+h*.014,r0=.45+h*.006,R1=max(r1,abs(uPace)),R0=max(r0,abs(uPace)*.35),back=step(uPace,-.001),up=max(0.,(uYear-a+back*(R1-r1))/R1),dn=clamp((uYear-b+back*(R0-r0))/R0,0.,1.),k=min(up,1.);
  if(up<=0.||dn>=1.){p=vec3(0.,-3000.,0.);return;}
  vUv=uv/32.;
- if(up<1.){float r=f+h*up*(1.2-.2*up);p.y=y>top-.02?y-top+r:min(y,r);vNet=r-p.y;vUv.y+=p.y-y;}
+ if(up<1.2){float r=f+h*k*(1.2-.2*k);if(up<1.){p.y=y>top-.02?y-top+r:min(y,r);vUv.y+=p.y-y;}vNet=r+(up-k)*75.-p.y;} // the nets of the last floors are taken off from below
  if(dn>0.)p.y-=(h+9.)*dn*dn;
 }`
 const WALLS={attributes:'in vec4 aA,aA2;out vec4 vA,vA2;'+LIFE,vertex:GROW,vmain:'vA=aA/vec4(32.,32.,8000.,65535.);vA2=vec4(aA2.x,aA2.y/255.,aA2.z/255.,aA2.w);'}
@@ -264,7 +266,7 @@ const VILLAGE=[-265,-60,-130,-95,-108,-60,-118,10,-190,25,-260,0]
 const PLOTS=[[-228,-196,-14,3,15,1929],[-262,-168,-14,2,12,1926.5],[-300,-206,-14,3,12,1928],[-345,-176,-14,3,11,1930],[-196,-128,-14,2,13,1925.6],[-150,-118,-14,2,9,1927.2],[-388,-150,-14,3,10,1931],[-300,-128,-14,2,12,1927.6]]
 
 export function build(ctx){
- const {engine,city,height,detail=1,signs}=ctx,B=city.buildings,uYear=U(1922),W=site.LOT
+ const {engine,city,height,detail=1,signs}=ctx,B=city.buildings,uYear=U(1922),uPace=U(0),W=site.LOT
  // ---- roads as a map of 2.5 m cells: 1 street, 2 service road, 4 path
  const CELL=2.5,NC=1600,ORG=-2000,map=new Uint8Array(NC*NC),road=(x,y)=>{const i=floor((x-ORG)/CELL),j=floor((y-ORG)/CELL);return i<0||j<0||i>=NC||j>=NC?0:map[j*NC+i]}
  for(const r of city.roads){
@@ -416,18 +418,18 @@ export function build(ctx){
  }
  // ---- meshes
  // Fewer windows are lit in a town than on a ward: some four in ten in the early evening, and fewer still before the war.
- const uLit=U(0),near=facadeMaterial(engine,{name:'city near',roofMat:MAT.gravel,...WALLS,uniforms:{uYear,uLit}}),far=engine.material({name:'city far',...WALLS,surface:FAR_WALL,uniforms:{uYear,uLit}})
+ const uLit=U(0),near=facadeMaterial(engine,{name:'city near',roofMat:MAT.gravel,...WALLS,uniforms:{uYear,uPace,uLit}}),far=engine.material({name:'city far',...WALLS,surface:FAR_WALL,uniforms:{uYear,uPace,uLit}})
  // The shared façade shader with a sense of time: air conditioners spread from the late 1950s on, walls darken with age, works stand behind netting.
  // Window frames thinner than a pixel are mixed into the glass by their share of it. A lit shop shows shelves of goods, not a white pane.
  near.main.fragmentShader=near.main.fragmentShader.replace('void surface(inout Surf s){',NET+'void facadeSurface(inout Surf s){')
   .replace('if(D.w>3.5&&D.w<4.5)c*=.8;','if(D.w>3.5&&D.w<4.5)c*=.8;if(ground){float e=1.-smoothstep(.06,.17,px);vec3 m=vec3(.34);if(e>0.){vec2 g=q+p.d.xy/max(p.d.z,.25)*1.9,i=floor(g/vec2(.31,.40));float k=hash12(i+floor(seed*811.)),low=step(g.y,2.15)*step(.18,k);m=mix(m,mix(.42,.10+.40*k,low)*mix(vec3(1.),mix(vec3(1.35,.62,.42),vec3(.62,.95,1.10),hash12(i+floor(seed*417.)+31.)),low*.6),e);}c*=m;}').replace('+seed*19.),C.w)','+seed*19.),C.w*smoothstep(1956.,1978.,uYear))').replace('wall*=1.-C.z*(','wall*=1.-C.z*soot()*(')
   .replace('if(bar>.5){','float fine=smoothstep(fr*1.1,fr*2.6,px),part=clamp(2.*fr/pw+(mu>2.5?3.:2.)*fr/max(h1-h0,.3),0.,.6)*fine;if(bar>.5&&fine<.5){').replace('s.emit=c*(1.-F)*.85;s.sun=inSun;return;','s.emit=c*(1.-F)*.85*(1.-part);s.alb=mix(s.alb,vec3(mix(.10,.72,D.x)),part);s.f0*=1.-part;s.rough=mix(s.rough,.5,part);s.sun=inSun;return;')
   .replace('void main(){',NEAR_WALL+'void main(){')
- const solid=engine.material({name:'city relief',attributes:LIFE,vertex:GROW,uniforms:{uYear}})
+ const solid=engine.material({name:'city relief',attributes:LIFE,vertex:GROW,uniforms:{uYear,uPace}})
  const parts=[];let tris=0
  const put=(sh,mat,c,o)=>{if(!sh.i)return;const when=Float64Array.from(sh.when),upto=Uint32Array.from(sh.upto),m=sh.mesh(`city ${c.old?'old':'new'} ${c.zone}`);m.renderOrder=c.zone>1?2:c.zone;m.matrixAutoUpdate=false;engine.add(m,mat,o);parts.push({m,when,upto,old:c.old,n:-1});tris+=m.geometry.index.count/3}
  for(const c of chunks.values()){const cast=c.zone<2;put(c.walls,c.zone?far:near,c,{cast,probe:c.zone<3});put(c.solid,solid,c,{cast,probe:false})}
- const board=boards.build(engine,uYear),lampset=beacons(engine,uYear,list[0]);if(board)tris+=board.tris;tris+=lampset.tris
+ const board=boards.build(engine,{uYear,uPace}),lampset=beacons(engine,{uYear,uPace},list[0]);if(board)tris+=board.tris;tris+=lampset.tris
  // How much of a chunk is needed in a given year (both lists are sorted for this)
  const need=(p,y)=>{const a=p.when;let lo=0,hi=a.length;while(lo<hi){const m=(lo+hi)>>1;if(p.old?a[m]>y:a[m]<y)lo=m+1;else hi=m}return lo?p.upto[lo-1]:0}
  const count=y=>{let n=0;for(const p of parts)n+=need(p,y)/3;return round(n)}
@@ -437,7 +439,7 @@ export function build(ctx){
  for(const [ring,born,gone,top] of [[[78,-50,112.7,-50.3,113,-44,78.3,-43.6],1929.7,1952.7,10.6],[[-43.7,-85.7,-36.4,-72,-50,-64.4,-58,-79.5],1880,1945.9,14]])spread({ring,born,gone,top,foot:top},roofs)
  const top=(x,y,year)=>{let z=-99;for(const b of roofs.get(cellOf(x,y))||[])if(year>b.born&&year<b.gone+fall(b.top-b.foot)&&b.top>z&&inside(b.ring,x,y))z=b.top;return z}
  return {name:'city',tris:round(tris),lights:[],anchors:{},top,count,parts,uYear,buildings:list[0].length,before:list[1].length,
-  update(s){const y=s.year;uYear.value=y;uLit.value=engine.state.lit*mix(.5,.74,sat((y-1945)/25));for(const p of parts){const n=need(p,y);if(n!==p.n){p.n=n;p.m.visible=n>0;p.m.geometry.setDrawRange(0,n)}}
+  update(s){const y=s.year,late=uPace.value=s.pace||0;uYear.value=y;uLit.value=engine.state.lit*mix(.5,.74,sat((y-1945)/25));for(const p of parts){const n=need(p,p.old?y-max(0,late)*.35:y-min(0,late));if(n!==p.n){p.n=n;p.m.visible=n>0;p.m.geometry.setDrawRange(0,n)}}
    board?.update(y,s);lampset.update(y,s)}}
 }
 
@@ -639,22 +641,22 @@ class Boards{
   }else if(b.kind===2&&b.H>24&&h(11)<.3&&this.screens<16&&!old){const W=min(f.L*.72,15),H=W*.56,z=b.base+min(b.H-H-2,12+h(12)*18),u=(f.L-W)/2;this.screens++;this.quad(f.p(u,.35),f.p(u+W,.35),z,z+H,{u0:0,v0:1,u1:1,v1:0,aspect:1.78},col(13),240+floor(h(16)*15),max(b.year+.5,2005+h(17)*11),NEVER)}
  }
 
- build(engine,uYear){
+ build(engine,time){
   if(!this.n)return null;const g=new T.BufferGeometry(),at=(k,A,a,s,norm)=>g.setAttribute(k,new T.BufferAttribute(new A(a),s,!!norm));at('position',Float32Array,this.P,3);at('normal',Float32Array,this.N,3);at('uv',Float32Array,this.V,2);at('aTint',Uint8Array,this.C,4,true);at('aLife',Int16Array,this.W,4);g.setIndex(this.I)
-  const m=new T.Mesh(g),mat=engine.material({name:'city signs',attributes:LIFE,vertex:GROW,vmain:'vUv=uv;',surface:SIGNS,uniforms:{uYear,tSign:U(this.signs.tex)}});m.name='city signs';m.renderOrder=1;g.computeBoundingSphere();engine.add(m,mat,{cast:false})
+  const m=new T.Mesh(g),mat=engine.material({name:'city signs',attributes:LIFE,vertex:GROW,vmain:'vUv=uv;',surface:SIGNS,uniforms:{...time,tSign:U(this.signs.tex)}});m.name='city signs';m.renderOrder=1;g.computeBoundingSphere();engine.add(m,mat,{cast:false})
   return {tris:this.n/2,signs:this.n/4,update(y){m.visible=y>1951.5}}
  }
 }
 
 // ---- Red lights on everything that rises into the sky
-function beacons(engine,uYear,list){
+function beacons(engine,time,list){
  const P=[],V=[],L=[],I=[];let n=0
  for(const b of list){
   const h=b.top-b.foot;if(b.top<128||h<70||b.stacked&&h<40||b.zone>2&&b.top<190)continue;const o=b.box,l=[round((b.born+rise(h)-1950)*256),32767,round(b.foot*32),round(b.top*32)]
   for(const u of b.top>210?[-.42,.42]:[0]){const x=o.cx+o.ux*o.w*u,y=o.cy+o.uy*o.w*u;for(const [a,c] of [[-32,-32],[32,-32],[32,32],[-32,32]]){P.push(x,b.top+2.2,-y);V.push(a,c);L.push(...l)}I.push(n,n+1,n+2,n,n+2,n+3);n+=4}
  }
  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array(P),3));g.setAttribute('normal',new T.BufferAttribute(new Float32Array(n*3),3));g.setAttribute('uv',new T.BufferAttribute(new Int16Array(V),2));g.setAttribute('aLife',new T.BufferAttribute(new Int16Array(L),4));g.setIndex(I)
- const mat=engine.material({name:'city beacons',tinted:false,uniforms:{uYear},attributes:LIFE+'uniform vec4 uScene;',vertex:GROW,
+ const mat=engine.material({name:'city beacons',tinted:false,uniforms:{...time},attributes:LIFE+'uniform vec4 uScene;',vertex:GROW,
   vmain:'{vec2 q=uv/32.;float d=distance(w.xyz,cameraPosition),k=fract(aLife.w*.137+aLife.x*.071),on=uScene.y<.25||vNet>=0.?0.:.55+.45*step(.5,fract(uTime*.66+k));vec3 r=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]),t=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);w.xyz+=(r*q.x+t*q.y)*max(.55,d*.0011)*on;vUv=q;}',
   surface:'void surface(inout Surf s){float r=dot(vUv,vUv);if(r>1.)discard;s.alb=vec3(.02);s.emit=vec3(2.6,.16,.07)*(1.-r)*uEmit*uScene.y;}'})
  const m=new T.Mesh(g);m.name='city beacons';m.frustumCulled=false;m.renderOrder=3;engine.add(m,mat,{cast:false})
