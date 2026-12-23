@@ -42,7 +42,7 @@ export class Engine{
   if(!r.extensions.has('EXT_color_buffer_float')&&!r.extensions.has('EXT_color_buffer_half_float'))throw Error('float buffers unavailable')
   r.extensions.has('OES_texture_float_linear')
   this.scene=new T.Scene();this.fx=new T.Scene();this.scene.matrixWorldAutoUpdate=true
-  this.camera=new T.PerspectiveCamera(40,1.6,.5,16000);this.state=defaults();this.mats=[];this.hooks=[];this.doubles=[];this.dirty=2;this.stillFrames=0;this.scale=1
+  this.camera=new T.PerspectiveCamera(40,1.6,.5,16000);this.state=defaults();this.mats=[];this.hooks=[];this.doubles=[];this.dirty=2;this.stillFrames=0;this.going=0;this.scale=1;this.fine=false
  }
  async load(progress=()=>{}){
   const r=this.r,b=this.base+'textures/',aniso=min(8,r.capabilities.getMaxAnisotropy())
@@ -87,9 +87,9 @@ export class Engine{
   this.shared.uLampA.value.set(x,z,size,0)
  }
  resize(cssW,cssH,dpr=1){
-  this.css=[cssW,cssH];const full=cssW*cssH*dpr*dpr,k=min(1,Math.sqrt(this.tier.pixels/max(1,full)))
+  this.css=[cssW,cssH,dpr];const full=cssW*cssH*dpr*dpr,k=min(1,Math.sqrt(this.tier.pixels/max(1,full))),f=k*(this.fine?1:this.scale)
   this.r.setSize(max(1,Math.round(cssW*dpr*min(1,k*1.35))),max(1,Math.round(cssH*dpr*min(1,k*1.35))),false)
-  this.post.resize(Math.round(cssW*dpr*k*this.scale),Math.round(cssH*dpr*k*this.scale));this.camera.aspect=cssW/max(1,cssH);this.camera.updateProjectionMatrix();this.stillFrames=0
+  this.post.resize(Math.round(cssW*dpr*f),Math.round(cssH*dpr*f));this.camera.aspect=cssW/max(1,cssH);this.camera.updateProjectionMatrix();this.stillFrames=0
  }
  // A camera cut: nothing on the last frame may leak into the next. After a picture drawn only to prepare the light, same=true lets the mirrors use it.
  cut(same=false){this.fresh=true;this.post.valid=false;this.post.same=same;this.clouds.valid=0;this.stillFrames=0}
@@ -117,6 +117,10 @@ export class Engine{
  }
  // One picture. dt is film time in seconds; still asks for accumulation instead of motion.
  frame(dt=1/60,{still=false,screen=null}={}){
+  // A picture at rest gets every pixel, however few the moving one can afford. The first at the new size only serves the mirrors.
+  this.going=still?0:this.going+1
+  if(still&&!this.fine&&this.scale<1&&this.stillFrames>=20){this.fine=true;this.resize(...this.css);this.frame(dt,{still,screen});this.cut(true)}
+  else if(this.fine&&this.going>1){this.fine=false;this.resize(...this.css)}
   const cam=this.camera,s=this.state;this.r.info.reset();for(const f of this.hooks)f(s,cam,dt)
   const moved=this.light();this.scene.updateMatrixWorld();cam.updateMatrixWorld()
   if(this.tier.clouds){if(moved||this.dirty||(this.post.frame&7)===0&&!still)this.clouds.renderDome()}else if(this.dirty||this.fresh){this.clouds.renderDome();this.fresh=false}else if(!still)this.clouds.renderDome(8)

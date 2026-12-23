@@ -88,7 +88,7 @@ export const FILM={
   {name:'tram',near:.75,t:[116,124],p:2.655,grip:'dolly',stop:3.4,focus:steps([[0,27],[.3,17],[.55,6.6],[.7,6.6],[.84,24],[1,26]]),traffic:.6,tram:{time:116,offset:76},cam:fly([[0,26,-71.2,2.3, 1.02,-72.07,4.05, 30],[.1875,27.03,-70.9,2.34, 2.03,-70.9,4.09, 29.5],[.3125,27.72,-70.7,2.36, 3.46,-64.65,4.37, 28.6],[.4375,28.41,-70.5,2.39, 11.68,-51.92,5.02, 27.4],[.5625,29.09,-70.3,2.41, 24.32,-45.76,6.1, 26.2],[.6875,29.78,-70.1,2.44, 29.78,-45.1,7.3, 25.2],[1,31.5,-69.6,2.5, 33.68,-44.7,8.92, 24]]),
    look:{hour:8.1,day:150,cover:.34,cirrus:.5,haze:1.2,fog:.0004,fall:.03,temperature:.056,saturation:1.18,wind:.3}},
   {name:'south wing rises',near:3,t:[124,136],p:run(2.68,2.975),grip:'drone',stop:9,speed:6,clouds:70,traffic:.7,cam:fly([[0,78,-70,30, 46,-28,8, 28],[.5,66,-92,22, 43,-30,17.5, 26],[1,52,-105,10, 40,-31,22, 25]]),
-   look:{hour:6.3,day:150,cover:.42,cirrus:.4,haze:1.2,fog:.0004,fall:.03,temperature:.032,saturation:1.18,wind:.3},to:{hour:9.8},turn:u=>u},
+   look:{hour:6.27,day:150,cover:.42,cirrus:.4,haze:1.2,fog:.0004,fall:.03,temperature:.032,saturation:1.18,wind:.3},to:{hour:9.92},turn:u=>u-.035*(1-Math.exp(-20*u))}, // slowly at first: the shadow of the houses opposite leaves the empty terrace before the work begins
   {name:'balconies 1956',near:.9,t:[136,144],p:3,grip:'drone',stop:7,cam:fly([[0,22,-51,18.6, 38,-37.6,18.8, 30],[1,-3.4,-62.8,15.8, 34,-31,20.4, 26]]),
    look:{hour:8.6,day:290,cover:.35,cirrus:.5,haze:1.2,fog:.0004,fall:.03,temperature:.048,saturation:1.16,wind:.3}},
   // ---- 1956-93: the city closes in, Phase One

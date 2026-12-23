@@ -224,7 +224,8 @@ export class Post{
   // Mirrors show the picture before. After a cut there is none, and what they last held belongs to another place.
   if(this.ssr){if(this.valid||this.same){this.ssr.u.tHist.value=this.hA.texture;this.ssr.u.uFr.value=f%64;this.ssr.render(r,this.ssrRT)}else{r.setRenderTarget(this.ssrRT);r.clear(true,false,false)}}
   const c=this.comp.u
-  if(t.clouds){const rot=this.prevRotVP||(this.prevRotVP=new T.Matrix4());c.tCloud.value=this.clouds.renderView(cam,this.invVP.value,this.valid?rot:VP,this.gRT.depthTexture,f,this.still?1/min(this.still+1,40):.16);c.uHasCloud.value=1}else c.uHasCloud.value=0
+  // Clouds are averaged over a tenth of a second. With few pictures a second that is fewer of them, or a fast cloud would drag its outline behind it.
+  if(t.clouds){const rot=this.prevRotVP||(this.prevRotVP=new T.Matrix4());c.tCloud.value=this.clouds.renderView(cam,this.invVP.value,this.valid?rot:VP,this.gRT.depthTexture,f,this.still?1/min(this.still+1,40):min(.35,max(.16,1-Math.exp(-dt*10.5))));c.uHasCloud.value=1}else c.uHasCloud.value=0
   c.uSunDisc.value.set(s.sun.x,s.sun.y,s.sun.z,s.disc??1);c.uSunTint.value.copy(s.sunTint);c.uMoon.value.set(s.moon.x,s.moon.y,s.moon.z,s.moonPower??0);c.uFlash.value=s.flash
   this.comp.render(r,this.hdr)
   if(fx&&fx.children.length){r.setRenderTarget(this.hdr);r.render(fx,cam)}

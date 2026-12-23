@@ -62,7 +62,7 @@ runs the page in the installed Google Chrome: a desktop, a street comparison, th
 | `src/world/` | Terrain, streets, racecourse, city, neighbours, plants, vehicles and people, each for any year from 1922 to 2022 |
 | `src/stage.js` | Puts all parts at one moment in time and turns an hour, a date and a weather into light |
 | `src/film/` | The documentary: `shots.js` is the whole film as data (cameras, lenses, light, words) |
-| `tools/render/` | `film.mjs` draws stills of any second, `stills.mjs` the pictures of the page, `flight.mjs` checks that no camera path touches anything |
+| `tools/render/` | `film.mjs` draws stills of any second, `stills.mjs` the pictures of the page, `flight.mjs` checks that no camera path touches anything, `parts.mjs` walks every part through all the years and looks for faults |
 | `tools/city/`, `tools/textures/`, `tools/score/`, `tools/fonts/` | How the map data, the surfaces, the music and the fonts were made |
 
 A quality tier is chosen by timing the graphics card. Add `?tier=low`, `medium`, `high` or `ultra` to the address to set it by hand.

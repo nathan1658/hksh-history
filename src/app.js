@@ -160,7 +160,7 @@ function frame(now){
   }
  }
  if(motion)time+=dt
- view.governor.begin();const moving=view.render(p,time,dt,{street:motion,still:!motion&&!busy||!motion&&developed>0});if(busy)view.governor.end(dt,s=>view.apply(s))
+ view.governor.begin();const moving=view.render(p,time,dt,{street:motion,still:!motion&&!busy||!motion&&developed>0});if(busy&&!view.engine.fine)view.governor.end(dt,s=>view.apply(s))
  developed=moving?0:developed+1
  angle.style.transform='rotate('+(-view.heading())+'rad)'
  locate()
