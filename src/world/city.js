@@ -222,6 +222,8 @@ const KNOWN=[
  [391,-620,14,2001.5,{st:'podium',tint:'#b9ab9b'}],[498,-452,14,1995.6,{st:'ribbon',tint:'#c9c7c0'}],[585,-479,14,1995.6,{st:'ribbon',tint:'#c9c7c0'}],[475,-345,45,1995.7,{}],[326,-272,50,2016.4,{}],[145,-457,14,1995.4,{st:'ribbon',tint:'#bdb9b0'}],[740,-210,14,1980.6,{st:'blank',tint:'#b7aea0'}],
  // the hut at the tram terminus; keepers' houses and a chapel in the old cemeteries beside the temple
  [-69,-153,4,1962.6,{st:'tonglau',tint:'#c4c1b6'}],[157,32,6,1908,{st:'villa',tint:'#c9c2b0',roof:'hip',top:24}],[167,42,6,1909,{st:'villa',tint:'#c4bba6',roof:'hip',top:26}],[178,-22,6,1896,{st:'villa',tint:'#c0b8a4',roof:'hip',top:7}],[159,-28,4,1898,{st:'villa',tint:'#c9c2b0',roof:'hip',top:7}],[173,-39,5,1902,{st:'villa',tint:'#c2b9a5',roof:'hip',top:5.6}],[193,-33,5,1899,{st:'villa',tint:'#bdb39c',roof:'hip',top:5.4}],
+ // thirteen storeys on the hillside behind the hospital, not yet there in the photographs of the fifties
+ [116,173,14,1966,{st:'slab'}],
  [411,-521,12,1997.6,{}],[-202,182,14,1999.4,{st:'luxury',tint:'#c6bfb4'}],[-75,266,14,2010.4,{st:'luxury',tint:'#b9b4aa'}],
  // Tung Shan Terrace in the 2008 panorama: a blue-grey block, a pink row with rounded balconies, a white terrace behind
  [-36,206,14,1996.2,{st:'luxury',tint:'#93a1ab',top:112}],[10,227,8,1979.4,{st:'luxury',tint:'#d8ccc7'}],[42,199,16,1971.6,{st:'slab',tint:'#d6cac4'}],[-47,434,5,1984.6,{st:'luxury',tint:'#aeb8b3'}],[-205,665,115,2015.4,{st:'luxury',tint:'#b5aea2'}],[-187,484,30,2012.6,{}],
@@ -241,8 +243,10 @@ const photographed=(x,y)=>{const a=atan2(y+308,x-46);return a>1.46&&a<2.18&&hypo
 // Fronts run left to right seen from outside. Positions were solved from the late 1950s photograph of the whole valley
 // side. The houses next to the hospital belong to the module of its neighbours.
 const STOOD=[
- // low white house between the road and the track
- [-46.7,-167.2,-36.4,-160.9,7.8,2,3.75,'villa','#cfccc2',1925,1961,null,{roof:'hip',split:[[2.5,'villa'],[2.5,'villa'],[2.5,'villa'],[2.2,'villa'],[2.7,'villa']]}],
+ // low white house between the road and the track; the view of about 1933 shows open turf there
+ [-46.7,-167.2,-36.4,-160.9,7.8,2,3.75,'villa','#cfccc2',1936,1961,null,{roof:'hip',split:[[2.5,'villa'],[2.5,'villa'],[2.5,'villa'],[2.2,'villa'],[2.7,'villa']]}],
+ // two-storey restaurant painted pink on the course side of the tram terminus, in colour pictures of about 1980; its years are an estimate
+ [-37.7,-124.5,-45.7,-142.5,6.5,2,3.75,'ribbon','#c7abab',1973.9,1984.6,null,{how:eatery}],
  // white blocks along the slope behind Village Road
  [-231,75.3,-209.5,89.6,11.7,5,3.3,'slab','#cfcdc4',1954,1979.5,37.4],
  [-192,120,-160,136,12,10,3.2,'slab','#cfcdc5',1954.4,1978.4,null,{how:flats}],[-143.1,116.4,-128.2,122.7,11,5,3.5,'slab','#d1cfc8',1953.4,1982.2,null,{how:flats}],[-129.3,125.5,-113.6,131.5,11,5,3.3,'slab','#cfcdc6',1953.6,1982.2,36,{how:flats}],
@@ -429,6 +433,8 @@ export function build(ctx){
  const count=y=>{let n=0;for(const p of parts)n+=need(p,y)/3;return round(n)}
  // Highest roof over a point in a given year, for cameras and for anyone who must not stand inside a house.
  const roofs=new Map();for(const old of [0,1])for(const b of list[old])if(!b.draw&&b.zone<2)spread(b,roofs)
+ // The arcaded building on the later temple plot and the white corner houses are drawn by other parts: trees have to keep clear of them too.
+ for(const [ring,born,gone,top] of [[[78,-50,112.7,-50.3,113,-44,78.3,-43.6],1929.7,1952.7,10.6],[[-43.7,-85.7,-36.4,-72,-50,-64.4,-58,-79.5],1880,1945.9,14]])spread({ring,born,gone,top,foot:top},roofs)
  const top=(x,y,year)=>{let z=-99;for(const b of roofs.get(cellOf(x,y))||[])if(year>b.born&&year<b.gone+fall(b.top-b.foot)&&b.top>z&&inside(b.ring,x,y))z=b.top;return z}
  return {name:'city',tris:round(tris),lights:[],anchors:{},top,count,parts,uYear,buildings:list[0].length,before:list[1].length,
   update(s){const y=s.year;uYear.value=y;uLit.value=engine.state.lit*mix(.5,.74,sat((y-1945)/25));for(const p of parts){const n=need(p,y);if(n!==p.n){p.n=n;p.m.visible=n>0;p.m.geometry.setDrawRange(0,n)}}
@@ -557,6 +563,10 @@ class Dress{
 function flats(w,s,b){ // flats of the 1950s on the hillside: stacks of balconies and a thin flat roof
  const f=b.f,n=max(1,round(f.L/8.5)),W=f.L/n;s.paint(b.tint,MAT.paintwall,1.05);for(let i=0;i<n;i++)for(let k=1;k<b.floors;k++)s.tray(f,i*W+(i&1?.6:W-4.2),i*W+(i&1?4.2:W-.6),1.3,b.base+k*b.fh,.95)
  s.bar(f,-.2,f.L+.2,-b.dep-.2,.45,s.top-.1,s.top+.12,true)
+}
+function eatery(w,s,b){ // canopy over the footway, a dark board above it, a stair house and tanks on the roof
+ const f=b.f,L=f.L,z=b.base;s.paint(tone('#d6cdc3'),MAT.paintwall);s.bar(f,-.1,L+.1,0,1.25,z+3.02,z+3.2,true);s.bar(f,-.12,L+.12,-b.dep-.12,.12,s.top-.12,s.top+.06,true);s.paint(tone('#6a3a37'),MAT.panel);s.bar(f,L*.14,L*.86,0,.3,z+3.45,z+4.35);s.paint(b.tint,MAT.paintwall,1.04);s.bar(f,L*.62,L*.8,-5.4,-2.4,s.top,s.top+2.5)
+ s.paint(tone('#8f9392'),MAT.panel);for(const u of [.18,.3,.42])s.bar(f,L*u,L*u+1.5,-4.6,-3.4,s.top+.3,s.top+1.4)
 }
 function priory(w,s,b){ // projecting centre under a stepped gable, bell turret with a cross
  const f=b.f,m=f.L/2;w.life(b.born,b.gone,b.foot,b.top);w.paint(b.tint,b.st);w.b[0]=w.b[3]=0;const g=front(f.p(m-5.5,1.6),f.p(m+5.5,1.6));w.size(11,b.H,b.fh,.3);w.side(...g.p(0),...g.p(11),b.foot,s.top,b.base);s.paint(b.tint,MAT.limewash);s.bar(f,m-5.5,m-5.4,0,1.6,b.foot,s.top);s.bar(f,m+5.4,m+5.5,0,1.6,b.foot,s.top)

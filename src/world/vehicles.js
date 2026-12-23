@@ -6,7 +6,7 @@
 import {T,U,rng,sat,mix,smooth,min,max,abs,sin,cos,sqrt,floor,PI} from '../engine/util.js'
 import {tone} from '../engine/kit.js'
 import {fxMaterial} from '../engine/fx.js'
-import {TRACK,LANES,KERB_TOWN,KERB_COURSE,CYCLE,signal,offset} from './lanes.js'
+import {TRACK,LANES,KERB_TOWN,KERB_TOWN_OLD,WIDENED,KERB_COURSE,CYCLE,signal,offset} from './lanes.js'
 const TAU=PI*2,clamp=(x,a,b)=>x<a?a:x>b?b:x,len=a=>sqrt(a[0]*a[0]+a[1]*a[1]+a[2]*a[2])
 const range=(a,b,n)=>Array.from({length:n+1},(_,i)=>a+(b-a)*i/n)
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],add=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k]
@@ -1026,7 +1026,8 @@ const ERAS=[
  {to:1.5,flow:.55,slow:.8,mix:{tourer20:.36,saloon20:.64}},
  {to:2.03,flow:.9,slow:.6,mix:{saloon30:.52,saloon20:.3,tourer20:.1,lorry50:.08}},
  {to:2.4,flow:1.0,slow:.5,mix:{saloon30:.62,saloon20:.1,bus50:.16,lorry50:.12}},
- {to:3.09,flow:2.3,slow:.12,mix:{sedan50:.27,big50:.15,fast50:.14,saloon30:.12,cab50:.10,bus50:.09,lorry50:.10,moto:.05}},
+ // the same traffic before and after the road was widened in front of the hospital
+ ...[WIDENED,3.09].map(to=>({to,flow:2.3,slow:.12,mix:{sedan50:.27,big50:.15,fast50:.14,saloon30:.12,cab50:.10,bus50:.09,lorry50:.10,moto:.05}})),
  {to:3.255,flow:3.3,mix:{sedan70:.38,sedan50:.14,big50:.09,fast50:.04,cab70:.10,minibus75:.08,dd70:.05,lorry50:.06,goods:.03,moto:.04}},
  {to:3.35,flow:4.2,mix:{sedan70:.42,taxi70:.24,minibus75:.12,dd70:.06,lorry50:.03,lorry00:.05,goods:.06,moto:.03}},
  {to:3.92,flow:4.5,mix:{taxi:.30,sedan90:.25,sedan70:.12,minibus75:.09,dd70:.06,goods:.06,lorry00:.05,moto:.04,van:.02,mixer:.03}},
@@ -1121,11 +1122,11 @@ function network(city,road){
  let pre=[],post=[];const ahead=(p,o,q)=>((p[0]-o[0])*(q[0]-o[0])+(p[1]-o[1])*(q[1]-o[1]))/dist(o,q);for(const l of lines){let k=0,j=0;l.forEach((p,i)=>{if(dist(p,first)<dist(l[k],first))k=i;if(dist(p,last)<dist(l[j],last))j=i});if(dist(l[k],first)<20&&k>pre.length)pre=l.slice(0,k+1).filter((p,i)=>i<k-8||ahead(p,first,TRACK[1])<-9);if(dist(l[j],last)<20&&l.length-j>post.length)post=l.slice(j).filter((p,i)=>i>8||ahead(p,TRACK.at(-2),last)>dist(TRACK.at(-2),last)+7)}
  const cut=pre.findIndex(p=>dist(p,[600,-598])<22);if(cut>0)pre=pre.slice(cut);const roads=(city.roads||[]).filter(r=>r.w===7.2).map(r=>pairs(r.pts)),EA=[580,-108],WE=[574,-126],on=roads.find(r=>dist(r[0],EA)<8),inn=roads.find(r=>dist(r.at(-1),WE)<8)
  const full=[...pre,...TRACK,...post.slice(0,34)],track=new Path(full,road(6),TRAMV);track.stops=[track.near(-10,-78.8)[0],track.near(5.6,-71.7)[0]];track.mark=track.near(74,-60)[0];track.end=track.len
- const lanes=LANES.filter(l=>l.kind==='car').map(l=>{
+ // Three sets of lanes: round the old garden wall, along today's kerb with traffic both ways, and the one-way system.
+ const sets=[[-1,WIDENED,1.2],[WIDENED,3.35,3],[3.35,9,6]].map(([a,b,year])=>LANES.filter(l=>l.kind==='car'&&l.from<b&&l.to>a).map(l=>{
   let pts=l.pts.map(p=>[...p]);const side=q=>{const [a,b]=TRACK,x=b[0]-a[0],y=b[1]-a[1],k=Math.hypot(x,y);return ((q[0]-a[0])*y-(q[1]-a[1])*x)/k},g=[...pre,...TRACK.slice(0,2)],ext=d=>offset(g,d).slice(0,-2)
   if(dist(pts[0],first)<9)pts=[...ext(side(pts[0])),...pts];if(dist(pts.at(-1),first)<9)pts=[...pts,...ext(side(pts.at(-1))).reverse()];if(on&&dist(pts.at(-1),EA)<4)pts=[...pts,...on.slice(1)];if(inn&&dist(pts[0],WE)<4)pts=[...inn.slice(0,-1),...pts]
-  const path=new Path(pts,road(l.from>3?6:2),l.speed);return {name:l.name,path,modern:l.from>3,share:l.share,signal:l.signal,stop:l.signal===undefined?undefined:path.near(...l.stop)[0],with:[],over:[],tram:[],busy:[1e9,-1e9]}})
- const sets=[lanes.filter(l=>!l.modern),lanes.filter(l=>l.modern)]
+  const path=new Path(pts,road(year),l.speed);return {name:l.name,path,modern:l.from>3,share:l.share,signal:l.signal,stop:l.signal===undefined?undefined:path.near(...l.stop)[0],with:[],over:[],tram:[],busy:[1e9,-1e9]}}))
  for(const set of sets)set.forEach((A,ai)=>{const P=A.path,grow=(a,b)=>{A.busy[0]=min(A.busy[0],a);A.busy[1]=max(A.busy[1],b)}
   set.forEach((B,bi)=>{if(ai===bi)return;const Q=B.path,close=(s,w)=>Q.near(P.get(P.X,s),P.get(P.Y,s))[1]<w
    if(dist([P.X[P.n-1],P.Y[P.n-1]],[Q.X[Q.n-1],Q.Y[Q.n-1]])<3){let s=P.len;while(s>4&&close(s-4,2.75))s-=4;const d=P.len-Q.len,b=Q.near(P.get(P.X,s),P.get(P.Y,s))[0];A.with.push({lane:bi,a0:s-48,a1:P.len+9,b0:b-46,b1:Q.len+9,d:s-b});grow(s-48,P.len)}
@@ -1165,21 +1166,21 @@ export function build(ctx){
  const t1=performance.now(),net=network(city,road),{track}=net,sims=[],R=PI/180
  // ---- standing vehicles: those other parts asked for, and a few at the kerb by the hospital
  const still=[],place=(word,x,y,z,face,from,to,k,o={})=>{const d=dress(word,rng(k*17+5),k,max(from,.1));Object.assign(d.v,o);still.push({kind:d.kind,v:d.v,from,to,x,y,z,yaw:face*R,pitch:0,L:FLEET[d.kind][1],W:FLEET[d.kind][2],seed:d.v.seed})}
- const kerb=x=>{for(let i=1;i<KERB_TOWN.length;i++){const a=KERB_TOWN[i-1],b=KERB_TOWN[i];if(x>=a[0]&&x<b[0])return mix(a[1],b[1],(x-a[0])/(b[0]-a[0]))}return -51}
+ const kerb=(x,p=9)=>{const K=p<WIDENED?KERB_TOWN_OLD:KERB_TOWN;for(let i=1;i<K.length;i++){const a=K[i-1],b=K[i];if(x>=a[0]&&x<b[0])return mix(a[1],b[1],(x-a[0])/(b[0]-a[0]))}return -51}
  // Rickshaws wait in the gutter, not on the footway where people walk
- const gutter=c=>c.kind==='rickshaw'&&c.x>-138&&c.x<246&&abs(c.y-kerb(c.x))<3.2?{...c,y:kerb(c.x)-.85,z:road(max(c.from??0,.1))(c.x,kerb(c.x)-.85),face:0}:c
- ;(ctx.asked?.cars||[]).map(gutter).forEach((c,i)=>{for(let [word,a,b] of ASKED[c.kind]||[[FLEET[c.kind]?c.kind:'sedan90',-1,9]]){if(word==='sedan50')word=['sedan50','big50','fast50'][i%3];if(word==='sedan10'&&i%3===2)word='mpv';const f=max(a,c.from??-1),t=min(b,c.to??9);if(t>f)place(word,c.x,c.y,c.z??road(max(f,.1))(c.x,c.y),c.face??0,f,t,700+i*7,{opt:word==='van'?132:word==='rickshaw'?(i%2?130:2):/^(taxi|cab70)/.test(word)?129:0,load:0})}})
+ const gutter=c=>c.kind!=='rickshaw'||c.x<-138||c.x>246?[c]:[[c.from??-1,min(c.to??9,WIDENED)],[max(c.from??-1,WIDENED),c.to??9]].filter(([a,b])=>b>a).map(([from,to])=>{const y=kerb(c.x,from);return abs(c.y-y)<3.2?{...c,from,to,y:y-.85,z:road(max(from,.1))(c.x,y-.85),face:0}:{...c,from,to}})
+ ;(ctx.asked?.cars||[]).flatMap(gutter).forEach((c,i)=>{for(let [word,a,b] of ASKED[c.kind]||[[FLEET[c.kind]?c.kind:'sedan90',-1,9]]){if(word==='sedan50')word=['sedan50','big50','fast50'][i%3];if(word==='sedan10'&&i%3===2)word='mpv';const f=max(a,c.from??-1),t=min(b,c.to??9);if(t>f)place(word,c.x,c.y,c.z??road(max(f,.1))(c.x,c.y),c.face??0,f,t,700+i*7,{opt:word==='van'?132:word==='rickshaw'?(i%2?130:2):/^(taxi|cab70)/.test(word)?129:0,load:0})}})
  const busy=(x,y,a,b)=>still.some(c=>c.k===undefined&&c.from<b&&c.to>a&&abs(c.y-y)<4&&abs(c.x-x)<6.5)
  if(!opts.empty)[['saloon30',1.55,2.4,[60]],['sedan50',2.4,3.09,[58.6,70.4]],['big50',2.4,3.05,[64.6]],['sedan70',3.09,3.35,[58.4,70.2]],['cab70',3.09,3.255,[64.3]],['taxi70',3.255,3.35,[64.3]],['sedan90',3.35,5.3,[58.4,70.6]],['taxi',3.35,7.6,[64.4]],['sedan10',5.3,9,[58.3,76.4]],['mpv',5.3,9,[70.3]],['taxi20',7.6,9,[64.3]]].forEach(([word,a,b,xs],j)=>xs.forEach((x,i)=>{const y=kerb(x)-.34-.88;if(busy(x,y,a,b))return;place(word,x,y,road(b-.1)(x,y),(Math.atan2(kerb(x+2)-kerb(x-2),4))/R,a,b,900+j*13+i,{load:0,opt:word==='cab70'||/^taxi/.test(word)?129:0})
   still.at(-1).k=j}))
- if(!opts.empty)for(const [x,i] of [[24.2,0],[20.6,1]]){const y=kerb(x)-.85,to=i?1.7:2.3;let a=-1;for(const c of still)if(c.k===undefined&&abs(c.y-y)<4&&abs(c.x-x)<6.5)a=max(a,c.to);if(a<to-.1){place('rickshaw',x,y,road(1)(x,y),0,a,to,960+i,{opt:2,load:0});still.at(-1).k=99}}
+ if(!opts.empty)for(const [x,i] of [[24.2,0],[20.6,1]]){const y=kerb(x,1)-.85,to=i?1.7:2.3;let a=-1;for(const c of still)if(c.k===undefined&&abs(c.y-y)<4&&abs(c.x-x)<6.5)a=max(a,c.to);if(a<to-.1){place('rickshaw',x,y,road(1)(x,y),0,a,to,960+i,{opt:2,load:0});still.at(-1).k=99}}
  for(const c of still){const a=[cos(c.yaw)*1.2,sin(c.yaw)*1.2],free=c.k!==undefined;if(free){const z=road(c.to-.05);c.pitch=Math.atan2(z(c.x+a[0],c.y+a[1])-z(c.x-a[0],c.y-a[1]),2.4)}}
  // Test views: only the vehicles named in the options, standing
  if(opts.cars){still.length=0;opts.cars.forEach((c,i)=>still.push({kind:c.kind,v:{a:lin(c.a||'#7f8c93'),b:lin(c.b||'#d8d4c8'),flake:c.flake||0,seed:c.seed??(.37+i*.13)%1,plate:c.plate??i*3,number:c.number??120,opt:c.opt??128,livery:c.livery||0,load:c.load??1,age:c.age??.9},from:-9,to:99,x:c.x,y:c.y,z:c.z??road(8)(c.x,c.y),yaw:(c.face||0)*R,pitch:0,L:1,W:1,seed:c.seed??(.37+i*.13)%1,lamps:1,turn:c.turn||0,brake:c.brake||0}))}
  if(ctx.asked)ctx.asked.standing=still // people keep out of them
  // ---- slow movers of the early years keep to the kerbs; each sets off only when its whole way is free
- const town=[];for(let x=-138;x<246;x+=4){const w=smooth(48,56,x)*(1-smooth(82,90,x));town.push([x,kerb(x)-1.35-1.8*w])}
- const course=offset([...KERB_COURSE].reverse().filter(q=>q[0]>-53||q[1]<-150),1.45),slow=[new Path(town,road(1),2.2),new Path(course,road(1),1.2)]
+ const town=p=>{const q=[];for(let x=-138;x<246;x+=p<WIDENED?3:4){const w=smooth(48,56,x)*(1-smooth(82,90,x));q.push([x,kerb(x,p)-1.35-1.8*w])}return new Path(q,road(p),2.2)}
+ const course=new Path(offset([...KERB_COURSE].reverse().filter(q=>q[0]>-53||q[1]<-150),1.45),road(1),1.2),ways=[[town(1),course],[town(2.9),course]]
  const O={x:0,y:0,z:0,yaw:0,pitch:0,run:0,steer:0,brake:0,turn:0,lamps:0,cabin:0},pose=(P,s,wb,o)=>{const a=s-wb/2,b=s+wb/2,X=P.X,Y=P.Y,Z=P.Z,x0=P.get(X,a),y0=P.get(Y,a),z0=P.get(Z,a),x1=P.get(X,b),y1=P.get(Y,b),z1=P.get(Z,b);o.x=(x0+x1)/2;o.y=(y0+y1)/2;o.z=(z0+z1)/2;o.yaw=Math.atan2(y1-y0,x1-x0);o.pitch=Math.atan2(z1-z0,wb);let t=Math.atan2(P.get(Y,b+.8)-P.get(Y,b-.2),P.get(X,b+.8)-P.get(X,b-.2))-o.yaw;if(t>PI)t-=TAU;if(t<-PI)t+=TAU;o.steer=clamp(t*1.5,-.6,.6);o.run=s;return o}
  const along=(c,age)=>{const u=age/.5,i=min(u|0,c.S.length/2-2),f=u-i,q=f*f,w=q*f,S=c.S;return S[i*2]*(2*w-3*q+1)+S[i*2+2]*(3*q-2*w)+.5*(S[i*2+1]*(w-2*q+f)+S[i*2+3]*(w-q))}
  const boxes=(a,la,wa,b,lb,wb)=>{const dx=b.x-a.x,dy=b.y-a.y;if(dx*dx+dy*dy>((la+lb)/2+1)**2)return false;for(const h of [a.yaw,a.yaw+PI/2,b.yaw,b.yaw+PI/2]){const c=cos(h),s=sin(h),e=(L,W,q)=>abs(cos(q-h))*L/2+abs(sin(q-h))*W/2;if(e(la,wa,a.yaw)+e(lb,wb,b.yaw)<=abs(dx*c+dy*s))return false}return true}
@@ -1188,16 +1189,16 @@ export function build(ctx){
   const z=road(clamp((max(c.from,0)+min(c.to,8))/2,.05,8)),dx=cos(c.yaw)*1.2,dy=sin(c.yaw)*1.2,a=z(c.x+dx,c.y+dy),b=z(c.x-dx,c.y-dy);if(abs(z(c.x,c.y)-c.z)<.25&&abs(a-c.z)<.5&&abs(b-c.z)<.5)c.pitch=Math.atan2(a-b,2.4)
   for(let k=0;k<14;k++){const o=still.find((q,j)=>j<i&&q.from<c.to&&q.to>c.from&&abs(q.z-c.z)<1.2&&boxes(c,c.L+.15,c.W+.1,q,q.L,q.W));if(!o)break;const h=(c.x-o.x)*cos(c.yaw)+(c.y-o.y)*sin(c.yaw)<0?-.15:.15;c.x+=cos(c.yaw)*h;c.y+=sin(c.yaw)*h}})
  function* walkers(era,p,sim,lanes){
-  const out=[],k=era.slow||0,A={...O},B={...O},want=[];if(!k)return out;for(let i=0;i<Math.round(6*k);i++)want.push(['rickshaw',0,i*47]);for(const [w,t] of [['handcart',30],['chair',120],['handcart',190],['rickshaw',240]])if(k>=.6||w==='rickshaw'&&k>.3)want.push([w,1,t])
+  const out=[],k=era.slow||0,A={...O},B={...O},want=[],slow=sim.ways;if(!k)return out;for(let i=0;i<Math.round(6*k);i++)want.push(['rickshaw',0,i*47]);for(const [w,t] of [['handcart',30],['chair',120],['handcart',190],['rickshaw',240]])if(k>=.6||w==='rickshaw'&&k>.3)want.push([w,1,t])
   for(const [n,[word,li,t]] of want.entries()){yield;const P=slow[li],V=li?1.15:2.2,f=FLEET[word],D=(P.len-6)/V;for(let tries=0;tries<30;tries++){const t0=(t+tries*9)%LOOP;let ok=true
    for(let a=0;a<D&&ok;a+=.75){pose(P,3+a*V,f[4],A);const now=(t0+a)%LOOP;for(const c of still)if(c.from<era.to&&c.to>p-.4&&boxes(A,f[1]+.4,f[2]+.3,c,c.L,c.W)){ok=false;break}for(const c of sim.cars){const g=((now-c.t0)%LOOP+LOOP)%LOOP;if(g>=c.D)continue;pose(lanes[c.lane].path,along(c,g),FLEET[c.kind][4],B);if(boxes(A,f[1]+.8,f[2]+.4,B,c.L,c.W)){ok=false;break}}for(const c of out)if(c.slow===li){const g=((now-c.t0)%LOOP+LOOP)%LOOP;if(g<c.D&&abs(c.V*g-a*V)<6)ok=false}}
    if(ok){const d=dress(word,rng(n*31+7),n,max(p,.1));d.v.opt=word==='rickshaw'?(n%3?130:2|(n&1)*128):128;out.push({kind:word,v:d.v,slow:li,V,t0,D,rank:n*.618%1,L:f[1],W:f[2]});break}}}
   return out
  }
  const eraOf=p=>{let i=0;while(p>=ERAS[i].to)i++;return i},LOW=[-1,...ERAS.map(e=>e.to)]
- const work=function*(i){const mid=max(.05,(LOW[i]+min(ERAS[i].to,8.6))/2),lanes=net.sets[LOW[i]>=3.35?1:0],s=yield* traffic(ERAS[i],mid,lanes,track,1000+i*31);s.lanes=lanes;s.slow=yield* walkers(ERAS[i],mid,s,lanes);
+ const work=function*(i){const mid=max(.05,(LOW[i]+min(ERAS[i].to,8.6))/2),now=LOW[i]>=3.35?2:LOW[i]>=WIDENED?1:0,lanes=net.sets[now],s=yield* traffic(ERAS[i],mid,lanes,track,1000+(i<5?i:i-1)*31);s.lanes=lanes;s.ways=ways[min(now,1)];s.slow=yield* walkers(ERAS[i],mid,s,lanes);
    // where each lane signals a turn: +1 left, -1 right
-   s.sign=lanes.map(l=>{const at=(x,y)=>l.path.near(x,y)[0];return l.name==='south slip road'?[at(-38,-104)-6,at(-9,-54.5),1]:l.name==='old Shan Kwong Road up'?[at(-30,-90)-10,at(-9,-54),1]:l.name==='old Shan Kwong Road down'?[at(20,-53),at(58,-56),1]:l.name==='south kerb lane'?[at(84,-58.6),at(132,-56.4),1]:null});sims[i]=s},begun=[],simulate=i=>{if(!sims[i]){const g=begun[i]||=work(i);while(!g.next().done);}return sims[i]}
+   s.sign=lanes.map(l=>{const at=(x,y)=>l.path.near(x,y)[0];return l.name==='south slip road'?[at(-38,-104)-6,at(-9,-54.5),1]:l.name.startsWith('old Shan Kwong Road up')?[at(-30,-90)-10,at(-9,-54),1]:l.name.startsWith('old Shan Kwong Road down')?[at(20,-53),at(58,-56),1]:l.name==='south kerb lane'?[at(84,-58.6),at(132,-56.4),1]:null});sims[i]=s},begun=[],simulate=i=>{if(!sims[i]){const g=begun[i]||=work(i);while(!g.next().done);}return sims[i]}
  // ---- one frame: gather, sort by distance, choose the level of detail, write
  const MAX=220,item=Array.from({length:MAX},()=>({d:0,k:null,v:null,seen:false,s:{...O}})),order=[];let count=0
  const trams=Array.from({length:16},()=>({id:0,s:0,speed:0,x:0,y:0,z:0,face:0,kind:'',number:0,v:{a:null,b:null,flake:0,seed:0,plate:0,number:0,opt:0,livery:0,load:0,age:0}}));let tramN=0
@@ -1218,13 +1219,13 @@ export function build(ctx){
   // Tram i at the last update: 0 is the one a shot asked for, otherwise the one nearest the hospital; then the others by distance from it.
   tram(i=0){return i<tramN?trams[i]:null},
   update(s){
-   const p=s.p,modern=p>=3.35,stop=track.stops[modern?1:0];setHold(s.tramHold||null,stop);const sim=simulate(near=eraOf(p)),clock=s.time+shift,C=s.camera,m=C.matrixWorld.elements,q=C.projectionMatrix.elements,thin=opts.cars?0:s.traffic??1,dark=p>2.19&&p<2.41
+   const p=s.p,modern=p>=3.35,stop=track.stops[modern?1:0];setHold(s.tramHold||null,stop);const sim=simulate(near=eraOf(p)),clock=s.time+shift,C=s.camera,m=C.matrixWorld.elements,q=C.projectionMatrix.elements,mud=p>.655&&p<.84,thin=opts.cars||mud?0:s.traffic??1,dark=p>2.19&&p<2.41 // mud: the slide of June 1925 lies across the road and nothing gets through
    cam.x=m[12];cam.y=-m[14];cam.z=m[13];cam.r[0]=m[0];cam.r[1]=-m[2];cam.r[2]=m[1];cam.u[0]=m[4];cam.u[1]=-m[6];cam.u[2]=m[5];cam.f[0]=-m[8];cam.f[1]=m[10];cam.f[2]=-m[9];cam.th=1/q[0];cam.tv=1/q[5];count=0
    const night=s.night||0,lit=seed=>dark?0:smooth(.22+seed*.2,.32+seed*.2,night),far=1500*mix(.7,1,detail),blink=((s.time*1.45)%1+1)%1<.55?1:0
    // traffic
    for(const c of sim.cars){if(c.rank>=thin)continue;for(let a=((clock-c.t0)%LOOP+LOOP)%LOOP;a<c.D;a+=LOOP){const x=along(c,a),i=min((a/.5)|0,c.S.length/2-2),dv=(c.S[i*2+3]-c.S[i*2+1])/.5,kd=kinds[c.kind],g=sim.sign[c.lane];pose(sim.lanes[c.lane].path,x,kd.wb,P0);P0.brake=dv<-.45||c.S[i*2+1]<.12?1:0;P0.turn=g&&x>g[0]&&x<g[1]?g[2]*blink:0;P0.lamps=lit(c.v.seed);P0.cabin=kd.big?P0.lamps:0;if(kd.drum)c.v.livery=(clock*.8)%TAU;add(kd,c.v,P0,far)}}
-   for(const c of sim.slow){if(c.rank>=thin)continue;const a=((clock-c.t0)%LOOP+LOOP)%LOOP;if(a<c.D){pose(slow[c.slow],3+a*c.V,kinds[c.kind].wb,P0);P0.brake=P0.turn=P0.cabin=P0.steer=0;P0.lamps=lit(c.v.seed);add(kinds[c.kind],c.v,P0,far*.4)}}
-   for(const c of still)if(p>=c.from&&p<c.to){P0.x=c.x;P0.y=c.y;P0.z=c.z;P0.yaw=c.yaw;P0.pitch=c.pitch;P0.run=c.seed*3;P0.steer=0;P0.brake=c.brake||0;P0.turn=(c.turn||0)*blink;P0.lamps=c.lamps?lit(c.seed):0;P0.cabin=c.lamps?P0.lamps:0;add(kinds[c.kind],c.v,P0,far*.5)}
+   for(const c of sim.slow){if(c.rank>=thin)continue;const a=((clock-c.t0)%LOOP+LOOP)%LOOP;if(a<c.D){pose(sim.ways[c.slow],3+a*c.V,kinds[c.kind].wb,P0);P0.brake=P0.turn=P0.cabin=P0.steer=0;P0.lamps=lit(c.v.seed);add(kinds[c.kind],c.v,P0,far*.4)}}
+   for(const c of still)if(p>=c.from&&p<c.to&&!(mud&&c.x>4&&c.x<34&&c.y<-46&&c.y>-94)){P0.x=c.x;P0.y=c.y;P0.z=c.z;P0.yaw=c.yaw;P0.pitch=c.pitch;P0.run=c.seed*3;P0.steer=0;P0.brake=c.brake||0;P0.turn=(c.turn||0)*blink;P0.lamps=c.lamps?lit(c.seed):0;P0.cabin=c.lamps?P0.lamps:0;add(kinds[c.kind],c.v,P0,far*.5)}
    // trams
    tramN=0;const n0=floor((clock-STARTS)/HEADWAY)
    if(thin>0)for(let n=n0-8;n<n0+9;n++){const t=clock-STARTS-n*HEADWAY,x=tramAt(t,stop);if(x<6||x>track.len-6)continue;const o=trams[tramN];tramOf(n,p,o);const kd=kinds[o.kind];pose(track,x,kd.wb,T0);T0.steer=0;T0.brake=t<-DWELL&&t>-DWELL-TRAMV/BRAKE||t<=0&&t>-DWELL?1:0;T0.turn=0;T0.lamps=T0.cabin=dark?0:smooth(.18,.3,night);add(kd,o.v,T0,far);o.id=n;o.s=x;o.speed=tramV(t);o.x=T0.x;o.y=T0.y;o.z=T0.z;o.face=T0.yaw/R;o.pitch=T0.pitch;o.number=o.v.number;if(++tramN>=trams.length)break}

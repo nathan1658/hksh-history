@@ -6,9 +6,9 @@
 import {T,Pass,U,bitmap,rng,sat,mix,smooth,max,min,abs,floor,sin,cos,sqrt,hypot,PI} from '../engine/util.js'
 import {MAT} from '../engine/surface.js'
 import {TRACK,KERB_COURSE} from './lanes.js'
-import {LOT,RING,inside as within} from '../campus/site.js'
+import {LOT,OLDLOT,RING,TURN as CHANGE,lotAt,inside as within} from '../campus/site.js'
 import {ways as filmWays} from '../film/shots.js'
-import {matted,SPRAYED,PLASTERED} from './terrain.js'
+import {matted,SPRAYED,PLASTERED,PLOTS,SCAR,PANELS} from './terrain.js'
 import blocks from '../blocks.json'
 
 const GOLD=2.399963,TAU=PI*2
@@ -604,12 +604,13 @@ export async function build(ctx){
   plants.push(q);return q
  }
  wild({...ctx,opts},add,R,detail)
- // The photograph of 1931 looks over the garden from x 47.7, y -24.3: trees of the old wood that would stand before the lens had gone by
- // then, all but the big one at its left edge. They come back smaller once the garden is behind us.
- const before31=a=>{const x=47.7-a.x,y=abs(a.y+24.3);return /^(tree|acacia|pine|bamboo|banyan|sapling)$/.test(a.kind)&&!(a.from>1)&&a.to>1.2&&x>-3&&x<27&&y<x*.75+5&&hypot(a.x-35,a.y+29.5)>3}
- const frame31=a=>/^(tree|acacia)$/.test(a.kind)&&!(a.from>1)&&a.to>1.2&&hypot(a.x-35,a.y+29.5)<=3 // that big one: its leaves fill the upper left of the picture, drive and pond show beneath them
+ // The photograph of about 1930 looks over the garden from here: trees that would stand before the lens had gone by then, all but the big
+ // one at its left edge. They come back smaller once the garden is behind us.
+ const EYE=[29.8,-28],BIG=[16.4,-34.6],woody=a=>!(a.from>1.2)&&a.to>1.2,at31=a=>hypot(a.x-BIG[0],a.y-BIG[1])
+ const before31=a=>{const x=EYE[0]-a.x,y=abs(a.y-EYE[1]);return /^(tree|acacia|pine|bamboo|banyan|sapling)$/.test(a.kind)&&!(a.from>1)&&woody(a)&&x>-3&&x<27&&y<x*.75+5&&at31(a)>3}
+ const frame31=a=>/^(tree|acacia)$/.test(a.kind)&&woody(a)&&at31(a)<=3 // that big one: its leaves fill the upper left of the picture, drive and pond show beneath them
  for(const a of asked.plants||[]){let k=a.kind,s=a.s??1
-  if(k==='areca'&&a.from>1.4&&a.from<1.6&&opts.level){const [x,y,g,deep]=a.x>2.5?[2.2,-43.5,1.45,5.7]:[-4,-42,1,0];add(k,x,y,{z:opts.level(x,y,2.8)-deep,s:g,from:a.from,to:a.to});continue} // measured in the photographs of 1956 to 1958; the first is short in the stem and long in the frond
+  if(k==='areca'&&a.from>1.4&&a.from<1.6&&opts.level){const [x,y,g,deep]=a.x>1.2?[2.2,-43.5,1.45,5.7]:[-4,-42,1,0];add(k,x,y,{z:opts.level(x,y,2.8)-deep,s:g,from:a.from,to:a.to});continue} // measured in the photographs of 1956 to 1958; the first is short in the stem and long in the frond
   if(frame31(a)){add('highcrown',a.x,a.y,{z:a.z,rot:a.rot,from:a.from,to:a.to});continue}if(before31(a)){add(k,a.x,a.y,{z:a.z,s,rot:a.rot,from:a.from,to:1.1,v:a.v});if(a.to>1.6)add(k,a.x,a.y,{z:a.z,s:s*.7,rot:a.rot,from:1.5,to:a.to,v:a.v});continue}if(k==='shrub'&&s<.5){k='planter';s*=2.8}else if(k==='hedge'&&s>1.7){k='screen';s/=2.7}
   const up=k==='hedge'&&a.from>1.1&&a.from<1.2&&a.z-(opts.level||ctx.site.ground)(a.x,a.y,1.3)>1.2?.3:0 // the leaves on the pergolas of 1931 have to stand clear of the green body that carries them
   add(kind[k]?k:'shrub',a.x,a.y,{z:(a.z??height(a.x,a.y))+up,s,rot:a.rot,from:a.from,to:a.to,v:a.v})}
@@ -696,15 +697,15 @@ export async function build(ctx){
 }
 
 // Grass blades on the lot's lawns. opts.turf(x,y,p) says how rough the grass is, opts.level(x,y,p) how high it lies; both come from
-// the ground of the lot, whose plan changes at the phases below. One patch per square metre: place, size, tilt, phases, turn, chance.
+// the ground of the lot, whose plan changes at the phases of site.js. One patch per square metre: place, size, tilt, phases, turn, chance.
 function lawns({turf,level},height,detail){
  if(!turf||!level)return null
- const TURN=[[-9,-9],[1.03,1.2],[1.405,1.48],[2.64,2.73],[3.6,3.7],[99,99]],AT=[.5,1.3,2,3,5],step=1/sqrt(.35+.65*detail),run=[],k=.45*step,r=rng(5)
- for(let y=-48;y<46;y+=step)for(let x=-67.5;x<79;x+=step){
-  if(!within(LOT,x,y))continue;let open=null
+ const TURN=[[-9,-9],...CHANGE,[99,99]],AT=[.5,1.3,2,3,5],step=1/sqrt(.35+.65*detail),run=[],k=.45*step,r=rng(5)
+ for(let y=-55;y<46;y+=step)for(let x=-67.5;x<79;x+=step){
+  if(!within(LOT,x,y)&&!within(OLDLOT,x,y))continue;let open=null // the lot of today, and the strip that was garden until 1952
   for(let i=0;i<5;i++){
-   const t=turf(x,y,AT[i]),z=t>.3?level(x,y,AT[i]):0;if(open&&t>.3&&abs(open.z-z)<.02&&open.t===t){open.to=TURN[i+1][0];continue}
-   open=t>.3&&(t>.9||abs(z-height(x,y))>.03)?{t,z,i,from:TURN[i][1],to:TURN[i+1][0]}:null;if(open)run.push(Object.assign(open,{x,y,tile:floor((x+80)/8)*100+floor((y+60)/8)})) // rough grass on the natural slope is planted as tufts
+   const t=within(lotAt(AT[i]),x,y)?turf(x,y,AT[i]):0,z=t>.3?level(x,y,AT[i]):0;if(open&&t>.3&&abs(open.z-z)<.02&&open.t===t){open.to=TURN[i+1][0];continue}
+   open=t>.3&&(t>.9||abs(z-height(x,y))>.03)?{t,z,i,from:i===2?1.95:TURN[i][1],to:TURN[i+1][0]}:null;if(open)run.push(Object.assign(open,{x,y,tile:floor((x+80)/8)*100+floor((y+60)/8)})) // rough grass on the natural slope is planted as tufts
   }
  }
  run.sort((a,b)=>a.tile-b.tile);const A=new Float32Array(run.length*11),tiles=[];let n=0,T=null
@@ -719,17 +720,19 @@ function lawns({turf,level},height,detail){
 // Hillside, street and mapped trees with the years in which they stood. The wood behind the hospital was thin pine and
 // scrub in the 1920s with an old grove round the garden house; most was felled in the war and planted again after 1946.
 function wild(ctx,sow,R,detail){
- const {city}=ctx,C=survey(city,ctx.opts?.keepOut),M=city.mask,wood=(x,y,k)=>{const i=floor((x-M.x0)/M.step),j=floor((y-M.y0)/M.step);return i<0||j<0||i>=M.w||j>=M.h?0:M.data[(j*M.w+i)*4+k]/255},lot=(x,y)=>within(LOT,x,y)
- // Ground laid bare for building or by the landslip of July 1925 (same outlines as the land's own colours), and the houses of each
+ const {city}=ctx,C=survey(city,ctx.opts?.keepOut),M=city.mask,wood=(x,y,k)=>{const i=floor((x-M.x0)/M.step),j=floor((y-M.y0)/M.step);return i<0||j<0||i>=M.w||j>=M.h?0:M.data[(j*M.w+i)*4+k]/255},lot=(x,y)=>within(LOT,x,y)||within(OLDLOT,x,y)
+ const front=(x,y)=>x>-44&&x<52&&y>-70&&y<-30&&!lot(x,y) // street before the garden wall: nothing grows here by itself, and until 1952 the road ran closer to the wall of that time
+ // Ground laid bare for building or by the landslide of June 1925 (same outlines as the land's own colours), and the houses of each
  // time when the town hands over opts.top(x,y,year): a plant keeps the longest stretch of years in which its place was free.
- const BARE=[[1900,1926.6,[[-168,92],[-102,98],[-54,34],[-38,48],[-68,112],[-100,146],[-162,138]]],[1925.52,1933,[[-9,31],[2,31],[5,60],[6,103],[-10,103],[-11,60]]],
-  [1946,1961,[[-94,98],[-58,104],[-66,152],[-82,152]]],[1946,1964,[[80,-43],[136,-43],[146,24],[106,56],[80,42]]],[1946,1968,[[-206,106],[-150,104],[-150,140],[-158,180],[-175,202],[-210,186]]],[1953.8,1965,PLASTERED,1],
-  [1995.3,1e5,[[50,13],[79,4],[98,4],[98,12],...SPRAYED.slice(2)]]] // the sprayed slope and the strip at its foot, open to the view from the course in 2008
- const roof=ctx.opts?.top,YEARS=[1922.1,1924,1927,1931.5,1938,1946,1950,1954,1958,1962,1967,1973,1980,1988,1996,2004,2012,2022]
+ // A last entry narrows an outline: of the spur behind the temple only the front was bare rock, its top is dark with young wood in 1957 and 1960.
+ const BARE=[[1900,1926.6,[[-168,92],[-102,98],[-54,34],[-38,48],[-68,112],[-100,146],[-162,138]]],[1925.46,1933,SCAR],[1945,1965.6,PLOTS],[1945,1965.6,[[3,34],[6,42],[23,40],[29,46],[33,40],[29,21],[8,28]]],[1949,1966,[[-39,59],[-33,77],[-25,80],[-18,76],[-16,60],[-24,55]]],[2005.4,1e5,PANELS],
+  [1946,1961,[[-94,98],[-58,104],[-66,152],[-82,152]]],[1946,1964,[[80,-43],[136,-43],[146,24],[106,56],[80,42]],0,(x,y)=>y<-10],[1946,1968,[[-206,106],[-150,104],[-150,140],[-158,180],[-175,202],[-210,186]]],[1953.8,1965,PLASTERED,1],
+  [1995.3,1e5,[[80,-31.5],...SPRAYED.slice(1,4),[111,-22],[112,-15],[108,-11],[102,-8.6],[87,-10.5]]],[1995.3,1e5,[[100.6,-10.8],[104,-9.6],[101.8,-5.6],[100.5,-1.4],[99.6,2],[98.6,4.2],[95.2,3.6],[96.2,1],[96.9,-2],[97.6,-4.6],[99,-7.4]]],[-1e5,1e6,[[84,6],[97,3],[99,8],[98,18],[85,18]]]] // the sprayed slope behind the temple, open to the view from the course in 2008; the stairs up beside it; the clearing with graves above it
+ const roof=ctx.opts?.top,YEARS=[1922.1,1924,1927,1929.8,1931.5,1938,1946,1950,1954,1958,1962,1967,1973,1980,1988,1996,2004,2012,2022]
  const add=(k,x,y,o)=>{
-  let a=o.y0??-1e4,b=o.y1??1e4;for(const [u,v,ring,back] of BARE)if(a<v&&b>u&&within(ring,x,y)){
+  let a=o.y0??-1e4,b=o.y1??1e4;for(const [u,v,ring,back,only] of BARE)if(a<v&&b>u&&within(ring,x,y)){
    if(back){if(a<u)add(k,x,y,{...o,y0:a,y1:u});if(b<=v)return;a=v+(x*7.3+y*3.1-floor(x*7.3+y*3.1))*7;continue} // the wood comes back
-   if(a>=u||b>v&&a<1900)a=v+R()*7;else b=u}
+   if(a>=u||b>v&&a<1900){const q=R();if(!only||only(x,y))a=v+q*7}else if(!only||only(x,y))b=u}
   if(roof){
    const d=/^(grass|brush|fern|shrub)$/.test(k)?0:1.7,blocked=Y=>roof(x,y,Y)>-90||d&&(roof(x-d,y+d*.6,Y)>-90||roof(x+d,y-d*.6,Y)>-90);let best=0,from=0,to=0,u=null
    const L=YEARS.filter(Y=>Y>a&&Y<b);for(let i=0;i<=L.length;i++){if(i<L.length&&!blocked(L[i])){if(u===null)u=i;continue}if(u!==null){const w=L[i-1]-L[u]+1;if(w>best){best=w;from=u;to=i}u=null}}
@@ -746,13 +749,16 @@ function wild(ctx,sow,R,detail){
  one('banyan',-36.6,-131.4,1.36,1958,1e4,16,{v:0,gap:9,rot:110});one('banyan',-31.5,-126,1.05,1961,1e4,15,{v:1,gap:7})
  one('banyan',-12,-62,1.25,-1e4,1929,0,{v:2,gap:8})
  one('tree',-55,-82,1.08,1930,1968,0,{v:0}) // seen from the racecourse in 1958, over the corner of Shan Kwong Road
- one('tree',6,-48.7,.44,1948,1966,7,{v:2,gap:2}) // at the foot of the street wall in the photograph of 1957
+ one('tree',6,-48.7,.44,1953.4,1966,5,{v:2,gap:2}) // at the foot of the street wall in the photograph of 1957
+ // Behind the temple the wood stands close up to the stairs beside the sprayed slope; weeds root in the drain along its path
+ for(const [x,y,k,v] of [[113.6,-18.6,1,0],[112.4,-13.6,.8,2],[108.9,-8.6,.9,1],[104.8,-5.2,.85,3],[103.4,-.6,1,0],[117,-16.4,1.05,3],[84.6,-9.4,.62,2]])one('tree',x,y,k,1968,1e4,12,{v,gap:2.6})
+ {const r=rng(44);for(let x=86;x<109;x+=.7+r()*1.5)sow(r()<.55?'fern':r()<.6?'grass':'shrub',x,-23.32+3.8*smooth(97,109,x)+r()*.16,{z:16.92,s:.3+r()*.4,y0:1998.5+r()*5})}
  // Single trees of the survey, thinned where the same crown was mapped several times
  const t=[];for(let i=0;i<city.trees.length;i+=3){const x=city.trees[i],y=city.trees[i+1];if(hypot(x-20,y-10)<285)t.push([x,y,city.trees[i+2]])}
  for(const [x,y,h] of t.sort((a,b)=>b[2]-a[2])){
   if(lot(x,y)||C.at(C.wall,x,y)<1.6||C.at(C.road,x,y)<.5||!free(x,y,h>9?6.5:4.4))continue
-  const u=R(),course=y<-60,k=h>10&&course?'banyan':h<4.6&&u<.4?'bauhinia':h<3.4?'sapling':u<.12?'palm':u<.3?'acacia':'tree',H={banyan:12,tree:10,acacia:9,bauhinia:6.2,palm:10,sapling:3.5}[k],old=h>11&&u<.6
-  one(k,x,y,sat(h/H/1.5)*1.5*R.range(.92,1.06),course?1959.5+R()*(old?6:28):old?1925+R()*15:1946+R()*34,1e4,old?22:14,{gap:h>9?5.5:3.6})
+  const u=R(),course=y<-60,from=front(x,y)?1953.4:-1e4,k=h>10&&course?'banyan':h<4.6&&u<.4?'bauhinia':h<3.4?'sapling':u<.12?'palm':u<.3?'acacia':'tree',H={banyan:12,tree:10,acacia:9,bauhinia:6.2,palm:10,sapling:3.5}[k],old=h>11&&u<.6
+  one(k,x,y,sat(h/H/1.5)*1.5*R.range(.92,1.06),max(from,course?1959.5+R()*(old?6:28):old?1925+R()*15:1946+R()*34),1e4,old?22:14,{gap:h>9?5.5:3.6})
  }
  // Woods on a jittered grid. The first generation is what the photographs of about 1920, 1924 and 1931 show: a dense belt from the house
  // along the racecourse road, closed wood below Stubbs Road, rough grass with a few pines between. The second closed over the whole slope
@@ -764,20 +770,20 @@ function wild(ctx,sow,R,detail){
  const belt=(x,y,u,v,w,q)=>{if(own||!LEVEL||!beside(x,y)||u>.9||!free(x,y,3.9))return;const south=y<-11;add(w<.64?'tree':w<.8?'acacia':w<.94?'pine':'bamboo',x,y,{z:LEVEL(x,y,.5)-.05,s:.85+.35*v,y1:south?1952.2+q*.4:x>54?1953.4+q*.4:1984+q*2})}
  // A house that came after the photograph within seven metres
  const built=(x,y)=>{let t=1e4;if(roof)for(const [a,b] of [[-7,0],[7,0],[0,-7],[0,7]])if(roof(x+a,y+b,1957)<-90)for(let i=8;i<YEARS.length&&YEARS[i]<t;i++)if(roof(x+a,y+b,YEARS[i])>-90)t=YEARS[i-1]+1;return t}
- // The terrace behind the temple: empty on the map, full of trees in the photograph of 2008. They stay lower toward the slope, which looks out over them.
- const terrace=(x,y)=>smooth(82,88,x)*(1-smooth(126,132,x))*smooth(-29,-24,y)*(1-smooth(4,8,y))
+ // The spur behind the temple: empty on the map, full of trees in the photograph of 2008
+ const terrace=(x,y)=>smooth(80,84,x)*(1-smooth(126,132,x))*smooth(-32,-27,y)*(1-smooth(20,30,y))
  let row=0;for(let gy=-250;gy<far+10;gy+=step*.866,row++)for(let gx=-far;gx<far+40;gx+=step){
-  const x=gx+(row&1)*step/2+R.range(-.33,.33)*step,y=gy+R.range(-.33,.33)*step,u=R(),v=R(),w=R(),q=R(),d=hypot(x-20,y-10);if(d>far)continue;if(lot(x,y)){belt(x,y,u,v,w,q);continue}if(C.at(C.road,x,y)<1.4)continue
+  const x=gx+(row&1)*step/2+R.range(-.33,.33)*step,y=gy+R.range(-.33,.33)*step,u=R(),v=R(),w=R(),q=R(),d=hypot(x-20,y-10);if(d>far)continue;if(lot(x,y)){belt(x,y,u,v,w,q);continue}if(C.at(C.road,x,y)<1.4||front(x,y))continue
   const open=C.at(C.wall,x,y)>=2.8,F=open?wood(x,y,0):0,G=open?wood(x,y,1):0,edge=1-smooth(far-30,far,d)*.5,old=grove(x,y),top=upper(x,y),slope=within(W50,x+7*sin(y*.11),y+6*sin(x*.09)),garden=C.at(C.wall,x,y)>2.2?terrace(x,y):0,low=lot(x,y-3.4)||lot(x-3.4,y)?0:max(matted(x,y),garden);if(F<.12&&G<.2&&old<.3&&top<.3&&!slope&&low<.5)continue
   if(!free(x,y,3.9))continue
   // First generation: dense grove NW of the house, scattered pine and scrub trees elsewhere
   const hill=y>25||x<-45?.3:.16,first=max(old*.93,top*.8,hill*(F+G*.55),slope&&y>55?.13:0),stay=v<.24&&F>.4
-  if(u<first){const k=old>.5?w<.62?'tree':w<.74?'acacia':w<.86?'pine':w<.92?'bamboo':'banyan':top>.5?w<.58?'tree':w<.8?'acacia':'pine':w<.6?'pine':w<.86?'tree':'acacia',s=(old>.5?R.range(.85,1.2):top>.5?R.range(.7,1):R.range(.5,.85))*(k==='banyan'?.72:1),on=stay&&k!=='pine';add(k,x,y,{s,y1:on?1e4:1942+q*3.4});if(on)continue}
+  if(u<first){const k=old>.5?w<.62?'tree':w<.74?'acacia':w<.86?'pine':w<.92?'bamboo':'banyan':top>.5?w<.58?'tree':w<.8?'acacia':'pine':w<.6?'pine':w<.86?'tree':'acacia',s=(old>.5?R.range(.85,1.2):top>.5?R.range(.95,1.35):R.range(.5,.85))*(k==='banyan'?.72:1),on=stay&&k!=='pine';add(k,x,y,{s,y1:on?1e4:1942+q*3.4});if(on)continue}
   // The slope beside the temple had closed over by 1993, and a screen of trees stands before the flats on Tung Shan Terrace (photographs of 1993 and 2008)
   const screen=x>-30&&x<88&&y>156&&y<182&&F<.4,lasts=u*.98<max(F*.97+G*(y>4&&x>58?.85:.2),low*.92,screen?.85:0)*edge
   if(!lasts&&!(slope&&u<.94))continue
   const late=lasts&&F<.3&&v>.4,k=w<.52?'tree':w<.8?'acacia':w<.84?'bamboo':w<.865?'banyan':w<.92?'pine':'tree',tall=lasts&&F>.3&&y>40?1.12+.42*q+.12*smooth(80,200,y):.82+.36*q+.18*smooth(80,200,y)
-  add(k,x,y,{s:tall*(k==='banyan'?.68:1)*(garden>.5?.58+.3*smooth(0,-16,y)+.2*smooth(100,110,x):low>.5?.96:screen?1.3:lasts&&F<.4&&!slope?.7:1+.34*smooth(112,146,y)*(x>-75&&x<135&&y<222)),y0:screen?1972+q*5:y<-60?1960+q*12:late&&!slope?1952+q*22:1943.6+q*4.4,y1:k==='pine'?1979+q*5:lasts?1e4:open?min(1968+q*14,built(x,y)):1960.5+q*1.5,tau:late&&!slope?12:lasts&&y>40?13:6.5})
+  add(k,x,y,{s:tall*(k==='banyan'?.68:1)*(garden>.5?.80:low>.5?.96:screen?1.3:lasts&&F<.4&&!slope?.7:1+.34*smooth(112,146,y)*(x>-75&&x<135&&y<222)),y0:screen?1972+q*5:garden>.5&&x>84?1947+q*6:y<-60?1960+q*12:late&&!slope?1952+q*22:1943.6+q*4.4,y1:k==='pine'?1979+q*5:lasts?1e4:open?min(1968+q*14,built(x,y)):1960.5+q*1.5,tau:late&&!slope?12:garden>.5&&x>84?10:lasts&&y>40?13:6.5})
  }
  // Scrub on the open hillside of the old days, in clumps, until the woods took its place (photographs of 1924 and 1931)
  const s1=6.4/sqrt(.4+.6*detail);row=0;for(let gy=18;gy<235;gy+=s1*.866,row++)for(let gx=-190;gx<190;gx+=s1){
@@ -786,7 +792,7 @@ function wild(ctx,sow,R,detail){
  }
  // Undergrowth between the trees, only drawn near the camera
  const s2=3.1/sqrt(.4+.6*detail);row=0;for(let gy=-120;gy<175;gy+=s2*.866,row++)for(let gx=-150;gx<215;gx+=s2){
-  const x=gx+(row&1)*s2/2+R.range(-.36,.36)*s2,y=gy+R.range(-.36,.36)*s2,u=R(),v=R(),w=R(),F=wood(x,y,0),G=wood(x,y,1);if(lot(x,y)||F+G<.35||u>.35+.65*(F+G)||C.at(C.wall,x,y)<1.5||C.at(C.road,x,y)<.8)continue
+  const x=gx+(row&1)*s2/2+R.range(-.36,.36)*s2,y=gy+R.range(-.36,.36)*s2,u=R(),v=R(),w=R(),F=wood(x,y,0),G=wood(x,y,1);if(lot(x,y)||front(x,y)||F+G<.35||u>.35+.65*(F+G)||C.at(C.wall,x,y)<1.5||C.at(C.road,x,y)<.8)continue
   if(y<-50){if(C.at(C.road,x,y)<4.8||hypot(x+18.5,y+100.5)<8)continue;if(v<.7)add('grass',x,y,{v:w<.5?0:2,s:R.range(.6,1.1),far:70});if(F>.5&&w>.7)add(w<.8?'fern':'shrub',x,y,{s:R.range(.7,1.1),y0:1966+v*10,tau:4,far:90});continue} // kept short beside the racecourse, and clear of the place where the photographer of 1957 stood
   // Rough grass and scrub first, a closed shrub layer once the wood had grown
   if(v<.62)add(w<.72?'grass':'brush',x,y,{v:w<.72?1:undefined,s:w<.72?R.range(.7,1.3):R.range(.5,.85),y1:F>.4?1948+v*20:1e4,far:85})

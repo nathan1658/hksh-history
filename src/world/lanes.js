@@ -15,6 +15,12 @@ export const KERB_COURSE=[[-54,-190],[-53,-172],[-52.1,-158.7],[-49.7,-147.9],[-
 // Closed kerb lines of the junction, counter-clockwise pieces of one outline: hospital front with the lane down from Village
 // Road, west side of Village Road into Shan Kwong Road, and Shan Kwong Road's south side round the corner to the terminus.
 export const KERB_FRONT=[[-65,-19.5],[-61,-23.3],[-57,-26],[-52,-28.3],[-45,-31],[-41.2,-33.2],[-36,-36],...FRONT]
+// Until about 1952 the garden wall of the hospital stood up to 6 m farther out in the road (OLDFRONT in site.js) and kerb and footway ran
+// round it. The view of 1932-33 across the racecourse shows a pale strip some 2 m wide along its foot and the used road well outside it.
+export const WIDENED=2.6 // the phase in which the road took over the ground before today's wall
+const OLD_FRONT=[[-31,-38.85],[-28.75,-40.3],[-22.7,-44.65],[-15.55,-49.1],[-8.35,-52],[-.2,-53.7],[6.85,-54.8],[13.9,-55.5],[21.4,-56.15],[30.4,-56.2],[32.6,-56.05],[34.6,-55.6],[36.4,-54.7],[38,-53.5],[39.6,-52.3],[41.6,-51.3],[44,-50.85],[47,-50.72]]
+export const KERB_FRONT_OLD=[...KERB_FRONT.slice(0,7),[-33.6,-37.25],...OLD_FRONT,...FRONT.slice(15)]
+export const KERB_TOWN_OLD=[...KERB_TOWN.slice(0,10),...OLD_FRONT.slice(2),...KERB_TOWN.filter(p=>p[0]>50)]
 export const KERB_VILLAGE=[[-74.5,-19.5],[-69,-24.6],[-65,-27.8],[-62.6,-30.6],[-61.5,-33.4],[-61.1,-36.4],[-61.4,-38.8],[-62.2,-40.6],[-63.6,-41.5],[-65.6,-41.4],[-70,-40.5],[-75,-40],[-79.9,-39.4]]
 export const KERB_SOUTH=[[-79.9,-48.1],[-75.8,-48.5],[-65.8,-49.4],[-55.7,-50.3],[-45.8,-51.3],[-40.8,-51.9],[-35.9,-52.7],[-31,-53.3],[-26,-53.8],[-21,-54.1],[-16,-54.7],[-11,-56],[-8.8,-57],[-7.6,-58],[-6.7,-59.2],[-5.9,-60.7],[-5.2,-62.5],[-4.8,-64.5],[-4.8,-66.3],[-5.4,-68.4],[-6.7,-70.5],[-8.9,-72.2],[-12.1,-73.6],[-14.3,-74.4],[-19.8,-76.9],[-25.6,-79.8],[-32.5,-83.9],[-38,-86.8],[-41.2,-88.8],[-42.8,-91.2],[-45.2,-96.5],[-47.8,-101.6],[-48.3,-103.6],[-47.9,-106],[-47.9,-108],[-48.6,-110.2],[-49.8,-111.9],[-52.2,-114.9],[-56.4,-119.5],[-60.2,-123.8],[-66.9,-135],[-68,-139],[-68,-143.4],[-66.4,-151.5],[-66.2,-156],[-66.4,-161]]
 // Traffic islands of the modern junction (raised since the one-way system of about 1980).
@@ -26,12 +32,12 @@ export const ISLANDS=[
  {name:'Village Road nose',pave:4,pts:[[-58.6,-39.6],[-58.2,-40.6],[-57.4,-40.9],[-56.7,-40.2],[-56.4,-38],[-56.3,-35.6],[-56.9,-35.3],[-57.6,-37]]}
 ]
 // Before the slip road was cut (about 1980) the south corner reached farther into the junction.
-export const OLD_CORNER=[[-16,-54.7],[-11,-55.6],[-7,-56.9],[-4.1,-59.4],[-2.6,-62.6],[-2.3,-66],[-3,-69.4],[-5.2,-72.4],[-8.6,-74.7],[-13.5,-76.4],[-21,-78.6],[-19.8,-76.9],[-12.1,-73.6],[-8.9,-72.2],[-6.7,-70.5],[-5.4,-68.4],[-4.8,-66.3],[-4.8,-64.5],[-5.2,-62.5],[-6.7,-59.2],[-8.8,-57],[-11,-56]]
+export const OLD_CORNER=[[-16,-54.7],[-11,-55.9],[-7.4,-57.5],[-4.4,-59.7],[-2.7,-62.6],[-2.3,-66],[-3,-69.4],[-5.2,-72.4],[-8.6,-74.7],[-13.5,-76.4],[-21,-78.6],[-19.8,-76.9],[-12.1,-73.6],[-8.9,-72.2],[-6.7,-70.5],[-5.4,-68.4],[-4.8,-66.3],[-4.8,-64.5],[-5.2,-62.5],[-6.7,-59.2],[-8.8,-57],[-11,-56]]
 // Road surface levels from the panoramas' own altitudes, checked against the survey (a few centimetres).
 export const LEVELS=[[-99.1,-59.7,4.79],[-93.5,-50.7,5.17],[-92.4,-40.1,5.5],[-86.2,-58.1,4.14],[-82.3,-41.2,5.12],[-77.4,-62.9,3.04],[-72.3,-42.2,4.77],[-68.4,-67.7,1.33],[-62.3,-43.1,4.43],[-59.5,-72.3,.03],[-54.9,-147.4,.28],[-52.2,-43.9,4.07],[-51.8,-137.7,.32],[-50.9,-78.1,-.06],[-48.2,-34.6,4.02],[-48.1,-128.4,.38],[-43.8,-119.3,.43],[-42.5,-83.5,-.11],[-42.3,-44.7,3.67],[-39.1,-110.5,.49],[-33.7,-102.3,.51],[-32.6,-45.5,3.26],[-30.4,-82.3,.14],[-27.2,-94.9,.6],[-19.5,-88.5,.65],[-19,-46.8,2.68],[-10.9,-83.1,.69],[-8.1,-49.3,2.27],[-2.2,-78.4,.69],[-2.2,-67.7,1.01],[-2.1,-61.3,1.45],[3.1,-52,1.81],[6.2,-78.6,.65],[6.8,-74.5,.75],[13.8,-53,1.41],[19.7,-69.1,.62],[20.6,-59.7,.92],[24.4,-53.5,1.06],[30.4,-61.5,.64],[34.8,-54,.82],[40.4,-63,.49],[45,-54.9,.57],[50.4,-64.2,.43],[55.3,-55.5,.47],[60.4,-64.6,.34],[65.6,-55.7,.35],[70.4,-64.4,.23],[76,-55.8,.25],[80.5,-64.1,.16],[86.2,-56,.15],[90.5,-63.9,.12],[96.5,-56,.12],[100.4,-63.7,.08]]
 export function offset(line,d){
- // d metres to the right of the direction of travel
- return line.map((p,i)=>{const a=line[Math.max(0,i-1)],b=line[Math.min(line.length-1,i+1)],x=b[0]-a[0],y=b[1]-a[1],l=hypot(x,y)||1;return [p[0]+y/l*d,p[1]-x/l*d]})
+ // d metres to the right of the direction of travel, or d(x) where the distance changes on the way
+ return line.map((p,i)=>{const a=line[Math.max(0,i-1)],b=line[Math.min(line.length-1,i+1)],x=b[0]-a[0],y=b[1]-a[1],l=hypot(x,y)||1,k=typeof d==='function'?d(p[0]):d;return [p[0]+y/l*k,p[1]-x/l*k]})
 }
 const upto=(l,x)=>l.filter(p=>p[0]<x),after=(l,x)=>l.filter(p=>p[0]>x),back=l=>[...l].reverse()
 const EAST=[[79,-56.4],[95,-56.8],[137,-56],[147,-55],[158,-53.2],[169,-51],[187,-46],[207,-40],[229,-33],[249,-29],[273,-27],[297,-25],[321,-23],[345,-20],[369,-18],[401,-18],[417,-22],[433,-28],[448,-37],[466,-47],[486,-58],[507,-70],[528,-81],[548,-93],[580,-108]]
@@ -66,13 +72,20 @@ export const LANES=[
  // two-way years
  {name:'old road toward +x',kind:'car',pts:clear([...offset(upto(TRACK,30),-3.4),[42,-57.5],[54,-56.6],[66,-56.2],...EAST],OLD_KERB,1.3),from:-1,to:3.35,share:1,speed:7.5},
  {name:'old road toward the south',kind:'car',pts:[...WEST,[60,-64],[45,-64.4],[30,-66.8],...back(offset(SOUTH,3.4))],from:-1,to:3.35,share:.9,speed:7.5},
- {name:'old Shan Kwong Road up',kind:'car',pts:clear([...offset(upto(TRACK,-14),-3.4),[-8,-75.9],[-1.2,-69.5],[-.4,-62],[-4,-55.6],[-11,-52.6],...UP.slice(2)],OLD_KERB,1.3),from:-1,to:3.35,share:.3,speed:6},
- {name:'old Shan Kwong Road down',kind:'car',pts:[...DOWN,...EAST],from:-1,to:3.35,share:.4,speed:6}
+ {name:'old Shan Kwong Road up',kind:'car',pts:clear([...offset(upto(TRACK,-14),-3.4),[-8,-75.9],[-1.2,-69.5],[-.4,-62],[-4,-55.6],[-11,-52.6],...UP.slice(2)],OLD_KERB,1.3),from:WIDENED,to:3.35,share:.3,speed:6},
+ {name:'old Shan Kwong Road down',kind:'car',pts:[...DOWN,...EAST],from:WIDENED,to:3.35,share:.4,speed:6},
+ // the same two while the old garden wall narrowed the mouth of Shan Kwong Road to one cart beside another
+ {name:'old Shan Kwong Road up, before the widening',kind:'car',pts:clear([...offset(upto(TRACK,-14),-3.4),[-8,-75.9],[-1.2,-69.5],[-.8,-63.5],[-2.6,-59.3],[-6.4,-56.2],[-11,-54.8],[-16,-53.55],[-24,-52],...UP.slice(3)],OLD_KERB,1.05),from:-1,to:WIDENED,share:.3,speed:5},
+ {name:'old Shan Kwong Road down, before the widening',kind:'car',pts:[...DOWN.slice(0,15),[-24.4,-46.7],[-16.1,-50.3],[-8.8,-53.2],[-.4,-54.95],[6.7,-56.05],[13.8,-56.75],[21.3,-57.4],[31,-57.6],[42,-57.2],[54,-56.6],[66,-56.2],...EAST],from:-1,to:WIDENED,share:.4,speed:5}
 ]
 // Footways, centre lines; people walk both ways.
 export const WALKS=[
- {name:'hospital footway',pts:offset(after(KERB_TOWN,-30),-1.35),from:-1,to:9,share:1},
+ {name:'hospital footway',pts:offset(after(KERB_TOWN,-30),-1.35),from:WIDENED,to:9,share:1},
+ // round the old garden wall: barely wide enough for two at the bend, two metres before the street gate
+ {name:'hospital footway, before the widening',pts:offset(after(KERB_FRONT_OLD,-32),x=>-(x<-26?.76:x<-3?.8:x<8?.88:x<41?1.25:1.35)),from:-1,to:WIDENED,share:1},
  {name:'Shan Kwong Road south side',pts:[[-140,-41],[-122,-42],[-102,-46],...offset(upto(KERB_SOUTH.slice(0,14),-6),1.3)],from:-1,to:9,share:.8},
+ // the same footway on round the corner and up the south road, between the kerb and the low garden wall of the white houses that stood there until 1946
+ {name:'round the south corner, before 1946',pts:offset(OLD_KERB,1.1),from:-1,to:2.36,share:.8},
  {name:'Shan Kwong Road north side',pts:offset(upto(KERB_TOWN,-64),-1.4),from:-1,to:9,share:.5},
  {name:'racecourse footway',pts:offset(KERB_COURSE,1.8),from:-1,to:9,share:.5},
  {name:'town side of the south road',pts:offset(back(KERB_SOUTH.slice(15)),-1.5),from:-1,to:9,share:.9}

@@ -1,17 +1,19 @@
 // The Hindu Temple, 1B Wong Nai Chung Road, built from February to September 1953 against the hill beside the hospital.
 // Street front: levels from the 2026 panorama, widths from the 1993 photograph. Five giant pilasters 3.71 m apart carry a cornice;
 // garages and a mezzanine sit between them, the prayer hall with four tall windows above, a ribbed dome at the hospital end.
-// The walls are drawn in the weathered off-white render they wore until about 2010 (measured against the hospital in the view of 2008); a second set of colours is blended in for today's peach.
+// The walls are drawn in the weathered off-white render they wore until the scaffold of early 2011 (measured against the hospital in the view of 2008).
+// A second set is blended in for the pink of the years after: pale below, salmon at the hall, in every street picture from 2016 to March 2022. The peach and maroon of today came only at the end of 2022.
 import {T,U,sat,mix} from '../engine/util.js'
 import {tone} from '../engine/kit.js'
 import {RING,WHEN,span} from '../campus/site.js'
-// role: [render until about 2010, paint since]
-const PAINT={wall:['#cbc7bf','#dfb091'],cream:['#d8d4cc','#e6c9b0'],trim:['#b2ada2','#744549'],base:['#a7a196','#7d3f3b'],soffit:['#8a8479','#b0856b'],
- dome:['#aaa599','#d9a88a'],rib:['#958f84','#8d4b42'],spout:['#b7b2a7','#d8a793'],flank:['#d0ccc3','#e0bb9e']}
+// role: [render until 2011, paint since]. Every first colour is used once only, the repainting finds its role by it.
+const PAINT={wall:['#cbc7bf','#d8bfbf'],pier:['#d6d1c9','#dcc4c3'],high:['#c3bdb1','#d1aba2'],cream:['#cfc9bd','#d6b2a8'],trim:['#b2ada2','#c6a298'],base:['#a7a196','#cdb2b0'],soffit:['#8a8479','#ae8f87'],
+ dome:['#aaa599','#c3b8aa'],rib:['#958f84','#ab9f92'],bud:['#a9a497','#9a5a48'],spout:['#b7b2a7','#bdb8ae'],flank:['#d0ccc3','#d7bbb9'],shutter:['#8d8f8e','#b99a93']}
+const WHITE='#d9d3c5'
 const A=[77.5,-48.5],B=[100.1,-49.7],BACK=[78.5,-32],EAST=[100.7,-38.5],LONG=22.63
 const PILASTER=[3.86,7.57,11.28,14.99,18.7],BAY=[[.88,3.45],[4.27,7.16],[7.98,10.87],[11.69,14.58],[15.4,18.29],[19.11,21.95]],TALL=[5.71,9.42,13.13,16.84]
 const DOME={x:80,y:-44.6,shape:[[3.2,14.9],[3.22,15.5],[3.18,16.15],[3.08,16.7],[2.9,17.22],[2.62,17.72],[2.25,18.15],[1.8,18.55],[1.35,18.87],[.95,19.05],[.7,19.12]]}
-const DARK='#2f2b29',STEEL='#8d8f8e'
+const DARK='#2f2b29'
 // The building line moved inwards: a list of distances per side, one for all when there is a single number.
 function inset(ring,d){
  const n=ring.length,L=ring.map((a,i)=>{const b=ring[(i+1)%n],l=Math.hypot(b[0]-a[0],b[1]-a[1]),u=[(b[0]-a[0])/l,(b[1]-a[1])/l],e=Array.isArray(d)?d[i]??d[d.length-1]:d;return {p:[a[0]-u[1]*e,a[1]+u[0]*e],u}})
@@ -23,6 +25,37 @@ const paint=(k,role,fn)=>k.use('stucco',PAINT[role][0],fn)
 function slope(k){
  for(let x=78.8,i=0;x<113.8;i++){const w=2.2+k.rand()*1.4,b=Math.min(113.8,x+w),h=1.02+k.rand()*.2,y=-49.35-.15*Math.sin(i)*.4;k.use('granite',i%3?'#8c8678':'#7e796c',()=>k.box(x,y,-.6,b,y+.42,h));k.use('granite','#9b9587',()=>k.box(x-.03,y-.05,h,b,y+.47,h+.1));x=b}
  k.use('timber','#6d5d47',()=>{for(const x of [95.2,97.9])k.box(x,-49.5,-.4,x+.14,-49.2,1.7);k.fine(()=>{for(let i=0;i<9;i++)k.box(95.4+i*.28,-49.38,.3,95.5+i*.28,-49.33,1.45)});k.box(95.3,-49.41,.55,97.9,-49.37,.65);k.box(95.3,-49.41,1.2,97.9,-49.37,1.3)})
+}
+// From about 1930 until the temple a white building stood on the slope (view from the hill of about 1933). Its use is not known: tall arched bays
+// between slim piers under a flat roof that reaches out to the west, a stair climbing behind them, and a blank block with a little roof tower beside it.
+function arcade(k){
+ const P=[3.28,7.19,11.15,15.1],TOP=9.3,FLOOR=.34,LAND=4.95
+ k.side(79,-48.7,97.4,-49.3,0,L=>{
+  k.mat('granite','#8f897d');k.piece({},()=>k.box(.1,-.28,-.6,L,4.9,.18,'b'));k.mat('concrete','#a59e90');k.piece({},()=>k.box(0,-.2,.18,L,4.9,FLOOR,'b'))
+  k.mat('stucco',WHITE)
+  // back wall with the doors of both floors, end wall under the overhang, floor of the upper landing
+  k.wall(0,FLOOR,L,TOP,[{x:.8,z:FLOOR,w:1.5,h:2.7},{x:4.5,z:4.9,w:1.4,h:2.1},{x:8.5,z:4.9,w:1.4,h:2.1},{x:12.4,z:LAND,w:1.4,h:2.7},{x:15.8,z:FLOOR,w:1.4,h:2.6}],{y:4.6,depth:.22})
+  k.use('varnish','#4c3a2c',()=>{for(const [x,z,w,h] of [[.8,FLOOR,1.5,2.7],[12.4,LAND,1.4,2.7],[15.8,FLOOR,1.4,2.6]])k.box(x,4.76,z,x+w,4.82,z+h,'k')});for(const x of [4.5,8.5])k.window(x,4.9,1.4,2.1,{y:4.72,cols:3,rows:3,colour:'#6d6252'})
+  k.piece({},()=>k.box(3.1,.4,FLOOR,3.42,4.6,8.2,'b'));k.piece({},()=>k.box(11.15,.5,LAND-.24,L,4.6,LAND,''))
+  // piers from the ground to the roof, the outer one stands back under the overhang
+  k.piece({},()=>k.box(.06,1.5,FLOOR,.5,1.94,TOP,'tb'));for(const x of P)k.piece({},()=>{k.box(x-.27,-.14,-.3,x+.27,.44,TOP,'tb');k.box(x-.34,-.21,-.3,x+.34,.44,.62,'b');k.box(x-.33,-.2,TOP-.34,x+.33,.44,TOP-.1,'')})
+  // three high arches; the wall stops short of the roof and leaves a dark gap for the air
+  const bays=[[P[0]+.27,P[1]-.27],[P[1]+.27,P[2]-.27],[P[2]+.27,P[3]-.27]]
+  for(const [a,b] of bays){const c=(a+b)/2;k.piece({},()=>{k.wall(a,FLOOR,b,8.2,[{x:c-1.22,z:FLOOR+.001,w:2.44,h:6.24,arch:true}],{y:.06,depth:.3});k.box(a,.06,8.2,b,.4,8.28,'b');k.fine(()=>{const p=[];for(let i=0;i<=14;i++){const t=Math.PI*(1-i/14);p.push([c+Math.cos(t)*1.3,.04,FLOOR+5.02+Math.sin(t)*1.3])}k.tube(p,.05,4);for(const x of [c-1.34,c+1.1])k.box(x,-.01,FLOOR+4.9,x+.24,.1,FLOOR+5.04,'')})})}
+  // narrow fourth bay in two storeys: a low arch, a band at the landing, a tall window with two mullions
+  k.piece({},()=>{const a=P[3]+.27,c=(a+L)/2;k.wall(a,FLOOR,L,8.2,[{x:c-.8,z:FLOOR+.001,w:1.6,h:3.7,arch:true},{x:a+.3,z:LAND+.75,w:L-a-.6,h:2.35}],{y:.06,depth:.3});k.box(a,-.03,LAND-.3,L,.06,LAND+.12,'k');k.box(a,.06,8.2,L,.4,8.28,'b');for(const t of [.33,.66]){const x=a+.3+(L-a-.6)*t;k.box(x-.07,.1,LAND+.75,x+.07,.24,LAND+3.1,'tb')}})
+  // stair with a solid balustrade, climbing from the left end to the landing
+  const n=30,x0=3.9,x1=11.15,rise=(LAND-FLOOR)/n,run=(x1-x0)/n;k.mat('concrete','#9d9688');k.piece({},()=>{for(let i=0;i<n;i++)k.box(x0+i*run,1.2,FLOOR+Math.max(0,i-3)*rise,x0+(i+1)*run,2.9,FLOOR+(i+1)*rise,'rb')})
+  k.mat('stucco',WHITE);k.piece({},()=>{const f=(x,h)=>FLOOR+(x-x0)/(x1-x0)*(LAND-FLOOR)+h,q=[[x0,f(x0,-.3)],[x1,f(x1,-.3)],[x1,f(x1,1.02)],[x0,f(x0,1.02)]];k.face(q.map(([x,z])=>[x,1.06,z]));k.face([...q].reverse().map(([x,z])=>[x,1.22,z]));k.face([[x0,1.04,q[3][1]],[x1,1.04,q[2][1]],[x1,1.24,q[2][1]],[x0,1.24,q[3][1]]]);k.face([[x0,1.22,q[0][1]],[x0,1.06,q[0][1]],[x0,1.06,q[3][1]],[x0,1.22,q[3][1]]]);k.box(x1,1.06,LAND-.24,P[3]+.2,1.22,LAND+1.02,'b')})
+  // roof slab with a deep white edge
+  k.piece({},()=>{const R=[[-.8,-1.2],[L-.02,-1.2],[L-.02,4.95],[-.8,4.95]];k.prism(R,TOP,TOP+.34,{sides:false,bottom:true});k.sweep([[0,TOP],[0,TOP+.86],[.07,TOP+.9],[.07,TOP+1.02],[-.26,TOP+1.02],[-.26,TOP+.34]],R,0,{closed:true})})
+ })
+ // the blank block, a plinth and a coping its only lines
+ k.side(97.4,-49.3,112.6,-50.2,0,L=>{
+  k.mat('stucco',WHITE);k.piece({},()=>k.box(0,0,-.4,L,6.2,9.36,'b'));k.piece({},()=>k.sweep([[0,9.3],[.08,9.36],[.08,9.72],[-.24,9.72],[-.24,9.3]],[[0,0],[L,0],[L,6.2],[0,6.2]],0,{closed:true}));k.mat('stucco','#b9b2a3');k.piece({},()=>k.box(-.03,-.05,-.4,L+.05,.02,.95,'k'))
+  k.mat('iron','#6f6a60');k.fine(()=>k.piece({},()=>{k.tube([[L-.5,-.08,9.3],[L-.5,-.08,.2]],.05,6);for(let z=1.2;z<9;z+=1.9)k.box(L-.58,-.12,z,L-.42,.02,z+.05,'')}))
+  k.mat('stucco','#c9c2b3');k.piece({},()=>k.box(4.6,2,9.36,8.2,5.6,10.7,'b'));k.mat('stucco','#a39c8e');k.piece({},()=>k.roof(4.6,2,8.2,5.6,10.7,3.6,{hip:true,over:.28,mat:'concrete',colour:'#a49d90',ridge:false}))
+ })
 }
 // ---- 2. reinforced concrete frame and floors
 function frame(k){
@@ -51,7 +84,7 @@ function scaffold(k){
 // ---- 3. walls, windows, cornices, dome
 const steel=(k,x,z,w,h,o)=>k.window(x,z,w,h,{mat:'paint',colour:DARK,type:'old',sill:0,frame:.055,bar:.045,deep:.05,u0:x,v0:z-.9,tint:'#cfd8d6',...o})
 function shutter(k,x0,x1,top){
- k.use('panel',STEEL,()=>{k.box(x0,.26,top,x1,.62,top+.62,'k');k.box(x0,.5,-.1,x0+.07,.64,top,'kt');k.box(x1-.07,.5,-.1,x1,.64,top,'kt')
+ k.use('panel',PAINT.shutter[0],()=>{k.box(x0,.26,top,x1,.62,top+.62,'k');k.box(x0,.5,-.1,x0+.07,.64,top,'kt');k.box(x1-.07,.5,-.1,x1,.64,top,'kt')
   k.one(()=>{const n=k.detail<.6?12:22,p=(top+.1)/n;for(let i=0;i<n;i++){const z=-.1+i*p;k.face([[x0+.07,.6,z],[x1-.07,.6,z],[x1-.07,.565,z+p*.5],[x0+.07,.565,z+p*.5]]);k.face([[x0+.07,.565,z+p*.5],[x1-.07,.565,z+p*.5],[x1-.07,.6,z+p],[x0+.07,.6,z+p]])}})
   k.box((x0+x1)/2-.09,.53,.36,(x0+x1)/2+.09,.6,.42,'k')})
 }
@@ -62,7 +95,7 @@ function streetStoreys(k){
  shutter(k,11.9,14.37,2.42);shutter(k,15.61,18.08,2.42)
  k.use('concrete','#8f897d',()=>{k.box(11.85,.05,-.5,18.13,.62,.2);k.box(19.9,.1,-.5,21.45,.62,.24)})
  k.use('paint','#4a4d4c',()=>{k.box(20,.56,.24,21.35,.62,2.5,'k');for(const x of [20.08,20.72])k.box(x,.53,.36,x+.55,.56,1.2,'k');k.fine(()=>k.louvre(20.06,1.9,1.23,.55,{y:.51,deep:.05}))})
- paint(k,'cream',()=>{
+ paint(k,'pier',()=>{
   PILASTER.forEach((c,i)=>{k.box(c-.41,0,i?3:5,c+.41,.45,7.87,'ktb');if(!i)return;k.box(c-.62,-.1,1.13,c+.62,.45,3,'kb');k.box(c-.65,-.13,2.95,c+.65,.02,3.03,'k')})
   k.box(0,0,5,.88,.45,7.87,'kltb');k.box(21.95,0,3,LONG,.45,7.87,'krtb');k.box(21.72,-.1,1.13,LONG+.08,.45,3,'kb')
   k.box(0,0,7.87,LONG,.45,8.55,'klrt')
@@ -73,13 +106,13 @@ function streetStoreys(k){
  paint(k,'wall',()=>{k.wall(0,3.2,4.27,5,[],{y:.46});k.face([[1,.46,0],[1,4.4,0],[1,4.4,3.2],[1,.46,3.2]]);k.face([[4.36,4.4,0],[4.36,.46,0],[4.36,.46,3.2],[4.36,4.4,3.2]]);k.face([[1,.46,3.2],[1,4.4,3.2],[4.36,4.4,3.2],[4.36,.46,3.2]]);k.wall(1,0,4.36,3.2,[],{y:4.4})})
  k.use('polished','#6f675a',()=>{k.face([[1,-.2,.27],[4.36,-.2,.27],[4.36,.62,.27],[1,.62,.27]]);k.piece({},()=>{for(let i=0;i<14;i++)k.box(1,.62+i*.27,0,4.36,4.4,.27+(i+1)*.17,'klrb')})})
  // downpipes in two corners, with their brackets, and the little pipe ends under the cornice
- paint(k,'spout',()=>{for(const x of [7.92,18.36]){k.tube([[x,.3,8.4],[x,.34,3.1],[x,.34,.2]],.055,6);k.fine(()=>{for(let z=1;z<8;z+=1.7)k.box(x-.08,.26,z,x+.08,.46,z+.05,'')})}
+ paint(k,'spout',()=>{for(const [x,top] of [[7.92,[[7.92,.3,8.4]]],[19.36,[[18.95,-.12,8.6],[18.95,-.1,8.4],[19.36,-.08,8.06],[19.36,-.08,7.8]]]]){k.tube([...top,[x,.34,7.5],[x,.34,.2]],.055,6);k.fine(()=>{for(let z=1;z<8;z+=1.7)k.box(x-.08,.26,z,x+.08,.46,z+.05,'')})}
   for(const x of [1.02,10.7]){k.box(x-.1,-.18,8.38,x+.1,.02,8.62,'');k.tube([[x,-.08,8.4],[x,-.08,8.1],[x+.06,.12,7.8],[x+.06,.3,7.45]],.05,6)}})
- k.fine(()=>{k.use('iron','#5b5e5d',()=>{k.box(19.3,.36,1.5,19.7,.45,2.1,'k');k.tube([[19.5,.4,2.1],[19.5,.4,5.4],[19.2,.4,5.6]],.02,4);k.box(8.4,.4,.42,9.25,.45,1.05,'k')})})
+ k.fine(()=>{k.use('iron','#5b5e5d',()=>{k.box(19.6,.36,1.5,20,.45,2.1,'k');k.tube([[19.8,.4,2.1],[19.8,.4,5.4],[19.52,.4,5.6]],.02,4);k.box(8.4,.4,.42,9.25,.45,1.05,'k')})})
 }
 function hall(k){
  const wins=[{x:1.2,z:10.3,w:1.4,h:2.94},...TALL.map(c=>({x:c-1.3,z:10.2,w:2.6,h:3.06})),{x:20.68,z:11.2,w:.75,h:1.6}]
- paint(k,'wall',()=>k.wall(.45,10.18,22.18,13.42,wins,{y:.28,depth:.13}))
+ paint(k,'high',()=>k.wall(.45,10.18,22.18,13.42,wins,{y:.28,depth:.13}))
  TALL.forEach((c,i)=>{steel(k,c-1.3,10.2,2.6,3.06,{y:.38,cols:4,rows:2,transom:.77,seed:.21+i*.19,v0:8.9});k.use('paint',DARK,()=>k.box(c-.05,.345,10.25,c+.05,.42,13.2,'k'))})
  steel(k,1.2,10.3,1.4,2.94,{y:.38,cols:2,rows:3,seed:.77,v0:8.9});steel(k,20.68,11.2,.75,1.6,{y:.38,cols:2,rows:2,seed:.4,v0:8.9})
  k.fine(()=>k.use('paint',DARK,()=>{for(let i=-2;i<5;i++)for(const s of [1,-1]){const f=z=>{const x=s>0?1.2+(z-10.3)*.72-i*.0+(i*.5-1):2.6-(z-10.3)*.72-(i*.5-1);return x},p=[];for(let j=0;j<=8;j++){const z=10.36+j*.35,x=f(z);if(x>1.25&&x<2.55)p.push([x,.35,z])}if(p.length>1)k.tube([p[0],p[p.length-1]],.012,3)}}),.6)
@@ -90,7 +123,10 @@ function hall(k){
    k.box(c-.2,-.12,9.93,c+.2,.02,10.06,'k')}
  })
  // recessed panels between the columns, each with a rainwater head and a short spout
- paint(k,'spout',()=>{for(const x of [3.52,7.565,11.275,14.985,18.75]){k.box(x-.1,-.02,13.02,x+.1,.2,13.3,'');k.tube([[x,.08,13.05],[x,.08,12.75],[x+.03,.17,12.5],[x+.03,.17,11.85]],.05,6);k.fine(()=>k.box(x-.05,.1,12.1,x+.11,.28,12.15,''))}})
+ paint(k,'spout',()=>{for(const x of [3.52,7.565,11.275,14.985]){k.box(x-.1,-.02,13.02,x+.1,.2,13.3,'');k.tube([[x,.08,13.05],[x,.08,12.75],[x+.03,.17,12.5],[x+.03,.17,11.85]],.05,6);k.fine(()=>k.box(x-.05,.1,12.1,x+.11,.28,12.15,''))}
+  // the last pipe runs from cornice to cornice in front of the ledges and takes up the water of the corner through a long branch (Street View 2016)
+  k.tube([[18.95,-.2,13.62],[18.95,-.2,9.06]],.055,6);k.tube([[18.95,-.2,9.58],[22.42,-.2,9.68],[22.5,-.2,9.78],[22.5,-.2,9.9]],.05,6);k.box(22.35,-.33,9.88,22.66,-.07,10.12,'');k.tube([[22.5,-.2,10.1],[22.5,-.2,10.38],[22.76,-.12,10.52],[22.8,.3,10.56]],.05,6)
+  k.fine(()=>{for(const z of [12.7,11.3,10.5])k.box(18.88,-.26,z,19.02,.28,z+.05,'');for(const x of [19.6,20.9,22.1])k.box(x,-.26,9.53,x+.05,.01,9.7,'')})})
 }
 function cornices(k){
  const path=[BACK,A,B,EAST],sw=(role,prof,ends=true)=>paint(k,role,()=>k.sweep(prof,path,0,{ends}))
@@ -117,7 +153,8 @@ function dome(k){
   k.piece({},()=>{for(let i=0;i<n-1;i++)for(let j=0;j<around;j++)k.face([at(i,j),at(i,j+1),at(i+1,j+1),at(i+1,j)],{normals:[nor(i,j,1),nor(i,j+1,-1),nor(i+1,j+1,-1),nor(i+1,j,1)]})})
   // a lotus of sixteen petals, then the bud
   k.piece({},()=>{for(let i=0;i<16;i++){const p=(t,r,z)=>{const a=(i+t)/16*2*Math.PI;return [DOME.x+Math.cos(a)*r,DOME.y+Math.sin(a)*r,z]},P=[[p(0,.7,18.98),p(.5,.72,18.94),p(1,.7,18.98)],[p(0,1.14,19),p(.5,1.26,18.93),p(1,1.14,19)],[p(0,1.2,19.09),p(.5,1.38,19.08),p(1,1.2,19.09)],[p(0,.37,19.3),p(.5,.37,19.33),p(1,.37,19.3)]];for(let e=0;e<3;e++){const u=P[e],v=P[e+1];k.face([u[0],u[1],v[1],v[0]]);k.face([u[1],u[2],v[2],v[1]])}}})
-  k.lathe([[.36,19.2],[.4,19.42],[.38,19.75],[.32,20.05],[.24,20.34],[.13,20.54],[.03,20.64]],DOME.x,DOME.y,0,16)})
+  k.lathe([[.36,19.2],[.4,19.42]],DOME.x,DOME.y,0,16)})
+ paint(k,'bud',()=>k.lathe([[.4,19.42],[.38,19.75],[.32,20.05],[.24,20.34],[.13,20.54],[.03,20.64]],DOME.x,DOME.y,0,16))
  paint(k,'rib',()=>k.piece({},()=>{for(let i=0;i<10;i++){const a=A(i*m),c=Math.cos(a),s=Math.sin(a);k.tube(DOME.shape.map(([r,z])=>[DOME.x+c*(r+.01),DOME.y+s*(r+.01),z]),.07,6);k.box(DOME.x+c*3.27-.12,DOME.y+s*3.27-.12,14.86,DOME.x+c*3.27+.12,DOME.y+s*3.27+.12,15.02,'')}k.tube([...Array(33)].map((_,i)=>{const a=i/16*Math.PI;return [DOME.x+Math.cos(a)*1.21,DOME.y+Math.sin(a)*1.21,19.13]}),.03,4)}))
  k.use('iron','#66594c',()=>k.lathe([[.05,20.55],[.04,21.1],[.09,21.18],[.09,21.26],[.03,21.34],[.02,22.15],[0,22.2]],DOME.x,DOME.y,0,8))
 }
@@ -212,23 +249,16 @@ function yearsOfUse(k){
   for(const [x,z,b] of [[1.35,6.08,.45],[4.75,6.02,.49],[8.45,6.02,.52],[12.2,6.1,.55]])k.piece({birth:b},()=>{k.use('panel','#b9b6aa',()=>k.box(x,.02,z,x+.68,.62,z+.44,''));k.use('plastic','#4d4f4d',()=>k.fine(()=>{for(let i=0;i<7;i++)k.box(x+.06,.008,z+.06+i*.05,x+.62,.02,z+.085+i*.05,'k')}));k.use('iron','#6c5f50',()=>{k.box(x+.04,.02,z-.05,x+.08,.5,z,'');k.box(x+.6,.02,z-.05,x+.64,.5,z,'');k.tube([[x+.62,.05,z-.04],[x+.62,.45,z-.38]],.012,3)})})
  })
 }
-// ---- 6. since about 2010: white door unit with raised lettering, flag; roof shelter and stub posts are older
-function newFront(k,signs){
+// ---- 6. on the roof: from about 2000 stub posts where the pierced wall had been and a green shelter (both gone after the works of 2011), a pennant on the dome.
+// The white door unit of today was put in with the peach paint at the end of 2022, after this story ends.
+function roofYears(k){
+ // the pennant comes first, so it can stay when the rest is taken away
+ k.piece({birth:.04},()=>{k.use('iron','#8a8880',()=>k.tube([[DOME.x+.03,DOME.y,20.6],[DOME.x+.03,DOME.y,22.75]],.018,5));k.use('cloth','#b8402c',()=>{const n=5,f=(i,h)=>{const t=i/n;return [DOME.x+.04+t*.62,DOME.y+Math.sin(t*5)*.06*t,22.7-h*(1-t)*.42-t*.2]};for(let i=0;i<n;i++)for(const s of [0,1]){const q=[f(i,1),f(i+1,1),f(i+1,0),f(i,0)];k.face(s?q:[...q].reverse())}})})
  k.side(...A,...B,0,()=>{
-  const white=fn=>k.use('paintwall','#e2e2df',fn)
-  k.piece({birth:.5},()=>white(()=>{k.box(-.1,-.15,-.4,.85,.46,4.75,'kb');k.box(3.75,-.15,-.4,4.75,.46,4.75,'kb');k.box(-.14,-.19,-.4,.89,.3,.42,'kb');k.box(3.71,-.19,-.4,4.79,.46,.42,'kb');k.wall(.85,-.4,3.75,4.75,[{x:1.5,z:.68,w:1.62,h:2.02}],{y:.08,depth:.3});k.box(.85,-.08,-.4,3.75,.1,.68,'kb')}))
-  k.piece({birth:.62},()=>white(()=>{k.sweep([[0,4.58],[.05,4.62],[.05,4.7],[.12,4.78],[.15,4.84],[.15,4.95],[.1,5.02],[-.6,5.03]],[[-.1,.46],[-.1,-.15],[.85,-.15],[.85,.08],[3.75,.08],[3.75,-.15],[4.75,-.15],[4.75,.46]]);for(const x of [.2,4.05])k.box(x,-.18,3.9,x+.36,-.15,4.26,'k');k.box(1.58,.0,3.04,3.02,.08,3.98,'k')}))
-  k.piece({birth:.7},()=>k.use('paint','#2a282b',()=>{k.box(1.5,.3,.68,2.3,.36,2.7,'k');k.box(2.32,.3,.68,3.12,.36,2.7,'k');for(const x of [1.6,2.42])for(const [z,h] of [[.82,.72],[1.7,.86]])k.box(x,.275,z,x+.6,.3,z+h,'k')}))
-  k.piece({birth:.74},()=>k.use('gold','#b98c3a',()=>{for(const x of [2.2,2.42]){k.lathe([[.0,1.45],[.05,1.47],[.05,1.63],[0,1.65]],x,.26,0,8);k.box(x-.06,.262,1.7,x+.06,.274,1.94,'k')}}))
-  k.piece({birth:.8},()=>{const o={y:-.008,depth:.03,edge:'#8c8983'};k.sign(signs.text('hindu\ntemple',{font:'roman',weight:700,size:64,colour:'#77736e',padX:.04,padY:.02,lead:.96}),1.86,3.36,.88,.56,o);k.sign(script(signs,'hindi',420,96,'#77736e'),1.7,3.13,.62,.15,{y:-.006});k.sign(signs.text('印度廟',{font:'serif',weight:700,size:60,colour:'#77736e',padX:.04,padY:.03}),2.42,3.13,.48,.17,{y:-.006})})
-  k.lamp(2.3,-1,3.2,{colour:[1,.86,.66],power:.6,radius:6})
-  // stub posts where the pierced wall had been, and the green roofed shelter
-  for(let i=0;i<8;i++)k.piece({birth:.02+i*.01},()=>paint(k,'cream',()=>k.box(8+i*1.16,2.1,14.1,8.36+i*1.16,2.46,15.85)))
-  k.use('steel','#6f7673',()=>{for(const x of [9.2,11.8,14.4,16.6])for(const y of [2.9,6.9])k.piece({birth:.14},()=>k.box(x-.04,y-.04,14.1,x+.04,y+.04,17.5,'b'))})
-  k.piece({birth:.2},()=>k.use('net','#4a7568',()=>{const a=8.9,b=16.9,n=8,arc=i=>{const t=i/n*Math.PI;return [4.9-Math.cos(t)*2.35,17.3+Math.sin(t)*1.25]};for(let i=0;i<n;i++){const [y0,z0]=arc(i),[y1,z1]=arc(i+1);k.face([[a,y0,z0],[b,y0,z0],[b,y1,z1],[a,y1,z1]]);k.face([[a,y1,z1-.02],[b,y1,z1-.02],[b,y0,z0-.02],[a,y0,z0-.02]])}for(const x of [a,b]){const P=[...Array(n+1)].map((_,i)=>[x,...arc(i)]);k.face(x===a?[...P].reverse():P);k.face(x===a?P.map(p=>[p[0]+.02,p[1],p[2]]):[...P].reverse().map(p=>[p[0]-.02,p[1],p[2]]))}k.box(a,2.55,16.4,b,2.58,17.3,'');k.box(a,7.22,16,b,7.25,17.3,'')}))
+  for(let i=0;i<8;i++)k.piece({birth:.24+i*.03},()=>paint(k,'cream',()=>k.box(8+i*1.16,2.1,14.1,8.36+i*1.16,2.46,15.85)))
+  k.use('steel','#6f7673',()=>{for(const x of [9.2,11.8,14.4,16.6])for(const y of [2.9,6.9])k.piece({birth:.56},()=>k.box(x-.04,y-.04,14.1,x+.04,y+.04,17.5,'b'))})
+  k.piece({birth:.76},()=>k.use('net','#4a7568',()=>{const a=8.9,b=16.9,n=8,arc=i=>{const t=i/n*Math.PI;return [4.9-Math.cos(t)*2.35,17.3+Math.sin(t)*1.25]};for(let i=0;i<n;i++){const [y0,z0]=arc(i),[y1,z1]=arc(i+1);k.face([[a,y0,z0],[b,y0,z0],[b,y1,z1],[a,y1,z1]]);k.face([[a,y1,z1-.02],[b,y1,z1-.02],[b,y0,z0-.02],[a,y0,z0-.02]])}for(const x of [a,b]){const P=[...Array(n+1)].map((_,i)=>[x,...arc(i)]);k.face(x===a?[...P].reverse():P);k.face(x===a?P.map(p=>[p[0]+.02,p[1],p[2]]):[...P].reverse().map(p=>[p[0]-.02,p[1],p[2]]))}k.box(a,2.55,16.4,b,2.58,17.3,'');k.box(a,7.22,16,b,7.25,17.3,'')}))
  })
- // saffron flag above the dome
- k.piece({birth:.9},()=>{k.use('iron','#8a8880',()=>k.tube([[DOME.x+.5,DOME.y+.4,19],[DOME.x+.5,DOME.y+.4,24.1]],.025,5));k.use('cloth','#e07a22',()=>{const n=6,f=(i,h)=>{const t=i/n;return [DOME.x+.5+t*1.15,DOME.y+.4+Math.sin(t*5)*.1*t,23.95-h*(1-t*.92)-t*.42]};for(let i=0;i<n;i++)for(const s of [0,1]){const q=[f(i,.85),f(i+1,.85),f(i+1,0),f(i,0)];k.face(s?q:[...q].reverse())}})})
 }
 // Blend a finished kit from its first colours to its second: from the top down, as painters work.
 function repaint(engine,built,amount){
@@ -243,27 +273,31 @@ export function build(ctx){
  const {engine,Kit,signs,detail,height,plant,person}=ctx,by=(lo,hi)=>(x,y,z)=>sat((z-lo)/(hi-lo))*.96
  const kit=(name,seed,birth,style,fn,o)=>{const k=new Kit({name,seed,detail,birth,style});fn(k);return k.build(engine,o)}
  const before=kit('slope before the temple',3,(x)=>sat((x-78)/40)*.9,'grow',slope,{probe:false})
+ const white=kit('arcaded building',4,by(-.6,15),'grow',arcade)
  const bones=kit('temple frame',5,by(-.6,17),'grow',frame,{probe:false}),poles=kit('temple scaffold',7,by(0,17),'grow',scaffold,{probe:false})
  const shell=kit('temple',9,by(-.6,23.5),'grow',k=>{
   k.side(...A,...B,0,()=>{streetStoreys(k);hall(k)});flanks(k);covered(k);cornices(k);roof(k);dome(k)})
  const old=kit('temple portal 1953',11,by(-3,12),'slide',k=>{k.piece({birth:.1,style:'grow'},()=>marblePortal(k,signs));yearsOfUse(k)},{probe:false})
- const late=kit('temple portal today',13,()=>.5,'grow',k=>newFront(k,signs),{probe:false})
+ const late=kit('temple roof',13,()=>.5,'grow',roofYears,{probe:false})
  const coat=U(0);repaint(engine,shell,coat);repaint(engine,old,coat);repaint(engine,late,coat)
  // greenery beside the covered way and on the slope before building began
  const g=(kind,x,y,o)=>plant(kind,x,y,height(x,y),o)
  g('tree',117.4,-45.5,{s:1.05,from:2.2});g('banyan',123.5,-43.5,{s:.9,from:2.7});g('shrub',116.2,-48.3,{s:1.2,from:2.7});g('shrub',119.4,-48.4,{s:1.1,from:2.7});g('bamboo',116.8,-39,{s:1,from:2.7});g('cypress',113.2,-35.6,{s:1.7,from:3.2,to:7.7})
- for(const [x,y,s] of [[82,-45,1],[87.5,-41.5,1.2],[93,-46,.9],[98.4,-42,1.1],[104,-45.5,1],[109,-41,1.2]])g('shrub',x,y,{s,to:2.58});g('tree',90,-37,{s:.9,to:2.57});g('tree',105,-34.5,{s:1,to:2.57})
+ for(const [x,y,s] of [[82,-45,1],[87.5,-41.5,1.2],[93,-46,.9],[98.4,-42,1.1],[104,-45.5,1],[109,-41,1.2]])g('shrub',x,y,{s,to:1.32});g('tree',90,-37,{s:.9,to:2.57});g('tree',105,-34.5,{s:1,to:2.57})
+ for(const [x,y,s] of [[79.2,-47.6,1.2],[78.4,-44.6,1.5],[77.8,-49,.8],[101.5,-50.5,.5],[105.2,-50.7,.6],[109.6,-50.9,.5]])g('shrub',x,y,{s,from:1.42,to:2.55})
  const z=.3;for(const [kind,x,y,face,from,to] of [['visitor1950',81.2,-50.9,250,2.66,3.35],['visitor1950',82.3,-50.6,190,2.66,3.35],['amah',89.4,-51,180,2.66,3.4],['visitor2000',80.9,-50.8,80,4.2,9],['visitor2000',83.4,-51.1,185,5,9],['visitor2000',84.6,-51.2,170,5,9],['worker2000',94.6,-50.9,95,4.5,6.9]])person(kind,x,y,z,{face,from,to})
  for(const [kind,x,f,to] of [['worker1950',84,2.6,2.645],['worker1950',91.5,2.602,2.64],['coolie',96.8,2.6,2.63]])person(kind,x,-51.2,z,{face:90,from:f,to})
- const lights=[...old.lights.map(l=>({...l,from:2.66,to:7.16})),...late.lights.map(l=>({...l,from:7.3})),{at:[102.5,-48.2,10.2],colour:[.95,.9,.8],power:.4,radius:7,from:2.66}]
+ const lights=[...old.lights.map(l=>({...l,from:2.66,to:9})),{at:[102.5,-48.2,10.2],colour:[.95,.9,.8],power:.4,radius:7,from:2.66}]
  const A1={spread:.1,lift:4},A2={spread:.14,lift:5},A3={spread:.18,lift:3}
- return {name:'temple',tris:[before,bones,poles,shell,old,late].reduce((n,b)=>n+b.tris,0),lights,
+ return {name:'temple',tris:[before,white,bones,poles,shell,old,late].reduce((n,b)=>n+b.tris,0),lights,
   anchors:{door:[79.8,-49.4,1.6],street:[80,-52.5,1.7],hall:[88.8,-49.6,11.6],dome:[DOME.x,DOME.y,17.5],porch:[101.5,-43,10.4]},
   update(s){
    const p=s.p,t=span(p,WHEN.temple.in)
-   before.set(1-span(p,[2.565,2.595]),A1);bones.set(span(t,[0,.5]),A1);poles.set(Math.min(span(t,[.05,.46]),1-span(t,[.84,1])),A1);shell.set(span(t,[.3,.97]),A2)
-   // the portal in 1953, air conditioners in the 1970s, the pierced roof wall a little later (gone by 2000); all of it goes with the repainting
-   old.set(p<3.2?span(t,[.7,1])*.35:p<3.36?mix(.35,.68,span(p,[3.24,3.34])):p<4.5?mix(.68,1,span(p,[3.37,3.42])):p<6?mix(1,.68,span(p,[4.9,5.05])):.68*(1-span(p,[7.1,7.2])),A3)
-   late.set(p<5?0:p<7.15?span(p,[5,5.2])*.36:mix(.36,1,span(p,[7.15,7.32])),A3);coat.value=span(p,[7.1,7.3])
+   before.set(1-span(p,[1.305,1.33]),A1);white.set(span(p,[1.335,1.385])*(1-span(p,[2.54,2.585])),A2)
+   // bamboo stands against the front twice: for the building, and for the works of 2011 with the new coat
+   bones.set(span(t,[0,.5]),A1);poles.set(p<5?Math.min(span(t,[.05,.46]),1-span(t,[.84,1])):Math.min(span(p,[7.15,7.2]),1-span(p,[7.29,7.33])),A1);shell.set(span(t,[.3,.97]),A2)
+   // the portal in 1953, air conditioners in the 1970s, the pierced roof wall a little later (gone by 2000)
+   old.set(p<3.2?span(t,[.7,1])*.35:p<3.36?mix(.35,.68,span(p,[3.24,3.34])):p<4.5?mix(.68,1,span(p,[3.37,3.42])):mix(1,.68,span(p,[4.9,5.05])),A3)
+   late.set(span(p,[5,5.2])*mix(1,.14,span(p,[7.17,7.21])),A3);coat.value=span(p,[7.21,7.29])
   }}
 }

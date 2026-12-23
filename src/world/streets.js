@@ -8,8 +8,8 @@
 import {T,U,PI,rng,sat,mix,smooth,min,max,abs,floor,hypot,sin,cos,atan2,sqrt} from '../engine/util.js'
 import {MAT} from '../engine/surface.js'
 import {Kit} from '../engine/kit.js'
-import {LOT,inside,edge} from '../campus/site.js'
-import {TRACK,SIDING,KERB_FRONT,KERB_TOWN,KERB_COURSE,KERB_VILLAGE,KERB_SOUTH,ISLANDS,OLD_CORNER,LEVELS,LANES,signal} from './lanes.js'
+import {LOT,OLDLOT,inside,edge} from '../campus/site.js'
+import {TRACK,SIDING,KERB_FRONT,KERB_FRONT_OLD,WIDENED,KERB_TOWN,KERB_COURSE,KERB_VILLAGE,KERB_SOUTH,ISLANDS,OLD_CORNER,LEVELS,LANES,signal} from './lanes.js'
 const {round,ceil}=Math
 
 // ---- when. The page's axis p runs 0-8; most dates here are known as years.
@@ -43,13 +43,16 @@ const near=(q,x,y)=>{let m=1e9;for(let i=1;i<q.length;i++){const a=q[i-1],b=q[i]
 
 // ---- the measured junction
 const BOX=[-100,-164,112,-20] // finest mesh: x0, y0, x1, y1
-const front=even([...KERB_FRONT,...KERB_TOWN.filter(p=>p[0]>102)]),course=even(KERB_COURSE).filter(p=>p[1]>-162.5),south=even(KERB_SOUTH),village=even(KERB_VILLAGE)
+const front=even([...KERB_FRONT,...KERB_TOWN.filter(p=>p[0]>102)]),frontOld=even([...KERB_FRONT_OLD,...KERB_TOWN.filter(p=>p[0]>102)]),course=even(KERB_COURSE).filter(p=>p[1]>-162.5),south=even(KERB_SOUTH),village=even(KERB_VILLAGE)
+// Before the hospital the street is drawn twice in this field: round the old garden wall, and along today's. In 1952 one takes the place of the
+// other. The new paving is up before the old one goes, so that the road is never open.
+const OLDEN=[-42,-68,56,-33],TAKEN=[2.56,2.64],olden=(x,y)=>x>OLDEN[0]&&x<OLDEN[2]&&y>OLDEN[1]&&y<OLDEN[3]
 // The wall between road and racecourse, and the ground behind it, which is not ours
 const COURSE=[[190.6,-72.4],[138.2,-71.4],[90,-72.9],[41.6,-74.5],[21.3,-78.7],[7.7,-84.1],[2.1,-86],[-4.5,-89.2],[-14.6,-96.3],[-23.3,-103.5],[-31.2,-115.1],[-36.7,-123.9],[-41.3,-133.2],[-45.1,-142],[-48.1,-150],[-49.8,-158.2],[-50.7,-165.6],[-50.3,-175.7],[-48.3,-190.3],[-43.7,-208.3],[-32.9,-231.4],[-10.7,-257.8],[-.4,-271.5],[18.5,-293],[64.4,-314.7],[429.9,-467.4],[455,-448],[500,-392],[540,-330],[570,-270],[585,-215],[578,-190],[560,-160],[541.9,-138],[487.4,-109],[435.5,-81],[384.5,-60],[329.4,-54],[209,-62]]
 const PED=[[-96.5,-54],[-76.6,-64.6],[-56.7,-75.2],[-36.7,-85.7],[-32,-90.5]] // the lane for people on foot south of Shan Kwong Road
 class Outline{
- constructor(){
-  this.ring=[...front,...[...course].reverse(),...[...south].reverse(),...[...village].reverse()];this.x0=-112;this.y0=-184;this.c=8;this.nx=47;this.ny=24;this.cells=[];this.y=NaN;this.side=0
+ constructor(front,wide){
+  this.wide=wide;this.ring=[...front,...[...course].reverse(),...[...south].reverse(),...[...village].reverse()];this.x0=-112;this.y0=-184;this.c=8;this.nx=47;this.ny=24;this.cells=[];this.y=NaN;this.side=0
   ;[front,course,south,village].forEach((l,side)=>{for(let i=1;i<l.length;i++){const [ax,ay]=l[i-1],[bx,by]=l[i],e=[ax,ay,bx-ax,by-ay,side],R=11.5;for(let v=max(0,floor((min(ay,by)-R-this.y0)/8));v<=min(this.ny-1,floor((max(ay,by)+R-this.y0)/8));v++)for(let u=max(0,floor((min(ax,bx)-R-this.x0)/8));u<=min(this.nx-1,floor((max(ax,bx)+R-this.x0)/8));u++)(this.cells[v*this.nx+u]??=[]).push(e)}})
  }
  // Points are asked for row by row, so the crossings of the last row are kept.
@@ -66,7 +69,7 @@ class Outline{
 const curve=(k,x)=>{let i=1;while(i<k.length-1&&x>k[i][0])i++;const [a,u]=k[i-1],[b,v]=k[i];return u+(v-u)*sat((x-a)/(b-a))}
 const PRAYA=[[-2713,1694],[-2467,1470],[-2212,1371],[-1995,1060],[-1718,960],[-1480,965],[-1353,905],[-1231,825],[-1092,795],[-820,828],[-688,905],[-520,1016],[-255,1080],[-2,1197],[162,1222],[307,1170],[467,1120],[611,1210],[763,1325],[901,1425],[1029,1765],[1309,2325],[1988,2475]]
 const QUAY=[[-2713,1700],[-2212,1378],[-1480,1172],[-1096,1112],[-841,1124],[-589,1165],[-457,1250],[-201,1305],[-55,1385],[84,1468],[353,1240],[611,1215],[901,1430],[1309,2330],[1988,2480]]
-const NAMES={'Yik Yam':1930,'Fung Fai':1923,'Po Shin':1950,'King Kwong':1930,'Wang Tak':1950,'Sing Woo':1929,'Blue Pool':1925,'Stubbs':1923,'Tung Shan':1930,'Yuk Sau':1930,'Village Terrace':1930,'Tsoi Tak':1930,'Tsap Tseung':1930,'Ventris':1927,'Yuen Yuen':1930,'Tsui Man':1930,'Hip Wo':1931,'Cheong Ming':1930,'Broadwood':1925,'Kwai Sing':1930,'Happy View':1931,'Mui Hing':1931,'Lun Hing':1931,'Tsun Yuen':1931,'Kwai Fong':1931,'Shing Ping':1931,'Shiu Fai':1950,'Link Road':1930,'Hawthorn':1931,'Holly':1931,'Green Lane':1931,'Mount Nicholson':1950,'Aberdeen Tunnel':1982,'Gap Flyover':1982,'Canal Road Flyover':1972,'Canal Road':1928,'Eastern Corridor':1984,'Cross-Harbour':1972,'Bypass':2018.5,'Harbour Road':1971,'Convention':1995,'Lung Wo':2009,'Stadium':1955,'Wong Nai Chung Road':0,'Shan Kwong':0,'Village Road':0,'Morrison Hill':0,'Wong Nai Chung Gap Road':1924,'Tai Hang Road':1925,"Queen's Road":0,'Caroline Hill':1926,'Leighton':0}
+const NAMES={'Yik Yam':1930,'Fung Fai':1923,'Po Shin':1930,'King Kwong':1930,'Wang Tak':1950,'Sing Woo':1929,'Blue Pool':1925,'Stubbs':1923,'Tung Shan':1930,'Yuk Sau':1930,'Village Terrace':1930,'Tsoi Tak':1930,'Tsap Tseung':1930,'Ventris':1927,'Yuen Yuen':1930,'Tsui Man':1930,'Hip Wo':1931,'Cheong Ming':1930,'Broadwood':1925,'Kwai Sing':1930,'Happy View':1931,'Mui Hing':1931,'Lun Hing':1931,'Tsun Yuen':1931,'Kwai Fong':1931,'Shing Ping':1931,'Shiu Fai':1950,'Link Road':1930,'Hawthorn':1931,'Holly':1931,'Green Lane':1931,'Mount Nicholson':1950,'Aberdeen Tunnel':1982,'Gap Flyover':1982,'Canal Road Flyover':1972,'Canal Road':1928,'Eastern Corridor':1984,'Cross-Harbour':1972,'Bypass':2018.5,'Harbour Road':1971,'Convention':1995,'Lung Wo':2009,'Stadium':1955,'Wong Nai Chung Road':0,'Shan Kwong':0,'Village Road':0,'Morrison Hill':0,'Wong Nai Chung Gap Road':1924,'Tai Hang Road':1925,"Queen's Road":0,'Caroline Hill':1926,'Leighton':0}
 function opened(r,i){
  const n=r.name||'';if(n.includes('Village Terrace')&&r.pts[1]>156)return P(1964) // its upper loop: still wood in the photograph of 1958
  for(const k in NAMES)if(n.includes(k)&&(k.includes('lyover')||!/lyover/.test(n)))return NAMES[k]?P(NAMES[k]):BEFORE
@@ -77,8 +80,8 @@ function opened(r,i){
 }
 const REACH=752,CELL=16,KERBWIDTH={0:1.8,1:3.4,2:2.7,3:0,4:0}
 class Network{
- constructor(city,out){
-  this.out=out;this.n=REACH*2/CELL;this.grid=[];const ways=this.ways=[]
+ constructor(city,out,before){
+  this.outs=[before,out];this.out=out;this.n=REACH*2/CELL;this.grid=[];const ways=this.ways=[]
   const reaches=P=>{for(let i=0;i<P.length;i+=2)if(abs(P[i])<REACH&&abs(P[i+1])<REACH)return true}
   city.roads.forEach((r,i)=>{
    if(r.level||r.cls>4||r.cls===4&&r.w<4.5||!reaches(r.pts))return;const P=r.pts,m=(P.length>>2)*2,own=/Wong Nai Chung Road|Shan Kwong|Village Road/.test(r.name||'')&&r.cls<3
@@ -99,6 +102,7 @@ class Network{
   const zero=first<0?-1:root(first);ways.forEach((w,i)=>{let s=(i*17.3)%40;const g=root(i)===zero?0:root(i)+1;for(let k=1;k<w.p.length;k++){const a=w.p[k-1],b=w.p[k],l=dist(a,b);if(l<.05)continue;this.put({ax:a[0],ay:a[1],ux:(b[0]-a[0])/l,uy:(b[1]-a[1])/l,l,wa:w.w?w.w[k-1]:w.hw,wb:w.w?w.w[k]:w.hw,g,s,way:w});s+=l}})
   this.f=99;this.s=0;this.w=0;this.from=BEFORE;this.cls=2;this.side=0;this.conc=0;this.map=true
  }
+ era(k){this.out=this.outs[k];return this} // 0: with the old garden wall, 1: today
  border(a,b){let u=0,v=1;for(let i=0;i<9;i++){const m=(u+v)/2;if(this.out.has(mix(a[0],b[0],m),mix(a[1],b[1],m)))u=m;else v=m}const l=dist(a,b)||1,t=v-5/l;return [mix(a[0],b[0],t),mix(a[1],b[1],t)]}
  // Mapped lines are led into the middle of the measured mouths over the first 30 m.
  gates(ways){
@@ -115,7 +119,7 @@ class Network{
   let d1=99,d2=99,g1=-1,b=null,bt=0,r=null,rt=0,dr=0;const c=this.grid[floor((y+REACH)/CELL)*this.n+floor((x+REACH)/CELL)]
   if(c)for(const q of c){const px=x-q.ax,py=y-q.ay,t=max(0,min(q.l,px*q.ux+py*q.uy)),d=hypot(px-q.ux*t,py-q.uy*t)-q.wa-(q.wb-q.wa)*t/q.l;if(d<0&&q.way.cls<4&&(!r||q.way.conc>r.way.conc||q.way.conc===r.way.conc&&d<dr)){dr=d;r=q;rt=t}if(d<d1){if(q.g!==g1)d2=d1;d1=d;g1=q.g;b=q;bt=t}else if(q.g!==g1&&d<d2)d2=d}
   const m=this.out.at(x,y);this.map=true
-  if(m<98&&m<d1){if(g1!==0)d2=d1;d1=m;g1=0;this.map=false;this.side=this.out.side;this.from=BEFORE;this.w=[4.4,11,3.6,2.8][this.side];this.s=0;this.cls=1;this.conc=0}
+  if(m<98&&m<d1){if(g1!==0)d2=d1;d1=m;g1=0;this.map=false;this.side=this.out.side;this.from=BEFORE;this.w=[this.out.wide,11,3.6,2.8][this.side];this.s=0;this.cls=1;this.conc=0}
   else{if(g1!==0&&m<d2)d2=m;if(b){if(r&&b.way.cls===4){b=r;bt=rt}const w=b.way;this.s=b.s+bt;this.w=w.own&&w.hw<2.5?3.4:KERBWIDTH[w.cls];this.from=w.from;this.cls=w.cls;this.conc=w.conc;if(r&&r.way.conc>w.conc){this.s=r.s+rt;this.conc=r.way.conc}}else this.w=0}
   const h=max(0,5.2-abs(d2-d1));return this.f=d1-h*h/20.8
  }
@@ -123,7 +127,8 @@ class Network{
 
 // ---- levels
 // The terrain has a bench for every street; the panoramas know the road itself better. Round the hospital the surface is the plane
-// that fits the measured levels near each point best, which stays smooth between them. The road never lies under the terrain.
+// that fits the measured levels near each point best, which stays smooth between them. The road never lies under the terrain,
+// and never farther from the nearest measured level than a street can climb: beside a single row of them the plane may tip.
 class Levels{
  constructor(height){
   this.h=height;this.p=LEVELS.map(q=>[...q])
@@ -133,10 +138,10 @@ class Levels{
  at(x,y){
   const h=this.h(x,y),r=max(abs(x),abs(y));if(r>360)return h+.12+.36*sat((r-360)/300)
   const low=h+.05+.07*sat((r-200)/160);if(x<-140||x>262||y<-215||y>10)return low
-  let w0=0,wx=0,wy=0,xx=.02,xy=0,yy=.02,z0=0,zx=0,zy=0,m=1e9
-  for(const q of this.p){const a=q[0]-x,b=q[1]-y,d=a*a+b*b;if(d<m)m=d;if(d>900)continue;const w=Math.exp(-d/150);w0+=w;wx+=w*a;wy+=w*b;xx+=w*a*a;xy+=w*a*b;yy+=w*b*b;z0+=w*q[2];zx+=w*a*q[2];zy+=w*b*q[2]}
+  let w0=0,wx=0,wy=0,xx=.02,xy=0,yy=.02,z0=0,zx=0,zy=0,m=1e9,zn=0
+  for(const q of this.p){const a=q[0]-x,b=q[1]-y,d=a*a+b*b;if(d<m){m=d;zn=q[2]}if(d>900)continue;const w=Math.exp(-d/150);w0+=w;wx+=w*a;wy+=w*b;xx+=w*a*a;xy+=w*a*b;yy+=w*b*b;z0+=w*q[2];zx+=w*a*q[2];zy+=w*b*q[2]}
   if(m>676)return low
-  const A=xx*yy-xy*xy,B=wx*yy-xy*wy,C=wx*xy-xx*wy,D=w0*A-wx*B+wy*C,z=(z0*A-wx*(zx*yy-xy*zy)+wy*(zx*xy-xx*zy))/D,k=1-smooth(11,26,sqrt(m)),d=mix(low,z,k)-low
+  const A=xx*yy-xy*xy,B=wx*yy-xy*wy,C=wx*xy-xx*wy,D=w0*A-wx*B+wy*C,e=.25+.15*sqrt(m),z=min(zn+e,max(zn-e,(z0*A-wx*(zx*yy-xy*zy)+wy*(zx*xy-xx*zy))/D)),k=1-smooth(11,26,sqrt(m)),d=mix(low,z,k)-low
   return low+.5*(d+sqrt(d*d+.012))-.02
  }
 }
@@ -174,6 +179,7 @@ void rain(inout Surf s,float F){
 void road(inout Surf s,vec2 q,float F,float S,float conc,float px){
  vec2 u=(q-uMapA.xy)*uMapA.zw;float on=step(max(abs(u.x-.5),abs(u.y-.5)),.5);vec3 m=texture(tMap,u).rgb*on,c=vec3(0.),g;
  float lane=fract((-F-.2)/3.3),w=(smoothstep(.16,.04,abs(lane-.26))+smoothstep(.16,.04,abs(lane-.76)))*step(F,-.2)*(1.-on),n=fbm2(q*.13),n2=vnoise(q*1.1),n3=vnoise(q*5.3);
+ if(q.y<-61.)conc*=swept(4.05,.14,q); // the road past the tram terminus was still asphalt in 1980
  float early=on>.5&&q.x>40.&&q.x<93.?0.:conc,tar=swept(1.24,.16,q),asp=swept(3.1,.14,q),neu=swept(7.33,.14,q),old=max(m.g,w),now=max(m.r,w),near=1.-smoothstep(.02,.12,px);
  // Water-bound macadam: iron tyres leave pale smooth strips, the middle is loose and darker.
  if(tar<1.){
@@ -332,24 +338,25 @@ const RISE=.125
 // Cuts the streets out of a grid of cells. low: how far this patch lies under its finer neighbour at the seam.
 class Mesher{
  constructor(net,levels,lamps){Object.assign(this,{net,levels,lamps})}
- patch(sh,{x0,y0,step,nx,ny,skip,fine=false,low=null,flat=false}){
-  const {net,levels,lamps}=this,w=nx+1,N=w*(ny+1),F=new Float32Array(N),K=new Float32Array(N),Z=new Float32Array(N),A=new Float32Array(N),Q=new Float32Array(N),Y=new Uint8Array(N),D=new Uint8Array(N),B=new Uint8Array(N),L=new Uint8Array(N*2),idR=new Int32Array(N).fill(-1),idF=new Int32Array(N).fill(-1),st=sh.k
+ // part: a piece of the finest mesh that is drawn once more for other years, with its own garden line and dates
+ patch(sh,{x0,y0,step,nx,ny,skip,fine=false,low=null,flat=false,part=null}){
+  const {net,levels,lamps}=this,{lot=LOT,to=250,flush=lowered}=part||{},w=nx+1,N=w*(ny+1),F=new Float32Array(N),K=new Float32Array(N),Z=new Float32Array(N),A=new Float32Array(N),Q=new Float32Array(N),Y=new Uint8Array(N),D=new Uint8Array(N),B=new Uint8Array(N),L=new Uint8Array(N*2),idR=new Int32Array(N).fill(-1),idF=new Int32Array(N).fill(-1),st=sh.k
   const live=new Uint8Array(N)
   for(let j=0,k=0;j<=ny;j++)for(let i=0;i<w;i++,k++){
    const x=x0+i*step,y=y0+j*step,f=net.at(x,y);F[k]=f;if(f>14){K[k]=-9;continue}
-   let keep=net.w-f;if(net.w>0){if(x>-66&&x<84&&y>-54&&y<50&&f>0){const d=edge(LOT,x,y);keep=min(keep,(inside(LOT,x,y)?-d:d)+.4)}if(f>0&&y<-40&&x>-60&&x<620){let d=99;if(inside(COURSE,x,y))d=-min(9,edge(COURSE,x,y));else if(f>1.5)d=edge(COURSE,x,y);keep=min(keep,d+.12)}}
+   let keep=net.w-f;if(net.w>0){if(x>-66&&x<84&&y>-60&&y<50&&f>0){const d=edge(lot,x,y);keep=min(keep,(inside(lot,x,y)?-d:d)+.4)}if(f>0&&y<-40&&x>-60&&x<620){let d=99;if(inside(COURSE,x,y))d=-min(9,edge(COURSE,x,y));else if(f>1.5)d=edge(COURSE,x,y);keep=min(keep,d+.12)}}
    if(fine&&x<-24&&y<-50&&f>0)keep=max(keep,3.1-near2(x,y))
-   K[k]=keep;live[k]=1;A[k]=fine?(f<1.2?station(x,y):0):net.s;B[k]=byte(net.from);D[k]=round(255*sat(.5+(net.map?(net.conc?.5:-.5):concrete(x,y)*.22)))
+   K[k]=keep;live[k]=1;A[k]=fine?(f<1.2?station(x,y):0):net.s;B[k]=part?part.from:byte(net.from);D[k]=round(255*sat(.5+(net.map?(net.conc?.5:-.5):concrete(x,y)*.22)))
    Y[k]=net.map?0:net.side+(fine?11:1);if(fine&&f<1.6)Q[k]=onTrack(x,y)-1.06;else Q[k]=9
    if(lamps){const l=lamps(x,y);L[k*2]=l[0];L[k*2+1]=l[1]}
   }
   for(let j=0,k=0;j<=ny;j++)for(let i=0;i<w;i++,k++)if(live[k]||fine)Z[k]=levels.at(x0+i*step,y0+j*step)-(low?low(x0+i*step,y0+j*step):0)
-  if(fine){this.z={x0,y0,nx,ny,w,Z,F,step}
+  if(fine&&!part){this.z={x0,y0,nx,ny,w,Z,F,step}
    // The rim meets the coarser cells outside: every second level is the mean of its neighbours.
    for(let i=1;i<nx;i+=2)for(const j of [0,ny]){const k=j*w+i;Z[k]=(Z[k-1]+Z[k+1])/2}for(let j=1;j<ny;j+=2)for(const i of [0,nx]){const k=j*w+i;Z[k]=(Z[k-w]+Z[k+w])/2}}
   const nor=k=>{const i=k%w,j=(k/w)|0,x=x0+i*step,y=y0+j*step,lo=low?low(x,y):0,at=(u,v)=>levels.at(x+u*step,y+v*step)-lo,gx=((i<nx?Z[k+1]:at(1,0))-(i?Z[k-1]:at(-1,0)))/(2*step),gy=((j<ny?Z[k+w]:at(0,1))-(j?Z[k-w]:at(0,-1)))/(2*step),l=1/hypot(gx,gy,1);return [-gx*l,-gy*l,l]}
-  const vR=k=>{if(idR[k]>=0)return idR[k];const n=nor(k);return idR[k]=sh.v(x0+k%w*step,y0+((k/w)|0)*step,Z[k],n[0],n[1],n[2],F[k],A[k],ROAD,0,B[k],250,L[k*2],L[k*2+1],D[k],Q[k])}
-  const vF=k=>{if(idF[k]>=0)return idF[k];const n=nor(k),x=x0+k%w*step,y=y0+((k/w)|0)*step,h=fine?RISE-.006-(F[k]<2.4?(RISE-.026)*lowered(x,y)*(1-smooth(.2,2,F[k])):0):RISE;return idF[k]=sh.v(x,y,Z[k]+h,n[0],n[1],n[2],F[k],A[k],FOOT,Y[k],B[k],250,L[k*2],L[k*2+1],0,K[k])}
+  const vR=k=>{if(idR[k]>=0)return idR[k];const n=nor(k);return idR[k]=sh.v(x0+k%w*step,y0+((k/w)|0)*step,Z[k],n[0],n[1],n[2],F[k],A[k],ROAD,0,B[k],to,L[k*2],L[k*2+1],D[k],Q[k])}
+  const vF=k=>{if(idF[k]>=0)return idF[k];const n=nor(k),x=x0+k%w*step,y=y0+((k/w)|0)*step,h=fine?RISE-.006-(F[k]<2.4?(RISE-.026)*flush(x,y)*(1-smooth(.2,2,F[k])):0):RISE;return idF[k]=sh.v(x,y,Z[k]+h,n[0],n[1],n[2],F[k],A[k],FOOT,Y[k],B[k],to,L[k*2],L[k*2+1],0,K[k])}
   const e1=fine?.06:0,e2=fine?.1:0,r=[],o=[],o2=[],c=[0,0,0,0]
   for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
    const k=j*w+i;c[0]=k;c[1]=k+1;c[2]=k+w+1;c[3]=k+w;const f0=F[c[0]],f1=F[c[1]],f2=F[c[2]],f3=F[c[3]],lo=min(f0,f1,f2,f3),hi=max(f0,f1,f2,f3)
@@ -422,6 +429,12 @@ function track(sh,z,line,{fine,lift=.004,from=BEFORE,to=ALWAYS}){
   rows.push(row)
  }
  for(let i=1;i<n;i++){const a=rows[i-1],b=rows[i];for(let j=0;j<a.length;j+=2)sh.q(a[j],b[j],b[j+1],a[j+1])}
+}
+
+// The road surface where a track is not there yet, or not any more: the carriageway is cut out along it in all years
+function closed(sh,z,line,from,to){
+ const S=lengths(line),n=line.length,f=byte(from),t=byte(to),rows=line.map(([x,y],i)=>{const a=line[max(0,i-1)],b=line[min(n-1,i+1)],l=dist(a,b)||1,nx=-(b[1]-a[1])/l,ny=(b[0]-a[0])/l;return [-1.125,1.125].map(o=>sh.v(x+nx*o,y+ny*o,z(x+nx*o,y+ny*o),0,0,1,-3,S[i],ROAD,0,f,t,0,0,round(255*sat(.5+concrete(x,y)*.22))))})
+ for(let i=1;i<n;i++)sh.q(rows[i-1][0],rows[i][0],rows[i][1],rows[i-1][1])
 }
 
 // ---- paint on the road
@@ -517,8 +530,11 @@ function earlier(m){
  m.when(P(1974),ONEWAY,()=>{m.wear=.3;m.line(SKR.slice(0,14),.12,WHITE,{smooth:true}).line([[-1.6,-51.8],[-3,-56.4]],.3).line([[46,-56.9],[112,-56.4]],.1,WHITE,{dash:[1.8,3.6]}).line([[46,-65.6],[112,-64.6]],.1,WHITE,{dash:[1.8,3.6]});m.pair([[96,-54.25],[79,-51.95],[34,-51],[15,-50.35],[4,-49.4]],.24,.1,YELLOW)})
 }
 function ironwork(m){
- for(const [x,y] of [[17.3,-63.3],[19.2,-63.8],[11.3,-50.05],[-6.6,-47.5],[-29.5,-39.9],[-58.4,-40.95],[62,-51.5],[88,-53.2],[46,-68.15],[70,-68.45],[95,-67.95],[28,-70.7],[8,-79.4],[-12.4,-54.95],[-34.4,-52.35],[-70,-48.6],[-52,-114],[-9,-87.4],[-27,-100.4],[-38,-119.5],[-50,-148]])m.iron(x,y,1,x<-40&&y<-90?62:x<8&&y<-78?28:0)
- for(const [x,y,r] of [[45.5,-56.95],[40.1,-58.8],[-13.4,-52.4],[3.1,-55.3],[62.6,-66.4],[22.2,-53.1],[-41,-47.6],[-66,-45.9],[-30.5,-105],[74.6,-55]])m.iron(x,y,r||(x*7&1?2:0),x<-20?-6:0)
+ for(const [x,y] of [[17.3,-63.3],[19.2,-63.8],[-58.4,-40.95],[62,-51.5],[88,-53.2],[46,-68.15],[70,-68.45],[95,-67.95],[28,-70.7],[8,-79.4],[-12.4,-54.95],[-34.4,-52.35],[-70,-48.6],[-52,-114],[-9,-87.4],[-27,-100.4],[-38,-119.5],[-50,-148]])m.iron(x,y,1,x<-40&&y<-90?62:x<8&&y<-78?28:0)
+ for(const [x,y,r] of [[45.5,-56.95],[40.1,-58.8],[-13.4,-52.4],[3.1,-55.3],[62.6,-66.4],[-41,-47.6],[-66,-45.9],[-30.5,-105],[74.6,-55]])m.iron(x,y,r||(x*7&1?2:0),x<-20?-6:0)
+ // in the channel before the hospital, at the kerb of the time
+ m.when(TAKEN[0],ALWAYS,()=>{for(const [x,y] of [[11.3,-50.05],[-6.6,-47.5],[-29.5,-39.9]])m.iron(x,y,1,0);m.iron(22.2,-53.1,0,0)})
+ m.when(BEFORE,TAKEN[1],()=>{for(const [x,y,d] of [[11.3,-55.58],[-6.75,-52.72,-12],[-29.72,-40.12,-33]])m.iron(x,y,1,d||0);m.iron(22.2,-59.4,0,0)})
  m.when(P(1996),ALWAYS,()=>{m.iron(32.7,-65.9,0,20,.4);m.iron(10.5,-54.2,0,10)})
  // four covers in the paving of the tram island (panorama of 2009)
  m.when(ONEWAY-.02,ALWAYS,()=>{for(const [x,y,q] of [[11.65,-67.75,.4],[12.35,-67.2,.33],[13.1,-67.05,.29],[13.8,-66.75,.29]])m.iron(x,y,0,20,q,RISE)})
@@ -702,7 +718,8 @@ function decks(sh,city,levels){
 }
 
 // ---- where everything stands round the hospital
-const GASLIT=[[15,-49,-90],[53,-49.9,-90],[90,-52,-90],[-22.5,-41.9,-65],[-45.5,-30.2,-60],[-43,-52.6,85],[-76,-49.1,85],[-3.3,-62,-10,-1],[-31,-82.2,-40],[-45.6,-95.6,-25],[-55.2,-117.2,-40],[-68.6,-138,-5]]
+// (the fifth number: metres from the kerb, where the footway round the old garden wall is narrow)
+const GASLIT=[[15,-55.2,-90,1,.36],[53,-49.9,-90],[90,-52,-90],[-33.3,-36.9,-65,-1,.36],[-45.5,-30.2,-60],[-43,-52.6,85],[-76,-49.1,85],[-3.3,-62,-10,-1],[-31,-82.2,-40],[-45.6,-95.6,-25],[-55.2,-117.2,-40],[-68.6,-138,-5]]
 const BRACKET=[[40.8,-50.4,-90],[76,-51,-90],[106,-53.3,-90],[-29.5,-54.1,95],[-62,-50.4,85],[-41,-32.6,-60],[-3.3,-66,-5],[-34.5,-84.2,-35],[-49.9,-111.4,-35],[-68.6,-143,0]]
 // Read from the panoramas of 2009 and 2026: those at x 25.9, 3.6, 7.7 and -37.6 from two to four of them. The ones on islands came with
 // the islands; until then (CORNER) lamps stood at the kerbs of the old corner
@@ -717,7 +734,7 @@ function furnish(ctx,things,pieces,wires,net,z,lights){
  const kerbside=(x,y,d=.55)=>{if(inside(OLD_CORNER,x,y))return [x,y];for(let i=0;i<5;i++){const f=net.at(x,y),u=net.at(x+.15,y)-net.at(x-.15,y),v=net.at(x,y+.15)-net.at(x,y-.15),l=hypot(u,v);if(l<.05||f>6)break;x-=u/l*(f-d);y-=v/l*(f-d)}return [x,y]}
  // Power and radius: a lamp h metres high lights the road evenly over about 2.7 h
  const G0=BEFORE,G1=P(1931.6),E0=P(1929.5),E1=P(1952.6),F1=P(1967),N1=P(2017.6)
- GASLIT.forEach(([x0,y0,d,s=1],i)=>{const [x,y]=kerbside(x0,y0,.5),e=abs(sin(d*PI/180))>.7,[X,Y]=kerbside(x+(e?2.4*s:0),y+(e?0:2.4*s));on('gas',x,y,d,G0,G1+(i%3)*.03,{a:1});glow(x,y,d,0,3.1,G0,G1,[1,.62,.27],.2,8.5);on('swan',X,Y,d,E0+(i%4)*.03,E1,{a:2});glow(X,Y,d,1.1,5.2,E0,E1,[1,.70,.38],.26,14)})
+ net.era(0);GASLIT.forEach(([x0,y0,d,s=1,b=.5],i)=>{const [x,y]=kerbside(x0,y0,b),e=abs(sin(d*PI/180))>.7,[X,Y]=kerbside(x+(e?2.4*s:0),y+(e?0:2.4*s),b===.5?.55:b);on('gas',x,y,d,G0,G1+(i%3)*.03,{a:1});glow(x,y,d,0,3.1,G0,G1,[1,.62,.27],.2,8.5);on('swan',X,Y,d,E0+(i%4)*.03,E1,{a:2});glow(X,Y,d,1.1,5.2,E0,E1,[1,.70,.38],.26,14)});net.era(1)
  BRACKET.forEach(([x,y,d])=>{on('fifties',x,y,d,E1-.03,F1,{a:3});glow(x,y,d,2.3,9.8,E1-.03,F1,[1,.78,.50],.3,25)})
  // at the foot of the hospital's stairs a swan neck still stood in 1957
  on('swan',4.5,-48.3,-80,P(1956.9),F1,{a:2});glow(4.5,-48.3,-80,1.1,5.2,P(1956.9),F1,[1,.70,.38],.26,14)
@@ -726,16 +743,18 @@ function furnish(ctx,things,pieces,wires,net,z,lights){
  on('twin',60.4,-69.55,90,F1-.03,ALWAYS,{a:6});for(const y of [-67.5,-71.6]){glow(60.4,y,0,0,9.8,F1-.03,N1,[1,.5,.15],.2,26);glow(60.4,y,0,0,9.8,N1-.03,9.5,[1,.94,.85],.19,26)}on('mast',6.35,-62,90,P(2002))
  // Poles and wires of the tram: in pairs across the road, or by themselves with a bracket
  const S=TS,L=S[S.length-1],reachOut=(x,y,nx,ny,far)=>{for(let d=1.5;d<far;d+=.25)if(net.at(x+nx*d,y+ny*d)>.5)return d;return 0}
- const pairs=(list,model,h,from,to)=>{for(const [a,b] of list){
-  for(const p of [a,b])if(p)on(model,p[0],p[1],-90,from,to);if(!a||!b)continue
+ const pairs=(list,model,h,from,to)=>{for(const [a,b,stands] of list){ // stands: the second pole of the pair is there already
+  for(const p of [a,b])if(p&&!(stands&&p===b))on(model,p[0],p[1],-90,from,to);if(!a||!b)continue
   // the span wire dips to the contact wire where it crosses the track
   let c=[(a[0]+b[0])/2,(a[1]+b[1])/2],m=1e9;for(let i=1;i<20;i++){const x=mix(a[0],b[0],i/20),y=mix(a[1],b[1],i/20),d=near(NEARTRACK,x,y);if(d<m){m=d;c=[x,y]}}const C=[c[0],c[1],z(c[0],c[1])+5.7]
   wires.hang([a[0],a[1],top(a[0],a[1])+h],C,.03,.006,from,to,2);wires.hang(C,[b[0],b[1],top(b[0],b[1])+h],.03,.006,from,to,2)}}
  const pairAt=(s,far=20)=>{const [x,y,,,nx,ny]=along(TR,S,s),l=reachOut(x,y,nx,ny,far),r=reachOut(x,y,-nx,-ny,far);return [l?[x+nx*l,y+ny*l]:null,r?[x-nx*r,y-ny*r]:null]}
  const at=(x)=>{let i=0;while(i<TR.length-1&&!(TR[i][0]>x&&TR[i][1]>-80))i++;return S[i]}
  const O1=ONEWAY,old=[],now=[[[39,-50.25],[37.9,-69]],[[57.7,-50.6],[58.9,-69.9]],[[-38.5,-86.1],[-30.8,-111.3]],[[-48.9,-102.7],[-39.5,-126.4]],[[-65.6,-131.4],kerbside(-44.2,-139,.7)],[kerbside(-68.4,-149,.7),kerbside(-47.7,-152.6,.7)]]
- for(let s=12;s<at(-18);s+=24)old.push(pairAt(s));old.push([[-3.4,-69.4],pairAt(at(-2))[1]],[[21.6,-49.8],pairAt(at(17))[1]],[[38.4,-50.2],pairAt(at(39))[1]],[[57.7,-50.6],pairAt(at(58))[1]],[[88,-52.3],pairAt(at(88))[1]])
- const later=[];for(let s=at(112);s<L-10;s+=27)later.push(pairAt(s,15));pairs(old,'tramold',6.35,BEFORE,O1);pairs(now,'tramnew',6.35,O1-.04,ALWAYS);pairs(later,'tramold',6.35,BEFORE,O1);pairs(later,'tramnew',6.35,O1-.04,ALWAYS)
+ for(let s=12;s<at(-18);s+=24)old.push(pairAt(s));const over=pairAt(at(17))[1];old.push([[-3.4,-69.4],pairAt(at(-2))[1]],[[38.4,-50.2],pairAt(at(39))[1]],[[57.7,-50.6],pairAt(at(58))[1]],[[88,-52.3],pairAt(at(88))[1]])
+ const later=[];for(let s=at(112);s<L-10;s+=27)later.push(pairAt(s,15));pairs(old,'tramold',6.35,BEFORE,O1);
+ // the pole before the hospital's street gate moves back with the kerb; its partner across the road stays
+ on('tramold',...over,-90,BEFORE,O1);pairs([[[21.6,-49.8],over,1]],'tramold',6.35,WIDENED-.02,O1);net.era(0);pairs([[[21.6,-55.8],over,1]],'tramold',6.35,BEFORE,WIDENED+.02);net.era(1);pairs(now,'tramnew',6.35,O1-.04,ALWAYS);pairs(later,'tramold',6.35,BEFORE,O1);pairs(later,'tramnew',6.35,O1-.04,ALWAYS)
  for(const [x,y,u,v,from,to] of POLE469){on('tramnew',x,y,-90,from,to);wires.add([[x,y,top(x,y)+6.3],[u,v,z(u,v)+6.1]],.03,from,to);wires.hang([x,y,top(x,y)+6.8],[15,-78.4,top(15,-78.4)+6.4],.35,.006,from,to)}on('tramnew',15,-78.4,-90,O1)
  for(let i=0;i<TR.length;i+=1){const a=TR[i],b=TR[min(TR.length-1,i+1)];if(a===b)continue;wires.add([[a[0],a[1],z(a[0],a[1])+5.62],[b[0],b[1],z(b[0],b[1])+5.62]],.0075,BEFORE,ALWAYS)}
  // A span wire from the temple wall holds the contact wire where the kerb leaves no room for a pole
@@ -761,7 +780,7 @@ function furnish(ctx,things,pieces,wires,net,z,lights){
  for(const [x,y] of [[12.4,-55.78],[31.1,-57.25],[19.35,-64.85],[1.25,-72],[57.9,-62.35],[-36,-42.6]]){on('keepleft',x,y,x>50||x<-30?0:x>30?0:180,ONEWAY,P(2013),{a:5});on('delineator',x,y,x>50||x<-30?0:x>30?0:180,P(2013)-.02)}
  for(const [x,y] of [[70.3,-69.35],[50.4,-69.5]])on('cone',x,y,20,P(2019))
  // Small things
- const Y=P(1998);const beside=(name,x,y,d,...q)=>on(name,...kerbside(x,y,.6),d,...q);on('bin',-7.3,-59.4,30,Y);on('bin',-50.6,-106,-20,Y);on('litter',28.7,-49.7,-90,P(1951),P(1974))
+ const Y=P(1998);const beside=(name,x,y,d,...q)=>on(name,...kerbside(x,y,.6),d,...q);on('bin',-7.3,-59.4,30,Y);on('bin',-50.6,-106,-20,Y);on('litter',28.7,-49.7,-90,P(1953.2),P(1974))
  on('hydrant',-6.75,-60.3,0,ONEWAY);on('hydrant',-4.2,-60.6,0,P(1932),ONEWAY);on('hydrant',95.7,-52.9,-90,P(1932));beside('hydrant',-62.3,-36,20,P(1932));beside('hydrant',-48.5,-100.4,-30,P(1932));on('control',8.3,-62.1,-100,ONEWAY);on('cabinet',-63.4,-37.4,20,P(1985));on('kiosk',31.8,-70.8,90,P(1996))
  for(let i=0;i<5;i++)on('meter',...kerbside(-70-i*4.2,-50.1+i*.36,.45),85,P(1974),P(2021.2))
  lettering(ctx,pieces,top)
@@ -793,9 +812,9 @@ function lettering(ctx,pieces,top){
  const disc=(k,e,z,r=.3,c=BACK)=>{const q=[],n=18;for(let i=0;i<n;i++){const a=i/n*2*PI;q.push([r*1.01*cos(a),.006,z+r*1.01*sin(a)])}k.mat('panel',c).face(q.slice().reverse());k.face(q);k.sign(e,-r,z-r,2*r,2*r,{y:-.004})}
  const name=(en,zh)=>signs.text(en+'\n'+zh,{font:'sans',weight:600,size:44,colour:'#1f2226',back:'#dedcd3',border:'#1f2226',padX:.4,padY:.12,lead:1.05})
  // Plates of the fifties on the hospital's street wall, read from the photograph of 1957
- pieces.stage(P(1936),3.66,k=>{const y=-47.55-.012,dx=signs.text('VILLAGE ROAD',{font:'grotesk',weight:700,size:40,colour:'#1b1c1e',back:'#d8d4c6',padX:.2,padY:.02}),c=signs.text('山村道',{font:'sans',weight:700,size:40,colour:'#1b1c1e',back:'#d8d4c6',padX:.14,padY:.02});k.frame(12.78,y,0,-7,()=>{board(k,dx,-.48,2.965,.96,.205,{back:'#c9c5b8'});board(k,c,-.23,2.785,.46,.17,{back:'#c9c5b8'})})})
+ pieces.stage(P(1953.4),3.66,k=>{const y=-47.55-.012,dx=signs.text('VILLAGE ROAD',{font:'grotesk',weight:700,size:40,colour:'#1b1c1e',back:'#d8d4c6',padX:.2,padY:.02}),c=signs.text('山村道',{font:'sans',weight:700,size:40,colour:'#1b1c1e',back:'#d8d4c6',padX:.14,padY:.02});k.frame(12.78,y,0,-7,()=>{board(k,dx,-.48,2.965,.96,.205,{back:'#c9c5b8'});board(k,c,-.23,2.785,.46,.17,{back:'#c9c5b8'})})})
  // Stop of the fifties before the hospital's street door
- pieces.stage(P(1950),P(1970),k=>at(k,33.75,-50.15,-90,()=>{for(let i=0;i<6;i++)k.mat('paint',i&1?'#d8d5c9':'#222325').cylinder(0,.03,i*.31,i*.31+.31,.028,.028,8,{caps:false});disc(k,emblem(signs,'stop 1950'),2.1,.22,'#33363a')}))
+ pieces.stage(P(1953.4),P(1970),k=>at(k,33.75,-50.15,-90,()=>{for(let i=0;i<6;i++)k.mat('paint',i&1?'#d8d5c9':'#222325').cylinder(0,.03,i*.31,i*.31+.31,.028,.028,8,{caps:false});disc(k,emblem(signs,'stop 1950'),2.1,.22,'#33363a')}))
  // Name plates and signs of today
  pieces.stage(P(1984),ALWAYS,k=>{
   at(k,-12.4,-58,-50,()=>{post(k,2.62,-.45);post(k,2.62,.45);board(k,name('Shan Kwong Road','山光道'),-.62,2.2,1.24,.4)});at(k,-63.3,-36.4,-25,()=>{post(k,2.62,-.4);post(k,2.62,.4);board(k,name('Village Road','山村道'),-.55,2.2,1.1,.4)})
@@ -860,20 +879,23 @@ function lampline(net,z,things,lights,thin){
 
 export function build(ctx){
  const t0=performance.now(),{engine,city,height,detail=1,signs}=ctx,times={},lap=k=>{times[k]=round(performance.now()-t0)}
- const net=new Network(city,new Outline()),levels=new Levels(height);lap('network')
+ const net=new Network(city,new Outline(front,4.4),new Outline(frontOld,9)),levels=new Levels(height);lap('network')
  const uP=U(8),sig=[0,1,2].map(()=>new T.Vector3()),[X0,Y0,X1,Y1]=BOX,uPix=U(.0009),uniforms={uP,uPix,uSig:U(sig),tMap:U(null),tSign:U(signs.tex),uMapA:U(new T.Vector4(X0,Y0,1/(X1-X0),1/(Y1-Y0))),uS0:U(station(80,-54)-80)}
  const mat=engine.material({name:'streets',tinted:false,uniforms,...VERTEX,surface:GLSL}),things=new Things(engine,detail,uniforms),pieces=new Pieces(ctx),wires=new Wires(),lights=[],group=[]
  uniforms.tMap.value=wearMap(engine.tier.tex>600?8:5);lap('map')
  const mesher=new Mesher(net,levels,null),near=new Sheet(65536),z=(x,y)=>mesher.at(x,y)
  // 1. The measured streets on a grid of one metre, with real kerbs, rails, islands and paint
- mesher.patch(near,{x0:X0,y0:Y0,step:1,nx:X1-X0,ny:Y1-Y0,fine:true});lap('near')
+ mesher.patch(near,{x0:X0,y0:Y0,step:1,nx:X1-X0,ny:Y1-Y0,fine:true,skip:olden})
+ const piece=part=>mesher.patch(near,{x0:OLDEN[0],y0:OLDEN[1],step:1,nx:OLDEN[2]-OLDEN[0],ny:OLDEN[3]-OLDEN[1],fine:true,part}),even0=()=>0
+ net.era(0);piece({lot:OLDLOT,from:byte(BEFORE),to:byte(TAKEN[1]),flush:even0});net.era(1);piece({from:byte(TAKEN[0])});lap('near')
  const modern=(x,y)=>x>-20&&y<-54.6&&y>-77.3?ONEWAY:BEFORE,cut=(q,test)=>q.filter(p=>test(p[0],p[1])),box=(x,y)=>x>=X0-.5&&x<=X1+.5&&y>=Y0-.5&&y<=Y1+.5
- kerbs(near,z,thin(cut(front,box),.006,1.6),{hand:1});kerbs(near,z,thin(cut(course,box),.006,1.6),{hand:-1});kerbs(near,z,thin(cut(south,box),.006,1.6),{hand:-1,from:modern});kerbs(near,z,thin(cut(village,box),.006,1.6),{hand:-1})
+ kerbs(near,z,thin(cut(front,box),.006,1.6),{hand:1,from:(x,y)=>olden(x,y)?TAKEN[0]:BEFORE});kerbs(near,z,thin(frontOld.filter((p,i)=>[-1,0,1].some(k=>olden(...(frontOld[i+k]||p)))),.006,1.6),{hand:1,to:()=>TAKEN[1],flush:even0})
+ kerbs(near,z,thin(cut(course,box),.006,1.6),{hand:-1});kerbs(near,z,thin(cut(south,box),.006,1.6),{hand:-1,from:modern});kerbs(near,z,thin(cut(village,box),.006,1.6),{hand:-1})
  for(const q of ISLANDS)island(near,z,q.pts,{pave:q.pave,from:ONEWAY-.02})
  // Before that the corner of Shan Kwong Road reached farther out
  {const out=thin(even(OLD_CORNER.slice(0,11),.6,1),.006,1.6),inn=OLD_CORNER.slice(11).map(([x,y])=>{let m=1e9,b;for(let i=1;i<south.length;i++){const d=dist(south[i],[x,y]);if(d<m){m=d;b=i}}const a=south[b-1],c=south[b],l=dist(a,c)||1;return [x+(c[1]-a[1])/l*.3,y-(c[0]-a[0])/l*.3]}),t=byte(ONEWAY),seen=new Map()
   kerbs(near,z,out,{hand:-1,to:()=>ONEWAY,flush:()=>0});const v=p=>{const k=round(p[0]*500)+','+round(p[1]*500);let n=seen.get(k);if(n===undefined)seen.set(k,n=near.v(p[0],p[1],z(p[0],p[1])+RISE-.003,0,0,1,2,0,FOOT,26,0,t));return n};lay([...out,...inn],1.5,(a,b,c)=>near.t(v(a),v(b),v(c)))}
- track(near,z,thin(even(TR.filter(p=>p[0]<=X1+.01&&p[1]>=Y0-1.2),1.5,0),.004,1.6),{fine:true,lift:.006});track(near,z,SI,{fine:true,lift:.001,to:P(1998)})
+ track(near,z,thin(even(TR.filter(p=>p[0]<=X1+.01&&p[1]>=Y0-1.2),1.5,0),.004,1.6),{fine:true,lift:.006});track(near,z,SI,{fine:true,lift:.001,from:P(1981),to:P(1998)});closed(near,z,SI,BEFORE,P(1981)+.08);closed(near,z,SI,P(1998)-.08,ALWAYS)
  const marks=new Marks(near,z);marks.when(ONEWAY-.02,ALWAYS,()=>today(marks,signs));earlier(marks);ironwork(marks);lap('marks')
  // 2. Farther out on coarser grids; each reaches one cell under the finer one and lies a little lower there
  const inBox=(x,y)=>x>X0+2&&x<X1-2&&y>Y0+2&&y<Y1-2,under=(b,d)=>(x,y)=>x>b[0]+.1&&x<b[2]-.1&&y>b[1]+.1&&y<b[3]-.1?d:0,mids=[],R=detail<.5?480:750
@@ -896,6 +918,6 @@ export function build(ctx){
  const onIsland=(x,y)=>ISLANDS.some(q=>inside(q.pts,x,y))
  return {name:'streets',tris,times,piers,lights,anchors:{tramStop:[66,-70.5,z(66,-70.5)+.1],busStop:[86,-51.2,z(86,-51.2)+.12],crossing:[30.4,-53.2,z(30.4,-53.2)],rail:[60,-60.25,z(60,-60.25)]},
   // Level of the finished surface at a phase; undefined where there is no street
-  level(x,y,p){if(max(abs(x),abs(y))>REACH-8)return undefined;const f=net.at(x,y),w=net.w,h=z(x,y);const k=RISE-.02;if(f<=0)return h+((p===undefined||p>=ONEWAY)&&onIsland(x,y)?RISE-k*lowered(x,y):p<ONEWAY&&inside(OLD_CORNER,x,y)?RISE:0);return f<w+.4?h+(RISE-k*lowered(x,y)*(1-smooth(.2,2,f)))*sat(f/.03):undefined},
+  level(x,y,p){if(max(abs(x),abs(y))>REACH-8)return undefined;const was=p<WIDENED&&olden(x,y);if(was)net.era(0);const f=net.at(x,y),w=net.w,h=z(x,y);if(was)net.era(1);if(was&&f>0)return f<w&&!inside(OLDLOT,x,y)?h+RISE*sat(f/.03):undefined;const k=RISE-.02;if(f<=0)return h+((p===undefined||p>=ONEWAY)&&onIsland(x,y)?RISE-k*lowered(x,y):p<ONEWAY&&inside(OLD_CORNER,x,y)?RISE:0);return f<w+.4?h+(RISE-k*lowered(x,y)*(1-smooth(.2,2,f)))*sat(f/.03):undefined},
   update(s){uP.value=s.p;if(s.camera)uPix.value=2*Math.tan(s.camera.fov*PI/360)/(engine.r?.domElement.height||900);for(let i=0;i<3;i++)lens(sig[i],i,s.time);for(const m of things.meshes)m.m.visible=s.p>=m.from-.01&&(s.p<m.to+.01||m.to>8.9)}}
 }
