@@ -343,11 +343,13 @@ function edgeTiles(k,P,lv,{colour='#a86a4c',seed=5,pitch=.17,w=.155,h=.13,t=.03,
   if(kind==='tile'){const H=h+j,A=[[-a,-.06],[a,-.06],[a,H*.62],[a*.6,H*.92],[0,H],[-a*.6,H*.92],[-a,H*.62]];k.face(A.map(([x,z])=>[x,-t/2,z]),{tint});k.face(A.map(([x,z])=>[x,t/2,z]).reverse(),{tint});for(let q=1;q<A.length;q++){const b=A[q],c=A[(q+1)%A.length];k.face([[b[0],-t/2,b[1]],[b[0],t/2,b[1]],[c[0],t/2,c[1]],[c[0],-t/2,c[1]]],{tint})}}
   else{k.tn=tint;k.box(-a,-t/2,-.06,a,t/2,h+j)}})))}
 }
-// Broken rock: a dented ball with flat facets.
-function rock(k,x,y,z,rx,ry,rz,seed,level=1){
- const r=rng(seed),V=[[0,0,1],[1,0,0],[0,1,0],[-1,0,0],[0,-1,0],[0,0,-1]],F=[[0,1,2],[0,2,3],[0,3,4],[0,4,1],[5,2,1],[5,3,2],[5,4,3],[5,1,4]];let tri=F;const key=new Map(),m=(a,b)=>{const q=min(a,b)*999+max(a,b);if(!key.has(q)){const p=V[a],s=V[b],v=[0,1,2].map(i=>(p[i]+s[i])/2),l=hypot(...v);V.push(v.map(c=>c/l));key.set(q,V.length-1)}return key.get(q)}
+// Broken rock: a ball cut by random planes, which leaves the flat faces and blunt edges of split granite. mud: how far up it is stained.
+function rock(k,x,y,z,rx,ry,rz,seed,level=1,mud=-2){
+ const r=rng(seed),V=[[0,0,1],[1,0,0],[0,1,0],[-1,0,0],[0,-1,0],[0,0,-1]],F=[[0,1,2],[0,2,3],[0,3,4],[0,4,1],[5,2,1],[5,3,2],[5,4,3],[5,1,4]];let tri=F;const key=new Map(),m=(a,b)=>{const q=min(a,b)*9999+max(a,b);if(!key.has(q)){const p=V[a],s=V[b],v=[0,1,2].map(i=>(p[i]+s[i])/2),l=hypot(...v);V.push(v.map(c=>c/l));key.set(q,V.length-1)}return key.get(q)}
  for(let q=0;q<level;q++)tri=tri.flatMap(([a,b,c])=>{const d=m(a,b),e=m(b,c),f=m(c,a);return [[a,d,f],[d,b,e],[f,e,c],[d,e,f]]})
- const P=V.map(v=>{const f=.78+r()*.34;return [x+v[0]*rx*f,y+v[1]*ry*f,z+v[2]*rz*f]}),q=chip(r,1,.25);k.one(()=>{for(const t of tri){const p=t.map(i=>P[i]);k.face(p,{uv:p.map(a=>q((a[0]*.9+a[1]*.4+9)%1,(a[2]*.6+a[1]*.3+9)%.25)),tint:shade('#8f8677',.75+r()*.45)})}})
+ const t=r()*6.3,u=.6+r()*.9,ct=cos(t),st=sin(t),cu=cos(u),su=sin(u),cuts=Array.from({length:11},(_,i)=>{const c=1-2*(i+.5)/11,s=Math.sqrt(1-c*c),a=i*2.4+r()*1.3;return [s*cos(a),s*sin(a),c,r.range(.6,.92)]})
+ const P=V.map(([a,b,c])=>{const X=a*ct-b*st,Y0=a*st+b*ct,Y=Y0*cu-c*su,Z=Y0*su+c*cu;let f=1.04;for(const [i,j,l,d] of cuts){const w=X*i+Y*j+Z*l;if(w*f>d)f=d/w}f*=.985+r()*.03;return [x+X*rx*f,y+Y*ry*f,z+Z*rz*f]}),q=chip(r,1,.25)
+ k.one(()=>{for(const t of tri){const p=t.map(i=>P[i]),c=[0,1,2].map(a=>(p[0][a]+p[1][a]+p[2][a])/3),h=(c[2]-z)/rz,g=.82+.36*vn(c[0]*2.3+seed,c[1]*2.3+c[2]*1.9);k.face(p,{uv:p.map(a=>q((a[0]*.9+a[1]*.4+9)%1,(a[2]*.6+a[1]*.3+9)%.25)),tint:shade(h+.5*(vn(c[0]*3.1,c[1]*3.1+seed)-.5)<mud?'#6b4c2e':'#8f8677',g)})}})
 }
 
 // Blocks at the foot of the slope that was cut for the South Wing, as they lie in the photograph of 1958. The North Wing took their place.
@@ -694,7 +696,7 @@ const RUN=`in vec4 aC,aM;uniform vec4 uRun; // x: how far the front has come, y:
 `,RUNV=`void displace(inout vec3 p,inout vec3 n){
  float f=uRun.x-aC.w;
  if(aM.w<.5){ // mud: swells as the front passes, with a steep lobed snout
-  float g=smoothstep(-.5,2.2,f),g2=smoothstep(-.5,2.2,f-.4),lip=1.+.5*smoothstep(6.,.8,f)*smoothstep(0.,4.,uRun.z-uRun.x);
+  float g=smoothstep(-.5,2.2,f),g2=smoothstep(-.5,2.2,f-.4),lip=1.+(1.15+.35*sin(aC.w*2.1+aM.y*5.)*sin(uRun.x*1.7))*smoothstep(8.,1.,f)*smoothstep(0.,5.,uRun.z-uRun.x);
   p.y=aC.y+aM.z*lip*g*(1.-uRun.y)-.3*(1.-g)-.3*uRun.y;
   n=normalize(n+vec3(aM.x,0.,aM.y)*(g-g2)*aM.z*lip*3.4);
  }else{ // stones and trunks: carried along, turning over, then left lying
@@ -714,7 +716,7 @@ function slide25({engine,Kit,detail}){
  k.use('ground','#7a5835',()=>{for(let i=0;i<n-1;i++)for(let j=0;j<m-1;j++){const V=[[i,j],[i+1,j],[i+1,j+1],[i,j+1]];k.face(V.map(q=>P(...q)),{normals:V.map(q=>N(...q))});stain(k,V.map(q=>mud(...q)));for(const [a,b] of V){const s=a/(n-1)*FLOWL,d=unit(Q[max(0,a-1)],Q[min(n-1,a+1)]);C.push(0,Z[b][a][0],0,s);M.push(d[0],-d[1],Z[b][a][1],0)}}})
  // loose things: where they come to rest, how far they were carried and how often they turned over
  const put=(s,o,far,fn)=>{const [x,y,dx,dy]=along(FLOWP,FLOWS,s),w=flowAt(s)[0]*o,a=x-dy*w,b=y+dx*w,z=under(a,b)+max(0,mudAt(a,b)),[p,q]=along(FLOWP,FLOWS,max(0,s-far)),t=s/FLOWL;fn(a,b,z);tag([a,z,-b,s],[a-p+dy*w*.5,(z-under(p,q))*.9,-(b-q)-dx*w*.5,1.5+r()*7*(1-t*.3)])}
- for(let i=0;i<60;i++){const q=r()<.2?r.range(.42,.8):r.range(.12,.36);put(FLOWL*(.14+.84*Math.pow(r(),.75)),(r()*2-1)*.9,r.range(4,9),(x,y,z)=>rock(k,x,y,z+q*.1,q*r.range(.9,1.3),q,q*r.range(.65,.9),700+i,q>.4?(detail>.6?3:2):detail>.6?2:1))}
+ for(let i=0;i<60;i++){const q=r()<.2?r.range(.42,.8):r.range(.12,.36);put(FLOWL*(.14+.84*Math.pow(r(),.75)),(r()*2-1)*.9,r.range(4,9),(x,y,z)=>rock(k,x,y,z+q*.1,q*r.range(.9,1.3),q,q*r.range(.65,.9),700+i,q>.4?(detail<.6?2:3):detail>.6?2:1,.3))}
  for(let i=0;i<40;i++)put(FLOWL*r.range(.45,.86),(r()*2-1)*.95,r.range(3,7),(x,y,z)=>k.frame(x,y,z+.03,r()*360,()=>{const l=r.range(.4,.95),h=r.range(.25,.42),t=r.range(-.4,.4);k.use(i%5?'granite':'stucco',i%5?GRAN[i%7]:'#aaa292',()=>{const q=[[-l/2,-h/2],[l/2,-h/2],[l/2,h/2],[-l/2,h/2]],a=h*.36,A=q.map(([u,v])=>[u,v,a+u*t+v*.2]),B=q.map(([u,v])=>[u,v,-a+u*t+v*.2]);k.face(A);for(let j=0;j<4;j++){const e=(j+1)%4;k.face([B[j],B[e],A[e],A[j]])}})}))
  for(const [f,o,len,deg,tilt] of [[.3,.2,5.5,-60,.12],[.46,-.45,4.6,-20,.1],[.58,.35,6.2,-95,.1],[.7,-.3,3.8,12,.16],[.8,.25,4.6,-50,.07],[.88,-.2,3.4,-120,.1],[.2,-.3,4.8,-80,.16]])put(f*FLOWL,o,7,(x,y,z)=>k.frame(x,y,z+.12,deg,()=>{const p=t=>[t*len-len*.4,.12*sin(t*5+f*9),t*len*tilt]
   k.use('bark','#5a4632',()=>{for(let j=0;j<5;j++)k.tube([p(j/5),p((j+1)/5)],.16-.022*j,7);for(let j=0;j<7;j++){const a=j/7*2*PI,b=p(0);k.tube([[b[0]+.1,b[1],b[2]],[b[0]-.35,b[1]+cos(a)*.38,b[2]+sin(a)*.34],[b[0]-.62,b[1]+cos(a+.3)*.62,b[2]+sin(a+.3)*.5]],.042,5)}

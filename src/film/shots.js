@@ -89,7 +89,7 @@ export const FILM={
    look:{hour:14.5,day:160,cover:.45,cirrus:.5,haze:1.35,fog:.0003,fall:.02,temperature:.024,wind:.4},to:{hour:18.8,temperature:.05},turn:u=>u},
   {name:'the old house goes',near:3,t:[152,160],p:run(3.48,3.70,.6),grip:'drone',stop:10,speed:6,clouds:70,cam:fly([[0,-2,-49,16.5, -8,-18,12.5, 24],[1,1,-53,25.5, -8,-18,11, 24]]),
    look:{hour:8.9,day:285,cover:.42,cirrus:.4,haze:1.2,fog:.0005,fall:.03,saturation:1.08,ev:.56,wind:.4},to:{hour:10.6,ev:.42},turn:u=>u},
-  {name:'phase one',near:2,t:[160,168],p:run(3.70,3.935,.7),grip:'drone',soft:[0,.5],stop:11,speed:8,clouds:110,cam:fly([[0,8,-60,20, -14,-16,16, 26],[.5,37,-109,16.5, -14,-15,29, 27],[1,57,-166,6, -8,-18,36, 27]]),
+  {name:'phase one',near:2,t:[160,168],p:run(3.70,3.935,.7),grip:'drone',soft:[0,.5],stop:11,speed:8,clouds:110,cam:fly([[0,8,-60,20, -14,-16,16, 26],[.5,43,-106,16.5, -14,-15,29, 27],[1,57,-166,6, -8,-18,36, 27]]),
    look:{hour:6.72,day:150,cover:.38,cirrus:.5,haze:1.4,fog:.0004,fall:.02,temperature:.03,wind:.4},to:{hour:7.7},turn:u=>u},
   {name:'1993',near:2,t:[168,172],p:4,grip:'crane',soft:[.5,0],stop:7,cam:fly([[0,57,-166,6, -8,-18,36, 27],[1,51.6,-153,6.6, -6,-18,35.4, 27.6]]),
    look:{hour:7.5,day:150,cover:.36,cirrus:.5,haze:1.4,fog:.0006,fall:.03,temperature:.04,wind:.3}},

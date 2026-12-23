@@ -16,7 +16,8 @@ export const MATS={
  panel:['metal',.6,.0,.12,.05,.07,.15,.15,0],chrome:['metal',.22,1,.1,0,0,0,.2,0],gold:['metal',.42,1,.25,.05,0,.05,.4,0],
  rust:['metal',1.25,.1,1,.7,.3,.5,1,0],bamboo:['timber',.75,0,.3,.35,0,.4,.6,0],net:['render',1,0,.4,.3,0,.3,.5,0],
  cloth:['render',1.1,0,.3,.2,0,.3,.4,0],plastic:['metal',.7,0,.05,.05,0,.1,.1,0],rubber:['asphalt',1,0,.2,.1,0,.3,.3,0],
- flat:['',.7,0,0,.05,0,.2,0,0],skin:['',.55,0,0,0,0,0,0,0],glow:['',.6,0,0,0,0,0,0,1],sign:['',.5,0,0,0,0,0,0,.35],lamp:['',.5,0,0,0,0,0,0,2]
+ flat:['',.7,0,0,.05,0,.2,0,0],skin:['',.55,0,0,0,0,0,0,0],glow:['',.6,0,0,0,0,0,0,1],sign:['',.5,0,0,0,0,0,0,.35],lamp:['',.5,0,0,0,0,0,0,2],
+ walltile:['mosaic',1,0,.8,.14,.35,.3,.6,0] // white wall tiles, their dark grout is drawn by the shader
 }
 export const MAT=Object.fromEntries(Object.keys(MATS).map((k,i)=>[k,i]))
 const NM=Object.keys(MATS).length
@@ -57,13 +58,16 @@ vec3 texA(int layer,vec2 uv){return texture(tAlb,vec3(uv,float(layer))).rgb;}
 vec3 texN(int layer,vec2 uv){vec3 q=texture(tNrm,vec3(uv,float(layer))).rgb;return vec3(q.xy*2.-1.,q.z);}
 vec3 bump(mat3 F,vec2 n,float k){n*=k;return normalize(F*vec3(n,sqrt(max(.05,1.-dot(n,n)))));}
 // Wall and roof surfaces from the material table, with weather, dirt and damp.
+const int WALLTILE=${MAT.walltile};
 void tableSurface(inout Surf s,int id,vec2 uv,vec3 P,vec3 tint){
  vec4 a=uMatA[id],b=uMatB[id],c=uMatC[id];float e=floor(c.w*.25+.001),con=c.w-floor(c.w*.25+.0001)*4.;
  int layer=int(a.x);vec3 col=tint;float rough=a.z;mat3 F=tangentFrame(s.ng,P,uv);
  float up=s.ng.y,gy=uHeightA.w>0.?max(0.,P.y-groundY(P.xz)):8.;
  if(layer>=0){
   vec2 t=uv*a.y;vec3 q=texA(layer,t)/max(c.rgb,vec3(.02));vec3 n=texN(layer,t);
-  col*=mix(vec3(1.),q,con);rough=clamp(n.z*a.z,.04,1.);s.n=bump(F,n.xy,b.x);
+  col*=mix(vec3(1.),q,con);
+  if(id==WALLTILE){vec2 u=uv*20.,w=fwidth(u)+1e-4,j=vec2(.07,.13),l=mix(clamp((j*.5-abs(fract(u+.5)-.5))/w+.5,0.,1.)*min(vec2(1.),j/w),j,smoothstep(vec2(.35),vec2(1.),w));col*=1.18*(1.-.9*max(l.x,l.y));} // tiles of 100 x 50 mm, thin joints that turn into an even grey from afar
+  rough=clamp(n.z*a.z,.04,1.);s.n=bump(F,n.xy,b.x);
  }else rough=clamp(a.z,.04,1.);
  // Broad mottling, rain streaks down walls and splash dirt at the foot.
  vec2 w=abs(s.ng.y)>.7?P.xz:vec2(dot(P.xz,normalize(vec2(-s.ng.z,s.ng.x)+1e-5)),P.y);

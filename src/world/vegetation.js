@@ -743,7 +743,7 @@ function wild(ctx,sow,R,detail){
  one('banyan',50,-71.8,1.0,1960,1e4,15,{v:2,gap:9});one('banyan',38,-87,.98,1961,1e4,15,{v:1,gap:7})
  one('bauhinia',68.4,-72,1.06,1996,1e4,9,{v:0});one('sapling',71.8,-74.6,.9,2016,1e4,5,{v:0,gap:2});one('sapling',60,-74.4,1,2012,1e4,6,{v:1,gap:2})
  one('palm',139.5,-49.5,1.85,1965,1e4,14,{v:1,lean:.02});one('palm',131,-46.5,1.15,1978,1e4,14,{v:0,lean:.02});one('norfolk',153.4,-20.7,2.05,1938,1e4,30,{v:1,lean:0})
- one('banyan',-41,-132.5,1.5,1958,1e4,16,{v:0,gap:9,rot:40});one('banyan',-31.5,-126,1.05,1961,1e4,15,{v:1,gap:7})
+ one('banyan',-36.6,-131.4,1.36,1958,1e4,16,{v:0,gap:9,rot:110});one('banyan',-31.5,-126,1.05,1961,1e4,15,{v:1,gap:7})
  one('banyan',-12,-62,1.25,-1e4,1929,0,{v:2,gap:8})
  one('tree',-55,-82,1.08,1930,1968,0,{v:0}) // seen from the racecourse in 1958, over the corner of Shan Kwong Road
  one('tree',6,-48.7,.44,1948,1966,7,{v:2,gap:2}) // at the foot of the street wall in the photograph of 1957

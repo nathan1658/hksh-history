@@ -222,7 +222,7 @@ void foot(inout Surf s,vec2 q,float F,int way,float px,bool fine){
   else if(b==4){g=grain(s,${MAT.concrete},u,.8,.8);t=${C('#918c82')}*g;}
   else{
    vec3 a=bond(u,px);float h=hash12(a.yz),dark=0.;g=grain(s,${MAT.asphalt},u*1.7,.35,.5);
-   t=b==1?${C('#9d8c75')}:b==2?${C('#a5957c')}:b==5?${C('#7f5a50')}:${C('#8b877e')};t*=mix(vec3(1.),mix(vec3(.80,.78,.76),vec3(1.16,1.13,1.08),h),near);
+   t=b==1?${C('#a59587')}:b==2?${C('#a99b87')}:b==5?${C('#7f5a50')}:${C('#8b877e')};t*=mix(vec3(1.),mix(vec3(.80,.78,.76),vec3(1.16,1.13,1.08),h),near);
    if(b==1){vec2 m=vec2((a.y+.5-.5*mod(a.z,2.))*.2,(a.z+.5)*.1),v=vec2(every(m.x+.55*floor(m.y/2.2+.5),2.2),every(m.y,2.2));dark=step(abs(v.x)*.8+abs(v.y),.27);dark=max(dark,sat((.42-F)/px+.5)*step(.0,F));}
    if(b==0)dark=step(.86,h)*near*.5;
    t=mix(t,${C('#635047')}*(.8+.4*h),dark*.85);t*=g*(1.-.55*a.x);s.rough=mix(.92,.74,h);

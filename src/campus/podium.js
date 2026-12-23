@@ -60,12 +60,12 @@ const TILE='#dedacf',GREY='#a3a6a8',SOFFIT='#b1b3b5',DARK='#202325',TRIM='#c6c9c
 // Runs fn and stretches the texture on everything it drew.
 const uv=(k,su,sv,fn)=>{const B=[k.solid,k.fineB],a=B.map(b=>b.n);fn(k);B.forEach((b,i)=>{for(let j=a[i];j<b.n;j++){b.uv[j*2]*=su;b.uv[j*2+1]*=sv}})}
 // White wall tiles are 100 by 50 mm in straight rows; the tile texture has a 50 mm module.
-const tiled=(k,fn,c=TILE)=>k.use('mosaic',c,()=>uv(k,.5,1,fn))
+const tiled=(k,fn,c=TILE)=>k.use('walltile',c,()=>uv(k,.5,1,fn))
 // Everything drawn in fn takes its turn between a and b, ordered by key (0-1).
 const stage=(k,a,b,fn,key)=>{const o=k.auto;k.auto=(x,y,z)=>mix(a,b,sat(key?key(x,y,z):(x+48)/64));fn(k);k.auto=o}
 // Free-standing tiled wall along a path with a soldier course on top, as the forecourt walls have.
 function tileWall(k,path,z0,z1,{t=.22,back=z0,ends=true,colour=TILE}={}){
- const H=z1-z0,s=.014;k.one(()=>k.use('mosaic',colour,()=>{
+ const H=z1-z0,s=.014;k.one(()=>k.use('walltile',colour,()=>{
   uv(k,.5,1,()=>{k.sweep([[0,0],[0,H-.1]],path,z0,{ends:false});k.sweep([[-s,H],[s-t,H]],path,z0,{ends:false});k.sweep([[s-t,H],[-t,H-s],[-t,back-z0]],path,z0,{ends:false})})
   uv(k,1,.5,()=>k.sweep([[0,H-.1],[0,H-s],[-s,H]],path,z0,{ends:false}))
   if(ends)for(const e of [0,1]){const n=path.length-1,p=path[e?n:0],q=path[e?n-1:1],l=hypot(q[0]-p[0],q[1]-p[1]),x=(e?-1:1)*(q[1]-p[1])/l,y=(e?1:-1)*(q[0]-p[0])/l,a=[p[0]-x*t,p[1]-y*t],[g,h]=e?[p,a]:[a,p];uv(k,.5,1,()=>k.face([[...g,z0],[...h,z0],[...h,z1],[...g,z1]]))}}))
@@ -710,7 +710,7 @@ function frame2(k){inF(k,()=>{
 // One storey of wall: tile above and below a ribbon of windows, slab line, sunshade. ribs: [from,to] along the wall.
 function storey(k,L,z,h,ribs,i){
  const sill=z+.95,win=Math.min(1.42,h-1.35),o=ribs.map(([a,b])=>({x:a,z:sill,w:b-a,h:win,depth:.17}))
- k.piece({},()=>{tiled(k,()=>k.wall(0,z,L,z+h,o,{depth:.17}));k.use('mosaic','#a3a7a5',()=>uv(k,.5,1,()=>k.box(0,-.05,z-.2,L,.01,z+.16,'k')))})
+ k.piece({},()=>{tiled(k,()=>k.wall(0,z,L,z+h,o,{depth:.17}));k.use('walltile','#a3a7a5',()=>uv(k,.5,1,()=>k.box(0,-.05,z-.2,L,.01,z+.16,'k')))})
  for(const [a,b] of ribs)k.piece({},()=>{const n=Math.max(1,Math.round((b-a)/1.5)),w=(b-a)/n;k.glass(a,sill,b,sill+win,{y:.13,type:'ward',tint:'#a9c3bd',u0:a,v0:z})
   k.use('alu','#b7bab8',()=>{k.box(a,.07,sill,b,.17,sill+.06,'k');k.box(a,.07,sill+win-.06,b,.17,sill+win,'k');for(let j=0;j<=n;j++){const x=min(b-.06,max(a,a+j*w-.03));k.box(x,.06,sill+.06,x+.06,.17,sill+win-.06,'kbt')}
    k.fine(()=>{for(let j=0;j<n;j++){const x=a+j*w+.03,y=x+w-.06;if((j+i)%3===1){for(const [p,q,r,s] of [[x+.02,sill+.1,x+.07,sill+win-.1],[y-.07,sill+.1,y-.02,sill+win-.1],[x+.07,sill+.1,y-.07,sill+.15],[x+.07,sill+win-.15,y-.07,sill+win-.1]])k.box(p,.045,q,r,.12,s,'k')}else k.box(x,.08,sill+win*.68,y,.14,sill+win*.68+.035,'k')}},.5)
@@ -723,7 +723,7 @@ function skin2(k){
   for(let i=0;i<12;i++){if(i===PLAZA)continue;const z=FLOORS[i],h=FLOORS[i+1]-z,q=.06+.78*i/12
    stage(k,q,q+.13,()=>{
     for(const s in R)k.side(...R[s],0,L=>{const r=i<2&&s==='back'?[[1.2,4.2]]:ribs[s];if(s==='right')for(const [x0,x1,l] of [[0,9.4,r.slice(0,1)],[15.2,L,r.slice(1).map(q=>q.map(x=>x-15.2))]])k.frame(x0,0,0,0,()=>storey(k,x1-x0,z,h,l,i));else storey(k,L,z,h,r,i)})
-    for(const [u,v,a] of [[P2.a+P2.r,P2.b+P2.r,180],[P2.c-P2.r,P2.b+P2.r,270],[P2.c-P2.r,P2.d-P2.r,0],[P2.a+P2.r,P2.d-P2.r,90]])k.piece({},()=>{tiled(k,()=>k.cylinder(u,v,z,z+h,P2.r,P2.r,7,{caps:false,arc:[a,a+90]}));k.use('mosaic','#a3a7a5',()=>uv(k,.5,1,()=>k.cylinder(u,v,z-.2,z+.16,P2.r+.05,P2.r+.05,7,{arc:[a,a+90]})))})
+    for(const [u,v,a] of [[P2.a+P2.r,P2.b+P2.r,180],[P2.c-P2.r,P2.b+P2.r,270],[P2.c-P2.r,P2.d-P2.r,0],[P2.a+P2.r,P2.d-P2.r,90]])k.piece({},()=>{tiled(k,()=>k.cylinder(u,v,z,z+h,P2.r,P2.r,7,{caps:false,arc:[a,a+90]}));k.use('walltile','#a3a7a5',()=>uv(k,.5,1,()=>k.cylinder(u,v,z-.2,z+.16,P2.r+.05,P2.r+.05,7,{arc:[a,a+90]})))})
    },(x,y)=>sat((y+4)/42))
   }
   stairBay(k);plaza(k);roof2(k);bridge(k);terraces(k)
@@ -738,7 +738,7 @@ function plaza(k){
   k.use('stonepanel','#b5ac9b',()=>k.prism(p2ring(-.12),z,z+.05));k.mat('panel','#d5d2c8');panels(k,p2ring(-.1),t,1.5,1.5,{u0:21,v0:27.4,tones:['#d5d2c8','#d1cec4']})
   for(const u of GU)for(const v of GV)if(u<33||v<37||v>45)k.piece({},()=>{k.use('stonepanel','#c6c1b4',()=>k.cylinder(u,v,z+.05,t,.47,.47,18,{caps:false}));k.use('alu','#8d9294',()=>k.cylinder(u,v,z+.05,z+.2,.485,.485,18,{caps:false}))})
   const E=[[[P2.a,P2.b+P2.r],[P2.a,P2.d-P2.r]].reverse(),[[P2.c-P2.r,P2.d],[P2.a+P2.r,P2.d]],[[P2.c,P2.b+P2.r],[P2.c,P2.b+P2.r+9.3]],[[P2.c,P2.b+P2.r+15.3],[P2.c,P2.d-P2.r]],[[P2.a+P2.r,P2.b],[32.4,P2.b]]]
-  for(const e of E){tileWall(k,e,z-.2,z+.62,{t:.2,back:z});k.side(...e[0],...e[1],0,L=>k.use('steel','#a7abab',()=>{k.rail(0,L,z+.62,{y:.1,h:.52,pitch:.115,t:.045});for(let x=.05;x<L;x+=1.9)k.box(x-.02,.08,z+.62,x+.02,.12,z+1.1)}));k.side(...e[0],...e[1],0,L=>k.use('mosaic','#a3a7a5',()=>uv(k,.5,1,()=>k.box(0,-.05,t,L,.25,t+.36,''))))}
+  for(const e of E){tileWall(k,e,z-.2,z+.62,{t:.2,back:z});k.side(...e[0],...e[1],0,L=>k.use('steel','#a7abab',()=>{k.rail(0,L,z+.62,{y:.1,h:.52,pitch:.115,t:.045});for(let x=.05;x<L;x+=1.9)k.box(x-.02,.08,z+.62,x+.02,.12,z+1.1)}));k.side(...e[0],...e[1],0,L=>k.use('walltile','#a3a7a5',()=>uv(k,.5,1,()=>k.box(0,-.05,t,L,.25,t+.36,''))))}
   for(const [a,b,c,d] of [[22.2,30.6,23.2,36],[22.2,38.5,23.2,44],[22.2,46.4,23.2,52],[25.5,52.2,33,53.2]]){tileWall(k,[[a,b],[c,b],[c,d],[a,d],[a,b+.01]],z+.05,z+.6,{t:.12,ends:false});k.use('ground','#4b3d2e',()=>k.box(a+.1,b+.1,z+.3,c-.1,d-.1,z+.52))}
   for(const v of [33.2,41.2,49.2])k.piece({},()=>{k.use('timber','#8b6b4a',()=>{for(let i=0;i<5;i++)k.box(24.1+i*.1,v-1,z+.44,24.185+i*.1,v+1,z+.48,'')});k.use('iron','#4a4e4f',()=>{for(const y of [-.8,.72])k.box(24.12,v+y,z+.05,24.57,v+y+.08,z+.44)})})
   for(const [a,b] of [[[32.4,37.1],[39,37.1]],[[39,45],[32.4,45]],[[32.4,45],[32.4,37.1]]])k.side(...a,...b,0,L=>shopfront(k,L,z+.05,t,Math.round(L/1.4),{trans:[z+2.35],type:'lobby',tint:'#cfe0da'}))
@@ -837,7 +837,7 @@ function greenery(plant){
  const P=(kind,[u,v],z,s,from,to,rot=0)=>plant(kind,...toS(u,v),z,{s,rot,from,to}),S0=3.93
  // planters at the drive corner
  const n1=toF(-45.1,-28),n2=toF(-43.75,-28.6);for(const [a,r,s] of [[20,.75,1.15],[75,.8,1.3],[140,.7,1.05],[190,.6,1.2]])P('fanpalm',[n1[0]+r*cos(a*PI/180),n1[1]+r*sin(a*PI/180)],4.6,s*.36,S0,9,a*3)
- for(let i=0;i<7;i++)P('shrub',lotLine(1.6+i*.95,.95+.25*(i%2)),5.2,.85+.12*(i%3),S0,9,i*70);for(const [d,s] of [[.4,.9],[1,1.05]])P('shrub',[n2[0]+d,n2[1]+.3],5.2,s,S0,9,d*200)
+ for(let i=0;i<6;i++)P('shrub',lotLine(1.6+i*.95,.95+.25*(i%2)),5.2,.85+.12*(i%3),S0,9,i*70);for(const [d,s] of [[.4,.9],[1,1.05]])P('shrub',[n2[0]+d,n2[1]+.3],5.2,s,S0,9,d*200)
  const h=trail(shift(NOSE3,-.5).slice(1));for(let d=.2;d<h.L;d+=.8)P('hedge',h.at(d),6.72,.75,S0,9,h.at(d)[2]+DEG);for(let i=0;i<4;i++)P('hedge',lotLine(5.9+i*.85,.92),6.72,.75,S0,9,-23)
  for(let i=0;i<9;i++)P('flowerbed',lotLine(8+i*.88,.36),6.45,.8,S0,9,-23)
  for(let i=0;i<12;i++){P('hedge',[10.4+i*1.15,-5.08],17.95,.7,6.95,9,DEG);P(i%3?'creeper':'shrub',[10.6+i*1.18,-5.2],16.5,.9,S0,6.42,DEG)}
