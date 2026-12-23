@@ -30,6 +30,7 @@ const MORNING={halation:.03,contrast:1.36,saturation:1.03,lift:[-.008,.01,.05],g
 // Night over the valley: seen from the racecourse the moon stands on the left, a little behind the houses, and draws edges; the windows are the warm part, the streets are still wet.
 const NIGHT={day:300,night:1,sky:.25,lamps:1.4,moon:3,moonAz:2.3,moonEl:.62,wet:.6,puddles:.35,temperature:-.05}
 const FORENOON={...MORNING,temperature:-.16,colour:[1.012,1,.988]} // the sun stands higher over the Central Block, and white is white
+const FAR={air:.00016,fogTint:[.78,.97,1.18]} // from the 1950s on the air over the city is no longer clear: the far hills fade into blue
 const REOPEN=steps([[0,-.4],[3.2,0],[4.2,1],[5.2,.8],[8,.85]]) // the lens follows the light: a dark house, blue dawn, sun
 export const FILM={
  length:280,bpm:60,title:'山村道二號',
@@ -86,23 +87,23 @@ export const FILM={
    traffic:0,fx(stage,u,x){vigil(stage,1,x)},leave:stage=>vigil(stage,0)},
   // ---- 1953-56: peace
   {name:'tram',near:.75,t:[116,124],p:2.655,grip:'dolly',stop:3.4,focus:steps([[0,27],[.3,17],[.55,6.6],[.7,6.6],[.84,24],[1,26]]),traffic:.6,tram:{time:116,offset:76},cam:fly([[0,26,-71.2,2.3, 1.02,-72.07,4.05, 30],[.1875,27.03,-70.9,2.34, 2.03,-70.9,4.09, 29.5],[.3125,27.72,-70.7,2.36, 3.46,-64.65,4.37, 28.6],[.4375,28.41,-70.5,2.39, 11.68,-51.92,5.02, 27.4],[.5625,29.09,-70.3,2.41, 24.32,-45.76,6.1, 26.2],[.6875,29.78,-70.1,2.44, 29.78,-45.1,7.3, 25.2],[1,31.5,-69.6,2.5, 33.68,-44.7,8.92, 24]]),
-   look:{hour:8.1,day:150,cover:.34,cirrus:.5,haze:1.2,fog:.0004,fall:.03,temperature:.056,saturation:1.18,wind:.3}},
+   look:{hour:8.1,day:150,cover:.34,cirrus:.5,haze:1.2,...FAR,veil:.08,fog:.0004,fall:.03,temperature:.056,saturation:1.18,wind:.3}},
   {name:'south wing rises',near:3,t:[124,136],p:run(2.68,2.975),grip:'drone',stop:9,speed:6,clouds:70,traffic:.7,cam:fly([[0,78,-70,30, 46,-28,8, 28],[.5,66,-92,22, 43,-30,17.5, 26],[1,52,-105,10, 40,-31,22, 25]]),
    look:{hour:6.27,day:150,cover:.42,cirrus:.4,haze:1.2,fog:.0004,fall:.03,temperature:.032,saturation:1.18,wind:.3},to:{hour:9.92},turn:u=>u-.035*(1-Math.exp(-20*u))}, // slowly at first: the shadow of the houses opposite leaves the empty terrace before the work begins
   {name:'balconies 1956',near:.9,t:[136,144],p:3,grip:'drone',stop:7,cam:fly([[0,22,-51,18.6, 38,-37.6,18.8, 30],[1,-3.4,-62.8,15.8, 34,-31,20.4, 26]]),
-   look:{hour:8.6,day:290,cover:.35,cirrus:.5,haze:1.2,fog:.0004,fall:.03,temperature:.048,saturation:1.16,wind:.3}},
+   look:{hour:8.6,day:290,cover:.35,cirrus:.5,haze:1.2,...FAR,veil:.09,fog:.0004,fall:.03,temperature:.048,saturation:1.16,wind:.3}},
   // ---- 1956-93: the city closes in, Phase One
   {name:'city grows',near:3,t:[144,152],p:run(3,3.62,.8,1),grip:'drone',stop:14,speed:8,clouds:150,traffic:.8,cam:fly([[0,46,-26,56, -10,-300,34, 24],[1,50,-46,88, 0,-300,40, 24]]),
    look:{hour:14.5,day:160,cover:.45,cirrus:.5,haze:1.35,fog:.0003,fall:.02,temperature:.024,wind:.4},to:{hour:18.8,temperature:.05},turn:u=>u},
   {name:'the old house goes',near:3,t:[152,160],p:run(3.48,3.70,.6),grip:'drone',stop:10,speed:6,clouds:70,cam:fly([[0,-5.5,-56.2,18, -14.5,-10,13, 24],[1,1.5,-62,27, -13,-8,11.5, 24]]),
-   look:{hour:8.9,day:285,cover:.42,cirrus:.4,haze:1.2,fog:.0005,fall:.03,saturation:1.08,ev:.56,wind:.4},to:{hour:10.6,ev:.42},turn:u=>u},
+   look:{hour:8.9,day:285,cover:.42,cirrus:.4,haze:1.2,...FAR,veil:.1,fog:.0005,fall:.03,saturation:1.08,ev:.56,wind:.4},to:{hour:10.6,ev:.42},turn:u=>u},
   {name:'phase one',near:2,t:[160,168],p:run(3.70,3.935,.7),grip:'drone',lean:0,dissolve:.8,soft:[0,.5],stop:11,speed:8,clouds:110,cam:fly([[0,8,-60,20, -14,-16,16, 26],[.5,43,-106,16.5, -14,-15,29, 27],[1,57,-166,6, -8,-18,36, 27]]),
    look:{hour:6.72,day:150,cover:.38,cirrus:.5,haze:1.4,fog:.0004,fall:.02,temperature:.03,wind:.4},to:{hour:7.7},turn:u=>u,grade(L,u,x){L.ev+=.4*(1-smooth(.8,3.2,x))}}, // the site begins in the shade of its neighbours
   {name:'1993',near:2,t:[168,172],p:4,grip:'crane',soft:[.5,0],stop:7,cam:fly([[0,57,-166,6, -8,-18,36, 27],[1,51.6,-153,6.6, -6,-18,35.4, 27.6]]),
-   look:{hour:7.5,day:150,cover:.36,cirrus:.5,haze:1.4,fog:.0006,fall:.03,temperature:.04,wind:.3}},
+   look:{hour:7.5,day:150,cover:.36,cirrus:.5,haze:1.4,...FAR,veil:.1,fog:.0006,fall:.03,temperature:.04,wind:.3}},
   // ---- 1998-2000: Phase Two on the slope behind
   {name:'phase two',near:3,t:[172,184],p:run(4.70,5,.5),grip:'drone',stop:11,speed:6,clouds:80,cam:orbit(-38,16,[[0,110,114,69, -38,10,48, 26],[1,99,116,82, -37,8,58, 26]]),
-   look:{hour:8.9,day:300,cover:.36,cirrus:.6,haze:1.3,fog:.0004,fall:.02,temperature:.02,contrast:1.26,wind:.3},to:{hour:10.8,temperature:.05},turn:u=>u},
+   look:{hour:8.9,day:300,cover:.36,cirrus:.6,haze:1.3,...FAR,veil:.1,fog:.0004,fall:.02,temperature:.02,contrast:1.26,wind:.3},to:{hour:10.8,temperature:.05},turn:u=>u},
   // ---- 2005-08: twenty storeys of steel over a working hospital, then the glass
   {name:'first steel',near:3,t:[184,192],p:run(5.80,5.87,.6),grip:'drone',stop:3,speed:2,clouds:30,cam:orbit(-24,-10,[[0,40,64,86, -22,-12,77, 28],[1,32,58,70, -23,-11,82, 28]]),
    look:{hour:5.86,day:262,cover:.22,cirrus:.9,haze:1.9,fog:.0005,fall:.01,night:.8,sky:.12,lit:.5,moon:0,ev:.4,temperature:-.4,saturation:.86,wind:.4},to:{hour:6.24,night:.3,lit:.35,ev:.36,temperature:.02,saturation:1.06},turn:u=>1-(1-u)**1.7,
@@ -111,7 +112,7 @@ export const FILM={
    look:{hour:6.8,day:262,cover:.45,cirrus:.5,haze:1.6,fog:.0003,fall:.01,temperature:.04,wind:.5},to:{hour:17.4,temperature:.09,ev:.52},turn:u=>u},
   // The camera climbs with the glass: the first storeys above the old roof in summer, the upper ones in the last weeks of the year.
   {name:'glass',near:3,t:[204,212],p:steps([[0,6.255],[.38,6.43],[.5,6.68],[1,6.865]]),grip:'drone',stop:7,speed:6,clouds:90,cam:fly([[0,7,-36,56, -30,-28,66, 24],[.5,8,-38,94, -30,-28,107, 24],[1,10,-42,132, -30,-28,146, 24]]),
-   look:{hour:7.5,day:172,cover:.4,cirrus:.6,haze:1.6,fog:.0003,fall:.01,temperature:.048,wind:.4},to:{hour:8.4},turn:u=>u},
+   look:{hour:7.5,day:172,cover:.4,cirrus:.6,haze:1.6,...FAR,veil:.1,fog:.0003,fall:.01,temperature:.048,wind:.4},to:{hour:8.4},turn:u=>u},
   {name:'last panels',near:3,t:[212,220],p:run(6.865,6.95,.6),grip:'drone',stop:14,speed:4,clouds:60,lean:.25,cam:orbit(-24,-12,[[0,316,234,46, -20,-15,91, 24],[.5,284,225,74, -20,-15,96, 26.5],[1,240,215,104, -22,-15,104, 28]]),
    look:{hour:17.9,day:172,cover:.32,cirrus:.9,haze:1.5,fog:.0004,fall:.012,temperature:.072,wind:.3},to:{hour:18.78,temperature:.104},turn:u=>u},
   {name:'2008',near:3,t:[220,224],p:7,grip:'drone',stop:16,cam:orbit(-24,-12,[[0,194.5,222,121, -2,-26,107, 24],[1,189,226,124, 0,-26,107, 24]]), // the sun slides out from behind the tower

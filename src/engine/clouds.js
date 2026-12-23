@@ -1,6 +1,6 @@
 // Volumetric cumulus over the valley, ray-marched against tileable noise volumes and lit by the same sky tables.
 // One low-resolution dome feeds reflections and ambient light; a screen-space march feeds the picture.
-import {T,Pass,target,U} from './util.js'
+import {T,Pass,target,U,min,max,hypot} from './util.js'
 import {COMMON,ATMOS,SKYMAP,HG} from './glsl.js'
 export const CLOUD_FIELD=`
 uniform sampler2D tWeather;uniform vec4 uCloud,uCloudOff; // coverage, base km, thickness km, density | weather offset xy, shape drift, evolution
@@ -73,8 +73,9 @@ export class Clouds{
   const base={...this.field,tShape:U(noise.shape),tDetail:U(noise.detail),tTrans:U(atmo.transRT.texture),tSky:U(atmo.skyRT.texture),uAir:atmo.air,
    uSun:U(new T.Vector3(0,1,0)),uCloudLit:U(new T.Vector4(20,1,.1,0)),uCirrus:U(new T.Vector2(.4,0)),uTint:U(new T.Vector3(1,1,1)),uCity:U(new T.Vector3())}
   this.base=base
-  this.domeRT=target(...dome);this.domeRT.texture.wrapS=T.RepeatWrapping;this.strip=0
-  this.dome=new Pass('cloud-dome',MARCH+`void main(){float az=vUv.x*2.*PI,l=vUv.y*vUv.y*PI*.5;vec3 d=vec3(cos(az)*cos(l),sin(l),sin(az)*cos(l));float k;oColor=march(d,.35+.3*ign(gl_FragCoord.xy),30,k);}`,base)
+  this.domeRT=target(...dome);this.domeRT.texture.wrapS=T.RepeatWrapping;this.strip=this.turn=0;this.went=new T.Vector4()
+  this.dome=new Pass('cloud-dome',MARCH+`uniform vec3 uJog;void main(){vec2 q=vUv+uJog.xy;float az=q.x*2.*PI,l=q.y*q.y*PI*.5;vec3 d=vec3(cos(az)*cos(l),sin(l),sin(az)*cos(l));float k;oColor=march(d,.35+.3*fract(ign(gl_FragCoord.xy)+uJog.z),30,k);}`,{...base,uJog:U(new T.Vector3())},{blending:T.CustomBlending})
+  const m=this.dome.material;m.blendSrc=m.blendSrcAlpha=T.ConstantAlphaFactor;m.blendDst=m.blendDstAlpha=T.OneMinusConstantAlphaFactor;m.blendAlpha=1
   this.view=new Pass('cloud-view',MARCH+`
    uniform mat4 uInvVP,uPrevVP;uniform vec3 uEye;uniform sampler2D tBlue,tHist,tDepth;uniform vec3 uBlend; // blend, valid, frame
    void main(){
@@ -93,8 +94,14 @@ export class Clouds{
   this.base.uSun.value.copy(sun);this.base.uTint.value.set(...(o.tintLight||[1,1,1]));this.base.uCity.value.set(.0215,.0158,.0118).multiplyScalar(o.city||0);this.base.uCloudLit.value.set(o.power,1,height,0);this.base.uCirrus.value.x=o.cirrus??.35
   this.shadow.value=o.shadow??.75;this.field.uCloudGap.value.w=o.gap??0
  }
- // The whole dome, or the next of n upright strips when it is large and time is short.
- renderDome(n=1){const d=this.domeRT,w=Math.ceil(d.width/n);d.scissorTest=n>1;if(n>1){d.scissor.set(this.strip*w,0,w,d.height);this.strip=(this.strip+1)%n}this.dome.render(this.r,d);d.scissorTest=false}
+ // The whole dome, or the next of n upright strips when it is large and time is short. Every sweep looks a little beside the last one and is
+ // laid over it, so that the edges of clouds lose the steps of the dome; clouds that race replace the old picture at once.
+ renderDome(n=1){
+  const d=this.domeRT,w=Math.ceil(d.width/n),m=this.dome.material,o=this.field.uCloudOff.value;d.scissorTest=n>1
+  if(n>1){if(!this.strip){const step=hypot(o.x-this.went.x,o.y-this.went.y)*9.5*d.width/6.2832,k=min(1,max(0,(step-.5)/2.5));m.blendAlpha=.28+.72*k;this.went.copy(o);this.turn++;m.uniforms.uJog.value.set((this.turn*.7549%1-.5)/d.width,(this.turn*.5698%1-.5)/d.height,this.turn*.618%1)}
+   d.scissor.set(this.strip*w,0,w,d.height);this.strip=(this.strip+1)%n}else m.blendAlpha=1
+  this.dome.render(this.r,d);d.scissorTest=false
+ }
  resize(w,h,copy){if(this.a.width===w&&this.a.height===h)return;this.b.setSize(w,h);if(this.valid){copy.u.tC.value=this.a.texture;copy.render(this.r,this.b)}this.a.setSize(w,h);[this.a,this.b]=[this.b,this.a]}
  // vp without translation: clouds are far enough to ignore camera movement
  renderView(cam,invVP,prevRot,depth,frame,blend){

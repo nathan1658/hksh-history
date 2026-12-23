@@ -68,7 +68,7 @@ void tableSurface(inout Surf s,int id,vec2 uv,vec3 P,vec3 tint){
  if(layer>=0){
   vec2 t=uv*a.y;vec3 q=texA(layer,t)/max(c.rgb,vec3(.02));vec3 n=texN(layer,t);
   col*=mix(vec3(1.),q,con*mix(.55,1.,gAge));
-  if(id==WALLTILE){vec2 u=uv*20.,w=pxOf(u)+1e-4,j=vec2(.07,.13),l=mix(clamp((j*.5-abs(fract(u+.5)-.5))/w+.5,0.,1.)*min(vec2(1.),j/w),j,smoothstep(vec2(.35),vec2(1.),w));col*=1.18*(1.-.9*max(l.x,l.y));} // tiles of 100 x 50 mm, thin joints that turn into an even grey from afar
+  if(id==WALLTILE){vec2 u=uv*20.,w=pxOf(u)+1e-4,j=vec2(.095,.18),l=mix(clamp((j*.5-abs(fract(u+.5)-.5))/w+.5,0.,1.)*min(vec2(1.),j/w),j,smoothstep(vec2(.45),vec2(1.2),w));col*=1.24*(1.-.93*max(l.x,l.y));} // tiles of 100 x 50 mm with joints of nine millimetres, which turn into an even grey from afar
   // Weather is read from one picture of an old wall twelve metres wide, twice at different sizes so that it does not repeat:
   // clouds and touched-up patches, rain tracks, hairline cracks and mould, and the waves a float leaves in plaster.
   w=abs(up)>.7?P.xz:uv;vec3 A=texA(WEATHER,w*(1./12.)),B=texA(WEATHER,w*vec2(1./31.,1./37.)+.37),D=texN(WEATHER,w*(1./12.));

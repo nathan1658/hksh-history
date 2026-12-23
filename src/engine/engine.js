@@ -11,8 +11,8 @@ import {Signs} from './signs.js'
 import {Patches} from './patches.js'
 // pixels: how many are computed for one picture; out: how many the finished picture has at most, usually all of the screen's
 export const TIERS={
- ultra:{name:'ultra',signs:4096,shadow:2048,taps:8,ao:3,aoSteps:6,ssr:true,vol:26,volScale:2,clouds:true,cloudScale:2,dof:92,dofMax:34,tex:1024,probe:512,pixels:3.7e6,out:8.3e6,far:1500,chroma:true,density:1},
- high:{name:'high',signs:4096,shadow:2048,taps:8,ao:2,aoSteps:5,ssr:true,vol:18,volScale:2,clouds:true,cloudScale:3,dof:56,dofMax:26,tex:1024,probe:512,pixels:2.1e6,out:6e6,far:1300,chroma:true,density:.85},
+ ultra:{name:'ultra',signs:4096,shadow:2048,taps:8,ao:3,aoSteps:6,ssr:true,vol:26,volScale:2,clouds:true,cloudScale:2,dof:92,dofMax:34,tex:1024,probe:1024,pixels:3.7e6,out:8.3e6,far:1500,chroma:true,density:1},
+ high:{name:'high',signs:4096,shadow:2048,taps:8,ao:2,aoSteps:5,ssr:true,vol:18,volScale:2,clouds:true,cloudScale:3,dof:56,dofMax:26,tex:1024,probe:768,pixels:2.1e6,out:6e6,far:1300,chroma:true,density:.85},
  medium:{name:'medium',signs:2048,shadow:1536,taps:6,ao:1,aoSteps:5,ssr:false,vol:12,volScale:3,clouds:true,cloudScale:4,dof:36,dofMax:18,tex:1024,probe:256,pixels:1.3e6,out:4e6,far:900,chroma:false,density:.6},
  low:{name:'low',signs:2048,shadow:1024,taps:4,ao:0,aoSteps:4,ssr:false,vol:8,volScale:4,clouds:false,cloudScale:4,dof:24,dofMax:12,tex:512,probe:128,pixels:.8e6,out:2.4e6,far:600,chroma:false,density:.35}
 }
@@ -29,7 +29,7 @@ export function solar(hour,day=172){
 export function metered(sun,sunLum,night=0){const y=max(0,sun.y),sky=sun.y>-.12?(.2+Math.pow(y,.75))*smooth(-.12,.02,sun.y)+.004:.004,E=sunLum/PI*.75+sky+night*.05;return min(5.5,.22*Math.pow(4/E,.72))}
 export {compass}
 export const defaults=()=>({
- time:0,sun:solar(9.2,300),power:20,haze:1.2,rayleigh:1,moon:compass(2.2,.7),moonPower:0,key:null,flash:0,
+ time:0,sun:solar(9.2,300),power:20,haze:1.2,rayleigh:1,veil:0,moon:compass(2.2,.7),moonPower:0,key:null,flash:0,
  clouds:{cover:.42,base:1.3,thick:1.7,density:1,cirrus:.35,shadow:.7},
  fog:{density:.00012,falloff:.012,base:0,air:.000045,ambient:.3,sun:1,g:.72,tint:[1,1,1]},
  night:0,lamps:0,emit:1,lit:.12,glow:.55,wet:0,rain:0,puddles:0,wind:.35,forge:null,points:[],
@@ -103,7 +103,7 @@ export class Engine{
  invalidate(now=false){this.visLeft=this.probe.D;if(now)this.dirty=2;this.stillFrames=0}
  light(){
   const s=this.state,h=this.shared,e=max(.02,this.camera.position.y*.001+.03),c=s.clouds
-  const moved=this.atmo.update(s.sun,{haze:s.haze,rayleigh:s.rayleigh,power:s.power,height:e})
+  const moved=this.atmo.update(s.sun,{haze:s.haze,rayleigh:s.rayleigh,veil:s.veil,power:s.power,height:e})
   this.shared.uTime.value=s.time
   const day=lumOf(this.atmo.sunColor);let dir=s.sun,col=this.atmo.sunColor
   const moonlit=day<.02&&s.moonPower>0;this.clouds.set({time:s.time,...c,power:moonlit?s.moonPower*.06:s.power,tintLight:moonlit?[.62,.76,1]:null,city:s.city??s.night},moonlit?s.moon:s.sun,e)
@@ -125,7 +125,7 @@ export class Engine{
   this.going=still?0:this.going+1
   const cam=this.camera,s=this.state;this.r.info.reset();for(const f of this.hooks)f(s,cam,dt)
   const moved=this.light();this.scene.updateMatrixWorld();cam.updateMatrixWorld()
-  if(this.tier.clouds){if(moved||this.dirty||(this.post.frame&7)===0&&!still)this.clouds.renderDome()}else if(this.dirty||this.fresh){this.clouds.renderDome();this.fresh=false}else if(!still)this.clouds.renderDome(8)
+  if(this.tier.clouds){if(moved||this.dirty||(this.post.frame&7)===0&&!still)this.clouds.renderDome()}else if(this.dirty||this.fresh){this.clouds.renderDome();this.fresh=false}else if(!still||this.stillFrames<48)this.clouds.renderDome(8)
   if(this.dirty||this.visLeft>0){const n=this.dirty?this.probe.D:3;this.probe.updateVis(n);this.visLeft=max(0,(this.visLeft||0)-n)}
   if(!still||this.dirty||this.stillFrames<4)this.shadows.update(cam,this.shared.uSunDir.value,{near:cam.near,far:min(this.tier.far,cam.far),all:still||this.dirty>0})
   const env=this.shared.tEnv,cube=env.value,mip=this.shared.uEnvA.value.w,bias=this.shared.uBias

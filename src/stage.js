@@ -13,9 +13,10 @@ import {yearOf} from './history.js'
 // Everything that decides how a moment looks, in plain numbers so that two moments can be blended.
 // night, lamps, lit and sky (city light on air and clouds) follow the sun and the year unless a look sets them itself.
 // adapt lets the eye get used to shade (0 for the film, whose exposures are set by hand), key is the brightness it aims at.
+// veil is the fine haze of a big city (its optical thickness): it scatters blue more than red, so the sky turns pale without turning grey.
 // gap keeps cloud shadows away from the hospital: 1 waits for the sun like a film crew, 0 lets them pass.
 export const LOOK={
- hour:8.6,day:150,haze:1.15,rayleigh:1,moon:0,moonAz:2.2,moonEl:.7,stars:0,
+ hour:8.6,day:150,haze:1.15,rayleigh:1,veil:0,moon:0,moonAz:2.2,moonEl:.7,stars:0,
  cover:.4,cloudBase:1.3,cloudThick:1.7,cloud:1,cirrus:.35,shade:.7,gap:1,cloudSpeed:1,
  fog:.00012,fall:.012,fogBase:0,air:.000045,ambient:.3,shaft:1,forward:.72,fogTint:[1,1,1],
  night:-1,lamps:-1,lit:-1,sky:-1,glow:.55,emit:1,wet:0,rain:0,puddles:0,wind:.35,flash:0,
@@ -93,7 +94,7 @@ export class Stage{
   const s=this.engine.state,c=s.clouds,f=s.fog,g=s.look,sun=solar(l.hour,l.day),dark=l.night>=0?l.night:darkness(sun);this.now=l
   // What a look leaves open (-1) follows from the darkness; while one light passes into another it is mixed with what was there before.
   const own=(k,auto)=>{const e=l.ease,v=(e?e.to:l)[k];return e?mix(e.from[k],v>=0?v:auto,e.k):v>=0?v:auto}
-  s.time=time;s.sun=sun;s.haze=l.haze;s.rayleigh=l.rayleigh;s.moon=compass(l.moonAz,l.moonEl);s.moonPower=l.moon;s.stars=l.stars*smooth(.3,1,dark);s.flash=l.flash
+  s.time=time;s.sun=sun;s.haze=l.haze;s.rayleigh=l.rayleigh;s.veil=l.veil;s.moon=compass(l.moonAz,l.moonEl);s.moonPower=l.moon;s.stars=l.stars*smooth(.3,1,dark);s.flash=l.flash
   this.cloudTime+=dt*l.cloudSpeed;c.time=this.cloudTime;c.cover=l.cover;c.base=l.cloudBase;c.thick=l.cloudThick;c.density=l.cloud;c.cirrus=l.cirrus;c.shadow=l.shade;c.gap=l.gap
   f.density=l.fog;f.falloff=l.fall;f.base=l.fogBase;f.air=l.air;f.ambient=l.ambient;f.sun=l.shaft;f.g=l.forward;f.tint=l.fogTint
   s.night=dark;s.city=own('sky',dark*CITY(this.s.p));s.lamps=own('lamps',smooth(.35,.8,dark));s.lit=own('lit',mix(.08,.6,smooth(.3,.9,dark)));s.glow=l.glow;s.emit=l.emit

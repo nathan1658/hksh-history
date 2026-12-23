@@ -35,18 +35,21 @@ const WALLS={attributes:'in vec4 aA,aA2;out vec4 vA,vA2;'+LIFE,vertex:GROW,vmain
 // Works in progress: the top floors stand behind bamboo and netting, tan mats at first, green nets from the late 1970s.
 const NET=`in float vNet,vAge;uniform float uYear;
 float soot(){return .68*mix(.12,1.,smoothstep(3.,28.,vAge)*(1.-.65*step(.45,fract(vA.w*57.3))*smoothstep(27.,31.,vAge)));} // new walls are clean; half of the old ones get a new coat of paint
-void netting(inout Surf s){if(vNet<0.||abs(s.ng.y)>.5)return;float k=1.-smoothstep(9.,15.,vNet);if(k<=0.)return;vec2 q=vUv;float pole=max(step(abs(fract(q.x*.55)-.5),.045),step(abs(fract(q.y*.62)-.5),.05))*(1.-smoothstep(.12,.5,pxOf(q.x)));
- vec3 c=mix(vec3(.40,.32,.20),mix(vec3(.10,.22,.14),vec3(.13,.21,.30),step(.75,vA.w)),smoothstep(1975.,1982.,uYear));c=mix(c*(.75+.5*vnoise(q*.6)),vec3(.44,.34,.18),pole*.8);s.alb=mix(s.alb,c,k*.92);s.emit*=1.-k;s.rough=mix(s.rough,.9,k);s.f0=mix(s.f0,.03,k);s.metal*=1.-k;}
+void netting(inout Surf s){if(vNet<0.||abs(s.ng.y)>.5)return;float k=1.-smoothstep(9.,15.,vNet),net=smoothstep(1975.,1982.,uYear);if(k>0.)scaffold(s,k,mix(vec3(.37,.305,.205),mix(vec3(.10,.19,.135),vec3(.13,.19,.265),step(.75,vA.w)),net),net);}
 // Street light caught between the houses: gas and tungsten, then sodium, then white from 2017.
 vec3 canyon(vec3 wall,float up){return wall*uScene.y*mix(mix(vec3(.5,.30,.13),vec3(1.,.50,.17),smoothstep(1955.,1975.,uYear)),vec3(.95,.86,.72),smoothstep(2016.,2019.,uYear))*exp(-max(up,0.)/6.5)*.055;}
 `
-const NEAR_WALL=`
+// The shared façade shader with a sense of time: air conditioners spread from the late 1950s on, walls darken with age, works stand behind netting.
+const NEAR_WALL=NET+`
 void surface(inout Surf s){
  if(s.ng.y<.5&&vUv.y<0.){tableSurface(s,${MAT.concrete},vUv,vP,vec3(.27,.25,.215));return;}
- facadeSurface(s);if(s.ng.y<.5&&vA2.w>0.)s.emit+=canyon(s.alb,vUv.y);netting(s);
+ fSoot=soot()*1.4;fCool=smoothstep(1956.,1978.,uYear);fGoods=1.;facadeSurface(s);if(s.ng.y<.5&&vA2.w>0.)s.emit+=canyon(s.alb,vUv.y);netting(s);
 }
 `
-const FAR_WALL='uniform vec4 uSt['+Object.keys(STYLES).length*4+'];uniform float uLit;uniform vec3 uGlow;in vec4 vA,vA2;\n'+NET+`
+const FAR_WALL='uniform vec4 uSt['+Object.keys(STYLES).length*4+`];uniform float uLit;uniform vec3 uGlow;in vec4 vA,vA2;
+void scaffold(inout Surf s,float k,vec3 cloth,float net){vec2 q=vUv,i=floor(q/vec2(3.8,1.8)),p=pxOf(q);float pole=max(step(abs(fract(q.x*.53)-.5),.03),step(abs(fract(q.y*.56)-.5),.03))*(1.-smoothstep(.12,.5,max(p.x,p.y)));
+ s.alb=mix(s.alb,mix(mix(cloth*(.74+.52*hash12(i))*(.8+.4*vnoise(q*.6)),s.alb*.8,(1.-net)*step(.36,hash12(i+9.))),vec3(.46,.37,.20),pole),k*.95);s.emit*=1.-k;s.rough=mix(s.rough,.9,k);s.f0=mix(s.f0,.03,k);s.metal*=1.-k;}
+`+NET+`
 // Share of a pixel of width w round x that falls on an opening from a to b repeated every p metres.
 float openAt(float x,float p,float a,float b,float w){vec2 q=vec2(x-w*.5,x+w*.5)/p,i=floor(q),f=(q-i)*p,c=i*(b-a)+clamp(f-a,vec2(0.),vec2(max(b-a,0.)));return (c.y-c.x)/w;}
 void surface(inout Surf s){
@@ -174,19 +177,19 @@ class Shell{
  box(cx,cy,ux,uy,w,d,z0,z1,under=false){const r=rect(cx,cy,ux,uy,w,d);for(let i=0;i<8;i+=2){const j=(i+2)&7;this.side(r[i],r[i+1],r[j],r[j+1],z0,z1)}this.flat(r,z1);if(under)this.flat(r,z0,-1)}
  // The same in the frame of a front: from u0 to u1 along it, v0 to v1 outwards
  bar(f,u0,u1,v0,v1,z0,z1,under=false){const [x,y]=f.p((u0+u1)/2,(v0+v1)/2);this.box(x,y,f.ux,f.uy,u1-u0,v1-v0,z0,z1,under)}
- // Balcony: floor, underside and three sides of parapet
- tray(f,u0,u1,out,z,h=1){
-  const a=f.p(u0),b=f.p(u1),A=f.p(u0,out),B=f.p(u1,out),r=[...a,...A,...B,...b];this.side(...A,...B,z-.15,z+h);this.side(...a,...A,z-.15,z+h);this.side(...B,...b,z-.15,z+h);this.flat(r,z-.15,-1);this.flat(r,z+.02);const c=f.p(u0,out-.12),d=f.p(u1,out-.12);this.side(...d,...c,z,z+h);this.face([[...A,z+h],[...B,z+h],[...d,z+h],[...c,z+h]])
+ // Balcony: floor, underside and three sides of parapet; plain: without the inner side, for houses far off
+ tray(f,u0,u1,out,z,h=1,plain=false){
+  const a=f.p(u0),b=f.p(u1),A=f.p(u0,out),B=f.p(u1,out),r=[...a,...A,...B,...b];this.side(...A,...B,z-.15,z+h);this.side(...a,...A,z-.15,z+h);this.side(...B,...b,z-.15,z+h);this.flat(r,z-.15,-1);this.flat(r,z+.02);if(plain)return;const c=f.p(u0,out-.12),d=f.p(u1,out-.12);this.side(...d,...c,z,z+h);this.face([[...A,z+h],[...B,z+h],[...d,z+h],[...c,z+h]])
  }
  // Pitched roof over a rectangle; hip 0 makes gables.
  pitch(cx,cy,ux,uy,w,d,z,h,hip,over=.5){
   const W=w/2+over,D=d/2+over,R=max(.2,w/2-hip),P=(u,v,q)=>[cx+ux*u-uy*v,cy+uy*u+ux*v,q],a=P(-W,-D,z),b=P(W,-D,z),c=P(W,D,z),e=P(-W,D,z),r=P(-R-(hip?0:over),0,z+h),s=P(R+(hip?0:over),0,z+h)
   this.face([a,b,s,r]);this.face([c,e,r,s]);this.face([b,c,s]);this.face([e,a,r])
  }
- // Low wall round a roof: outside, coping and inside
+ // Low wall round a roof: outside, inside and the coping, which is the dirtiest place of a house
  parapet(r,z,h,t){
   const n=r.length,q=[];for(let i=0;i<n;i+=2){const a=(i+n-2)%n,b=(i+2)%n;let ux=r[i]-r[a],uy=r[i+1]-r[a+1],vx=r[b]-r[i],vy=r[b+1]-r[i+1];const l=hypot(ux,uy)||1,m=hypot(vx,vy)||1;ux/=l;uy/=l;vx/=m;vy/=m;let x=-uy-vy,y=ux+vx;const k=hypot(x,y)||1;x/=k;y/=k;const f=t/max(.35,-x*uy+y*ux);q.push(r[i]+x*f,r[i+1]+y*f)}
-  for(let i=0;i<n;i+=2){const j=(i+2)%n;if(hypot(r[j]-r[i],r[j+1]-r[i+1])<.3)continue;this.side(r[i],r[i+1],r[j],r[j+1],z,z+h);this.side(q[j],q[j+1],q[i],q[i+1],z,z+h);this.face([[r[i],r[i+1],z+h],[r[j],r[j+1],z+h],[q[j],q[j+1],z+h],[q[i],q[i+1],z+h]])}
+  for(let i=0;i<n;i+=2){const j=(i+2)%n;if(hypot(r[j]-r[i],r[j+1]-r[i+1])<.3)continue;this.side(r[i],r[i+1],r[j],r[j+1],z,z+h);this.side(q[j],q[j+1],q[i],q[i+1],z,z+h);const c=this.c,o=c.slice(0,3);for(let k=0;k<3;k++)c[k]*=.76;this.face([[r[i],r[i+1],z+h],[r[j],r[j+1],z+h],[q[j],q[j+1],z+h],[q[i],q[i+1],z+h]]);for(let k=0;k<3;k++)c[k]=o[k]}
  }
  mark(year){this.when.push(year);this.upto.push(this.i)}
  mesh(name){
@@ -430,14 +433,8 @@ export function build(ctx){
  }
  // ---- meshes
  // Fewer windows are lit in a town than on a ward: some four in ten in the early evening, and fewer still before the war.
- const uLit=U(0),near=facadeMaterial(engine,{name:'city near',roofMat:MAT.gravel,...WALLS,uniforms:{uYear,uPace,uLit}}),far=engine.material({name:'city far',...WALLS,surface:FAR_WALL,uniforms:{uYear,uPace,uLit}})
- // The shared façade shader with a sense of time: air conditioners spread from the late 1950s on, walls darken with age, works stand behind netting.
- // Window frames thinner than a pixel are mixed into the glass by their share of it. A lit shop shows shelves of goods, not a white pane.
- near.main.fragmentShader=near.main.fragmentShader.replace('void surface(inout Surf s){',NET+'void facadeSurface(inout Surf s){')
-  .replace('if(D.w>3.5&&D.w<4.5)c*=.8;','if(D.w>3.5&&D.w<4.5)c*=.8;if(ground){float e=1.-smoothstep(.06,.17,px);vec3 m=vec3(.34);if(e>0.){vec2 g=q+p.d.xy/max(p.d.z,.25)*1.9,i=floor(g/vec2(.31,.40));float k=hash12(i+floor(seed*811.)),low=step(g.y,2.15)*step(.18,k);m=mix(m,mix(.42,.10+.40*k,low)*mix(vec3(1.),mix(vec3(1.35,.62,.42),vec3(.62,.95,1.10),hash12(i+floor(seed*417.)+31.)),low*.6),e);}c*=m;}').replace('+seed*19.),C.w)','+seed*19.),C.w*smoothstep(1956.,1978.,uYear))').replace('wall*=1.-C.z*(','wall*=1.-C.z*soot()*(')
-  .replace('if(bar>.5){','float fine=smoothstep(fr*1.1,fr*2.6,px),part=clamp(2.*fr/pw+(mu>2.5?3.:2.)*fr/max(h1-h0,.3),0.,.6)*fine;if(bar>.5&&fine<.5){').replace('s.emit=c*(1.-F)*.85;s.sun=inSun;return;','s.emit=c*(1.-F)*.85*(1.-part);s.alb=mix(s.alb,vec3(mix(.10,.72,D.x)),part);s.f0*=1.-part;s.rough=mix(s.rough,.5,part);s.sun=inSun;return;')
-  .replace('void main(){',NEAR_WALL+'void main(){')
- const solid=engine.material({name:'city relief',attributes:LIFE,vertex:GROW,uniforms:{uYear,uPace}})
+ const uLit=U(0),near=facadeMaterial(engine,{name:'city near',over:NEAR_WALL,...WALLS,uniforms:{uYear,uPace,uLit}}),far=engine.material({name:'city far',...WALLS,surface:FAR_WALL,uniforms:{uYear,uPace,uLit}})
+ const solid=engine.material({name:'city relief',attributes:LIFE,vertex:GROW,varyings:'in float vAge;',surface:'void surface(inout Surf s){gAge=.08+.92*smoothstep(0.,36.,vAge);tableSurface(s,vM,vUv,vP,vTint.rgb*vTint.rgb);}',uniforms:{uYear,uPace}})
  const parts=[];let tris=0
  const put=(sh,mat,c,o)=>{if(!sh.i)return;const when=Float64Array.from(sh.when),upto=Uint32Array.from(sh.upto),m=sh.mesh(`city ${c.old?'old':'new'} ${c.zone}`);m.renderOrder=c.zone>1?2:c.zone;m.matrixAutoUpdate=false;engine.add(m,mat,o);parts.push({m,when,upto,old:c.old,n:-1});tris+=m.geometry.index.count/3}
  for(const c of chunks.values()){const cast=c.zone<2;put(c.walls,c.zone?far:near,c,{cast,probe:c.zone<3});put(c.solid,solid,c,{cast,probe:false})}
@@ -520,6 +517,7 @@ class Dress{
  }
  pitched(s,b,h){
   const o=b.box,hip=b.roof==='hip',rise=min(o.d*(b.hut?.2:.26),3.4);s.paint(pick(TILE,h(45)),MAT.rooftile);s.pitch(o.cx,o.cy,o.ux,o.uy,o.w,o.d,s.top,rise,hip?min(o.d/2,o.w/2-.6):0,b.hut?.3:.55)
+  if(b.zone<1){s.paint(pick(TILE,h(45)),MAT.stucco,1.35);s.box(o.cx,o.cy,o.ux,o.uy,hip?max(.4,o.w-min(o.d,o.w-1.2)):o.w+1,.3,s.top+rise-.12,s.top+rise+.13)} // mortared ridge
   if(!hip){s.paint(b.tint,MAT.limewash,.96);const g=(q)=>{const x=o.cx+o.ux*o.w/2*q,y=o.cy+o.uy*o.w/2*q,a=[x-o.uy*o.d/2*-q,y+o.ux*o.d/2*-q,s.top],c=[x-o.uy*o.d/2*q,y+o.ux*o.d/2*q,s.top];s.face([a,c,[x,y,s.top+rise]])};g(1);g(-1)} // gable ends
   if(b.hut){const f=front([b.ring[0],b.ring[1]],[b.ring[2],b.ring[3]]);s.paint(tone('#3a322b'),MAT.timber);s.face([f.q(1.7,.03,b.base),f.q(2.8,.03,b.base),f.q(2.8,.03,b.base+2),f.q(1.7,.03,b.base+2)]);return}
   if(hip&&b.zone<2){s.paint(b.tint,MAT.stucco,.9);for(const u of h(46)<.5?[-.22,.22]:[.2])this.on(s,b,u,.02,1.1,.8,s.top+1,s.top+rise+1.2)}
@@ -527,8 +525,8 @@ class Dress{
  roof(s,b,h,old){
   const o=b.box,z=s.top,glass=b.st===ST.curtain,young=b.year>1972,early=b.year<1946,wall=glass?PLANT:b.tint,plain=glass?MAT.panel:early?MAT.limewash:MAT.paintwall
   if(b.area>24){s.paint(wall,plain,1.02);s.parapet(b.ring,z,glass?1.6:young?1.15:.95,.2)}
-  if(b.area<45)return
-  const put=(u,v,w,d,a,c,t,m)=>{s.paint(t,m);return this.on(s,b,u,v,w,d,z+a,z+c)}
+  if(b.area<45)return;const near=hypot(o.cx,o.cy)<330;if(near&&this.detail>.5&&!glass)this.clutter(s,b,h,z,old)
+  const put=(u,v,w,d,a,c,t,m)=>{s.paint(t,m);const ok=this.on(s,b,u,v,w,d,z+a,z+c);if(ok&&near&&w>1.9&&m!==MAT.panel){s.paint(t,m,1.06);const x=o.cx+o.ux*o.w*u-o.uy*o.d*v,y=o.cy+o.uy*o.w*u+o.ux*o.d*v;s.box(x,y,o.ux,o.uy,w+.44,d+.44,z+c,z+c+.15,true)}return ok}
   if(b.kind===2&&b.H>40||glass){const w=o.w*(.42+h(51)*.2),d=o.d*(.4+h(52)*.2),k=3.4+h(53)*3;put(0,0,w,d,0,k,PLANT,MAT.panel);put(.1-h(54)*.2,0,w*.4,d*.5,k,k+2.6,CONCRETE,MAT.concrete);for(let i=0;i<4;i++)put(-.36+i*.24,.38,2.2,2.2,.3,2.6,PLANT,MAT.steel);return}
   if(b.H>38){ // lift tower, tank room and the plant beside them
    const w=min(9,o.w*.42),d=min(7.5,o.d*.45),k=3.6+h(51)*1.6;if(put(0,0,w,d,0,k,b.tint,plain)){put(-.02,0,w*.52,d*.62,k,k+2.7,b.tint,plain);put(.0,.0,1.6,1.6,k+2.7,k+4.1,PLANT,MAT.paintwall)}
@@ -538,13 +536,27 @@ class Dress{
   // stair heads at regular steps, tanks on them, and the sheds that grew on old roofs
   const n=max(1,min(5,round(o.w/(old?10:14))))
   for(let i=0;i<n;i++){const u=(i+.5)/n-.5,v=.12+h(60+i)*.1;if(put(u,v,early?2.1:2.7,min(early?2.8:4.4,o.d*.45),0,early?2.2:2.5,b.tint,plain)&&!early&&h(65+i)<.75)put(u,v+.02,1.5,1.5,2.5,3.7,PLANT,MAT.concrete)}
-  if(b.year>1938&&b.year<1974&&this.detail>.5&&!b.how)for(let i=0;i<4;i++)if(h(70+i)<.5)put(-.4+i*.27,-.22+h(74+i)*.12,2.4+h(78+i)*2.4,2.6+h(82+i),0,2.1+h(86+i)*.5,pick(RUST,h(90+i)),h(94+i)<.5?MAT.steel:MAT.paint)
+  if(b.year>1938&&b.year<1974&&this.detail>.5&&!b.how)for(let i=0;i<4;i++)if(h(70+i)<.5)(near?(u,v,w,d,a,c,t)=>this.shed(s,b,u,v,w,d,z,h(94+i)<.5?t:pick(AWNING,h(100+i)),pick(RUST,h(104+i))):put)(-.4+i*.27,-.22+h(74+i)*.12,2.4+h(78+i)*2.4,2.6+h(82+i),0,2.1+h(86+i)*.5,pick(RUST,h(90+i)),h(94+i)<.5?MAT.steel:MAT.paint)
   if(b.year>1955)this.mast(s,b,h,z)
  }
+ // What the visitor sees from above on the nearer roofs: slabs over the stair heads, rows of air conditioners, cable ducts, vents, sheds under sloping sheets
+ clutter(s,b,h,z,old){
+  const o=b.box,R=k=>h(160+k),put=(u,v,w,d,a,c,t,m,k)=>{s.paint(t,m,k);return this.on(s,b,u,v,w,d,z+a,z+c)},late=b.year>1964,n=late?2+floor(R(0)*3)+(b.area>420?3:0):0,u0=(R(1)-.5)*.5,v0=(R(2)<.5?-1:1)*(.2+R(3)*.14)
+  for(let i=0;i<n;i++)put(u0+(i-n/2)*1.3/o.w,v0,.98,.76,.1,R(4)<.5?1.25:.85,WHITE,MAT.panel,.92+.12*R(10+i));if(n>2)put(u0,v0+1/o.d,n*1.3,.34,.12,.26,PLANT,MAT.steel,.9)
+  for(let i=0;i<2+floor(R(5)*2.6);i++)put(R(20+i)*.84-.42,R(25+i)*.8-.4,.42,.42,0,.7+R(30+i)*.5,CONCRETE,MAT.concrete,.85+R(33+i)*.25)
+  if(b.year>1938&&(old||b.year<1982)&&R(6)<.7){this.shed(s,b,R(40)*.7-.35,-.3+R(41)*.12,2.6+R(7)*2.6,2.2+R(8),z,pick(AWNING,R(43)),pick(RUST,R(42)))}
+ }
+ // Kitchen or store on a flat roof: thin walls with a door and a window under a sheet of iron that slopes to the front
+ shed(s,b,u,v,w,d,z,wall,iron){
+  const o=b.box,x=o.cx+o.ux*o.w*u-o.uy*o.d*v,y=o.cy+o.uy*o.w*u+o.ux*o.d*v,P=(a,e,q)=>[x+o.ux*a-o.uy*e,y+o.uy*a+o.ux*e,z+q],A=w/2,D=d/2,hole=(a,e,l,h)=>s.face([P(a,-D-.02,l),P(e,-D-.02,l),P(e,-D-.02,h),P(a,-D-.02,h)])
+  s.paint(wall,MAT.paint);if(!this.on(s,b,u,v,w,d,z,z+2.05))return;s.face([P(-A,D,2.02),P(-A,-D,2.02),P(-A,D,2.42)]);s.face([P(A,-D,2.02),P(A,D,2.02),P(A,D,2.42)]);s.face([P(A,D,2.02),P(-A,D,2.02),P(-A,D,2.42),P(A,D,2.42)])
+  s.paint(tone('#2c2a27'),MAT.paint);hole(-A+.3,-A+1.05,.04,1.88);if(w>2.8)hole(A-1.5,A-.4,.95,1.6)
+  s.paint(iron,MAT.iron,1.2);const q=[P(-A-.25,-D-.35,2.0),P(A+.25,-D-.35,2.0),P(A+.25,D+.25,2.5),P(-A-.25,D+.25,2.5)];s.face(q);s.face([q[3],q[2],q[1],q[0]].map(p=>[p[0],p[1],p[2]-.03]))
+ }
  mast(s,b,h,z){if(this.detail<.5||h(97)<.45)return;s.paint(PLANT,MAT.steel);const o=b.box,u=(h(98)-.5)*.6,x=o.cx+o.ux*o.w*u,y=o.cy+o.uy*o.w*u;if(inside(b.ring,x,y))s.box(x,y,1,0,.09,.09,z,z+3.5+h(99)*3)}
- // Projecting windows of the towers built from the late 1970s on, one stack per flat
+ // Projecting windows of the towers built from the late 1970s on, one stack per flat, where the outline of the house shows them
  bays(w,b,h){
-  if(this.detail<.55||b.H<26||b.year<1977)return;const r=b.ring,n=r.length;w.life(b.born,b.gone,b.foot,b.top);const z0=b.base+(b.stacked?0:b.fh)+.35,z1=b.top-.5
+  if(this.detail<.55||b.H<26||b.year<1977||hypot(b.box.cx,b.box.cy)>330)return;const r=b.ring,n=r.length;w.life(b.born,b.gone,b.foot,b.top);const z0=b.base+(b.stacked?0:b.fh)+.35,z1=b.top-.5
   for(let i=0;i<n;i+=2){
    const j=(i+2)%n,L=hypot(r[j]-r[i],r[j+1]-r[i+1]);if(L<4.4)continue;const f=front([r[i],r[i+1]],[r[j],r[j+1]]),A=STYLES[Object.keys(STYLES)[b.st]][0][0],k=max(1,floor(L/A+.4)),bay=L/k,wd=min(2.25,bay-.55),out=.55
    for(let q=0;q<k;q++){if(hash(i+q*7,round(b.seed*999))<.34)continue;const c=(q+.5)*bay,a=f.p(c-wd/2),e=f.p(c+wd/2),A=f.p(c-wd/2,out),E=f.p(c+wd/2,out),t=[...a,...A,...E,...e]
@@ -553,10 +565,10 @@ class Dress{
  }
  // Balconies floor by floor on the sides that look over the valley
  balconies(s,b,h){
-  if(this.detail<.6||hypot(b.box.cx,b.box.cy)>620)return;const r=b.ring,n=r.length,fl=round(b.H/b.fh);s.paint(b.tint,MAT.paintwall,1.06)
+  if(this.detail<.6||hypot(b.box.cx,b.box.cy)>620)return;const r=b.ring,n=r.length,fl=round(b.H/b.fh),away=hypot(b.box.cx,b.box.cy)>330;s.paint(b.tint,MAT.paintwall,1.06)
   for(let i=0;i<n;i+=2){
    const j=(i+2)%n,L=hypot(r[j]-r[i],r[j+1]-r[i+1]);if(L<6)continue;const f=front([r[i],r[i+1]],[r[j],r[j+1]]),m=f.p(L/2);if(f.uy*(40-m[0])-f.ux*(-160-m[1])<0)continue
-   const k=max(1,round(L/7.4)),bay=L/k;for(let q=0;q<k;q++)for(let e=1;e<fl;e++)s.tray(f,(q+.13)*bay,(q+.87)*bay,1.25,b.base+e*b.fh,1)
+   const k=max(1,round(L/7.4)),bay=L/k;for(let q=0;q<k;q++)for(let e=1;e<fl;e++)s.tray(f,(q+.13)*bay,(q+.87)*bay,1.25,b.base+e*b.fh,1,away)
   }
  }
  // Street level: canopies and awnings over the pavement

@@ -5,7 +5,7 @@
 // The street front already faces that way (outside is -y), so it needs no rotation.
 import {T,sin,cos,PI,min,max,abs,hypot,rng} from './util.js'
 import {MAT} from './surface.js'
-import {GL,glassMaterial} from './facade.js'
+import {GL,GLASS,glassMaterial} from './facade.js'
 const lin=v=>v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4)
 const cache=new Map()
 // What fifteen rainy seasons do to a coat of paint is most of what they ever do; a second coat never hides everything.
@@ -107,7 +107,7 @@ export class Kit{
   const P=(i,[o,h])=>[path[i][0]+off[i][0]*o,path[i][1]+off[i][1]*o,z+h],q=closed?n:n-1
   return this.one(()=>{
    let u=0;for(let i=0;i<q;i++){const j=(i+1)%n,L=hypot(path[j][0]-path[i][0],path[j][1]-path[i][1]);let v=0;for(let k=0;k<profile.length-1;k++){const a=profile[k],b=profile[k+1],H=hypot(b[0]-a[0],b[1]-a[1]);if(H<1e-5)continue;this.face([P(i,a),P(j,a),P(j,b),P(i,b)],{uv:[[u,v],[u+L,v],[u+L,v+H],[u,v+H]]});v+=H}u+=L}
-   if(ends&&!closed&&profile.length>2){const f=profile.map(p=>P(0,p)),g=profile.map(p=>P(n-1,p));this.face(f.reverse());this.face(g)}})
+   if(ends&&!closed&&profile.length>2){const m=profile.length-1,e=profile[m],f=profile.slice(0,m);this.face([e,...f].map(p=>P(0,p)));this.face([e,...f.reverse()].map(p=>P(n-1,p)))}}) // both ends look outwards; drawn from the top at the wall, where a stepped profile can be seen whole
  }
  cylinder(x,y,z0,z1,r0,r1=r0,n=12,{caps=true,arc=[0,360]}={}){
   const a0=arc[0]*PI/180,a1=arc[1]*PI/180,full=arc[1]-arc[0]>=360;return this.one(()=>{
@@ -146,6 +146,9 @@ export class Kit{
     this.face([[a,d,c],[a,y,c],[b,y,c],[b,d,c]])}})
  }
  // Pane of glass facing out of the façade. uv keeps rooms aligned with the floors: u0,v0 shift the grid.
+ // behind(x,w,floor,type) gives the shift for a window of width w: one room centred behind it, standing on the floor level, so that curtains
+ // hang the same on both sides. Hand it, and one seed, to all panes of a window: k.glass(…,{type,seed,...k.behind(x,w,floor,type)})
+ behind(x,w,floor=0,type='ward'){const r=GLASS[type][0][0];return {u0:w<r?x+w/2-r/2:x,v0:floor}}
  glass(x0,z0,x1,z1,{y=0,type='clear',tint='#dfe9e6',seed,u0=0,v0=0,slope=0}={}){
   if(!(type in GL))throw Error('No glass '+type);const s=seed??this.rand();return this.one(()=>this.face([[x0,y,z0],[x1,y,z0],[x1,y+slope,z1],[x0,y+slope,z1]],{batch:this.glassB,mat:GL[type],tint,seed:s,uv:[[x0-u0,z0-v0],[x1-u0,z0-v0],[x1-u0,z1-v0],[x0-u0,z1-v0]]}))
  }
@@ -154,7 +157,7 @@ export class Kit{
  // Window set in an opening: frame, bars, glass and optional sill, hood, shutters.
  window(x,z,w,h,{y=.12,cols=2,rows=2,bar=.04,frame=.07,deep=.06,mat='paint',colour='#ded9cb',type='old',tint='#dbe6e2',sill=.08,sillOut=.09,sillMat,transom=0,seed,shutters,shutterColour='#4d6b5a',v0=0,u0=0}={}){
   return this.one(()=>{
-   this.glass(x,z,x+w,z+h,{y:y+deep*.5,type,tint,seed,v0,u0});const o=[this.mt,this.tn]
+   this.glass(x,z,x+w,z+h,{y:y+deep*.5,type,tint,seed,v0,u0:w<GLASS[type][0][0]?this.behind(x,w,v0,type).u0:u0});const o=[this.mt,this.tn]
    this.mat(mat,colour);const f=(a,b,c,d,yy=y,dd=deep)=>this.box(a,yy,b,c,yy+dd,d,'kb')
    f(x,z,x+frame,z+h);f(x+w-frame,z,x+w,z+h);f(x+frame,z,x+w-frame,z+frame);f(x+frame,z+h-frame,x+w-frame,z+h)
    this.fine(()=>{for(let i=1;i<cols;i++)f(x+w*i/cols-bar/2,z+frame,x+w*i/cols+bar/2,z+h-frame);const tz=transom?z+h*transom:z+h;if(transom)f(x+frame,tz-bar*.8,x+w-frame,tz+bar*.8);for(let j=1;j<rows;j++){const q=z+(tz-z)*j/rows;f(x+frame,q-bar/2,x+w-frame,q+bar/2)}})

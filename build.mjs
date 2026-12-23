@@ -3,8 +3,8 @@ import fs from 'node:fs'
 import {fileURLToPath} from 'node:url'
 const read=f=>fs.readFileSync(f,'utf8')
 const OLDEST=['es2021','safari15.4'] // Safari still wants some properties under their old names
-// Two short pieces of shader code by others, in src/engine/glsl.js and src/engine/post.js; their licence has the wording of fflate's.
-const SNIPPETS=[['Hash without Sine, https://www.shadertoy.com/view/4djSRW','Copyright (c) 2014 David Hoskins'],['Minimal AgX Implementation, https://iolite-engine.com/blog_posts/minimal_agx_implementation','Copyright (c) 2024 Missing Deadlines (Benjamin Wrensch)']],MIT=read('node_modules/fflate/LICENSE').replace(/^[\s\S]*?(?=\n\s*Permission is hereby granted)/,'')
+// Short pieces of shader code by others, in src/engine/glsl.js and src/engine/post.js; their licence has the wording of fflate's.
+const SNIPPETS=[['Hash without Sine, https://www.shadertoy.com/view/4djSRW','Copyright (c) 2014 David Hoskins'],['Minimal AgX Implementation, https://iolite-engine.com/blog_posts/minimal_agx_implementation','Copyright (c) 2024 Missing Deadlines (Benjamin Wrensch)'],['Robust Contrast Adaptive Sharpening, part of FidelityFX Super Resolution 1, https://github.com/GPUOpen-Effects/FidelityFX-FSR','Copyright (c) 2021 Advanced Micro Devices, Inc. All rights reserved.']],MIT=read('node_modules/fflate/LICENSE').replace(/^[\s\S]*?(?=\n\s*Permission is hereby granted)/,'')
 // Everything the page asks for at run time has to be in docs/ already; plugins lets a development build stand in for unfinished parts.
 export async function publish({out='docs/',plugins=[],minify=true,check=true}={}){
  if(check)for(const f of ['data/city.bin.gz','fonts/song.woff2','fonts/sign-serif.woff2','fonts/sign-sans.woff2','fonts/sign-roman.woff2','video/timelapse.mp4','textures/manifest.json','audio/score.webm','audio/score.m4a'])if(!fs.existsSync('docs/'+f)||!fs.statSync('docs/'+f).size)throw Error('Missing asset '+f)

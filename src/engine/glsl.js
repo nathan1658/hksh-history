@@ -25,10 +25,11 @@ float linDepth(float d,vec2 c){return c.x*c.y/(c.y-d*(c.y-c.x));}
 export const ATMOS=`
 const float RG=6360.,RT=6460.;
 uniform vec4 uAir; // mie scale, rayleigh scale, mie g, ground albedo
-void airMedium(float h,out vec3 rs,out float ms,out vec3 ext){
+uniform float uVeil; // optical thickness of the fine haze over a big city: it scatters blue more than red and makes a pale blue sky
+void airMedium(float h,out vec3 rs,out float ms,out vec3 fs,out vec3 ext){
  float dr=exp(-max(h,0.)/8.)*uAir.y,dm=exp(-max(h,0.)/1.2)*uAir.x,oz=max(0.,1.-abs(h-25.)/15.);
- rs=vec3(6.6e-3,13.9e-3,32.4e-3)*dr;ms=3.996e-3*dm;
- ext=rs+4.44e-3*dm+vec3(2.3e-3,1.75e-3,.085e-3)*oz; // red as the eye's red receptors meet the ozone band, near 610 nm; with the usual value for 680 nm twilight turns plum
+ rs=vec3(6.6e-3,13.9e-3,32.4e-3)*dr;ms=3.996e-3*dm;fs=vec3(.8,1.,1.32)*uVeil*exp(-max(h,0.)/1.5)/1.5;
+ ext=rs+4.44e-3*dm+fs/.95+vec3(2.3e-3,1.75e-3,.085e-3)*oz; // red as the eye's red receptors meet the ozone band, near 610 nm; with the usual value for 680 nm twilight turns plum
 }
 vec2 transUv(float r,float mu){
  float H=sqrt(RT*RT-RG*RG),rho=sqrt(max(0.,r*r-RG*RG)),d=max(0.,-r*mu+sqrt(max(0.,r*r*(mu*mu-1.)+RT*RT)));
