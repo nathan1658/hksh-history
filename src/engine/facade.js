@@ -64,7 +64,7 @@ void surface(inout Surf s){
  int id=vM*3;vec4 a=uGl[id],b=uGl[id+1],c=uGl[id+2];vec3 V=normalize(cameraPosition-vP),tint=vTint.rgb*vTint.rgb;Pane p=paneFrame(s.ng,V);
  vec2 pane=floor(vUv/b.yz);s.n=unevenGlass(s.ng,p,vUv,pane,b.w);s.rough=.035;s.f0=b.x;s.alb=vec3(.012);s.metal=0.;s.ao=1.;
  float F=b.x+(1.-b.x)*pow(1.-sat(dot(V,s.n)),5.);vec3 room;
- if(a.x>0.){vec2 cell=floor(vUv/a.xy),f=(vUv/a.xy-cell)*a.xy;vec4 h=vec4(hash22(cell+floor(vSeed*97.)),hash22(cell*1.7+11.3+vSeed*31.));room=interior(f,p.d,a.xyz,h,vec4(c.xyz,0.),dayAt(s.ng),1.);}
+ if(a.x>0.){float sd=floor(vSeed*4096.+.5)/4096.;vec2 cell=floor(vUv/a.xy),f=(vUv/a.xy-cell)*a.xy;vec4 h=vec4(hash22(cell+floor(sd*97.)),hash22(cell*1.7+11.3+sd*31.));room=interior(f,p.d,a.xyz,h,vec4(c.xyz,0.),dayAt(s.ng),1.);}
  else room=c.w>0.?mix(vec3(.05),vec3(.16,.13,.09),.5)*dayAt(vec3(0.,1.,0.))*.25+uLit*uGlow*.35:tint*dayAt(s.ng)*.045;
  s.emit=room*mix(tint,vec3(1.),.25)*(1.-F)*.86;
  float dirt=smoothstep(.45,.9,fbm2(vUv*.35+7.))*.05;s.rough+=dirt*.6;s.alb+=dirt*.35;
@@ -78,7 +78,7 @@ void surface(inout Surf s){
  if(s.ng.y>.5||A.x<=0.||vA.x<=0.){ // roofs
   vec2 q=vP.xz;vec3 t=texA(11,q*.28)/max(uMatC[${'${GR}'}].rgb,vec3(.02));vec3 n=texN(11,q*.28);s.alb=mix(vec3(.30,.29,.27),vec3(.42,.25,.18),step(.86,vA.w))*mix(vec3(1.),t,.7)*(.75+.5*fbm2(q*.11+vA.w*50.));s.n=normalize(s.ng+vec3(n.x,0.,n.y)*.5);s.rough=.92;
   float pd=smoothstep(.55,.66,fbm2(q*.21))*uScene.x;s.rough=mix(s.rough,.06,pd);s.alb*=mix(1.,.5,uScene.x);s.f0=.03;return;}
- float L=vA.x,fh=vA.z,seed=vA.w,n=max(1.,floor(L/A.x+.4)),bay=L/n,det=1.-smoothstep(.55,1.7,px);
+ float L=vA.x,fh=vA.z,seed=floor(vA.w*65535.+.5)/65535.,n=max(1.,floor(L/A.x+.4)),bay=L/n,det=1.-smoothstep(.55,1.7,px);
  vec3 V=normalize(cameraPosition-vP);Pane p=paneFrame(s.ng,V);vec3 l=vec3(dot(uSunDir,p.T),dot(uSunDir,p.B),dot(uSunDir,s.ng));
  vec2 uv=vUv;float fl=floor(uv.y/fh);vec2 cell=vec2(floor(uv.x/bay),fl),f=vec2((uv.x/bay-cell.x)*bay,uv.y-fl*fh);
  bool ground=fl<1.&&vA2.x>0.;float kind=D.w;

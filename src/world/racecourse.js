@@ -138,7 +138,8 @@ void pitch(inout Surf s,vec2 g,vec3 tint,float near){
   float wear=exp(-sq((h.x-abs(p.x)-5.)/7.)-sq(p.y/8.))*1.2+exp(-sq(p.x/(h.x*.75))-sq(p.y/(h.y*.34)))*.75,n=fbm2(g*.16+3.)+.35*(vnoise(g*1.3)-.5);
   // The grounds of the old days wear like the common round them; today's are watered and mown in bands.
   bool old=vM==4;grass(s,g,tint,old?(uCo2.w<.5?.42:.3):.35*uCo2.y,near);if(!old)s.alb*=1.+mown(p.x,5.5)*(.02+.09*dot(normalize(vP-cameraPosition),F[1]));
-  float b=(uCo.z>=${REBUILT}&&uCo.z<${PLASTIC}?.88:uCo2.y)*smoothstep(.42,.78,wear*.62+n*.5);s.alb=mix(s.alb,vec3(.36,.27,.155)*soil(g),b*.9);s.rough=mix(s.rough,.96,b);s.trans*=1.-b;paint=.78-.3*b;
+  float b=(uCo.z>=${REBUILT}&&uCo.z<${PLASTIC}?.88:uCo2.y)*smoothstep(.42,.78,wear*.62+n*.5);if(old)b*=.2+.5*smoothstep(.40,.62,fbm2(g*.23+11.)); // seen from above, worn in scraps and not in round stains
+  s.alb=mix(s.alb,vec3(.36,.27,.155)*soil(g),b*.9);s.rough=mix(s.rough,.96,b);s.trans*=1.-b;paint=.78-.3*b;
  }
  float m=kind==1||kind==5?soccer(p,h):kind==2?rugby(p,h):kind==3?hockey(p,h):kind==4?tennis(p,h):0.;
  // Two small pitches share the sheet of the large one, marked in yellow across it.

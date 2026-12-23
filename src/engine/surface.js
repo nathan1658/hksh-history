@@ -6,7 +6,7 @@ export const LAYERS=['lime','render','mosaic','granite','stoneclad','concrete','
 // name: [texture, roughness, metal, normal strength, mottling, streaking, wet response, texture contrast, emissive]
 export const MATS={
  limewash:['lime',1,0,1,.55,.5,.8,1,0],stucco:['render',1,0,.8,.4,.42,.8,.9,0],paintwall:['render',.86,0,.35,.22,.3,.55,.5,0],
- mosaic:['mosaic',1,0,.8,.18,.35,.3,.9,0],granite:['granite',1,0,1,.25,.3,.7,1,0],ashlar:['stoneclad',1,0,1,.25,.35,.7,1,0],
+ mosaic:['mosaic',1,0,.8,.18,.35,.3,1.12,0],granite:['granite',1,0,1,.25,.3,.7,1,0],ashlar:['stoneclad',1,0,1,.25,.35,.7,1,0],
  stonepanel:['stoneclad',.7,0,.45,.12,.14,.45,.7,0],polished:['granite',.32,0,.08,.06,.04,.2,.8,0],
  concrete:['concrete',1,0,1,.4,.55,.9,1,0],asphalt:['asphalt',1,0,1,.4,0,1,1,0],paver:['paver',1,0,1,.35,0,.9,1,0],
  turf:['turf',1,0,1,.5,0,.4,1,0],ground:['ground',1,0,1,.5,0,1,1,0],rooftile:['rooftile',1,0,1,.4,.12,.7,1,0],

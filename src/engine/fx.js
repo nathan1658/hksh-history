@@ -67,7 +67,7 @@ void main(){vec3 b=uRainBox.xyx,v=uSlant*(8.6+aSeed.w*2.6),c=cameraPosition;vec3
  vec4 a=viewMatrix*vec4(p,1.);vec3 d=mat3(viewMatrix)*v;vec2 e=normalize(d.xy+1e-5);float l=.17+.12*aSeed.x;a.xy+=e*position.y*l+vec2(-e.y,e.x)*position.x*(.0022+.0009*-a.z*.35);
  q=position.xy;vD=-a.z;vA=step(aSeed.z,uRainBox.z)*smoothstep(b.x*.5,b.x*.28,length(p.xz-c.xz));vP=p;gl_Position=projectionMatrix*a;}`,
   fragmentShader:`in vec2 q;in float vA,vD;in vec3 vP;void main(){float a=(1.-q.x*q.x)*(1.-q.y*q.y)*vA*.30*ahead(vD,.1);if(a<.004||vD<.4)discard;vec3 V=normalize(cameraPosition-vP);
- vec3 c=irradiance(vec3(0.,1.,0.))*1.1+irradiance(-V)*.5+uSunCol*.06*pow(max(0.,dot(-V,uSunDir)),4.)+lamps(vP,vec3(0.,1.,0.))*.55+vec3(uFog2.w)*.6;oColor=vec4(c*a,a*.55);}`})
+ vec3 c=irradiance(vec3(0.,1.,0.))*1.1+irradiance(-V)*.5+uSunCol*(.02+.06*pow(max(0.,dot(-V,uSunDir)),4.))+lamps(vP,vec3(0.,1.,0.))*.55+vec3(uFog2.w)*.6;oColor=vec4(c*a,a*.55);}`})
   this.mesh=new T.Mesh(quad(count,11),m);this.mesh.name='rain';this.mesh.frustumCulled=false;this.mesh.visible=false;parent.add(this.mesh)
  }
  set strength(v){this.u.uRainBox.value.z=v;this.mesh.visible=v>.001}

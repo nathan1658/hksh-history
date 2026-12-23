@@ -21,7 +21,12 @@ export class Governor{
  begin(){this.t=performance.now()}
  end(dt,apply){
   if(!this.auto||dt<=0||dt>.24)return;this.sum+=dt;this.n++;if(this.n<36)return;const mean=this.sum/this.n;this.sum=this.n=0
-  if(mean>this.goal*1.12&&this.scale>this.floor){this.scale=max(this.floor,this.scale*sat(Math.sqrt(this.goal/mean)*1.02));this.good=0;this.fell=(this.fell||0)+1;apply(this.scale)}
+  // Fewer pixels at the same pace: something else sets it, such as a screen or a battery saver that allows thirty pictures a second.
+  // Then the pixels are given back, and that pace is the goal until it changes.
+  const f=this.from?.goal===this.goal?this.from:null,g=this.given;if(g&&(g.goal!==this.goal||mean<g.mean*.7))this.given=null
+  const goal=this.given?this.given.mean:this.goal
+  if(mean>goal*1.12&&f&&mean>f.mean*.94&&this.scale<=max(this.floor*1.001,f.scale*.72)){this.given={goal:this.goal,mean};this.from=null;this.good=0;if(this.scale!==f.scale){this.scale=f.scale;apply(this.scale)}}
+  else if(mean>goal*1.12&&this.scale>this.floor){if(!f||mean<=f.mean*.94)this.from={mean,scale:this.scale,goal:this.goal};this.scale=max(this.floor,this.scale*sat(Math.sqrt(this.goal/mean)*1.02));this.good=0;this.fell=(this.fell||0)+1;apply(this.scale)}
   else if(mean<this.goal*.85&&this.scale<1&&(this.fell||0)<4){if(++this.good>=8){this.good=0;this.scale=min(1,this.scale*1.12);apply(this.scale)}}else this.good=0
  }
 }

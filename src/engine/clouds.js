@@ -30,6 +30,8 @@ float density(vec3 p,float cover,float type,bool fine){
   float er=mix(1.-f,f,sat(h*3.5))*.62*(1.-sat(d*1.6));d=sat((d-er)/(1.-er));}
  return sat(d*1.7)*uCloud.w*mix(.5,1.35,h);
 }
+// The coverage map is flat: read straight up, it would give clouds upright walls. With height its place wanders, so sides lean in and out.
+vec2 wander(vec3 p){float y=max(0.,p.y-RG-uCloud.y);return p.xz+min(y,1.)*.42*vec2(sin(y*3.1+p.z*2.3),cos(y*2.6+p.x*2.1));}
 vec4 march(vec3 dir,float jitter,int steps,out float dist){
  dist=90.;vec3 o=vec3(0.,RG+uCloudLit.z,0.);if(dir.y<.006)return vec4(0,0,0,1);
  float r0=RG+uCloud.y,r1=r0+uCloud.z;float a=raySphere(o,dir,r0),b=raySphere(o,dir,r1);
@@ -39,9 +41,9 @@ vec4 march(vec3 dir,float jitter,int steps,out float dist){
  vec3 zen=textureLod(tSky,skyUv(vec3(0,1,0)),0.).rgb,hor=(textureLod(tSky,skyUv(normalize(vec3(uSun.x,.12,uSun.z))),0.).rgb+textureLod(tSky,skyUv(normalize(vec3(-uSun.x,.12,-uSun.z))),0.).rgb)*.5;
  float wsum=0.,wdist=0.;int empty=0;
  for(int i=0;i<steps;i++){
-  if(Tr<.02||t>b)break;vec3 p=o+dir*t;float ty=textureLod(tWeather,p.xz/38.+uCloudOff.xy,3.).g,cov=cloudCover(p.xz,0.);float d=cov>.001?density(p,cov,ty,true):0.;
+  if(Tr<.02||t>b)break;vec3 p=o+dir*t;float ty=textureLod(tWeather,p.xz/38.+uCloudOff.xy,3.).g,cov=cloudCover(wander(p),0.);float d=cov>.001?density(p,cov,ty,true):0.;
   if(d>.002){
-   float od=0.,st=.05;vec3 lp=p;for(int k=0;k<5;k++){lp+=uSun*st;od+=density(lp,cloudCover(lp.xz,1.),ty,k<2)*st;st*=1.95;}
+   float od=0.,st=.05;vec3 lp=p;for(int k=0;k<5;k++){lp+=uSun*st;od+=density(lp,cloudCover(wander(lp),1.),ty,k<2)*st;st*=1.95;}
    float h=sat((length(p)-RG-uCloud.y)/uCloud.z);vec3 sun=vec3(0.);float A=1.,B=1.,G=1.;
    for(int k=0;k<4;k++){sun+=sunC*A*exp(-od*46.*B)*mix(hg(c,.78*G),hg(c,-.22*G),.32);A*=.80;B*=.26;G*=.45;}
    sun*=1.35*(1.-.55*exp(-d*30.-h*1.2)*(1.-sat(c)*.6));

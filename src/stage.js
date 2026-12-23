@@ -63,6 +63,7 @@ export class Stage{
    engine.r.getContext().flush() // hand the drawing of textures over now: too much waiting at once makes some devices drop work
    done+=share
   }
+  engine.patches.cut(new Set((this.by.city?.parts||[]).map(p=>p.m)))
   progress(1);letGo(engine.scene,engine.shadows.scene,engine.fx)
   this.rain=new Rain(engine,{count:Math.round(5200*mix(.5,1,this.detail))})
   return this

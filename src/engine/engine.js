@@ -8,6 +8,7 @@ import {Post} from './post.js'
 import {surfaces,makeMaterial} from './surface.js'
 import {windowUniforms} from './facade.js'
 import {Signs} from './signs.js'
+import {Patches} from './patches.js'
 export const TIERS={
  ultra:{name:'ultra',signs:4096,shadow:2048,taps:8,ao:3,aoSteps:6,ssr:true,vol:26,volScale:2,clouds:true,cloudScale:2,dof:92,dofMax:34,tex:1024,probe:512,pixels:3.7e6,far:1500,chroma:true,density:1},
  high:{name:'high',signs:4096,shadow:2048,taps:8,ao:2,aoSteps:5,ssr:true,vol:18,volScale:2,clouds:true,cloudScale:3,dof:56,dofMax:26,tex:1024,probe:512,pixels:2.1e6,far:1300,chroma:true,density:.85},
@@ -41,7 +42,7 @@ export class Engine{
   if(!r.extensions.has('EXT_color_buffer_float')&&!r.extensions.has('EXT_color_buffer_half_float'))throw Error('float buffers unavailable')
   r.extensions.has('OES_texture_float_linear')
   this.scene=new T.Scene();this.fx=new T.Scene();this.scene.matrixWorldAutoUpdate=true
-  this.camera=new T.PerspectiveCamera(40,1.6,.5,16000);this.state=defaults();this.mats=[];this.hooks=[];this.dirty=2;this.stillFrames=0;this.scale=1
+  this.camera=new T.PerspectiveCamera(40,1.6,.5,16000);this.state=defaults();this.mats=[];this.hooks=[];this.doubles=[];this.dirty=2;this.stillFrames=0;this.scale=1
  }
  async load(progress=()=>{}){
   const r=this.r,b=this.base+'textures/',aniso=min(8,r.capabilities.getMaxAnisotropy())
@@ -50,7 +51,7 @@ export class Engine{
   await Signs.fonts(this.base);this.signs=new Signs(this)
   const [shape,detail,weather,blue]=await Promise.all([vol('cloud_shape_64.bin.gz',64),vol('cloud_detail_32.bin.gz',32),img('weather_512.webp',{minFilter:T.LinearMipmapLinearFilter,generateMipmaps:true}),img('blue_128.png',{minFilter:T.NearestFilter,magFilter:T.NearestFilter,generateMipmaps:false})])
   progress(.2)
-  this.atmo=new Atmosphere(r);this.clouds=new Clouds(r,this.atmo,{shape,detail,weather,blue},{dome:this.tier.clouds?[512,160]:[1024,288]});this.shadows=new Shadows(r,this.tier.shadow);this.shadows.far=this.tier.far
+  this.atmo=new Atmosphere(r);this.clouds=new Clouds(r,this.atmo,{shape,detail,weather,blue},{dome:this.tier.clouds?[512,160]:[1024,288]});this.shadows=new Shadows(r,this.tier.shadow);this.shadows.far=this.tier.far;this.patches=new Patches(this);this.weak=this.tier.name==='low';if(this.weak)this.shadows.turns=[1,2,3,6]
   this.probe=new Probe(r,this.atmo,this.clouds,this.shadows,{size:this.tier.probe})
   const surf=await surfaces(r,{base:b,size:this.tier.tex,aniso});progress(.55);this.surf=surf
   const grey=new T.DataTexture(new Float32Array([0]),1,1,T.RedFormat,T.FloatType);grey.needsUpdate=true;this.dummy=new T.WebGLCubeRenderTarget(1)
@@ -64,21 +65,25 @@ export class Engine{
   return this
  }
  // A lit material with its shadow twin. See surface.js for the hooks a module can supply.
- material(o){const m=makeMaterial(this.shared,{...o,defines:{SHTAPS:this.tier.taps,SHSIZE:this.tier.shadow,...o.defines}});this.mats.push(m);return m}
+ material(o){const m=makeMaterial(this.shared,{...o,defines:{SHTAPS:this.tier.taps,SHSIZE:this.tier.shadow,...o.defines}});m.main.userData.moves=!!o.vertex;this.mats.push(m);return m}
  add(mesh,mat,{cast=true,proxy,probe=false,parent=this.scene}={}){
   if(mat){mesh.material=mat.main;if(cast)this.shadows.add(mesh,mat.depth,proxy||mesh.geometry)}
-  if(probe)mesh.layers.enable(1);parent.add(mesh);return mesh
+  parent.add(mesh);if(!probe)return mesh
+  // Mirrors are small and mostly blurred: plants appear in them in the simpler shape that also throws their shadow
+  if(proxy&&mesh.isInstancedMesh&&mat){const q=new T.InstancedMesh(proxy,mat.main,mesh.count);q.instanceMatrix=mesh.instanceMatrix;q.boundingSphere=mesh.boundingSphere;q.frustumCulled=mesh.frustumCulled;q.name=mesh.name+' in mirrors';q.matrixAutoUpdate=false;q.layers.set(1);q.userData.joined=[mesh];parent.add(q);this.doubles.push([mesh,q])}
+  else mesh.layers.enable(1);return mesh
  }
  setHeight(tex,x,z,size){this.shared.tHeight.value=tex;this.shared.uHeightA.value.set(x,z,size,1)}
  // Street lighting as a top-down map of light on the ground: [x, z, r, g, b, radius, height of the lantern] in world space.
  setLamps(list,x=-300,z=-300,size=600){
-  const n=list.length;if(!this.lampPass){this.lampScene=new T.Scene();this.lampCam=new T.OrthographicCamera(0,1,0,1,-1,1)}
-  this.lampScene.clear();const g=new T.InstancedBufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array([-1,-1,0,1,-1,0,1,1,0,-1,1,0]),3));g.setIndex([0,1,2,0,2,3])
-  const a=new Float32Array(n*3),c=new Float32Array(n*4);list.forEach((l,i)=>{a.set([(l[0]-x)/size,(l[1]-z)/size,l[5]/size],i*3);c.set([l[2],l[3],l[4],l[6]??4],i*4)})
-  g.setAttribute('aAt',new T.InstancedBufferAttribute(a,3));g.setAttribute('aCol',new T.InstancedBufferAttribute(c,4));g.instanceCount=n
-  const m=new T.ShaderMaterial({glslVersion:T.GLSL3,vertexShader:'in vec3 aAt;in vec4 aCol;out vec2 q;out vec4 c;void main(){q=position.xy;c=aCol;gl_Position=vec4((aAt.xy+position.xy*aAt.z)*2.-1.,0.,1.);}',fragmentShader:'precision highp float;in vec2 q;in vec4 c;layout(location=0) out vec4 o;void main(){float d=dot(q,q);if(d>1.)discard;float h=.13;vec3 e=c.rgb*pow(h/(d+h),1.5)*(1.-d)*(1.-d);o=vec4(e,dot(e,vec3(.2126,.7152,.0722))*c.a);}',blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,depthTest:false,depthWrite:false,side:T.DoubleSide})
-  const q=new T.Mesh(g,m);q.frustumCulled=false;this.lampScene.add(q)
-  const r=this.r,ac=r.autoClear;r.autoClear=false;r.setRenderTarget(this.lampRT);r.setClearColor(0,1);r.clear();r.render(this.lampScene,this.lampCam);r.autoClear=ac;g.dispose();m.dispose()
+  // One program and one list for good: at night this runs whenever the years move on
+  const n=list.length;let L=this.lampSet;if(!L||L.max<n){
+   L?.g.dispose();const max2=Math.max(512,n*2),g=new T.InstancedBufferGeometry(),at=new T.InstancedBufferAttribute(new Float32Array(max2*3),3),col=new T.InstancedBufferAttribute(new Float32Array(max2*4),4)
+   g.setAttribute('position',new T.BufferAttribute(new Float32Array([-1,-1,0,1,-1,0,1,1,0,-1,1,0]),3));g.setIndex([0,1,2,0,2,3]);for(const a of [at,col])a.setUsage(T.DynamicDrawUsage);g.setAttribute('aAt',at);g.setAttribute('aCol',col)
+   const m=L?.m||new T.ShaderMaterial({glslVersion:T.GLSL3,vertexShader:'in vec3 aAt;in vec4 aCol;out vec2 q;out vec4 c;void main(){q=position.xy;c=aCol;gl_Position=vec4((aAt.xy+position.xy*aAt.z)*2.-1.,0.,1.);}',fragmentShader:'precision highp float;in vec2 q;in vec4 c;layout(location=0) out vec4 o;void main(){float d=dot(q,q);if(d>1.)discard;float h=.13;vec3 e=c.rgb*pow(h/(d+h),1.5)*(1.-d)*(1.-d);o=vec4(e,dot(e,vec3(.2126,.7152,.0722))*c.a);}',blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,depthTest:false,depthWrite:false,side:T.DoubleSide})
+   const q=new T.Mesh(g,m),scene=new T.Scene();q.frustumCulled=false;scene.add(q);L=this.lampSet={g,m,at,col,max:max2,scene,cam:L?.cam||new T.OrthographicCamera(0,1,0,1,-1,1)}}
+  const a=L.at.array,c=L.col.array;list.forEach((l,i)=>{const j=i*3,k=i*4;a[j]=(l[0]-x)/size;a[j+1]=(l[1]-z)/size;a[j+2]=l[5]/size;c[k]=l[2];c[k+1]=l[3];c[k+2]=l[4];c[k+3]=l[6]??4});L.at.needsUpdate=L.col.needsUpdate=true;L.g.instanceCount=n
+  const r=this.r,ac=r.autoClear;r.autoClear=false;r.setRenderTarget(this.lampRT);r.setClearColor(0,1);r.clear();if(n)r.render(L.scene,L.cam);r.autoClear=ac
   this.shared.uLampA.value.set(x,z,size,0)
  }
  resize(cssW,cssH,dpr=1){
@@ -117,7 +122,9 @@ export class Engine{
   if(this.dirty||this.visLeft>0){const n=this.dirty?this.probe.D:3;this.probe.updateVis(n);this.visLeft=max(0,(this.visLeft||0)-n)}
   if(!still||this.dirty||this.stillFrames<4)this.shadows.update(cam,this.shared.uSunDir.value,{near:cam.near,far:min(this.tier.far,cam.far),all:still||this.dirty>0})
   const env=this.shared.tEnv,cube=env.value,mip=this.shared.uEnvA.value.w
-  if(!still||this.dirty||this.stillFrames<8){env.value=this.dummy.texture;this.shared.uEnvA.value.w=-1;this.probe.update(this.scene,this.dirty>0);env.value=cube;this.shared.uEnvA.value.w=mip}
+  // The mirror stands still: with the light at rest and nothing being built only the traffic changes in it, and a third of the pace will do
+  this.stir=moved||this.visLeft>0||this.dirty?this.weak?18:12:max(0,(this.stir??12)-1)
+  if((!still||this.dirty||this.stillFrames<8)&&(still||this.dirty||this.post.frame%(this.stir?this.weak?2:1:3)===0)){for(const [m,q] of this.doubles){q.count=m.count;q.visible=m.visible}env.value=this.dummy.texture;this.shared.uEnvA.value.w=-1;this.probe.update(this.scene,this.dirty>0);env.value=cube;this.shared.uEnvA.value.w=mip}
   if(this.dirty)this.dirty--
   this.stillFrames=still?this.stillFrames+1:0
   this.post.render(this.scene,this.fx,cam,s,dt,still&&this.stillFrames>1,screen)
@@ -126,7 +133,7 @@ export class Engine{
  async warm(progress=()=>{}){
   const r=this.r,sets=[[this.scene,this.post.gRT],[this.shadows.scene,this.shadows.rt],[this.fx,this.post.hdr]],seen=new Set(),tmp=new T.Scene(),jobs=[],rest=()=>new Promise(k=>setTimeout(k))
   await Promise.all(sets.map(([s])=>r.compileAsync(s,this.camera)));progress(.4)
-  for(const [s,to] of sets)s.traverse(o=>{if((o.isMesh||o.isPoints)&&!seen.has(o.geometry)){seen.add(o.geometry);jobs.push([o,to])}})
+  for(const [s,to] of sets)s.traverse(o=>{if((o.isMesh||o.isPoints)&&o.layers.mask&&!seen.has(o.geometry)){seen.add(o.geometry);jobs.push([o,to])}})
   let done=0
   for(const [o,to] of jobs){
    // One triangle of each is enough to send all of it across.

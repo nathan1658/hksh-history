@@ -248,7 +248,7 @@ function shapes(){
  pr('stool',ON.root,{D:R6},box(.20,.20,.0,.44,-.02),M.wood);pr('bench',ON.root,{D:R6},box(.21,.55,.38,.43,-.03),M.wood)
  // whole bodies for the far crowd
  const c=[ring(0,.10,.13,.02,.06),ring(.86,.115,.165),ring(1.14,.115,.18),ring(1.37,.10,.215,-.005),ring(1.468,.055,.062),ring(1.60,.095,.082),ring(1.705,.004,.004)]
- s.add('crowd',ON.crowd,AS.crowd,{D:R6},tube(c)).add('seated',ON.crowd,AS.crowd,{E:R3},tube([ring(.86,.22,.18,.10,.10),ring(1.36,.10,.21,-.005),ring(1.56,.088,.080),ring(1.70,.004,.004)]))
+ s.add('crowd',ON.crowd,AS.crowd,{D:R6,E:[0,3,5,6]},tube(c)).add('seated',ON.crowd,AS.crowd,{E:R3},tube([ring(.86,.22,.18,.10,.10),ring(1.36,.10,.21,-.005),ring(1.56,.088,.080),ring(1.70,.004,.004)]))
  return s
 }
 const sq=x=>x*x
@@ -705,12 +705,14 @@ function acts(shape){return NAMES.map(name=>{
 // ---------------------------------------------------------------- where they go
 // A walking line cut into even steps, with ground levels, headings and gradients worked out once.
 class Path{
- constructor(pts,height,{lift=0,step=.75,round=3}={}){
+ constructor(pts,height,{lift=0,step=.75,round=3,flat=false}={}){
   let p=pts.map(q=>[q[0],q[1]])
   for(let k=0;k<round;k++){const q=[p[0]];for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],l=hypot(b[0]-a[0],b[1]-a[1])||1,c=min(.25,(k?1:2.2)/l);q.push([mix(a[0],b[0],c),mix(a[1],b[1],c)],[mix(b[0],a[0],c),mix(b[1],a[1],c)])}q.push(p[p.length-1]);p=q}
   const L=[0];for(let i=1;i<p.length;i++)L.push(L[i-1]+hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]))
   const len=this.len=L[L.length-1],n=this.n=max(2,Math.ceil(len/step)),A=k=>this[k]=new Float32Array(n+1),x=A('x'),y=A('y'),z=A('z'),h=A('h'),s=A('s');this.step=len/n
   for(let i=0,j=1;i<=n;i++){const d=i*this.step;while(j<L.length-1&&L[j]<d)j++;const t=(d-L[j-1])/(L[j]-L[j-1]||1);x[i]=mix(p[j-1][0],p[j][0],t);y[i]=mix(p[j-1][1],p[j][1],t);z[i]=height(x[i],y[i])+(typeof lift==='function'?lift(x[i],y[i]):lift)}
+  // A street has no steps higher than a stair: where the ground jumps, the line has touched a wall or a doorway and keeps its level
+  if(flat){const jump=.75*this.step+.12;let m=0;for(let i=1,run=0,best=0;i<=n;i++){run=abs(z[i]-z[i-1])<jump?run+1:0;if(run>best){best=run;m=i}}for(let i=m-1;i>=0;i--)if(abs(z[i]-z[i+1])>jump)z[i]=z[i+1];for(let i=m+1;i<=n;i++)if(abs(z[i]-z[i-1])>jump)z[i]=z[i-1]}
   let last=0;for(let i=0;i<=n;i++){const a=max(0,i-1),b=min(n,i+1);let q=atan2(y[b]-y[a],x[b]-x[a]);if(i)while(q-last>PI)q-=TAU;if(i)while(q-last<-PI)q+=TAU;h[i]=last=q;s[i]=(z[b]-z[a])/((b-a)*this.step||1)}
  }
  at(d,o){const f=min(this.n-1e-4,max(0,d/this.step)),i=f|0,t=f-i,j=i+1;o.x=mix(this.x[i],this.x[j],t);o.y=mix(this.y[i],this.y[j],t);o.z=mix(this.z[i],this.z[j],t);o.h=mix(this.h[i],this.h[j],t);o.s=mix(this.s[i],this.s[j],t);return o}
@@ -730,14 +732,14 @@ function ROUTES(walk,line){
  // the other side of Shan Kwong Road, round the corner building and south along the shops
  walk([...back(offset(west(lane('to Shan Kwong Road')),-3.9)),...line('Shan Kwong Road south side').filter(q=>q[0]<-15),[-10.5,-57],[-7.2,-60.2],[-6.3,-64.8],[-7.6,-69.2],[-12,-72.4],...back(line('town side of the south road')).filter(q=>q[0]<-15),[-68,-172],[-67,-196],[-63,-216],[-57,-236],[-46,-252]],{lanes:[[.45,1,1.22],[-.42,-1,1.13]],gap:7.5,spread:.18})
  // along the racecourse
- walk([[-40,-262],[-50,-236],[-54.5,-214],...line('racecourse footway'),...back(offset(east(lane('to Shan Kwong Road')),-4.8))],{lanes:[[-.75,1,1.30],[.05,-1,1.20],[.85,1,1.08]],gap:10,share:.8,spread:.16})
+ walk([[-40,-262],[-50,-236],[-54.5,-214],...line('racecourse footway'),...back(offset(east(lane('to Shan Kwong Road')),-4.8))],{lanes:[[-1.3,1,1.30],[-.62,-1,1.20],[.06,1,1.08]],gap:10,share:.8,spread:.13,fence:1})
 }
 // ---- crossings beside the hospital. Everybody comes from far down a footway or out of a door and goes on to another one; on
 // the way they keep to a line of their own, nearer the wall than the strollers. With the islands of today they wait for the
 // green figure at each kerb. Before the junction was rebuilt people crossed where they liked, looking about them at the kerb first.
 function CROSSINGS(trip,line){
  const back=l=>[...l].reverse(),part=(name,off,a,b)=>offset(line(name),off).filter(q=>q[0]>a&&q[0]<b)
- const east=part('racecourse footway',1.4,46,215),south=offset(line('racecourse footway').filter(q=>q[0]<-16),1.2),kwong=part('Shan Kwong Road south side',1.05,-150,-22),side=part('hospital footway',-.62,3,29),flats=part('town side of the south road',.95,-80,-22).filter(q=>q[1]<-79)
+ const east=part('racecourse footway',1.4,46,215),south=offset(line('racecourse footway').filter(q=>q[0]<-16),.22),kwong=part('Shan Kwong Road south side',1.05,-150,-22),side=part('hospital footway',-.62,3,29),flats=part('town side of the south road',.95,-80,-22).filter(q=>q[1]<-79)
  const door=[[32.15,-47.3],[32.15,-49.3]],now={from:3.99,signals:1,door0:1},link=[[24,-75.6],[31,-73],[38,-71.3]]
  // each way on its own half of the striped crossings, keeping left
  trip([...door,[31.3,-50.15],[31.3,-56.4],[29.5,-57.1],[25,-57.6],[20.5,-57],[17,-56.5],[16,-63],[16,-64.4],[16.1,-65.9],[18.7,-76.4],...link,...east],[[31.3,-50.15],[17,-56.5],[16.1,-65.9]],{...now,n:3})
@@ -780,15 +782,15 @@ const GARDEN=()=>[
  seat(...slide(5.6,-19.6,128,-.4),{kind:'patient',from:2.1,to:3.4,seed:.18}),seat(...slide(5.6,-19.6,128,.42),{kind:'visitor1920',act:'sittalk',from:2.1,to:3.4,seed:.46}),seat(...slide(6.6,-27.6,96,.1),{kind:'patient',act:'sitread',from:2.1,to:3.4,seed:.77}),
  seat(...slide(-27.6,-26.4,-25.4,-.4),{kind:'visitor1920',act:'sitread',from:-1,to:3.4,seed:.35}),seat(...slide(-33,-23.8,-25.4,-.35),{kind:'amah',from:-1,to:2.9,seed:.52}),seat(...slide(-33,-23.8,-25.4,.3),{kind:'kid',from:-1,to:2.9,seed:.61}),
  // the forecourt of 1956: a nurse takes a patient out in a wheelchair
- {kind:'nurse1950',act:'wheelchair',x:0,y:0,path:[[45.6,-43.2],[44.4,-41.9],[31.4,-41.9],[29.9,-43],[31.2,-44.3],[44.4,-44.4],[45.6,-43.2]],from:2.99,to:3.6,speed:.62,seed:.29,start:12,loop:1,night:-1},
+ {kind:'nurse1950',act:'wheelchair',x:0,y:0,path:[[45.6,-40.95],[45,-41.4],[31.4,-41.4],[30.7,-40.95],[31.4,-40.5],[45,-40.5],[45.6,-40.95]],from:2.99,to:3.6,speed:.62,seed:.29,start:12,loop:1,night:-1},
  at(1.9,17.4,{kind:'gardener',act:'sweep',from:-1,to:3.4,seed:.21,face:-20,night:-1}),at(17.0,19.6,{kind:'gardener',act:'water',from:-1,to:1.38,seed:.62,face:130,night:-1}),
  // a nurse takes a patient round the fountain and along the front of the house
- ...[[0,'nurse1920','help',.33,0],[.62,'patient','stand',.12,-.35]].map(([o,kind,act,seed,late])=>line([[15.4+o,12],[15.2+o,9.6+o],[13,8.6+o],[8.7,8.6+o],[4,8.8+o],[1.8-o,10.4],[1.2-o,15],[2.4-o,20.4+o],[8.7,21.4+o],[14.4,20.6+o],[15.6+o,16],[15.4+o,12]],{kind,act,from:-1,to:1.24,speed:.60,seed,film:'fountain',start:9.4+late,loop:1})),
+ ...[[0,'nurse1920','help',.33,0],[.62,'patient','stand',.12,-.35]].map(([o,kind,act,seed,late])=>line([[15.4+o,12],[15.2+o,9.6+o],[13,8.6+o],[8.7,8.6+o],[4,8.8+o],[1.8-o,10.4],[1.2-o,15],[2.4-o,20.4+o],[8.7,21.4+o],[14.4,20.6+o],[15.6+o,16],[15.4+o,12]],{kind,act,from:-1,to:1.24,speed:.60,seed,film:'fountain',start:9.4+late,loop:1,night:-1})),
  // the photograph of about 1920: a boy on the landing between the woman and the man, two servants on the west lawn
  at(9.1,.75,{kind:'boy1920',z:11.05,face:-42,act:'stand',from:-1,to:.02,seed:.4}),{kind:'porter',x:-14.2,y:-22.5,face:150,act:'stand',from:-1,to:.6,seed:.3},{kind:'porter',x:-9.8,y:-20.6,face:20,act:'sack',from:-1,to:.6,seed:.8},
  at(13.6,30.4,{kind:'visitor1920',from:-1,to:1.38,toward:[14.7,31.1],seed:.27,act:'talk'}),at(14.8,31.2,{kind:'visitor1920',from:-1,to:1.38,toward:[13.6,30.4],seed:.58,act:'listen'}),
  // September 1922: visitors come in from the street, up the granite steps and round the fountain to the door
- ...[[9.75,'lady1920','bag',1.02,.31,-3.7],[10.45,'gent1920','stand',1.02,.62,-3.5],[9.95,'boy1920','stand',1.02,.2,-6],[10.3,'coolie','pole',.95,.4,1.2]].map(([u,kind,act,speed,seed,cue],i)=>line([...STREETIN,[u,42.4],[u,34.3],[8.6,30],[5.4,24],[3.4-i*.2,15],[2.2,8.6],...(kind==='coolie'?[[.2,5],[-1.6,1],[-1.8,-7]]:flight(-1,i===1?1.25:.9))],{kind,act,from:-1,to:1.24,speed,seed,film:'gate',pass:garden(u,41.95),cue,site:1})),
+ ...[[9.75,'lady1920','bag',1.02,.31,-3.7],[10.45,'gent1920','stand',1.02,.62,-3.5],[9.95,'boy1920','stand',1.02,.2,-6],[10.3,'coolie','pole',.95,.4,1.2]].map(([u,kind,act,speed,seed,cue],i)=>line([...STREETIN,[u,42.4],[u,34.3],[8.6,30],[5.4,24],[3.4-i*.2,15],[2.2,8.6],...(kind==='coolie'?[[.2,5],[-1.6,1],[-1.8,-7]]:flight(-1,i===1?1.25:.9))],{kind,act,from:-1,to:1.24,speed,seed,night:-1,film:'gate',pass:garden(u,41.95),cue,site:1})),
  // October 1926: the patients come back
  ...[[1,.9,'patient','cane',.60,.31,10.8],[1,1.45,'nurse1920','help',.60,.71,10.3],[-1,1.1,'visitor1920','case',.86,.47,6.3],[-1,1.2,'porter','sack',.86,.36,12.7]].map(([side,v,kind,act,speed,seed,cue])=>line([...STREETIN,[10+side*.4,42.4],[10+side*.4,34.3],[8.7+side*4.2,24],[8.7+side*6.4,15],[8.7+side*7.4,8],...flight(side,v)],{kind,act,from:.93,to:1.03,speed,seed,film:'reopening',pass:garden(side>0?11.35:6.3,v),cue,site:1}))]
 // ---- the opening of the Central Block, 18 May 1932: guests before the entrance. u along the ward wall from the door toward the street, v out from it
@@ -852,15 +854,17 @@ export function build(ctx){
  const races=U(0),mat=engine.material({name:'people',tinted:false,side:T.DoubleSide,uniforms:{tShape:U(shape.texture()),tFig:U(figT),uRaces:races},vertex:MOVE,surface:PAINT}),lists={}
  const list=(key,g,size,cast=true)=>{const [nu,nv]=GRID[g],c=nu+1,geo=new T.InstancedBufferGeometry(),id=new Float32Array(c*(nv+1)*3),ix=[];for(let i=0;i<c*(nv+1);i++)id[i*3]=i;for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){const a=j*c+i;ix.push(a,a+1,a+c+1,a,a+c+1,a+c)}
   geo.setAttribute('position',new T.BufferAttribute(id,3));geo.setIndex(ix);const a=new T.InstancedBufferAttribute(new Float32Array(size*2),2);a.setUsage(T.DynamicDrawUsage);geo.setAttribute('aPart',a);geo.instanceCount=0
-  const m=new T.Mesh(geo);m.frustumCulled=false;m.visible=false;m.name='people '+key;engine.add(m,mat,{cast,probe:false});return lists[key]={a:a.array,at:a,geo,m,n:0,max:size,tris:nu*nv*2}}
+  const m=new T.Mesh(geo);m.frustumCulled=false;m.visible=false;m.name='people '+key;m.userData.size=1.8;engine.add(m,mat,{cast,probe:false});return lists[key]={a:a.array,at:a,geo,m,n:0,max:size,tris:nu*nv*2}}
  const L5=KEYS.map((g,i)=>list(g,g,[96,640,1536,6144,8192][i])),LD=list('far','D',700,false),LE=list('dots','E',1400,false),CD=shape.at.crowd.D,CE=shape.at.crowd.E,SE=shape.at.seated.E
  // ---- candidates of this frame: x y z yaw phase gait stride slope side seed fade seat look time | cast, act, distance share, inside the picture
- const MAX=1400,V=new Float32Array(MAX*16),I=new Int32Array(MAX*3);let n=0,ex=0,ey=0,ez=0,lens=1
+ const MAX=1400,V=new Float32Array(MAX*16),I=new Int32Array(MAX*3);let n=0,ex=0,ey=0,ez=0,lens=1,page=false
  const cam={f:new T.Frustum(),m:new T.Matrix4(),s:new T.Sphere()}
  const put=(t,a,x,y,z,yaw,ph,g,str,sl,side,seed,fade,h=0,look=0,time=0)=>{
   if(n>=MAX||fade<=.004)return false;const c=cast[t],dx=x-ex,dy=y-ey,dz=z+.9-ez,d=sqrt(dx*dx+dy*dy+dz*dz)+.05,k=1.7*c.tall/d*lens;if(k<.0024)return false
   cam.s.center.set(x,z+.9,-y);cam.s.radius=move[a].wide;const seen=cam.f.intersectsSphere(cam.s);if(!seen&&d>30)return false
-  const o=n*16;V[o]=x;V[o+1]=y;V[o+2]=z;V[o+3]=yaw;V[o+4]=ph;V[o+5]=g;V[o+6]=str;V[o+7]=sl;V[o+8]=side;V[o+9]=seed;V[o+10]=fade*smooth(.0024,.0042,k)*(seen?smooth(.45,1.05,hypot(dx,dy)):1);V[o+11]=h;V[o+12]=look;V[o+13]=time;V[o+14]=seen?k:0;I[n*3]=t;I[n*3+1]=a;I[n*3+2]=0;n++;return true}
+  // A walk of the film keeps its own distance. On the page nobody comes nearer than five metres to a camera at eye level: they dissolve before that.
+  const flat=hypot(dx,dy),close=page&&dz<1.5&&dz>-2.6?smooth(4.7,5.9,flat):seen?smooth(.45,1.05,flat):1;if(close<=.004)return false
+  const o=n*16;V[o]=x;V[o+1]=y;V[o+2]=z;V[o+3]=yaw;V[o+4]=ph;V[o+5]=g;V[o+6]=str;V[o+7]=sl;V[o+8]=side;V[o+9]=seed;V[o+10]=fade*smooth(.0024,.0042,k)*close;V[o+11]=h;V[o+12]=look;V[o+13]=time;V[o+14]=seen?k:0;I[n*3]=t;I[n*3+1]=a;I[n*3+2]=0;n++;return true}
  // Where feet stand: the finished surfaces of the other parts when the stage passes them on, otherwise ground and kerb.
  const floorAt=(x,y,p,road)=>{const z=ctx.level?.(x,y,p);return z??(p<2.6?WELL(x,y):null)??(inside(LOT,x,y)?lot(x,y,p):height(x,y)+(road?0:KERB))}
  // ---- people who stay in one place (they may still sweep, sit or hammer)
@@ -893,25 +897,33 @@ export function build(ctx){
  // ---- streets
  const w={x:0,y:0,z:0,h:0,s:0,c:0,st:1}
  const nearWalk=name=>WALKS.find(w=>w.name===name).pts,streams=[]
- const walk=(pts,o)=>{const lanes=o.lanes;lanes.forEach(([off,dir,v],i)=>{const path=new Path(off?offset(pts,off):pts,(x,y)=>floorAt(x,y,(max(0,o.from??0)+min(8,o.to??8))/2)),gap=o.gap||8,m=max(1,floor(path.len/gap));streams.push({path,dir,v,m,gap:path.len/m,seed:streams.length*17+3,share:o.share??1,from:o.from??-9,to:o.to??99,spread:o.spread??.2,pairs:o.pairs??.24,g:group(o.group||'street')})})}
+ let ways=0;const walk=(pts,o)=>{for(const [off,dir,v] of o.lanes){const id=ways++,seed=id*17+3,make=(from,to)=>{const p=(max(0,from??0)+min(8,to??8))/2,path=new Path(off?offset(pts,off):pts,(x,y)=>floorAt(x,y,p),{flat:true}),gap=o.gap||8,m=max(1,floor(path.len/gap));return {id,path,dir,v,m,gap:path.len/m,seed,share:o.share??1,fence:o.fence,from:from??-9,to:to??99,spread:o.spread??.2,pairs:o.pairs??.24,g:group(o.group||'street')}}
+  // Where the ground of the early years lay differently the same people walk on a line of their own
+  const now=make(3.35,o.to),old=make(o.from,3.35);if((o.from??0)<3.35&&(o.to??8)>3.35&&old.path.z.some((z,i)=>abs(z-now.path.z[i])>.08))streams.push(old,now);else streams.push(make(o.from,o.to))}}
  ROUTES(walk,nearWalk)
  // Trips across the road. Stops are points on the way; a trip knows how far along they lie.
- const trips=[],trip=(pts,stops,o)=>{const path=new Path(pts,(x,y)=>floorAt(x,y,o.signals?6:1.5,!o.signals),{round:2,step:.4}).even(4),near=q=>{let b=1e9,k=0;for(let i=0;i<=path.n;i++){const d=hypot(path.x[i]-q[0],path.y[i]-q[1]);if(d<b){b=d;k=i}}return k*path.step};const S=stops.map(near);trips.push({path,stops:S,b:S[S.length-1]+13,n:o.n||6,slot:o.slot||0,cycle:o.signals?CYCLE:o.cycle,signals:!!o.signals,from:o.from??-9,to:o.to??99,d0:o.door0?.5:4,d1:o.door1?.5:4,seed:trips.length*31+7,g:group('crossings')})}
+ const trips=[],trip=(pts,stops,o)=>{const path=new Path(pts,(x,y)=>floorAt(x,y,o.signals?6:1.5,!o.signals),{round:2,step:.4,flat:true}).even(4),near=q=>{let b=1e9,k=0;for(let i=0;i<=path.n;i++){const d=hypot(path.x[i]-q[0],path.y[i]-q[1]);if(d<b){b=d;k=i}}return k*path.step};const S=stops.map(near);trips.push({path,stops:S,b:S[S.length-1]+13,n:o.n||6,slot:o.slot||0,cycle:o.signals?CYCLE:o.cycle,signals:!!o.signals,from:o.from??-9,to:o.to??99,d0:o.door0?.5:4,d1:o.door1?.5:4,seed:trips.length*31+7,g:group('crossings')})}
  // When does the green figure come on after a moment, if there is less than about five seconds of it left?
  const GREEN=(()=>{let a=0;while(signal(2,a)!==2)a+=.25;let b=a;while(signal(2,b)===2)b+=.25;return [a,b]})(),green=t=>{const c=floor(t/CYCLE)*CYCLE,q=t-c;return q<GREEN[0]?c+GREEN[0]:q<GREEN[1]-3?t:c+CYCLE+GREEN[0]}
  CROSSINGS(trip,nearWalk)
  for(const [l,name] of [[STREETLIFE,'street life'],[TRAMSTOP,'tram stop'],[GARDEN(),'garden']]){extras(l,name);group(name).out=1}extras([...OPENING(),...BALCONY()],'opening 1932');extras(WATCH(),'night duty');extras(SOUTHSIDE(),'balconies 1956')
  const rail=railside(ctx,floorAt,rng(1846))
+ // Whoever was asked for beside a car stands beside it, not in its side
+ for(const q of still)if(!q.path)for(const c of ctx.asked?.standing||[]){if(q.from>=c.to||q.to<=c.from||abs((q.z??floorAt(q.x,q.y,max(q.from,.05)))-c.z)>1.2)continue;const n=sin(c.yaw),m=cos(c.yaw),dx=q.x-c.x,dy=q.y-c.y,u=dx*m+dy*n,v=dy*m-dx*n,L=c.L/2+.26,B=c.W/2+.26;if(abs(u)>=L||abs(v)>=B)continue
+  if(B-abs(v)<=L-abs(u)){const g=(v<0?-B:B)-v;q.x-=n*g;q.y+=m*g}else{const g=(u<0?-L:L)-u;q.x+=m*g;q.y+=n*g}}
  // ---- whoever stands on a footway is walked round: for each walking line, where along it somebody stands (d) and how far to its left (c)
+ // Litter boxes and bins on the footways (streets.js puts them there), and the posts of the signals before the gate
+ const BINS=[[28.7,-49.7,2.6,3.33],[47,-49.9,4.6,99],[81.6,-50.5,4.6,99],[-14,-56.6,4.6,99],[35.5,-69.4,4.6,99],[-50.6,-106,4.6,99],[26.3,-49.7,3.35,99],[33.1,-49.75,3.35,99],[60.4,-69.55,3.12,99]].map(([x,y,from,to])=>({x,y,from,to,g:{on:1}}))
  const obstacles=()=>{
   stale=0;const grid=new Map(),cell=(x,y)=>(floor(x/2)+4096)*8192+floor(y/2)+4096,all=[...streams,...trips,...still.filter(q=>q.path&&!q.ahead).map(q=>q.S={path:q.path,from:q.from,to:q.to})]
   for(const S of all){S.dodge=[];const P=S.path;for(let i=0;i<=P.n;i++){const k=cell(P.x[i],P.y[i]);let l=grid.get(k);if(!l)grid.set(k,l=[]);l.push(S,i)}}
-  for(const q of still){if(q.path||q.ahead)continue;const best=new Map();for(let a=-2;a<=2;a+=2)for(let b=-2;b<=2;b+=2){const l=grid.get(cell(q.x+a,q.y+b));if(l)for(let j=0;j<l.length;j+=2){const S=l[j],P=S.path,i=l[j+1],e=hypot(P.x[i]-q.x,P.y[i]-q.y),o=best.get(S);if(!o||e<o[0])best.set(S,[e,i])}}
+  for(const q of [...still,...BINS]){if(q.path||q.ahead)continue;const best=new Map();for(let a=-2;a<=2;a+=2)for(let b=-2;b<=2;b+=2){const l=grid.get(cell(q.x+a,q.y+b));if(l)for(let j=0;j<l.length;j+=2){const S=l[j],P=S.path,i=l[j+1],e=hypot(P.x[i]-q.x,P.y[i]-q.y),o=best.get(S);if(!o||e<o[0])best.set(S,[e,i])}}
    for(const [S,[e,i]] of best){const P=S.path;if(e>1.5||S.from>q.to||S.to<q.from||q.z!==undefined&&abs(q.z-P.z[i])>.7)continue;const dx=q.x-P.x[i],dy=q.y-P.y[i],c=cos(P.h[i]),n=sin(P.h[i]);S.dodge.push({d:i*P.step+dx*c+dy*n,a:dy*c-dx*n,b:dy*c-dx*n,from:q.from,to:q.to,q})}}
   // two who stand together are passed together, not between them
   for(const S of all)for(let i=0;i<S.dodge.length;i++)for(let j=i+1;j<S.dodge.length;j++){const u=S.dodge[i],v=S.dodge[j];if(abs(u.d-v.d)>1.7||u.a-v.b>1.15||v.a-u.b>1.15||abs(u.from-v.from)>.1||abs(u.to-v.to)>.1)continue;u.d=(u.d+v.d)/2;u.a=min(u.a,v.a);u.b=max(u.b,v.b);S.dodge.splice(j,1);j=i}}
- // Sideways step at d for somebody who takes up the strip from lo to hi (metres to the left of the way they face), and its slope
- const step=[0,0],aside=(S,d,lo,hi,dir,p)=>{let a=0,b=0,sa=0,sb=0;for(const q of S.dodge){const e=d-q.d;if(e>4.6||e<-4.6||p<q.from||p>q.to||!q.q.g.on)continue;const c=dir>0?q.a:-q.b,f=dir>0?q.b:-q.a,k=exp(-e*e/2.9);if(c+f>lo+hi){const o=max(-.95,min(0,c-.56-hi))*k;if(o<a){a=o;sa=-2*e/2.9*o*dir}}else{const o=min(.95,max(0,f+.56-lo))*k;if(o>b){b=o;sb=-2*e/2.9*o*dir}}}step[0]=a+b;step[1]=sa+sb;return step[0]}
+ // Sideways step at d for somebody who takes up the strip from lo to hi (metres to the left of the way they face), and its slope.
+ // Along the fence of the racecourse, which is to the right of the line, everybody steps toward the kerb.
+ const step=[0,0],aside=(S,d,lo,hi,dir,p)=>{let a=0,b=0,sa=0,sb=0;for(const q of S.dodge){const e=d-q.d;if(e>4.6||e<-4.6||p<q.from||p>q.to||!q.q.g.on)continue;const c=dir>0?q.a:-q.b,f=dir>0?q.b:-q.a,k=exp(-e*e/2.9);if(S.fence?dir<0:c+f>lo+hi){const o=max(-.95,min(0,c-.56-hi))*k;if(o<a){a=o;sa=-2*e/2.9*o*dir}}else{const o=min(.95,max(0,f+.56-lo))*k;if(o>b){b=o;sb=-2*e/2.9*o*dir}}}step[0]=a+b;step[1]=sa+sb;return step[0]}
  // ---- how busy: by year, by hour, by weather
  const BUSY=table([[-1,.38],[.7,.44],[2,.54],[2.2,.16],[2.35,.16],[2.45,.62],[3,.74],[3.3,.88],[4,.98],[5,1],[7,1],[7.72,.92],[7.86,.72],[8,.86],[9,.9]])
  let key='',shown=0,scale=1
@@ -928,10 +940,10 @@ export function build(ctx){
    const c=castOf(q.kind,p,q.h),a=ACT[rain>.3&&q.act==='stand'&&q.z===undefined?'umbrella':q.act]??0,A=move[a],T0=cast[c]
    if(q.path){const P=q.path;let u=q.start+(q.film?s.film===q.film&&s.cue!==undefined?s.cue:t-(CUE[q.film]||0):t);const lap=floor(u/P.time);u-=lap*P.time;const d=P.when(u,w),e=q.once?1:min(1,d/.7,(P.len-d)/.7);P.at(d,w);const o=q.ahead||0,go=aside(q.S||q.with.S,d,q.side?-.3:0,q.side?.3:0,1,p),h=w.h+step[1],x=w.x-sin(w.h)*go,y=w.y+cos(w.h)*go;put(c,a,x+cos(h)*o,y+sin(h)*o,w.z+w.s*o,h,lap*P.steps+w.c,o?0:1,w.st/T0.tall,w.s,0,q.h,f*e,q.seat>=0?q.seat/T0.tall:A.h,0,t+q.h*90)}
    else{if(q.z===undefined&&q.zp!==p){q.zp=p;q.zv=floorAt(q.x,q.y,p,q.road)}
-    else if(q.z!==undefined&&q.zp!==p){q.zp=p;const z=ctx.level?.(q.x,q.y,p);q.zv=z!==undefined&&z!==null&&abs(z-q.z)<(inside(LOT,q.x,q.y)?.16:.4)?z:q.z}
+    else if(q.z!==undefined&&q.zp!==p){q.zp=p;const z=ctx.level?.(q.x,q.y,p);const up=z===undefined||z===null?9:z-q.z;q.zv=inside(LOT,q.x,q.y)?abs(up)<.16?z:q.z:up<.9&&up>-.4?z:q.z} // in the street some were asked for on the bare ground, below the paving
     const o=q.ahead||0;put(c,a,q.x+cos(q.yaw)*o,q.y+sin(q.yaw)*o,q.zv,q.yaw,q.phase,q.gait,1.19,0,0,q.h,f,q.seat>=0?q.seat/T0.tall:A.h,0,t+q.h*90)}
   }
-  for(let i=0;i<streams.length;i++){const S=streams[i];if(!S.g.on||p<S.from||p>=S.to)continue;const dens=busy*S.share*S.g.on
+  for(const S of streams){const i=S.id;if(!S.g.on||p<S.from||p>=S.to)continue;const dens=busy*S.share*S.g.on
    for(let j=0;j<S.m;j++){
     const h0=hash(j,i,S.seed);let d=(j+.5+(h0-.5)*.62)*S.gap+S.v*t;const lap=floor(d/S.path.len);d-=lap*S.path.len;const h=hash(j+lap*977,i,S.seed+5),f=h<dens?min(1,d/6,(S.path.len-d)/6):0;if(f<=0)continue
     d+=.28*sin(t*.23+h0*40);S.path.at(S.dir>0?d:S.path.len-d,w);const dx=w.x-ex,dy=w.y-ey;if(1.7*lens<.0024*sqrt(dx*dx+dy*dy))continue
@@ -940,6 +952,7 @@ export function build(ctx){
     put(c,a,w.x-sy*(off+go),w.y+cy*(off+go),w.z,face,dist/st,1,st/T0.tall,sl,0,h2,fe,0,0,t+h2*77)
     if(pair){const c2=castOf(kid?'kid':'street',p,who,kid?0:17),T2=cast[c2],s2=stride(S.v,T2.tall),o2=off+go+(kid?.50:.58);put(c2,kid&&!wet?ACT.led:wet?T2.rain:kid?ACT.stand:h3*41%1<.5?ACT.stand:T2.walk,w.x-sy*o2-cy*.06,w.y+cy*o2-sy*.06,w.z,face,(dist+h3*2)/s2,1,s2/T2.tall,sl,0,h3,fe,0,h3*9%1<.6?-.45*max(0,sin(t*.31+h3*50)):0,t+h3*55)}
    }}
+  const first=n;
   for(let i=0;i<trips.length;i++){const S=trips[i];if(!S.g.on||p<S.from||p>=S.to)continue;const C=S.cycle,c0=floor(t/C),L=S.path.len,late=Math.ceil((L/1.15+S.stops.length*(S.signals?C:4))/C)
    for(let q=c0;q>=c0-late;q--)for(let k=0;k<S.n;k++){
     const h=hash(k+q*131,i,S.seed);if(h>busy*1.05)continue;const h2=hash(k+q*131,i,S.seed+3),slot=S.slot+k+S.n*((q%3+3)%3),v=1.2+.055*(slot*3%4)+.02*(i&3),row=.8*(slot>>2)+.2*h2;let T=(q+h2)*C,a=0,d=-1,g=1,rest=0;if(t<T)continue
@@ -947,7 +960,7 @@ export function build(ctx){
     const walked=u=>rest?(u<.8?v*u*u/1.6:v*(u-.4)):v*u
     for(let m=0;m<=S.stops.length;m++){
      if(m===S.stops.length){d=a+walked(t-T);if(rest)g=smooth(0,.6,t-T);break}
-     const stop=S.stops[m]-row,come=T+(stop-a)/v+(rest?.4:0)+.5,free=S.signals?green(come):come+1.2+h*2.6;if(S.signals&&free<=come)continue
+     const stop=S.stops[m]-row-(m||!S.signals?0:.35),come=T+(stop-a)/v+(rest?.4:0)+.5,free=S.signals?green(come):come+1.2+h*2.6;if(S.signals&&free<=come)continue
      if(t<come){const left=come-t;d=a+walked(t-T);if(rest)g=smooth(0,.6,t-T);if(left<1){d=stop-v*left*left*.5;g=min(g,smooth(0,.7,left))}break}
      const leave=free+(S.signals?.4+.4*(slot>>2)+h2*.35:0);if(t<leave){d=stop;g=0;break}
      a=stop;T=leave;rest=1}
@@ -957,6 +970,8 @@ export function build(ctx){
     const wide=lat*mix(.32,1,smooth(S.stops[0]-8,S.stops[0]-1,d)*(1-smooth(S.b,S.b+9,d))),g0=S.path.g[floor(d/S.path.step)],g1=S.path.g[min(S.path.n,floor(d/S.path.step)+1)],a0=mix(g0,g1,d/S.path.step%1),ox=-sin(a0)*wide,oy=cos(a0)*wide,c=castOf('street',p,who),T0=cast[c],st=stride(v,T0.tall),wet=rain>.2
     const go=aside(S,d,wide,wide,1,p);put(c,wet?T0.rain:T0.walk,w.x+ox-sin(w.h)*go,w.y+oy+cos(w.h)*go,w.z,w.h+step[1]*g,d/st+k*.37,g,st/T0.tall,w.s,0,h2,f,0,0,t+h2*61)
    }}
+  // Those who wait at the same kerb keep an arm's breadth between them
+  for(let i=first;i<n;i++)for(let j=first;j<i;j++){const a=i*16,b=j*16,dx=V[a]-V[b],dy=V[a+1]-V[b+1],d=dx*dx+dy*dy;if(d>.21||d<1e-6)continue;const q=sqrt(d),k=max(0,1-V[a+5])*max(0,1-V[b+5])*(.46-q)/q/2;V[a]+=dx*k;V[a+1]+=dy*k;V[b]-=dx*k;V[b+1]-=dy*k}
   // race nights: the public enclosure along the rail before the stands
   const race=p>=3.25?smooth(.1,.5,night)*(s.race??1):0;races.value=p>=3.25?night*(s.race??1):0
   if(race>.02)for(let i=0;i<rail.length;i+=6){if(rail[i+5]>race)continue;const h=rail[i+4],a=ACT[RAILSIDE[floor(h*RAILSIDE.length)]];put(castOf('street',p,h),a,rail[i],rail[i+1],rail[i+2],rail[i+3],0,0,1.1,0,0,h,min(1,(race-rail[i+5])/.05),1.02,0,t+h*90)}
@@ -966,7 +981,7 @@ export function build(ctx){
  function update(s){
   const c=s.camera||engine.camera;ex=c.position.x;ey=-c.position.z;ez=c.position.y;lens=.5/Math.tan(c.fov*PI/360)
   const k=s.p+'/'+(s.time||0)+'/'+ex.toFixed(3)+','+ey.toFixed(3)+','+ez.toFixed(3)+'/'+c.fov+c.quaternion.x.toFixed(5)+c.quaternion.y.toFixed(5)+'/'+s.night+(s.race||0)+(s.state?.rain||0)+(s.state?.wind||0)+'/'+(s.state?.sun?s.state.sun.x.toFixed(2)+s.state.sun.y.toFixed(3):'')+(s.film||'')+(s.cue??'')+'/'+(s.people??1)+'/'+stamp;if(k===key)return;key=k
-  cam.m.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse);cam.f.setFromProjectionMatrix(cam.m);n=0;gather(s)
+  cam.m.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse);cam.f.setFromProjectionMatrix(cam.m);n=0;page=!s.film;gather(s)
   // spend the triangle budget where people are large in the picture
   const budget=90000*mix(.45,1,sat(detail))*(opts.budget??1);let q=1/sqrt(max(.35,detail)),sum=0
   for(let pass=0;pass<9;pass++){sum=0;for(let i=0;i<n;i++){const l=level(V[i*16+14],q);sum+=l>2?(l>3?36:96):cast[I[i*3]].tris[l]+move[I[i*3+1]].tris[l]}if(sum<=budget)break;q*=1.17}
@@ -985,7 +1000,7 @@ export function build(ctx){
  }
  const all=[...L5,LD,LE];let stamp=0
  // For the film: extras([{kind,pos,face,act,from,to}],name) puts people in place; asking again for the same name only shows them again.
- const made=new Map(),cast2=(l,name='extras '+made.size)=>{let h=made.get(name);if(!h)made.set(name,h=extras(l,name));h.show(1);return h}
+ const made=new Map(),cast2=(l,name='extras '+made.size)=>{let h=made.get(name);if(!h){made.set(name,h=extras(l,name));stamp++}h.show(1);return h}
  const api={name:'people',tris,count:0,lights:[],anchors:{},update,extras:cast2,group,acts:NAMES,groups,refresh(){stamp++},stats:()=>({people:shown,candidates:n,tris:api.tris,patches:all.map(g=>g.m.name.slice(7)+' '+g.n).join(', '),lod:+scale.toFixed(2),vertices:shape.n,cast:cast.length}),debug:{cast,pool,move,still,streams,trips,shape,fig}}
  return api
 }

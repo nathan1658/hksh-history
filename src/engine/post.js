@@ -29,6 +29,7 @@ vec3 agx(vec3 v,float k){
 vec3 agxOut(vec3 v){const mat3 m=mat3(1.19687900512017,-.0528968517574562,-.0529716355144438,-.0980208811401368,1.15190312990417,-.0980434501171241,-.0990297440797205,-.0989611768448433,1.15107367264116);return pow(max(m*v,vec3(0.)),vec3(2.2));}
 vec3 toSRGB(vec3 c){return mix(c*12.92,1.055*pow(max(c,vec3(1e-6)),vec3(1./2.4))-.055,step(.0031308,c));}
 `
+const AT=new T.Vector3(),FW=new T.Vector3(),ROT=new T.Matrix4()
 export class Post{
  constructor(r,{atmo,clouds,shadows,probe,blue,shared,tier}){
   Object.assign(this,{r,atmo,clouds,shadows,probe,blue,shared,tier});this.frame=0;this.still=0;this.valid=false
@@ -75,9 +76,11 @@ export class Post{
     for(int i=0;i<VSTEPS;i++){
      float a=(float(i)+1.)/float(VSTEPS),t=near*a*a,dt=t-prev;vec3 p=uEye+v*(prev+dt*j);float s=fogAt(p.y)+(sky?0.:uFog2.x);prev=t;
      vec3 sun=beam*ph;sun*=sunShadow1(p)*cloudShade(p,uSunDir);
-     vec3 q=sun+amb;for(int k=0;k<4;k++)if(uPt[k].w>0.){vec3 l=uPt[k].xyz-p;float d2=dot(l,l);q+=uPc[k].rgb*uPc[k].a/(4.*PI)/(d2+2.)*sq(sat(1.-d2/(uPt[k].w*uPt[k].w)));}
-     float e=exp(-s*dt);L+=Tr*q*(1.-e);Tr*=e;
+     float e=exp(-s*dt);L+=Tr*(sun+amb)*(1.-e);Tr*=e;
     }
+    // The glow of lamps in the haze, summed along the whole ray at once: far off, the steps above are too long to meet every lamp.
+    for(int k=0;k<4;k++)if(uPt[k].w>0.){vec3 l=uPt[k].xyz-uEye;float b=dot(l,v),h=max(dot(l,l)-b*b,0.),H=sqrt(h+2.),w=sat(1.-h/(uPt[k].w*uPt[k].w));
+     if(w>0.)L+=uPc[k].rgb*uPc[k].a/(4.*PI)*(fogAt(uPt[k].y)+(sky?0.:uFog2.x))*w*w*(atan((T1-b)/H)+atan(b/H))/H*exp(-fogDepth(uEye,v,clamp(b,0.,T1)));}
     if(T1>near){vec3 o=uEye+v*near;float od=fogDepth(o,v,T1-near);if(sky)od-=uFog2.x*(T1-near);float e=exp(-max(od,0.));vec3 q=beam*ph*mix(1.,.55,uCloudShadow*uCloud.x)+amb;L+=Tr*q*(1.-e);Tr*=e;}
     oColor=vec4(L*uFogCol,Tr);
    }`,{...world,...shadows.uniforms,...clouds.field,uCloudShadow:clouds.shadow,tDepth,tBlue,tIrr:shared.tIrr,uSunDir:shared.uSunDir,uSunCol:shared.uSunCol,uPt:shared.uPt,uPc:shared.uPc,uFr:U(0),
@@ -209,7 +212,7 @@ export class Post{
   this.still=still?this.still+1:0
   const [jx,jy]=HALTON[f%16],pj=cam.projectionMatrix,e8=pj.elements[8],e9=pj.elements[9]
   pj.elements[8]+=jx*2/w;pj.elements[9]+=jy*2/h;cam.projectionMatrixInverse.copy(pj).invert()
-  this.P.value.copy(pj);this.invP.value.copy(cam.projectionMatrixInverse);this.V.value.copy(cam.matrixWorldInverse);this.invVP.value.multiplyMatrices(cam.matrixWorld,cam.projectionMatrixInverse);this.eye.value.setFromMatrixPosition(cam.matrixWorld)
+  this.P.value.copy(pj);this.invP.value.copy(cam.projectionMatrixInverse);this.V.value.copy(cam.matrixWorldInverse);this.invVP.value.multiplyMatrices(cam.matrixWorld,cam.projectionMatrixInverse);this.eye.value.setFromMatrixPosition(cam.matrixWorld);cam.userData.lines=h
   this.aoBlur.u.uClip.value.set(cam.near,cam.far)
   const ac=r.autoClear;r.autoClear=false
   r.setRenderTarget(this.gRT);r.setClearColor(0,0);r.clear(true,true,false);r.render(scene,cam)
@@ -236,13 +239,13 @@ export class Post{
   const v=this.finish.u,L=s.look
   if(L.adapt>0){const k=this.meter.u;k.tC.value=this.bl[min(3,n-1)].texture;k.tOld.value=this.eyeA.texture;k.uEye.value.set(s.exposure*(L.gain??1),L.key??-3.3,!this.seen||!this.valid?1:this.still?.3:1-Math.exp(-dt*1.7),0);this.meter.render(r,this.eyeB);[this.eyeA,this.eyeB]=[this.eyeB,this.eyeA];v.tEye.value=this.eyeA.texture;this.seen=true}else this.seen=false
   v.uAdapt.value=L.adapt||0
-  const at=new T.Vector3().copy(this.eye.value).addScaledVector(s.sun,1e4).applyMatrix4(VP),front=s.sun.dot(new T.Vector3(0,0,-1).applyQuaternion(cam.quaternion))>0&&s.sun.y>-.02
+  const at=AT.copy(this.eye.value).addScaledVector(s.sun,1e4).applyMatrix4(VP),front=s.sun.dot(FW.set(0,0,-1).applyQuaternion(cam.quaternion))>0&&s.sun.y>-.02
   this.flare.u.uAt.value.set(at.x*.5+.5,at.y*.5+.5,front?1:0,h/w);this.flare.render(r,this.flareRT)
   v.tC.value=cur;v.tBloom.value=this.bu[0].texture;v.uLook.value.set(s.exposure*(L.gain??1),L.contrast??1.17,L.saturation??1.13,L.fade??.0);v.uLook2.value.set(L.bloom??.05,L.streak||0,L.halation??.10,L.vignette??.25)
   v.uFl.value.set(at.x*.5+.5,at.y*.5+.5,front?(L.flare??.6):0,w/h);v.uSunC.value.copy(s.sunTint).multiplyScalar(1/max(s.exposure,1e-4)*1.2*min(1,(s.disc??1)))
   const wb=L.temperature||0,ti=L.tint||0;const wh=L.wb||[1,1,1];v.uBal.value.set((1+wb*.16)*wh[0],(1-ti*.06)*wh[1],(1-wb*.2)*wh[2]);v.uLift.value.set(...(L.lift||[0,0,0]));v.uGamma.value.set(...(L.gamma||[1,1,1]));v.uGain.value.set(...(L.colour||[1,1,1]));v.uFade.value=s.fade??1;v.uMono.value=L.mono||0
   this.finish.render(r,this.ldr)
   const o=this.out.u;o.tC.value=this.ldr.texture;o.tHeld.value=this.heldRT.texture;o.uOut.value.set(L.sharpen??.55,L.grain??.012,f%97,this.held?s.dissolve||0:0);this.out.render(r,screen)
-  r.autoClear=ac;this.prevVP.copy(VP);(this.prevRotVP||(this.prevRotVP=new T.Matrix4())).multiplyMatrices(cam.projectionMatrix,new T.Matrix4().copy(cam.matrixWorldInverse).setPosition(0,0,0));this.valid=true
+  r.autoClear=ac;this.prevVP.copy(VP);(this.prevRotVP||(this.prevRotVP=new T.Matrix4())).multiplyMatrices(cam.projectionMatrix,ROT.copy(cam.matrixWorldInverse).setPosition(0,0,0));this.valid=true
  }
 }

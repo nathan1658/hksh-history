@@ -27,7 +27,7 @@ const GROW=`void displace(inout vec3 p,inout vec3 n){
 const WALLS={attributes:'in vec4 aA,aA2;out vec4 vA,vA2;'+LIFE,vertex:GROW,vmain:'vA=aA/vec4(32.,32.,8000.,65535.);vA2=vec4(aA2.x,aA2.y/255.,aA2.z/255.,aA2.w);'}
 // Works in progress: the top floors stand behind bamboo and netting, tan mats at first, green nets from the late 1970s.
 const NET=`in float vNet,vAge;uniform float uYear;
-float soot(){return mix(.12,1.,smoothstep(3.,28.,vAge)*(1.-.65*step(.45,fract(vA.w*57.3))*smoothstep(27.,31.,vAge)));} // new walls are clean; half of the old ones get a new coat of paint
+float soot(){return .68*mix(.12,1.,smoothstep(3.,28.,vAge)*(1.-.65*step(.45,fract(vA.w*57.3))*smoothstep(27.,31.,vAge)));} // new walls are clean; half of the old ones get a new coat of paint
 void netting(inout Surf s){if(vNet<0.||abs(s.ng.y)>.5)return;float k=1.-smoothstep(9.,15.,vNet);if(k<=0.)return;vec2 q=vUv;float pole=max(step(abs(fract(q.x*.55)-.5),.045),step(abs(fract(q.y*.62)-.5),.05))*(1.-smoothstep(.12,.5,fwidth(q.x)));
  vec3 c=mix(vec3(.40,.32,.20),mix(vec3(.10,.22,.14),vec3(.13,.21,.30),step(.75,vA.w)),smoothstep(1975.,1982.,uYear));c=mix(c*(.75+.5*vnoise(q*.6)),vec3(.44,.34,.18),pole*.8);s.alb=mix(s.alb,c,k*.92);s.emit*=1.-k;s.rough=mix(s.rough,.9,k);s.f0=mix(s.f0,.03,k);s.metal*=1.-k;}
 // Street light caught between the houses: gas and tungsten, then sodium, then white from 2017.
@@ -43,7 +43,7 @@ const FAR_WALL='uniform vec4 uSt['+Object.keys(STYLES).length*4+'];uniform float
 // Share of a pixel of width w round x that falls on an opening from a to b repeated every p metres.
 float openAt(float x,float p,float a,float b,float w){vec2 q=vec2(x-w*.5,x+w*.5)/p,i=floor(q),f=(q-i)*p,c=i*(b-a)+clamp(f-a,vec2(0.),vec2(max(b-a,0.)));return (c.y-c.x)/w;}
 void surface(inout Surf s){
- vec3 tint=vTint.rgb*vTint.rgb;float seed=vA.w,wet=uScene.x*.6;
+ vec3 tint=vTint.rgb*vTint.rgb;float seed=floor(vA.w*65535.+.5)/65535.,wet=uScene.x*.6; // rounded: the tiny error of interpolation would make windows sparkle
  if(s.ng.y>.4){vec2 q=vP.xz;s.alb=(vM==${ST.blank}?tint:mix(vec3(.26,.25,.235),vec3(.37,.35,.32),fract(seed*7.31)))*(.70+.42*vnoise(q*.21+seed*50.)+.14*vnoise(q*1.3));s.rough=mix(.93,.3,wet);s.alb*=1.-.4*wet;return;}
  if(vUv.y<0.){s.alb=vec3(.23,.215,.19);s.rough=.92;return;}
  int id=vM*4;vec4 A=uSt[id],B=uSt[id+1],C=uSt[id+2],D=uSt[id+3];float kind=D.w,L=vA.x,fh=vA.z;
@@ -52,26 +52,34 @@ void surface(inout Surf s){
  float st=vnoise(vec2(vUv.x*1.3+seed*70.,vUv.y*.05))*vnoise(vec2(vUv.x*.4,vUv.y*.03+seed*9.));wall*=1.-C.z*soot()*(.44*smoothstep(.18,.6,st)+.18*smoothstep(.85,1.,up));
  if(kind>5.5||A.x<=0.){s.alb=wall;s.rough=.85;s.emit=canyon(wall,vUv.y)*vA2.w;netting(s);return;}
  float n=max(1.,floor(L/A.x+.4)),bay=L/n;vec2 g2=vec2(bay,fh),cell=floor(vUv/g2);bool shop=cell.y<1.&&vA2.x>0.;
- float see=1.-smoothstep(.30,.85,max(px.x/bay,px.y/fh)); // 1 while single windows can be told apart
+ // Flats behind a glass wall: a room is three panes wide and lights up as a whole.
+ bool flats=kind>2.5&&kind<3.5&&vA2.z>0.;vec2 room=vec2(flats?3.:1.,1.),rc=floor(cell/room);
+ float lap=max(px.x/(bay*room.x),px.y/fh),see=1.-smoothstep(.30,.85,lap),seeX=1.-smoothstep(.55,1.3,px.x/bay); // 1 while single windows can be told apart; stacks of them can be followed for longer
+ float many=exp2(ceil(log2(max(lap*1.6,1.)))),hb=hash12(floor(vUv/(g2*room*many))+floor(seed*997.)*2.3); // beyond that, so many windows a side are taken together
+ // Towers of flats are folded: between the stacks of rooms run deep dark wells with the kitchens
+ float m=3.+floor(fract(seed*71.3)*3.),well=kind<1.5&&vA.y>34.&&n>3.&&mod(cell.x+floor(m*.5),m)<1.?seeX:0.;
  float w=min(A.y*bay/A.x,bay-.12),h0=min(A.z,fh-.6),h1=min(h0+A.w,fh-.18),x0=(bay-w)*.5,x1=x0+w,s0=floor(seed*997.);
  if(shop){x0=.2;x1=bay-.2;h0=.15;h1=fh-1.;}
- float col=hash12(vec2(cell.x,s0)),h=hash12(cell+s0*3.1),h2=hash12(cell.yx+s0*1.7+5.);
+ float col=hash12(vec2(cell.x,s0)),h=hash12(rc+s0*3.1),h2=hash12(rc.yx+s0*1.7+5.);
  float ox=openAt(vUv.x,bay,x0,x1,px.x),oy=openAt(vUv.y,fh,h0,h1,px.y),g=ox*oy;
- if(kind<1.5&&n>2.&&!shop)g*=mix(.80,col<.16?.35:col>.93?0.:1.,see);
+ if(kind<1.5&&n>2.&&!shop){g*=mix(.80,col<.16?.35:col>.93?0.:1.,seeX);wall*=mix(1.,.87+.24*fract(col*7.7),seeX);}
+ wall*=1.-.42*well;g*=1.-.45*well;
  // slab lines, a shadow under each lintel, and the boxes of air conditioners
  float line=openAt(vUv.y,fh,0.,.16,px.y)*D.y;wall*=(1.-.20*line)*mix(.72,1.,smoothstep(0.,3.5,vUv.y));
  float lintel=ox*openAt(vUv.y,fh,h1-.30,h1+.02,px.y);
  if(C.w>0.&&!shop&&uYear>1957.){float has=mix(C.w,step(h2,C.w),see)*smoothstep(1957.,1975.,uYear),ac=openAt(vUv.x,bay,x0+.1,x0+.8,px.x)*openAt(vUv.y,fh,h0-.55,h0-.08,px.y)*has;wall=mix(wall,vec3(.52,.51,.47)*(.7+.5*h),ac);wall*=1.-.35*has*openAt(vUv.x,bay,x0+.25,x0+.65,px.x)*openAt(vUv.y,fh,0.,max(.05,h0-.55),px.y)*C.z;}
- float cu=mix(B.w*.55,step(h2,B.w)*(.35+.65*h),see);vec3 glass=mix(vec3(.026,.030,.033),vec3(.27,.245,.205),cu*.55);float metal=0.,gr=.2;
+ float cu=mix(B.w*.55+(hb-.5)*.7/many,step(h2,B.w)*(.35+.65*h),see);vec3 glass=mix(vec3(.026,.030,.033),vec3(.27,.245,.205),cu*.55);float metal=0.,gr=.2;
  if(kind>2.5&&kind<3.5){glass=tint*(.92+.16*mix(.5,h,see));metal=.92;gr=.13;wall=mix(mix(vec3(.12,.13,.135),tint*.5,.45),tint*1.15,vA2.z);s.n=normalize(s.ng+(vec3(h,h2,col)-.5)*.022*see);}
  else if(kind>1.5&&kind<2.5){glass=mix(vec3(.05,.065,.07),glass,.5);}
  else if(kind>3.5){glass=vec3(.030,.027,.023);gr=.8;} // open verandahs
  glass*=mix(1.,.45,sat(lintel/max(g,.02))*step(kind,2.5));
  float shut=mix(1.-vA2.y,step(vA2.y,h),see);if(shop)glass=mix(vec3(.10,.09,.08)*(.5+h2),vec3(.27,.27,.26),shut);
- s.alb=mix(wall,glass,g);s.metal=metal*g;s.f0=mix(.04,max(B.z,.04),g);s.rough=mix(.86,gr,g);s.ao=mix(1.,.8,g*step(metal,.5));
+ s.alb=mix(wall,glass,g);s.metal=metal*g;s.f0=mix(.04,max(B.z,.04),g);s.rough=mix(.86,gr,g);s.ao=mix(1.,.8,g*step(metal,.5))*(1.-.4*well);
  // lit rooms: single windows close by, their average farther off
- float q=uLit*C.x*1.5*mix(.45,1.35,fract(seed*17.31))*mix(1.,.45+1.1*vnoise(vec2(cell.x*.55,cell.y*.38)+seed*43.),.8),av=sat((q-.04)/.92),on=mix(av,step(h*.92+.04,q),see);if(shop){on=mix(1.-shut,1.,.0)*step(.02,uLit)*uScene.y;q=1.;}
- vec3 lamp=mix(vec3(1.,.60,.27),mix(vec3(1.,.80,.56),vec3(.86,.95,1.),h2*.6+.2),C.y);float bright=mix(1.,.55+.9*h2,see);
+ float q=uLit*C.x*1.5*mix(.45,1.35,fract(seed*17.31))*mix(1.,.45+1.1*vnoise(vec2(cell.x*.55,cell.y*.38)+seed*43.),.8);
+ if(flats)q*=mix(.62,hash12(vec2(cell.y,s0+3.))<.42?.12:.98,see); // one flat to a floor, and many owners are out
+ float av=sat((q-.04)/.92),on=mix(sat(av+(hb-.5)*3.4*sqrt(av*(1.-av))/many),step(h*.92+.04,q),see);if(shop){on=mix(1.-shut,1.,.0)*step(.02,uLit)*uScene.y;q=1.;}
+ vec3 lamp=mix(vec3(1.,.60,.27),mix(vec3(1.,.80,.56),vec3(.86,.95,1.),h2*.6+.2),flats?.3:C.y);float bright=mix(.72,.25+1.4*h2*h2,see)*(flats?.8:1.); // behind drawn curtains a room gives little light
  s.emit=g*on*lamp*uGlow*(shop?1.1:.46)*bright;s.emit+=canyon(wall,vUv.y)*vA2.w*(1.-g);
  s.alb*=mix(1.,.74,wet);s.rough=mix(s.rough,.3,wet*(1.-g));netting(s);
 }`
@@ -193,11 +201,12 @@ const HOMES=[[3,1936,1972],[6,1948,1966],[10,1956,1973],[14,1958,1978],[22,1968,
 const ERAS=[HOMES,HOMES,[[7,1955,1981],[15,1962,1989],[25,1975,1999],[35,1982,2009],[999,1989,2015]],[[8,1950,1984],[999,1968,1998]],[[999,1959,1984]],[[999,1962,1996]],[[3,1966,2005],[999,1972,2008]]]
 const eraOf=(kind,fl,h)=>{for(const [n,a,b] of ERAS[kind])if(fl<=n)return a+(b-a)*h;return 1980}
 // ---- Colours as they look in daylight: mostly greys, off-whites and pale stone, dulled by soot and rain; strong colours are rare
-const tones=l=>l.map(tone),pick=(l,h)=>l[floor(h*l.length*.9999)]
+const tones=l=>l.map(tone),pale=l=>l.map(c=>{const t=tone(c),g=t[0]*.3+t[1]*.59+t[2]*.11;return t.map(v=>min(250,round((v+(g-v)*.35)*1.03)))}),pick=(l,h)=>l[floor(h*l.length*.9999)]
 const OLD=tones(['#cfc9bd','#c5beae','#bcb4a3','#b9bbb2','#c3c3be','#cdc9c0','#ada79b','#c9c3b5','#b6ab99','#a29084','#c3bdb0','#d3d0c6']),TILE=tones(['#544a44','#5c5049','#524a47','#625045','#4c4844']),
- FIFTIES=tones(['#d0cdc4','#c8c4ba','#bfbbb0','#babcb5','#c6bfb3','#c0c4c0','#c9c4b5','#b4ada0','#c1b6ab','#b0b5b1','#d2cfc6','#cbc8c1','#c2c4be','#d5d1ca','#aeb4a7','#b39c92']),
- SEVENTIES=tones(['#c7c5bc','#b9b6ad','#c1baae','#b6aea4','#ada79d','#c2c3bf','#d1cec6','#aea9a0','#a5a8a4','#c6bfb4','#d3d1c9','#ada39b','#c7c5c1','#bfbab9','#9b8379','#d9d6cf']),
- NINETIES=tones(['#d2cec5','#c2b8ae','#b6a79e','#d8d5ce','#c3bfb8','#c5beb5','#b3b5b2','#ccc7be','#b6ada4','#dad7d0','#beb2ab','#cec9c0','#b8b3b2','#a7948e','#a0a7a6','#dcd9d2']),
+ // Beside the turf and the woods of the photographs of 1993 and 2008 the flats are paler and greyer than single walls seem close by
+ FIFTIES=pale(['#d0cdc4','#c8c4ba','#bfbbb0','#babcb5','#c6bfb3','#c0c4c0','#c9c4b5','#b4ada0','#c1b6ab','#b0b5b1','#d2cfc6','#cbc8c1','#c2c4be','#d5d1ca','#aeb4a7','#b39c92']),
+ SEVENTIES=pale(['#c7c5bc','#b9b6ad','#c1baae','#b6aea4','#ada79d','#c2c3bf','#d1cec6','#aea9a0','#a5a8a4','#c6bfb4','#d3d1c9','#ada39b','#c7c5c1','#bfbab9','#9b8379','#d9d6cf']),
+ NINETIES=pale(['#d2cec5','#c2b8ae','#b6a79e','#d8d5ce','#c3bfb8','#c5beb5','#b3b5b2','#ccc7be','#b6ada4','#dad7d0','#beb2ab','#cec9c0','#b8b3b2','#a7948e','#a0a7a6','#dcd9d2']),
  LATE=tones(['#838785','#aeada7','#676c6d','#999287','#c5c2ba','#8d8883']),OFFICE=tones(['#b2b0a8','#9d988e','#c1bfb7','#8d908d','#797773','#a8a39a','#c6c4bd']),
  GLASS=tones(['#6f8c9e','#5d7f80','#8d9aa3','#8d806b','#587086','#9db2bd','#6c8a92','#5f7885','#83918e']),WHITE=tone('#cfccc3'),PLANT=tone('#8c908c'),CONCRETE=tone('#918d83'),RUST=tones(['#6d5a4a','#7c7a74','#59636a','#6b6f5f']),
  AWNING=tones(['#4e6a5b','#7a4a3c','#4c5f78','#8a7f63','#6c7a72','#93877a'])
@@ -215,10 +224,12 @@ const KNOWN=[
  [-69,-153,4,1962.6,{st:'tonglau',tint:'#c4c1b6'}],[157,32,6,1908,{st:'villa',tint:'#c9c2b0',roof:'hip',top:24}],[167,42,6,1909,{st:'villa',tint:'#c4bba6',roof:'hip',top:26}],[178,-22,6,1896,{st:'villa',tint:'#c0b8a4',roof:'hip',top:7}],[159,-28,4,1898,{st:'villa',tint:'#c9c2b0',roof:'hip',top:7}],[173,-39,5,1902,{st:'villa',tint:'#c2b9a5',roof:'hip',top:5.6}],[193,-33,5,1899,{st:'villa',tint:'#bdb39c',roof:'hip',top:5.4}],
  [411,-521,12,1997.6,{}],[-202,182,14,1999.4,{st:'luxury',tint:'#c6bfb4'}],[-75,266,14,2010.4,{st:'luxury',tint:'#b9b4aa'}],
  // Tung Shan Terrace in the 2008 panorama: a blue-grey block, a pink row with rounded balconies, a white terrace behind
- [-36,206,14,1996.2,{st:'luxury',tint:'#93a1ab',top:112}],[10,227,8,1979.4,{st:'luxury',tint:'#cdb8ad'}],[42,199,16,1971.6,{st:'slab',tint:'#c9b5aa'}],[-47,434,5,1984.6,{st:'luxury',tint:'#aeb8b3'}],[-205,665,115,2015.4,{st:'luxury',tint:'#b5aea2'}],[-187,484,30,2012.6,{}],
+ [-36,206,14,1996.2,{st:'luxury',tint:'#93a1ab',top:112}],[10,227,8,1979.4,{st:'luxury',tint:'#d8ccc7'}],[42,199,16,1971.6,{st:'slab',tint:'#d6cac4'}],[-47,434,5,1984.6,{st:'luxury',tint:'#aeb8b3'}],[-205,665,115,2015.4,{st:'luxury',tint:'#b5aea2'}],[-187,484,30,2012.6,{}],
  // Stubbs Road: Evergreen Villas, the towers on the site of the priory, the school
  [-222,343,14,1974.6,{st:'slab',tint:'#c6c7c2',how:villas}],[-195,354,14,1974.7,{st:'slab',tint:'#c6c7c2',how:villas}],[-170,366,14,1974.8,{st:'slab',tint:'#c6c7c2',how:villas}],[-145,375,14,1974.9,{st:'slab',tint:'#c6c7c2',how:villas}],[-42,449,14,1974.2,{st:'slab',tint:'#a98d80'}],
- [-355,380,3,1977.4,{st:'podium',tint:'#b9b5aa'}],[-356,390,52,1977.7,{st:'slab',tint:'#d0d0ca'}],[-531,426,14,1966.4,{}],[-390,488,14,1960.6,{}],[-349,518,14,1965.4,{}],[-14,368,26,1963.5,{st:'luxury',tint:'#d0d3cf'}],[-231,386,12,1974.9,{st:'slab',tint:'#c6c7c2'}]
+ [-355,380,3,1977.4,{st:'podium',tint:'#b9b5aa'}],[-356,390,52,1977.7,{st:'slab',tint:'#d0d0ca'}],[-531,426,14,1966.4,{}],[-390,488,14,1960.6,{}],[-349,518,14,1965.4,{}],[-14,368,26,1963.5,{st:'luxury',tint:'#d0d3cf'}],[-231,386,12,1974.9,{st:'slab',tint:'#c6c7c2'}],
+ // The white pair of towers under Mount Nicholson, and a tower off Shan Kwong Road that the photograph of 2008 does not show yet
+ [-761,320,26,1984.5,{st:'tower',tint:'#d9d7cf'}],[-286,59,8,2010.4,{st:'luxury',tint:'#bdb8ae'}]
 ]
 const byPlace=(x,y)=>{for(const k of KNOWN)if(abs(k[0]-x)<k[2]&&abs(k[1]-y)<k[2])return k;return null}
 
@@ -289,6 +300,7 @@ export function build(ctx){
   if(kow<0){if(b.top>74)y=max(y,1998+hash(i,2)*17)} // no tall buildings under the flight path before the airport moved in 1998
   else if(b.x>-1500&&b.y<4000){const o=offshore(SHORE31,b.x,b.y);if(o>0){if(kow<260&&b.x>2300)y=max(y,kow<120?1977+h*14:1986+h*16);else y=max(y,o>330?1987+h*14:1968+h*18)}}
   if(kow>0&&b.x>3300&&b.y<200)y=max(y,1998+h*14) // West Kowloon was sea until the 1990s
+  const high=b.top-b.base;if(high>85)y=max(y,high>150?1980+h*9:1968+h*6) // nobody built so high before
   if(y<1959&&b.base>28&&photographed(b.x,b.y))y=1960+hash(i,8)*15 // not in the picture of the late 1950s, so not there yet
   if(course(b.x,b.y))y=max(y,1995.4+hash(i,9)*1.4) // the infield was laid out anew with the course
   return done[i]=y
@@ -310,12 +322,13 @@ export function build(ctx){
  const FLOOR=[3.3,3.7,3.05,3.05,2.85,3.05,3.35,3.8,3.95,3.9,4.6,3.6],floorsOf=(H,st)=>H/max(1,round(H/FLOOR[st]))
 
  // ---- the finished city
- const skip=new Set([2214,2215,2216,5435,5173,5170,5174,5176,4716]),plots=[] // drawn by hand further down
+ // Drawn by hand further down, or (3630 to 3636) outlines on the top of Mount Nicholson where the photograph of 2008 shows woods
+ const skip=new Set([2214,2215,2216,5435,5173,5170,5174,5176,4716,3630,3631,3632,3633,3634,3635,3636]),plots=[]
  B.forEach((b,i)=>{
   if(b.stand||site.inside(W,b.x,b.y))return
   const y=dateOf(i),k=byPlace(b.x,b.y),root=rootOf(i)===i,area=areaOf(b.ring),top=k&&k[4].top||b.top,H=top-b.base;let [st,tint]=lookOf(b,i,y,area);if(k){if(k[4].st&&!(host[i]>=0&&k[4].st==='podium'))st=ST[k[4].st];if(k[4].tint&&!(host[i]>=0&&k[4].st==='podium'))tint=tone(k[4].tint)}
   else if(host[i]>=0&&H<14&&b.kind!==6)st=ST.blank
-  const zone=zoneOf(b.x,b.y),box=boxOf(b.ring);let ring=b.ring,foot=b.foot;if(!b.stacked&&zone<2)foot=min(foot,low(ring)-.4)
+  const zone=zoneOf(b.x,b.y),box=boxOf(b.ring);let ring=b.ring,foot=b.foot;if((!b.stacked||host[i]<0&&foot-low(ring)<6)&&zone<2)foot=min(foot,low(ring)-.4)
   if(zone===3&&ring.length>8&&box.w*box.d*.66<area){const q=sqrt(area/(box.w*box.d));ring=rect(box.cx,box.cy,box.ux,box.uy,box.w*q,box.d*q)}
   const born=y-rise(top-foot)-(k?0:hash(i,5)*.4),rec={i,ring,box,foot,base:b.base,top,st,tint,fh:floorsOf(H,st),seed:hash(i,6),born,gone:NEVER,zone,kind:b.kind,floors:b.floors,area,stacked:b.stacked,year:y,look:k&&k[4].st,how:k&&k[4].how,roof:k&&k[4].roof,street:!b.stacked&&b.base<34&&(b.kind<3||b.kind===6)&&!(k&&k[4].st==='villa')}
   if(!skip.has(i))add(0,rec)
@@ -398,10 +411,12 @@ export function build(ctx){
   const key=old?b.gone+fall(b.top-b.foot):b.born;w.mark(key);s.mark(key)
  }
  // ---- meshes
- const near=facadeMaterial(engine,{name:'city near',roofMat:MAT.gravel,...WALLS,uniforms:{uYear}}),far=engine.material({name:'city far',...WALLS,surface:FAR_WALL,uniforms:{uYear}})
+ // Fewer windows are lit in a town than on a ward: some four in ten in the early evening, and fewer still before the war.
+ const uLit=U(0),near=facadeMaterial(engine,{name:'city near',roofMat:MAT.gravel,...WALLS,uniforms:{uYear,uLit}}),far=engine.material({name:'city far',...WALLS,surface:FAR_WALL,uniforms:{uYear,uLit}})
  // The shared façade shader with a sense of time: air conditioners spread from the late 1950s on, walls darken with age, works stand behind netting.
- // Window frames thinner than a pixel are mixed into the glass by their share of it.
- near.main.fragmentShader=near.main.fragmentShader.replace('void surface(inout Surf s){',NET+'void facadeSurface(inout Surf s){').replace('+seed*19.),C.w)','+seed*19.),C.w*smoothstep(1956.,1978.,uYear))').replace('wall*=1.-C.z*(','wall*=1.-C.z*soot()*(')
+ // Window frames thinner than a pixel are mixed into the glass by their share of it. A lit shop shows shelves of goods, not a white pane.
+ near.main.fragmentShader=near.main.fragmentShader.replace('void surface(inout Surf s){',NET+'void facadeSurface(inout Surf s){')
+  .replace('if(D.w>3.5&&D.w<4.5)c*=.8;','if(D.w>3.5&&D.w<4.5)c*=.8;if(ground){float e=1.-smoothstep(.06,.17,px);vec3 m=vec3(.34);if(e>0.){vec2 g=q+p.d.xy/max(p.d.z,.25)*1.9,i=floor(g/vec2(.31,.40));float k=hash12(i+floor(seed*811.)),low=step(g.y,2.15)*step(.18,k);m=mix(m,mix(.42,.10+.40*k,low)*mix(vec3(1.),mix(vec3(1.35,.62,.42),vec3(.62,.95,1.10),hash12(i+floor(seed*417.)+31.)),low*.6),e);}c*=m;}').replace('+seed*19.),C.w)','+seed*19.),C.w*smoothstep(1956.,1978.,uYear))').replace('wall*=1.-C.z*(','wall*=1.-C.z*soot()*(')
   .replace('if(bar>.5){','float fine=smoothstep(fr*1.1,fr*2.6,px),part=clamp(2.*fr/pw+(mu>2.5?3.:2.)*fr/max(h1-h0,.3),0.,.6)*fine;if(bar>.5&&fine<.5){').replace('s.emit=c*(1.-F)*.85;s.sun=inSun;return;','s.emit=c*(1.-F)*.85*(1.-part);s.alb=mix(s.alb,vec3(mix(.10,.72,D.x)),part);s.f0*=1.-part;s.rough=mix(s.rough,.5,part);s.sun=inSun;return;')
   .replace('void main(){',NEAR_WALL+'void main(){')
  const solid=engine.material({name:'city relief',attributes:LIFE,vertex:GROW,uniforms:{uYear}})
@@ -416,7 +431,7 @@ export function build(ctx){
  const roofs=new Map();for(const old of [0,1])for(const b of list[old])if(!b.draw&&b.zone<2)spread(b,roofs)
  const top=(x,y,year)=>{let z=-99;for(const b of roofs.get(cellOf(x,y))||[])if(year>b.born&&year<b.gone+fall(b.top-b.foot)&&b.top>z&&inside(b.ring,x,y))z=b.top;return z}
  return {name:'city',tris:round(tris),lights:[],anchors:{},top,count,parts,uYear,buildings:list[0].length,before:list[1].length,
-  update(s){const y=s.year;uYear.value=y;for(const p of parts){const n=need(p,y);if(n!==p.n){p.n=n;p.m.visible=n>0;p.m.geometry.setDrawRange(0,n)}}
+  update(s){const y=s.year;uYear.value=y;uLit.value=engine.state.lit*mix(.5,.74,sat((y-1945)/25));for(const p of parts){const n=need(p,y);if(n!==p.n){p.n=n;p.m.visible=n>0;p.m.geometry.setDrawRange(0,n)}}
    board?.update(y,s);lampset.update(y,s)}}
 }
 
@@ -651,7 +666,7 @@ function landmarks({B,height,special,blocks}){
    for(let i=0;i<n;i+=2){const j=(i+2)%n;if(rake(i)+rake(j)<.05)continue;m.size(hypot(r[j]-r[i],r[j+1]-r[i+1]),18,b.fh,b.seed);m.paint(b.tint,ST.curtain);m.face([at(i,0),at(j,0),at(j,.5),at(i,.5)]);m.paint(tone('#a2a9b4'),ST.ribbon);m.size(hypot(r[j]-r[i],r[j+1]-r[i+1]),18,1.5,b.seed);m.face([at(i,.5),at(j,.5),at(j,1),at(i,1)]);m.paint(tone('#7e8b94'),ST.blank);m.face([at(j,0),at(i,0),at(i,1),at(j,1)])}
    m.paint(tone('#8d979c'),ST.blank);m.flat(r,body);m.box(o.cx-o.ux*o.w*.3*s,o.cy-o.uy*o.w*.3*s,o.ux,o.uy,5,4,body,body+5);m.paint(tone('#7d6a68'),ST.blank);for(const f of [.384,.73])curve(m,b,about(r,o.cx,o.cy,1.008),z0+(top-z0)*f,z0+(top-z0)*f+2.6,z0)
   })
-  special(0,{x:o.cx,y:o.cy,foot:p0-14,base:p0,top:z0,born:1998.8,gone:NEVER,st:ST.ribbon,tint:tone('#b9bebe'),fh:4.2,seed:.4,box:boxOf(pod)},(m,b)=>{start(m,b);curve(m,b,pod,b.foot,b.top,b.base);m.paint(b.tint,ST.blank);m.flat(pod,b.top)})
+  special(0,{x:o.cx,y:o.cy,foot:p0-14,base:p0,top:z0,born:1998.8,gone:NEVER,st:ST.ribbon,tint:tone('#b9bebe'),fh:4.2,seed:.4046,box:boxOf(pod)},(m,b)=>{start(m,b);curve(m,b,pod,b.foot,b.top,b.base);m.paint(b.tint,ST.blank);m.flat(pod,b.top)})
  }
  // The Summit, 2001: teal glass behind pale wavy slabs at every second floor, a louvred crown over a green glass band
  {const r=flat('176825'),o=boxOf(r),z0=blocks['176825'][1]-8.1,top=blocks['176825'][2]-8.1
@@ -660,7 +675,7 @@ function landmarks({B,height,special,blocks}){
    for(let z=z0+6.2;z<b.top-3;z+=6.2){curve(m,b,r,z-.4,z+.45,z);m.flat(r,z+.45);m.flat(r,z-.4,-1)}
    m.paint(tone('#6da39f'),ST.curtain);curve(m,b,about(r,o.cx,o.cy,.99),b.top,b.top+3.4,b.top);m.paint(tone('#a4a4ae'),ST.ribbon);const fh=b.fh;b.fh=1.5;curve(m,b,r,b.top+3.4,b.top+11,b.top+3.4);b.fh=fh;m.paint(tone('#a9a9b0'),ST.blank);m.flat(r,b.top+11);m.flat(r,b.top+3.4,-1);m.box(o.cx,o.cy,o.ux,o.uy,8,6,b.top+11,b.top+14)
   })
-  for(const id of ['176385','103409']){const q=flat(id),z=blocks[id][1]-8.1,t=blocks[id][2]-8.1;special(0,{x:o.cx,y:o.cy,foot:z-(id==='176385'?16:0),base:z,top:t,born:1997,gone:NEVER,st:ST.ribbon,tint:tone('#aeb0a8'),fh:4,seed:.5,box:boxOf(q)},(m,b)=>{start(m,b);curve(m,b,q,b.foot,b.top,b.base);m.paint(b.tint,ST.blank);m.flat(q,b.top)})}
+  for(const id of ['176385','103409']){const q=flat(id),z=blocks[id][1]-8.1,t=blocks[id][2]-8.1;special(0,{x:o.cx,y:o.cy,foot:z-(id==='176385'?16:0),base:z,top:t,born:1997,gone:NEVER,st:ST.ribbon,tint:tone('#aeb0a8'),fh:4,seed:.5203,box:boxOf(q)},(m,b)=>{start(m,b);curve(m,b,q,b.foot,b.top,b.base);m.paint(b.tint,ST.blank);m.flat(q,b.top)})}
  }
  // Hopewell Centre, 1980: a round tower with a ring of windows on every floor and the wide drum on top
  {const b=B[5435],o=boxOf(b.ring),R=(o.w+o.d)/4,ring=oval(o.cx,o.cy,1,0,R,R,32);special(0,{x:o.cx,y:o.cy,foot:b.base,base:b.base,top:b.top-14,born:1977.6,gone:NEVER,st:ST.slab,tint:tone('#cbc7bc'),fh:3.3,seed:.2,box:o},(m,b)=>{start(m,b);curve(m,b,ring,b.foot,b.top,b.base);const g=about(ring,o.cx,o.cy,1.06);m.paint(tone('#8f918c'),ST.ribbon);curve(m,b,g,b.top,b.top+5,b.top);m.paint(b.tint,ST.blank);curve(m,b,g,b.top+5,b.top+8,b.top);m.flat(g,b.top+8);m.flat(g,b.top,-1);const e=about(ring,o.cx,o.cy,.5);curve(m,b,e,b.top+8,b.top+14,b.top);m.flat(e,b.top+14)})}

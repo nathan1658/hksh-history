@@ -20,7 +20,7 @@ export class Probe{
   this.r=renderer;this.shadows=shadows;this.size=size
   this.cube=new T.WebGLCubeRenderTarget(size,{type:T.HalfFloatType,format:T.RGBAFormat,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter,colorSpace:T.NoColorSpace})
   this.pos=S(-24,-14,46)
-  this.cams=FACES.map(([x,y,z,a,b,c])=>{const k=new T.PerspectiveCamera(-90,1,2,15000);k.up.set(a,b,c);k.position.copy(this.pos);k.lookAt(this.pos.x+x,this.pos.y+y,this.pos.z+z);k.layers.set(1);k.updateMatrixWorld();return k})
+  this.cams=FACES.map(([x,y,z,a,b,c])=>{const k=new T.PerspectiveCamera(-90,1,2,15000);k.up.set(a,b,c);k.position.copy(this.pos);k.lookAt(this.pos.x+x,this.pos.y+y,this.pos.z+z);k.layers.set(1);k.userData.lines=size;k.userData.coarse=1.25;k.updateMatrixWorld();return k})
   this.night=U(new T.Vector4())
   this.back=new Pass('probe-sky',SKYBACK+`uniform mat4 uInvVP;uniform vec3 uEye,uGround;void main(){vec4 q=uInvVP*vec4(vUv*2.-1.,1.,1.);vec3 d=normalize(q.xyz/q.w-uEye);vec3 c=skyBase(d);vec4 k=domeCloud(d,false);c=c*k.a+k.rgb;
    if(d.y<0.)c=mix(c,uGround,smoothstep(0.,-.06,d.y));oColor=vec4(c,0.);}`,{tSky:U(atmo.skyRT.texture),tDome:U(clouds.domeRT.texture),uNightSky:this.night,uInvVP:U(new T.Matrix4()),uEye:U(this.pos),uGround:U(new T.Vector3(.1,.1,.1))})
@@ -33,7 +33,7 @@ export class Probe{
   this.vol=new T.WebGL3DRenderTarget(this.N,this.N,this.D,{type:T.UnsignedByteType,format:T.RGBAFormat,minFilter:T.LinearFilter,magFilter:T.LinearFilter,depthBuffer:false})
   this.topD=depthTexture(1024,1024)
   this.top=new T.WebGLRenderTarget(1024,1024,{depthTexture:this.topD,depthBuffer:true,format:T.RedFormat,type:T.UnsignedByteType,minFilter:T.NearestFilter,magFilter:T.NearestFilter})
-  this.topCam=new T.OrthographicCamera(-this.half,this.half,this.half,-this.half,0,320);this.topCam.up.set(0,0,-1);this.topCam.position.set(0,300,0);this.topCam.lookAt(0,0,0);this.topCam.updateMatrixWorld()
+  this.topCam=new T.OrthographicCamera(-this.half,this.half,this.half,-this.half,0,320);this.topCam.up.set(0,0,-1);this.topCam.position.set(0,300,0);this.topCam.lookAt(0,0,0);this.topCam.userData.lines=1024;this.topCam.updateMatrixWorld()
   this.vis=new Pass('sky-visibility',COMMON+`uniform highp sampler2D tTop;uniform vec4 uA;uniform float uY;
    float H(vec2 p){vec2 u=(p-uA.xy)/uA.z;if(any(lessThan(u,vec2(0.)))||any(greaterThan(u,vec2(1.))))return -5.;return 300.-textureLod(tTop,vec2(u.x,1.-u.y),0.).r*320.;}
    void main(){vec2 p=uA.xy+vUv*uA.z;float y=uY,h0=H(p),w=h0>y+2.5?.0:1.;float vis=0.;vec2 b=vec2(0.);const int D=14;

@@ -316,9 +316,9 @@ function car(m,c){
  for(const p of pn){cs.push(p[0]);kind.push(2);if(!q&&p[1][0]-p[0][0]>.75){cs.push([(p[0][0]+p[1][0])/2,(p[0][1]+p[1][1])/2]);kind.push(2)}cs.push(p[1]);kind.push(0)}
  cs.push(3);kind.push(0);if(!q){cs.push((3+k.wq)/2);kind.push(0)}cs.push(k.wq);for(const t of q>1?[0]:[...E].reverse()){kind.push(3);cs.push(5-t)}kind.push(0)
  const [g0,g1]=k.glass,ch=[[0,g0,k.rear||(g0+g1)/2,g1,(1+g1)/2,1],k.rear?[0,g0,k.rear,g1,1]:[0,g0,g1,1],[0,g0,g1,1]][q],rw=k.rear,isG=(i,j)=>kind[i]>0&&ch[j]>=g0-1e-6&&ch[j+1]<=g1+1e-6&&(kind[i]!==1||!rw||ch[j]>=rw-1e-6),see=q===0
- const pillar=k.pillar||m.m
+ const upper=k.upper||m.m,pillar=k.pillar||upper // taxis wear the colour of the roof down to the window sills
  m.both(()=>{
-  cab.skin(m,cs,ch,{cell:(i,j)=>isG(i,j)?(see?null:GLASS):kind[i]===0&&typeof cs[i]!=='number'&&typeof cs[i+1]!=='number'&&ch[j]>=g0-1e-6&&ch[j+1]<=g1+1e-6?pillar:m.m})
+  cab.skin(m,cs,ch,{cell:(i,j)=>isG(i,j)?(see?null:GLASS):kind[i]===0&&typeof cs[i]!=='number'&&typeof cs[i+1]!=='number'&&ch[j]>=g0-1e-6&&ch[j+1]<=g1+1e-6?pillar:ch[j]>=g0-1e-6?upper:m.m})
   cab.lid(m,cs,[[1,.85,.5,0],[1,.65,0],[1,0]][q],{cell:()=>k.roof||m.m})
   if(see){
    m.with(GLASS,()=>m.pane(()=>cab.skin(m,cs,ch,{cell:(i,j)=>isG(i,j)?GLASS:null})))
@@ -385,7 +385,7 @@ CARS.big50={...CARS.sedan50,W:.86,L:[-2.4,2.36],wb:2.86,r:.345,arch:.39,tw:.17,h
 CARS.sedan70={W:.81,L:[-2.16,2.1],wb:2.56,r:.305,tw:.165,clear:.19,arch:.35,wheel:'steel',hub:'#b9bcbd',trim:'#77705f',
  side:[[0,.06],[.12,.02],[.4,0],[.66,.004],[.72,.016],[.9,.035],[1,.075]],tail:[[0,.12],[.14,.03],[.4,.02],[.6,0],[.9,.04],[1,.1]],nose:[[0,.13],[.14,.05],[.4,.03],[.62,.02],[.85,0],[1,.08]],corner:[.13,.12],bow:[.05,.06],belly:.018,arc:3.2,
  top:[[-2.16,.86],[-1.5,.9],[-.9,.91],[.9,.875],[1.6,.83],[2.1,.775]],crown:[[-2.16,.0],[-1.9,.03],[1,.05],[1.8,.045],[2.1,0]],
- cab:{tail:[-1.52,-1.34,-1.16,-.99],nose:[.96,.76,.54,.32],w:[.735,.71,.67,.60],corner:[.12,.1],bow:[.08,.08],belly:.03,crown:.05,roofLine:roofLine([[-1.05,1.33],[-.5,1.375],[0,1.375],[.34,1.335]]),panes:[[[-1.2,-.98],[-1.0,-.9]],[[-.96,-.86],[-.2,-.2]],[[-.12,-.12],[.82,.24]]],glass:[.1,.85],bq:1.25,wq:3.55,roof:M('paint2'),trim:['chrome','#c4c7c9'],trimW:.014},
+ cab:{tail:[-1.52,-1.34,-1.16,-.99],nose:[.96,.76,.54,.32],w:[.735,.71,.67,.60],corner:[.12,.1],bow:[.08,.08],belly:.03,crown:.05,roofLine:roofLine([[-1.05,1.33],[-.5,1.375],[0,1.375],[.34,1.335]]),panes:[[[-1.2,-.98],[-1.0,-.9]],[[-.96,-.86],[-.2,-.2]],[[-.12,-.12],[.82,.24]]],glass:[.1,.85],bq:1.25,wq:3.55,roof:M('paint2'),upper:M('paint2'),trim:['chrome','#c4c7c9'],trimW:.014},
  doors:[.84,-.16,-1.0],handles:[-.02,-.88],strips:[[.6,.018,-2.0,1.95]],boot:[-1.62,-2.1,.86],hood:[1.05,2.02,.88],seats:{front:.0,rear:-.76,z:.48,bench:true,mat:['leather','#33302c']},
  face(m,b){
   m.both(()=>{bar(m,b,[2.95,3.1,3.5,4,4.5,5],.46,.1,.05,CHROME);bar(m,b,[0,.5,1,1.5,1.9,2.06],.46,.1,.05,CHROME)})
@@ -399,7 +399,7 @@ function taxiSign(m,x,z){if(m.q>1)return;m.moves(10,0,0,0,()=>{m.with(M('taxi','
 CARS.crown={W:.8475,L:[-2.47,2.225],wb:2.785,r:.317,tw:.19,clear:.18,arch:.365,wheel:'steel',hub:'#8d9092',trim:'#6e6a62',skirt:null,
  side:[[0,.055],[.1,.02],[.3,.004],[.55,0],[.8,.01],[.93,.026],[1,.052]],tail:[[0,.15],[.1,.05],[.2,.0],[.44,.0],[.5,.05],[.9,.065],[1,.12]],nose:[[0,.13],[.1,.04],[.2,0],[.44,0],[.5,.05],[.82,.065],[1,.13]],corner:[.17,.17],bow:[.05,.07],belly:.014,arc:3.4,
  top:[[-2.47,.955],[-2.2,.985],[-1.6,.985],[-.2,.955],[.95,.93],[1.6,.875],[2.05,.79],[2.225,.755]],crown:[[-2.47,0],[-2.2,.03],[-1.7,.04],[1,.05],[1.7,.05],[2.05,.03],[2.225,0]],
- cab:{tail:[-1.72,-1.53,-1.33,-1.12],nose:[1.03,.82,.59,.34],w:[.785,.755,.71,.635],corner:[.13,.12],bow:[.08,.09],belly:.03,crown:.05,roofLine:roofLine([[-1.15,1.42],[-.6,1.465],[0,1.465],[.36,1.42]]),panes:[[[-1.34,-1.06],[-1.1,-.98]],[[-1.06,-.94],[-.17,-.17]],[[-.09,-.09],[.88,.26]]],glass:[.09,.86],bq:1.3,wq:3.5,roof:M('paint2')},
+ cab:{tail:[-1.72,-1.53,-1.33,-1.12],nose:[1.03,.82,.59,.34],w:[.785,.755,.71,.635],corner:[.13,.12],bow:[.08,.09],belly:.03,crown:.05,roofLine:roofLine([[-1.15,1.42],[-.6,1.465],[0,1.465],[.36,1.42]]),panes:[[[-1.34,-1.06],[-1.1,-.98]],[[-1.06,-.94],[-.17,-.17]],[[-.09,-.09],[.88,.26]]],glass:[.09,.86],bq:1.3,wq:3.5,roof:M('paint2'),upper:M('paint2')},
  doors:[.92,-.13,-1.06],handles:[.0,-.94],handle:'paint',boot:[-1.8,-2.42,.88],hood:[1.12,2.08,.9],strips:[[.5,.03,-2.2,2.0,['plastic','#26282a']]],seats:{front:.06,rear:-.86,z:.54,head:true,mat:['leather','#8b877d'],dash:'#3a3a39',who:1},
  face(m,b){
   for(const s of [1,-1]){decal(m,b,s*.60,.675,.165,.075,{p:7,off:.008,dome:.004,mat:M('head')});if(m.q<2)decal(m,b,s*.79,.675,.03,.07,{p:5,off:.01,mat:M('amber')});decal(m,b,s*.60,.76,.17,.085,{tail:true,p:7,off:.008,mat:M('tail')});if(m.q<2)decal(m,b,s*.47,.76,.045,.075,{tail:true,p:7,off:.013,mat:M('amber')})}
@@ -458,7 +458,7 @@ CARS.suv={...CARS.mpv,L:[-2.2,2.32],W:.92,wb:2.69,r:.355,arch:.405,skirt:'#1f202
 // The tall hybrid taxi of the late 2010s.
 CARS.taxi20={...CARS.suv,L:[-2.16,2.24],W:.8475,wb:2.75,r:.32,arch:.37,tw:.185,skirt:null,clear:.17,wheel:'cover',hub:'#8b8f92',trim:'#57544e',corner:[.2,.26],bow:[.07,.12],
  top:[[-2.16,1.06],[-1.5,1.07],[-.3,1.04],[.9,1.02],[1.55,.99],[1.95,.92],[2.24,.82]],crown:[[-2.16,0],[-1.8,.02],[.9,.05],[1.55,.05],[1.95,.03],[2.24,0]],
- cab:{tail:[-2.1,-2.04,-1.95,-1.82],nose:[1.5,1.2,.9,.58],w:[.79,.775,.735,.665],corner:[.16,.15],bow:[.06,.11],belly:.03,crown:.045,roofLine:roofLine([[-1.95,1.60],[-1.2,1.69],[-.1,1.70],[.62,1.65]]),panes:[[[-1.75,-1.66],[-1.2,-1.18]],[[-1.12,-1.1],[-.1,-.1]],[[-.02,-.02],[1.12,.5]]],glass:[.07,.86],bq:1.25,wq:3.5,roof:M('paint2')},
+ cab:{tail:[-2.1,-2.04,-1.95,-1.82],nose:[1.5,1.2,.9,.58],w:[.79,.775,.735,.665],corner:[.16,.15],bow:[.06,.11],belly:.03,crown:.045,roofLine:roofLine([[-1.95,1.60],[-1.2,1.69],[-.1,1.70],[.62,1.65]]),panes:[[[-1.75,-1.66],[-1.2,-1.18]],[[-1.12,-1.1],[-.1,-.1]],[[-.02,-.02],[1.12,.5]]],glass:[.07,.86],bq:1.25,wq:3.5,roof:M('paint2'),upper:M('paint2')},
  doors:[1.16,-.06,-1.08],handles:[.08,-.02],strips:[[.4,.05,-1.0,.9,['plastic','#1f2021']]],hood:[1.62,2.12,.84],seats:{front:.32,rear:-.72,z:.66,head:true,mat:['leather','#4a4742'],who:2},
  face(m,b){decal(m,b,0,.67,.36,.05,{p:6,off:.007,mat:CHROME});decal(m,b,0,.42,.44,.11,{p:4,off:.005,mat:M('iron','#17181a'),skirt:false});m.both(()=>{b.patch(m,m.q?4:7,3,(u,v)=>[mix(3.3,4.3,u),mix(.68,.88,v)],{off:.006,mat:M('head')});b.patch(m,3,4,(u,v)=>[mix(.95,1.8,u),mix(.55,.97,v)],{off:.007,mat:M('tail')});if(m.q<2)for(const a of [[2.92,3.2,3.6,4,4.5,5],[0,.5,1,1.4,1.8,2.08]])b.line(m,a.map(t=>[t,.2]),.1,{thick:.01,mat:BLACK})});plate(m,2.27,.5);plate(m,-2.18,.72,.52,.11,true)},
  extra(m,b,k,c){wipers(m,k,1.42);mirrors(m,1.05,.80,1.06,M('plastic','#1e1f20'));taxiSign(m,.1,1.735,c);if(!m.q)taxiWords(m,b,-.55)}}
@@ -898,7 +898,7 @@ void surface(inout Surf s){
  else if(m==K_SKIN){s.alb=t;s.rough=.5;s.f0=.03;}
  else if(m==K_LEATHER){s.alb=t*(.9+.2*vnoise(vL.xz*20.));s.rough=.42;}
  else if(m==K_GLASS){ // windows of distant vehicles: a dark cabin seen through a reflection
-  float in2=sat(.5-.5*dot(normalize(vec3(V.x,0.,V.z)),s.ng))*.4+.35;s.alb=vec3(.012);s.f0=.055;s.rough=.05;s.emit=irradiance(vec3(0.,1.,0.))*t*t*.055*in2*(.7+.6*vnoise(vL.xy*vec2(3.1,2.)+vB.w*9.))+cabin()*(.05+.22*smoothstep(.35,.62,vnoise(vL.xy*vec2(3.7,2.6)+vB.w*31.)))*uEmit;}
+  float in2=sat(.5-.5*dot(normalize(vec3(V.x,0.,V.z)),s.ng))*.4+.35;s.alb=vec3(.012);s.f0=.055;s.rough=.05;s.emit=irradiance(vec3(0.,1.,0.))*t*t*.055*in2*(.7+.6*vnoise(vL.xy*vec2(3.1,2.)+vB.w*9.))+cabin()*(.17+.07*smoothstep(.35,.62,vnoise(vL.xy*vec2(3.7,2.6)+vB.w*31.)))*uEmit;}
  else if(m==K_LENS){s.alb=vec3(.55);s.rough=.08;s.f0=.3;}
  else if(m==K_HEAD){vec3 w=mix(vec3(1.,.66,.34),vec3(.92,.96,1.),sat(vE.w*1.6-.6));float r=.5+.5*sin(vL.z*150.);s.alb=mix(vec3(.50,.52,.53),vec3(.78),r);s.rough=.10;s.f0=.16;s.emit=w*vD.z*(6.+90.*pow(nv,3.))*uEmit;}
  else if(m==K_TAIL){s.alb=vec3(.40,.012,.010);s.rough=.10;s.f0=.06;s.emit=vec3(1.,.035,.02)*(vD.z*.42+vC.z*mix(5.,1.7,night))*(.35+.65*nv)*(.75+.5*sin(vL.y*190.)*sin(vL.z*190.))*uEmit;}
@@ -1073,7 +1073,8 @@ const tramAt=(t,stop)=>t>0?stop+gone(t):t>-DWELL?stop:stop-left(-DWELL-t)
 const tramV=t=>t>0?min(TRAMV,PULL*t):t>-DWELL?0:min(TRAMV,BRAKE*(-DWELL-t))
 // ---- Car following. The whole street is worked out once per period: each vehicle keeps its distance to whatever is ahead of it on its own
 // lane or on a lane that joins, stops at red, and lets the trams go first. The result is a list of journeys that repeats every 288 s.
-function traffic(era,p,lanes,track,seed){
+// It takes a tenth of a second, so it pauses every now and then for whoever has less time than that.
+function* traffic(era,p,lanes,track,seed){
  const DT=.5,list=[],modern=lanes[0]?.modern,stop=track.stops[modern?1:0],n=lanes.length,WARM=LOOP*Math.ceil(max(200,...lanes.map(l=>l.path.len/7.2+40))/LOOP),END=WARM+LOOP+WARM
  // arrivals, the same in every loop
  let count=0;const words=Object.entries(era.mix),sum=words.reduce((a,b)=>a+b[1],0),bag=words.map(w=>({w:w[0],k:w[1]/sum,c:0})),plan=lanes.map((l,li)=>{const r=rng(seed+li*97+3),m=max(era.flow<.5?1:1,Math.round(LOOP/CYCLE*era.flow*l.share)),o=[]
@@ -1083,7 +1084,7 @@ function traffic(era,p,lanes,track,seed){
  const idm=(v,v0,A,gap,vl,s0)=>{const u=v/v0,f=1-u*u*u*u;if(gap>200)return A*f;const st=s0+max(0,v*1.25+v*(v-vl)/(2*sqrt(A*1.7))),q=st/max(gap,.35);return A*(f-q*q)}
  const eta=(d,v,v0,A)=>{if(d<=0)return 0;const u=(v0-v)/A,e=(v+v0)/2*u;return d<e?(sqrt(v*v+2*A*d)-v)/A:u+(d-e)/v0}
  const steps=Math.round(END/DT),shut=lanes.map(()=>false);for(let k=0;k<steps;k++){
-  const now=k*DT;for(let a=0;a<n;a++)shut[a]=lanes[a].stop!==undefined&&signal(lanes[a].signal,now)!==2
+  if(k%32===31)yield;const now=k*DT;for(let a=0;a<n;a++)shut[a]=lanes[a].stop!==undefined&&signal(lanes[a].signal,now)!==2
   for(let a=0;a<n;a++){const q=plan[a],l=act[a];while(q.length){const e=q[next[a]%q.length],t=floor(next[a]/q.length)*LOOP+e.t;if(t>now)break;const last=l[l.length-1];let free=!last||last.s-last.L/2>=e.L+6;for(const j of lanes[a].with)if(j.a0===0)for(const o of act[j.lane])if(o.s-o.L/2<e.L+6){free=false;break}if(!free)break;const v=l.length&&last.s<60?min(last.v,lanes[a].path.V[0]):lanes[a].path.V[0];const c={...e,s:0,v,a:0,lane:a,t0:now,rec:now>=WARM&&now<WARM+LOOP?[]:null};c.s=0;l.push(c);if(c.rec)list.push(c);next[a]++}}
   for(let a=0;a<n;a++){const L=lanes[a],path=L.path,l=act[a]
    for(let i=0;i<l.length;i++){
@@ -1164,14 +1165,18 @@ export function build(ctx){
  const t1=performance.now(),net=network(city,road),{track}=net,sims=[],R=PI/180
  // ---- standing vehicles: those other parts asked for, and a few at the kerb by the hospital
  const still=[],place=(word,x,y,z,face,from,to,k,o={})=>{const d=dress(word,rng(k*17+5),k,max(from,.1));Object.assign(d.v,o);still.push({kind:d.kind,v:d.v,from,to,x,y,z,yaw:face*R,pitch:0,L:FLEET[d.kind][1],W:FLEET[d.kind][2],seed:d.v.seed})}
- ;(ctx.asked?.cars||[]).forEach((c,i)=>{for(let [word,a,b] of ASKED[c.kind]||[[FLEET[c.kind]?c.kind:'sedan90',-1,9]]){if(word==='sedan50')word=['sedan50','big50','fast50'][i%3];if(word==='sedan10'&&i%3===2)word='mpv';const f=max(a,c.from??-1),t=min(b,c.to??9);if(t>f)place(word,c.x,c.y,c.z??road(max(f,.1))(c.x,c.y),c.face??0,f,t,700+i*7,{opt:word==='van'?132:word==='rickshaw'?(i%2?130:2):/^(taxi|cab70)/.test(word)?129:0,load:0})}})
- const kerb=x=>{for(let i=1;i<KERB_TOWN.length;i++){const a=KERB_TOWN[i-1],b=KERB_TOWN[i];if(x>=a[0]&&x<b[0])return mix(a[1],b[1],(x-a[0])/(b[0]-a[0]))}return -51},busy=(x,y,a,b)=>still.some(c=>c.k===undefined&&c.from<b&&c.to>a&&abs(c.y-y)<4&&abs(c.x-x)<6.5)
+ const kerb=x=>{for(let i=1;i<KERB_TOWN.length;i++){const a=KERB_TOWN[i-1],b=KERB_TOWN[i];if(x>=a[0]&&x<b[0])return mix(a[1],b[1],(x-a[0])/(b[0]-a[0]))}return -51}
+ // Rickshaws wait in the gutter, not on the footway where people walk
+ const gutter=c=>c.kind==='rickshaw'&&c.x>-138&&c.x<246&&abs(c.y-kerb(c.x))<3.2?{...c,y:kerb(c.x)-.85,z:road(max(c.from??0,.1))(c.x,kerb(c.x)-.85),face:0}:c
+ ;(ctx.asked?.cars||[]).map(gutter).forEach((c,i)=>{for(let [word,a,b] of ASKED[c.kind]||[[FLEET[c.kind]?c.kind:'sedan90',-1,9]]){if(word==='sedan50')word=['sedan50','big50','fast50'][i%3];if(word==='sedan10'&&i%3===2)word='mpv';const f=max(a,c.from??-1),t=min(b,c.to??9);if(t>f)place(word,c.x,c.y,c.z??road(max(f,.1))(c.x,c.y),c.face??0,f,t,700+i*7,{opt:word==='van'?132:word==='rickshaw'?(i%2?130:2):/^(taxi|cab70)/.test(word)?129:0,load:0})}})
+ const busy=(x,y,a,b)=>still.some(c=>c.k===undefined&&c.from<b&&c.to>a&&abs(c.y-y)<4&&abs(c.x-x)<6.5)
  if(!opts.empty)[['saloon30',1.55,2.4,[60]],['sedan50',2.4,3.09,[58.6,70.4]],['big50',2.4,3.05,[64.6]],['sedan70',3.09,3.35,[58.4,70.2]],['cab70',3.09,3.255,[64.3]],['taxi70',3.255,3.35,[64.3]],['sedan90',3.35,5.3,[58.4,70.6]],['taxi',3.35,7.6,[64.4]],['sedan10',5.3,9,[58.3,76.4]],['mpv',5.3,9,[70.3]],['taxi20',7.6,9,[64.3]]].forEach(([word,a,b,xs],j)=>xs.forEach((x,i)=>{const y=kerb(x)-.34-.88;if(busy(x,y,a,b))return;place(word,x,y,road(b-.1)(x,y),(Math.atan2(kerb(x+2)-kerb(x-2),4))/R,a,b,900+j*13+i,{load:0,opt:word==='cab70'||/^taxi/.test(word)?129:0})
   still.at(-1).k=j}))
  if(!opts.empty)for(const [x,i] of [[24.2,0],[20.6,1]]){const y=kerb(x)-.85,to=i?1.7:2.3;let a=-1;for(const c of still)if(c.k===undefined&&abs(c.y-y)<4&&abs(c.x-x)<6.5)a=max(a,c.to);if(a<to-.1){place('rickshaw',x,y,road(1)(x,y),0,a,to,960+i,{opt:2,load:0});still.at(-1).k=99}}
  for(const c of still){const a=[cos(c.yaw)*1.2,sin(c.yaw)*1.2],free=c.k!==undefined;if(free){const z=road(c.to-.05);c.pitch=Math.atan2(z(c.x+a[0],c.y+a[1])-z(c.x-a[0],c.y-a[1]),2.4)}}
  // Test views: only the vehicles named in the options, standing
  if(opts.cars){still.length=0;opts.cars.forEach((c,i)=>still.push({kind:c.kind,v:{a:lin(c.a||'#7f8c93'),b:lin(c.b||'#d8d4c8'),flake:c.flake||0,seed:c.seed??(.37+i*.13)%1,plate:c.plate??i*3,number:c.number??120,opt:c.opt??128,livery:c.livery||0,load:c.load??1,age:c.age??.9},from:-9,to:99,x:c.x,y:c.y,z:c.z??road(8)(c.x,c.y),yaw:(c.face||0)*R,pitch:0,L:1,W:1,seed:c.seed??(.37+i*.13)%1,lamps:1,turn:c.turn||0,brake:c.brake||0}))}
+ if(ctx.asked)ctx.asked.standing=still // people keep out of them
  // ---- slow movers of the early years keep to the kerbs; each sets off only when its whole way is free
  const town=[];for(let x=-138;x<246;x+=4){const w=smooth(48,56,x)*(1-smooth(82,90,x));town.push([x,kerb(x)-1.35-1.8*w])}
  const course=offset([...KERB_COURSE].reverse().filter(q=>q[0]>-53||q[1]<-150),1.45),slow=[new Path(town,road(1),2.2),new Path(course,road(1),1.2)]
@@ -1182,17 +1187,17 @@ export function build(ctx){
  still.forEach((c,i)=>{if(c.k!==undefined||opts.cars)return
   const z=road(clamp((max(c.from,0)+min(c.to,8))/2,.05,8)),dx=cos(c.yaw)*1.2,dy=sin(c.yaw)*1.2,a=z(c.x+dx,c.y+dy),b=z(c.x-dx,c.y-dy);if(abs(z(c.x,c.y)-c.z)<.25&&abs(a-c.z)<.5&&abs(b-c.z)<.5)c.pitch=Math.atan2(a-b,2.4)
   for(let k=0;k<14;k++){const o=still.find((q,j)=>j<i&&q.from<c.to&&q.to>c.from&&abs(q.z-c.z)<1.2&&boxes(c,c.L+.15,c.W+.1,q,q.L,q.W));if(!o)break;const h=(c.x-o.x)*cos(c.yaw)+(c.y-o.y)*sin(c.yaw)<0?-.15:.15;c.x+=cos(c.yaw)*h;c.y+=sin(c.yaw)*h}})
- function walkers(era,p,sim,lanes){
+ function* walkers(era,p,sim,lanes){
   const out=[],k=era.slow||0,A={...O},B={...O},want=[];if(!k)return out;for(let i=0;i<Math.round(6*k);i++)want.push(['rickshaw',0,i*47]);for(const [w,t] of [['handcart',30],['chair',120],['handcart',190],['rickshaw',240]])if(k>=.6||w==='rickshaw'&&k>.3)want.push([w,1,t])
-  want.forEach(([word,li,t],n)=>{const P=slow[li],V=li?1.15:2.2,f=FLEET[word],D=(P.len-6)/V;for(let tries=0;tries<30;tries++){const t0=(t+tries*9)%LOOP;let ok=true
+  for(const [n,[word,li,t]] of want.entries()){yield;const P=slow[li],V=li?1.15:2.2,f=FLEET[word],D=(P.len-6)/V;for(let tries=0;tries<30;tries++){const t0=(t+tries*9)%LOOP;let ok=true
    for(let a=0;a<D&&ok;a+=.75){pose(P,3+a*V,f[4],A);const now=(t0+a)%LOOP;for(const c of still)if(c.from<era.to&&c.to>p-.4&&boxes(A,f[1]+.4,f[2]+.3,c,c.L,c.W)){ok=false;break}for(const c of sim.cars){const g=((now-c.t0)%LOOP+LOOP)%LOOP;if(g>=c.D)continue;pose(lanes[c.lane].path,along(c,g),FLEET[c.kind][4],B);if(boxes(A,f[1]+.8,f[2]+.4,B,c.L,c.W)){ok=false;break}}for(const c of out)if(c.slow===li){const g=((now-c.t0)%LOOP+LOOP)%LOOP;if(g<c.D&&abs(c.V*g-a*V)<6)ok=false}}
-   if(ok){const d=dress(word,rng(n*31+7),n,max(p,.1));d.v.opt=word==='rickshaw'?(n%3?130:2|(n&1)*128):128;out.push({kind:word,v:d.v,slow:li,V,t0,D,rank:n*.618%1,L:f[1],W:f[2]});break}}})
+   if(ok){const d=dress(word,rng(n*31+7),n,max(p,.1));d.v.opt=word==='rickshaw'?(n%3?130:2|(n&1)*128):128;out.push({kind:word,v:d.v,slow:li,V,t0,D,rank:n*.618%1,L:f[1],W:f[2]});break}}}
   return out
  }
  const eraOf=p=>{let i=0;while(p>=ERAS[i].to)i++;return i},LOW=[-1,...ERAS.map(e=>e.to)]
- const simulate=i=>{if(!sims[i]){const mid=max(.05,(LOW[i]+min(ERAS[i].to,8.6))/2),lanes=net.sets[LOW[i]>=3.35?1:0],s=sims[i]=traffic(ERAS[i],mid,lanes,track,1000+i*31);s.lanes=lanes;s.slow=walkers(ERAS[i],mid,s,lanes);
+ const work=function*(i){const mid=max(.05,(LOW[i]+min(ERAS[i].to,8.6))/2),lanes=net.sets[LOW[i]>=3.35?1:0],s=yield* traffic(ERAS[i],mid,lanes,track,1000+i*31);s.lanes=lanes;s.slow=yield* walkers(ERAS[i],mid,s,lanes);
    // where each lane signals a turn: +1 left, -1 right
-   s.sign=lanes.map(l=>{const at=(x,y)=>l.path.near(x,y)[0];return l.name==='south slip road'?[at(-38,-104)-6,at(-9,-54.5),1]:l.name==='old Shan Kwong Road up'?[at(-30,-90)-10,at(-9,-54),1]:l.name==='old Shan Kwong Road down'?[at(20,-53),at(58,-56),1]:l.name==='south kerb lane'?[at(84,-58.6),at(132,-56.4),1]:null})}return sims[i]}
+   s.sign=lanes.map(l=>{const at=(x,y)=>l.path.near(x,y)[0];return l.name==='south slip road'?[at(-38,-104)-6,at(-9,-54.5),1]:l.name==='old Shan Kwong Road up'?[at(-30,-90)-10,at(-9,-54),1]:l.name==='old Shan Kwong Road down'?[at(20,-53),at(58,-56),1]:l.name==='south kerb lane'?[at(84,-58.6),at(132,-56.4),1]:null});sims[i]=s},begun=[],simulate=i=>{if(!sims[i]){const g=begun[i]||=work(i);while(!g.next().done);}return sims[i]}
  // ---- one frame: gather, sort by distance, choose the level of detail, write
  const MAX=220,item=Array.from({length:MAX},()=>({d:0,k:null,v:null,seen:false,s:{...O}})),order=[];let count=0
  const trams=Array.from({length:16},()=>({id:0,s:0,speed:0,x:0,y:0,z:0,face:0,kind:'',number:0,v:{a:null,b:null,flake:0,seed:0,plate:0,number:0,opt:0,livery:0,load:0,age:0}}));let tramN=0
@@ -1213,7 +1218,7 @@ export function build(ctx){
   // Tram i at the last update: 0 is the one a shot asked for, otherwise the one nearest the hospital; then the others by distance from it.
   tram(i=0){return i<tramN?trams[i]:null},
   update(s){
-   const p=s.p,modern=p>=3.35,stop=track.stops[modern?1:0];setHold(s.tramHold||null,stop);const sim=simulate(eraOf(p)),clock=s.time+shift,C=s.camera,m=C.matrixWorld.elements,q=C.projectionMatrix.elements,thin=opts.cars?0:s.traffic??1,dark=p>2.19&&p<2.41
+   const p=s.p,modern=p>=3.35,stop=track.stops[modern?1:0];setHold(s.tramHold||null,stop);const sim=simulate(near=eraOf(p)),clock=s.time+shift,C=s.camera,m=C.matrixWorld.elements,q=C.projectionMatrix.elements,thin=opts.cars?0:s.traffic??1,dark=p>2.19&&p<2.41
    cam.x=m[12];cam.y=-m[14];cam.z=m[13];cam.r[0]=m[0];cam.r[1]=-m[2];cam.r[2]=m[1];cam.u[0]=m[4];cam.u[1]=-m[6];cam.u[2]=m[5];cam.f[0]=-m[8];cam.f[1]=m[10];cam.f[2]=-m[9];cam.th=1/q[0];cam.tv=1/q[5];count=0
    const night=s.night||0,lit=seed=>dark?0:smooth(.22+seed*.2,.32+seed*.2,night),far=1500*mix(.7,1,detail),blink=((s.time*1.45)%1+1)%1<.55?1:0
    // traffic
@@ -1232,8 +1237,9 @@ export function build(ctx){
    for(const k in kinds)kinds[k].flush();pools.flush();api.tris=sum
   }}
  for(const k in kinds)kinds[k].big=/^(tram|bus|dd|minibus)/.test(k);kinds.mixer.drum=true;for(const k of ['rickshaw','chair','handcart','moto'])kinds[k].shade=.6;for(const k of ['tram22','tram25','rickshaw','tourer20','saloon20'])kinds[k].beam=.35
- // The first period is worked out now, the others while the page is idle or, at the latest, when they are first shown.
- simulate(eraOf(opts.p??0));const idle=globalThis.requestIdleCallback,ahead=()=>{const i=ERAS.findIndex((_,k)=>!sims[k]);if(i>=0){simulate(i);idle(ahead)}};if(idle)idle(ahead)
+ // The first period is worked out now, the others a little at a time while the page is idle, nearest first, or at the latest when they are first shown.
+ let near=eraOf(opts.p??0);simulate(near);const idle=globalThis.requestIdleCallback||(f=>setTimeout(()=>{const t=performance.now();f({timeRemaining:()=>6-performance.now()+t})},50))
+ const ahead=d=>{const [i]=ERAS.map((_,k)=>k).filter(k=>!sims[k]).sort((a,b)=>abs(a-near-.1)-abs(b-near-.1));if(i===undefined)return;const g=begun[i]||=work(i);while(!g.next().done&&d.timeRemaining()>3);idle(ahead)};idle(ahead)
  if(opts.log)console.log('[veh] models',Math.round(t1-t0),'network and traffic',Math.round(performance.now()-t1))
  return api
 }

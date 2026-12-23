@@ -1,13 +1,13 @@
 // The Hindu Temple, 1B Wong Nai Chung Road, built from February to September 1953 against the hill beside the hospital.
 // Street front: levels from the 2026 panorama, widths from the 1993 photograph. Five giant pilasters 3.71 m apart carry a cornice;
 // garages and a mezzanine sit between them, the prayer hall with four tall windows above, a ribbed dome at the hospital end.
-// The walls are drawn in the grey cream render they wore until about 2010; a second set of colours is blended in for today's peach.
+// The walls are drawn in the weathered off-white render they wore until about 2010 (measured against the hospital in the view of 2008); a second set of colours is blended in for today's peach.
 import {T,U,sat,mix} from '../engine/util.js'
 import {tone} from '../engine/kit.js'
 import {RING,WHEN,span} from '../campus/site.js'
 // role: [render until about 2010, paint since]
-const PAINT={wall:['#c6beae','#dfb091'],cream:['#d2cbbc','#e6c9b0'],trim:['#aea695','#7a4743'],base:['#a39b8b','#7d3f3b'],soffit:['#877f71','#987059'],
- dome:['#a29a8a','#d9a88a'],rib:['#8e8676','#8d4b42'],spout:['#b1a998','#d8a793'],flank:['#cbc3b2','#e0bb9e']}
+const PAINT={wall:['#cbc7bf','#dfb091'],cream:['#d8d4cc','#e6c9b0'],trim:['#b2ada2','#744549'],base:['#a7a196','#7d3f3b'],soffit:['#8a8479','#b0856b'],
+ dome:['#aaa599','#d9a88a'],rib:['#958f84','#8d4b42'],spout:['#b7b2a7','#d8a793'],flank:['#d0ccc3','#e0bb9e']}
 const A=[77.5,-48.5],B=[100.1,-49.7],BACK=[78.5,-32],EAST=[100.7,-38.5],LONG=22.63
 const PILASTER=[3.86,7.57,11.28,14.99,18.7],BAY=[[.88,3.45],[4.27,7.16],[7.98,10.87],[11.69,14.58],[15.4,18.29],[19.11,21.95]],TALL=[5.71,9.42,13.13,16.84]
 const DOME={x:80,y:-44.6,shape:[[3.2,14.9],[3.22,15.5],[3.18,16.15],[3.08,16.7],[2.9,17.22],[2.62,17.72],[2.25,18.15],[1.8,18.55],[1.35,18.87],[.95,19.05],[.7,19.12]]}
@@ -94,7 +94,8 @@ function hall(k){
 }
 function cornices(k){
  const path=[BACK,A,B,EAST],sw=(role,prof,ends=true)=>paint(k,role,()=>k.sweep(prof,path,0,{ends}))
- sw('trim',[[-.2,8.5],[0,8.5],[.06,8.53],[.06,8.62],[.16,8.68],[.2,8.78],[.3,8.86],[.34,8.9],[.34,9],[.3,9.06],[-.2,9.1]])
+ // only the gutter and the moulding under it are red, the bed below them has the colour of the piers
+ sw('cream',[[-.2,8.5],[0,8.5],[.06,8.53],[.06,8.62],[.16,8.68]]);sw('trim',[[.16,8.68],[.2,8.78],[.3,8.86],[.34,8.9],[.34,9],[.3,9.06],[-.2,9.1]])
  sw('cream',[[0,9.08],[0,9.62],[-.03,9.65],[-.03,9.72],[0,9.75],[0,10.04],[.1,10.06],[.15,10.1],[.15,10.18],[.1,10.2],[-.45,10.2]],false)
  sw('cream',[[-.32,13.29],[.02,13.29],[.05,13.33],[.05,13.45],[.1,13.5],[.1,13.6]],false);sw('soffit',[[.1,13.6],[.56,13.64]],false)
  sw('trim',[[.56,13.64],[.56,13.73],[.6,13.77],[.66,13.9],[.69,13.98],[.69,14.05]],false);sw('cream',[[.69,14.05],[0,14.17]],false)
@@ -190,14 +191,16 @@ function marblePortal(k,signs){
   k.use('stonepanel','#c2bbad',()=>{k.wall(-.08,-.4,4.75,4.86,[{x:1.06,z:-.4,w:3.24,h:3.45}],{y:-.12,depth:.58});k.box(4.75-.001,-.12,-.4,4.75,.45,4.86,'fklb');k.box(-.08,-.12,-.4,-.079,.45,4.86,'fkrb');k.face([[-.08,-.12,4.86],[4.75,-.12,4.86],[4.75,.45,4.86],[-.08,.45,4.86]])
    for(const [z,o] of [[4.62,.1],[4.86,.2]])k.box(-.08-o*.5,-.12-o,z,4.75+o*.5,.45,z+.12,'k')})
   k.use('flat','#8d8677',()=>k.fine(()=>{for(const z of [1.02,2.06,3.08,4.1])for(const [a,b] of [[-.08,1.06],[4.3,4.75]])if(z<3.05||1)k.face([[a,-.124,z],[z>3.05?4.75:b,-.124,z],[z>3.05?4.75:b,-.124,z+.012],[a,-.124,z+.012]]);k.face([[.5,-.124,.2],[.512,-.124,.2],[.512,-.124,4.6],[.5,-.124,4.6]])}))
-  k.use('stonepanel','#a8a193',()=>{k.box(.9,-.5,-.4,4.5,.3,.27)})
+  k.use('stonepanel','#a8a193',()=>{k.box(1.06,-.16,-.4,4.3,.3,.7)})
   k.use('stonepanel','#ddd6c7',()=>k.box(1.42,-.17,3.33,3.94,-.12,4.6,'k'))
   k.sign(signs.text('HINDU TEMPLE',{font:'sans',weight:900,size:64,colour:'#5a5142',padX:.05,padY:.04}),1.62,4.02,2.12,.36,{y:-.176});k.sign(script(signs,'hindi',420,96,'#5a5142'),2.08,3.72,1.2,.27,{y:-.176});k.sign(script(signs,'urdu',420,96,'#5a5142'),2.08,3.44,1.2,.27,{y:-.176})
   k.use('gold','#8f7544',()=>k.box(.02,-.15,1.98,.92,-.12,2.94,'k'));k.sign(signs.text('印度廟',{font:'serif',weight:900,size:72,colour:'#2c2418',padX:.05,padY:.03}),.1,2.42,.74,.27,{y:-.156});k.sign(signs.text('HINDU TEMPLE',{font:'roman',weight:700,size:40,colour:'#2c2418',padX:.05,padY:.03}),.12,2.74,.7,.12,{y:-.156});k.sign(signs.text('黃泥涌道 1B',{font:'serif',weight:700,size:44,colour:'#2c2418',padX:.05,padY:.03}),.14,2.1,.66,.17,{y:-.156})
   // gates: the left leaf is folded back, the right one shut
-  const leaf=(x0,x1,cx)=>{k.box(x0,.12,.3,x0+.05,.16,3);k.box(x1-.05,.12,.3,x1,.16,3);k.box(x0,.12,.3,x1,.16,.36);k.box(x0,.12,2.94,x1,.16,3);const cz=1.62,n=k.detail<.6?16:34;k.one(()=>{for(let i=0;i<n;i++){const a=i/n*2*Math.PI,c=Math.cos(a),s=Math.sin(a),r=Math.min(c>1e-3?(x1-.04-cx)/c:c<-1e-3?(x0+.04-cx)/c:9,s>1e-3?(2.96-cz)/s:s<-1e-3?(.34-cz)/s:9);if(r>.32)k.tube([[cx+c*.24,.14,cz+s*.24],[cx+c*r,.14,cz+s*r]],.013,3)}});if(cx>x0+.2)k.lathe([[0,0]],0,0)}
-  k.use('steel','#a29a86',()=>{k.piece({},()=>leaf(2.63,4.28,2.95));k.piece({},()=>leaf(1.08,1.7,1.72))
-   k.piece({},()=>{const P=[];for(let i=0;i<20;i++){const a=i/20*2*Math.PI;P.push([2.95+Math.cos(a)*.28,1.62+Math.sin(a)*.28])}for(let i=0;i<20;i++){const p=P[i],q=P[(i+1)%20];k.face([[2.95,.07,1.62],[p[0],.1,p[1]],[q[0],.1,q[1]]]);k.face([[p[0],.1,p[1]],[p[0],.15,p[1]],[q[0],.15,q[1]],[q[0],.1,q[1]]])}})})
+  const leaf=(x0,x1,cx,r0=.24)=>{k.box(x0,.12,.7,x0+.05,.16,3);k.box(x1-.05,.12,.7,x1,.16,3);k.box(x0,.12,.7,x1,.16,.76);k.box(x0,.12,2.94,x1,.16,3);const cz=1.83,n=k.detail<.6?16:34;k.one(()=>{for(let i=0;i<n;i++){const a=i/n*2*Math.PI,c=Math.cos(a),s=Math.sin(a),r=Math.min(c>1e-3?(x1-.04-cx)/c:c<-1e-3?(x0+.04-cx)/c:9,s>1e-3?(2.96-cz)/s:s<-1e-3?(.74-cz)/s:9);if(r>r0+.08)k.tube([[cx+c*r0,.14,cz+s*r0],[cx+c*r,.14,cz+s*r]],.013,3)}});if(cx>x0+.2)k.lathe([[0,0]],0,0)}
+  // the passage behind the gates is dark (photograph of the gate)
+  k.use('flat','#1b1816',()=>{k.face([[1,2.1,.6],[4.36,2.1,.6],[4.36,2.1,3.2],[1,2.1,3.2]]);k.face([[1.04,.4,.6],[1.04,2.1,.6],[1.04,2.1,3.2],[1.04,.4,3.2]]);k.face([[4.32,2.1,.6],[4.32,.4,.6],[4.32,.4,3.2],[4.32,2.1,3.2]]);k.face([[1,2.1,3.1],[4.36,2.1,3.1],[4.36,.4,3.1],[1,.4,3.1]])});k.use('stonepanel','#77705f',()=>k.face([[1,.28,.69],[4.36,.28,.69],[4.36,2.1,.69],[1,2.1,.69]]))
+  k.use('steel','#a29a86',()=>{k.piece({},()=>{leaf(2.63,4.28,2.67,.4);k.box(3.6,.11,.7,3.65,.17,3)});k.piece({},()=>leaf(1.08,1.7,1.72))
+   k.piece({},()=>{const P=[];for(let i=0;i<=16;i++){const a=(i/16-.5)*Math.PI;P.push([2.67+Math.cos(a)*.42,1.83+Math.sin(a)*.42])}for(let i=0;i<16;i++){const p=P[i],q=P[i+1];k.face([[2.67,.07,1.83],[p[0],.1,p[1]],[q[0],.1,q[1]]]);k.face([[p[0],.1,p[1]],[p[0],.15,p[1]],[q[0],.15,q[1]],[q[0],.1,q[1]]])}})})
   k.use('iron','#3d4040',()=>{for(const x of [2.1,3.1]){k.tube([[x,-.3,4.98],[x,-.62,5.12],[x,-.78,5.02]],.018,5);k.piece({},()=>k.frame(x,-.78,4.96,0,()=>k.lathe([[.03,.1],[.1,-.06],[.1,-.08],[0,-.08]],0,0,0,10)));k.use('lamp','#ffe2b0',()=>k.box(x-.05,-.83,4.87,x+.05,-.73,4.875,'tfklr'))}})
   k.lamp(2.6,-1,4.6,{colour:[1,.78,.5],power:.7,radius:6})
  })
@@ -213,10 +216,10 @@ function yearsOfUse(k){
 function newFront(k,signs){
  k.side(...A,...B,0,()=>{
   const white=fn=>k.use('paintwall','#e2e2df',fn)
-  k.piece({birth:.5},()=>white(()=>{k.box(-.1,-.15,-.4,.85,.46,4.75,'kb');k.box(3.75,-.15,-.4,4.75,.46,4.75,'kb');k.box(-.14,-.19,-.4,.89,.3,.42,'kb');k.box(3.71,-.19,-.4,4.79,.46,.42,'kb');k.wall(.85,-.4,3.75,4.75,[{x:1.5,z:.36,w:1.62,h:2.26}],{y:.08,depth:.3});k.box(.85,-.08,-.4,3.75,.1,.36,'kb')}))
+  k.piece({birth:.5},()=>white(()=>{k.box(-.1,-.15,-.4,.85,.46,4.75,'kb');k.box(3.75,-.15,-.4,4.75,.46,4.75,'kb');k.box(-.14,-.19,-.4,.89,.3,.42,'kb');k.box(3.71,-.19,-.4,4.79,.46,.42,'kb');k.wall(.85,-.4,3.75,4.75,[{x:1.5,z:.68,w:1.62,h:2.02}],{y:.08,depth:.3});k.box(.85,-.08,-.4,3.75,.1,.68,'kb')}))
   k.piece({birth:.62},()=>white(()=>{k.sweep([[0,4.58],[.05,4.62],[.05,4.7],[.12,4.78],[.15,4.84],[.15,4.95],[.1,5.02],[-.6,5.03]],[[-.1,.46],[-.1,-.15],[.85,-.15],[.85,.08],[3.75,.08],[3.75,-.15],[4.75,-.15],[4.75,.46]]);for(const x of [.2,4.05])k.box(x,-.18,3.9,x+.36,-.15,4.26,'k');k.box(1.58,.0,3.04,3.02,.08,3.98,'k')}))
-  k.piece({birth:.7},()=>k.use('paint','#2a282b',()=>{k.box(1.5,.3,.36,2.3,.36,2.62,'k');k.box(2.32,.3,.36,3.12,.36,2.62,'k');for(const x of [1.6,2.42])for(const [z,h] of [[.52,.8],[1.5,.95]])k.box(x,.275,z,x+.6,.3,z+h,'k')}))
-  k.piece({birth:.74},()=>k.use('gold','#b98c3a',()=>{for(const x of [2.2,2.42]){k.lathe([[.0,1.25],[.05,1.27],[.05,1.43],[0,1.45]],x,.26,0,8);k.box(x-.06,.262,1.5,x+.06,.274,1.74,'k')}}))
+  k.piece({birth:.7},()=>k.use('paint','#2a282b',()=>{k.box(1.5,.3,.68,2.3,.36,2.7,'k');k.box(2.32,.3,.68,3.12,.36,2.7,'k');for(const x of [1.6,2.42])for(const [z,h] of [[.82,.72],[1.7,.86]])k.box(x,.275,z,x+.6,.3,z+h,'k')}))
+  k.piece({birth:.74},()=>k.use('gold','#b98c3a',()=>{for(const x of [2.2,2.42]){k.lathe([[.0,1.45],[.05,1.47],[.05,1.63],[0,1.65]],x,.26,0,8);k.box(x-.06,.262,1.7,x+.06,.274,1.94,'k')}}))
   k.piece({birth:.8},()=>{const o={y:-.008,depth:.03,edge:'#8c8983'};k.sign(signs.text('hindu\ntemple',{font:'roman',weight:700,size:64,colour:'#77736e',padX:.04,padY:.02,lead:.96}),1.86,3.36,.88,.56,o);k.sign(script(signs,'hindi',420,96,'#77736e'),1.7,3.13,.62,.15,{y:-.006});k.sign(signs.text('印度廟',{font:'serif',weight:700,size:60,colour:'#77736e',padX:.04,padY:.03}),2.42,3.13,.48,.17,{y:-.006})})
   k.lamp(2.3,-1,3.2,{colour:[1,.86,.66],power:.6,radius:6})
   // stub posts where the pierced wall had been, and the green roofed shelter

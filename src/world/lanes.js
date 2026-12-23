@@ -3,7 +3,7 @@
 // 100 kerbs and lines are good to about 0.2 m; farther out they follow the mapped centre lines.
 // Traffic keeps left. Today Wong Nai Chung Road is one-way toward +x as far as Shan Kwong Road and two-way after it;
 // before about 1980 it is treated as two-way throughout.
-const {hypot}=Math
+const {hypot,max,min,ceil}=Math
 // Tram track, centre line in the direction of travel (single track on this side of the racecourse, gauge 1.067 m).
 export const TRACK=[[-59,-186],[-61.5,-171],[-61.7,-157],[-59.8,-141],[-55.1,-129],[-49.9,-119.6],[-45.3,-111.5],[-39,-102],[-32.4,-94.5],[-24.2,-87.5],[-12,-79.8],[-3,-75.3],[2,-73.2],[6,-71.5],[10,-69.9],[15,-68.15],[20,-66.5],[26,-64.95],[30.5,-63.75],[35,-62.6],[40,-61.5],[44,-60.9],[50,-60.5],[60,-60.25],[75,-60],[90,-59.8],[110,-59.4],[137,-58.8],[147,-57.8],[159,-56.1],[171,-53.9],[182,-51],[207,-43],[218,-39.8],[232,-36],[250,-33],[273,-31.5],[297,-29.5],[321,-27.5],[345,-24.5],[369,-23],[401,-22.5],[417,-26],[433,-31.5],[448,-41],[466,-52],[486,-63],[507,-75],[528,-86],[548,-98],[572,-114]]
 // The old siding at the terminus, on the town side of the main track.
@@ -39,6 +39,14 @@ const WEST=[[574,-126],[560,-116],[540,-104],[520,-93],[500,-81],[479,-70],[459,
 const UP=[[-8,-53.4],[-16,-51.7],[-24,-50.7],[-33,-49.8],[-42,-48.9],[-52,-48.1],[-64,-47.2],[-82,-45.3],[-102,-42.2],[-122,-38.4],[-137,-37.1],[-160,-31.1],[-182,-25.1],[-228,-13.1],[-273,-1],[-296,5],[-341,16],[-386,28],[-431,40]]
 const DOWN=[[-431,46],[-386,34],[-341,22],[-296,11],[-273,5],[-228,-7],[-182,-19],[-160,-25],[-137,-31],[-122,-35],[-102,-38.9],[-82,-41.4],[-64,-43.3],[-52.2,-43.9],[-42,-44.4],[-32.6,-44.9],[-20,-46.4],[-8.1,-49],[3.1,-51.2],[13.8,-52.7],[24.4,-53.1],[35,-53.4],[45,-54.4],[55,-55.4],[66,-56]]
 const SOUTH=upto(TRACK,16)
+// The kerb of the two-way years, round the south corner as it was before the slip road was cut.
+const OLD_KERB=[...KERB_SOUTH.slice(0,10),...OLD_CORNER.slice(0,11),...KERB_SOUTH.slice(25)]
+// Keeps a lane at least d metres on the road side (left) of a kerb. In the narrow bend of the south road there is no room
+// for a car between the old kerb and a tram: there the cars drove on the edge of the track.
+function clear(line,kerb,d){
+ const pts=[];line.forEach((p,i)=>{pts.push(p);const q=line[i+1];if(!q)return;const n=ceil(hypot(q[0]-p[0],q[1]-p[1])/3);for(let k=1;k<n;k++)pts.push([p[0]+(q[0]-p[0])*k/n,p[1]+(q[1]-p[1])*k/n])})
+ return pts.map(p=>{let best=1e9,to=p;for(let i=1;i<kerb.length;i++){const [a,b]=kerb[i-1],u=kerb[i][0]-a,v=kerb[i][1]-b,t=max(0,min(1,((p[0]-a)*u+(p[1]-b)*v)/(u*u+v*v))),x=p[0]-a-u*t,y=p[1]-b-v*t,l=hypot(x,y);if(l>=best||!l)continue;best=l;const s=u*y>v*x?1:-1,end=i===1&&!t||i===kerb.length-1&&t===1;to=!end&&s*l<d?[a+u*t+x/l*s*d,b+v*t+y/l*s*d]:p}return to})
+}
 // Signal plan of the junction since about 1980. The state of a group at a film time in seconds: 0 red, 1 red with amber, 2 green, 3 amber.
 // Group 0: south road toward +x and the slip road. 1: Wong Nai Chung Road toward Shan Kwong Road, and Shan Kwong Road downhill.
 // 2: people on foot (3 = flashing green). Five cycles make six minutes. The lamps in streets.js follow the same plan.
@@ -50,15 +58,15 @@ export function signal(group,time){const t=((time%CYCLE)+CYCLE)%CYCLE,[a,b]=PLAN
 export const LANES=[
  {name:'tram',kind:'tram',pts:TRACK,from:-1,to:9,share:1,speed:6.5},
  // today
- {name:'south kerb lane',kind:'car',pts:[...offset(SOUTH,6.9),[22.5,-72.6],[28.5,-69.9],[32,-68.2],[38.2,-64.5],[44.3,-60.9],[50,-59.2],[64,-58.7],[80,-58.6],[96,-58.2],...EAST.slice(2)],from:3.35,to:9,share:.8,speed:9,stop:[12.4,-75.3],signal:0},
+ {name:'south kerb lane',kind:'car',pts:clear([...offset(SOUTH,6.9),[22.5,-72.6],[28.5,-69.9],[32,-68.2],[38.2,-64.5],[44.3,-60.9],[50,-59.2],[64,-58.7],[80,-58.6],[96,-58.2],...EAST.slice(2)],KERB_COURSE,1.5),from:3.35,to:9,share:.8,speed:9,stop:[12.4,-75.3],signal:0},
  {name:'south inner lane',kind:'car',pts:[...offset(SOUTH,3.5),[24.6,-67.9],[30.5,-65.4],[36.6,-61.5],[42.8,-57.9],[49,-56],[58,-55.7],[68,-55.9],...EAST],from:3.35,to:9,share:1,speed:9.5,stop:[11,-71.8],signal:0},
  {name:'to Shan Kwong Road',kind:'car',pts:[...WEST,[60,-63.7],[48,-63],[37,-60.9],[27,-60],[20,-59.6],[10,-57.3],[0,-54.6],...UP],from:3.35,to:9,share:.9,speed:8.5,stop:[56.6,-63.6],signal:1},
  {name:'from Shan Kwong Road',kind:'car',pts:[...DOWN,...EAST],from:3.35,to:9,share:.7,speed:7.5,stop:[25.4,-53.1],signal:1},
  {name:'south slip road',kind:'car',pts:[...offset(upto(TRACK,-24),3.6),[-20,-87],[-12,-80.4],[-6,-75.4],[-2.9,-70.6],[-2.1,-65.5],[-2.7,-60.5],[-6,-55.6],[-12,-52.7],...UP.slice(2)],from:3.35,to:9,share:.35,speed:7,stop:[-2.6,-69.8],signal:0},
  // two-way years
- {name:'old road toward +x',kind:'car',pts:[...offset(upto(TRACK,30),-3.4),[42,-57.5],[54,-56.6],[66,-56.2],...EAST],from:-1,to:3.35,share:1,speed:7.5},
+ {name:'old road toward +x',kind:'car',pts:clear([...offset(upto(TRACK,30),-3.4),[42,-57.5],[54,-56.6],[66,-56.2],...EAST],OLD_KERB,1.3),from:-1,to:3.35,share:1,speed:7.5},
  {name:'old road toward the south',kind:'car',pts:[...WEST,[60,-64],[45,-64.4],[30,-66.8],...back(offset(SOUTH,3.4))],from:-1,to:3.35,share:.9,speed:7.5},
- {name:'old Shan Kwong Road up',kind:'car',pts:[...offset(upto(TRACK,-14),-3.4),[-8,-73.6],[-1.4,-68],[-.4,-62],[-4,-55.6],[-11,-52.6],...UP.slice(2)],from:-1,to:3.35,share:.3,speed:6},
+ {name:'old Shan Kwong Road up',kind:'car',pts:clear([...offset(upto(TRACK,-14),-3.4),[-8,-75.9],[-1.2,-69.5],[-.4,-62],[-4,-55.6],[-11,-52.6],...UP.slice(2)],OLD_KERB,1.3),from:-1,to:3.35,share:.3,speed:6},
  {name:'old Shan Kwong Road down',kind:'car',pts:[...DOWN,...EAST],from:-1,to:3.35,share:.4,speed:6}
 ]
 // Footways, centre lines; people walk both ways.

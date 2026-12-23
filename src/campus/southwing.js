@@ -2,8 +2,9 @@
 // porte-cochère, and the North Wing of 1967 that carries the same line on to the temple. Around 1980 the balconies were closed in.
 // One plan serves every date: it was solved from the photographs of 1956 and 1957 and the street panoramas of 2009 and 2026.
 import {SOUTH} from './site.js'
+import {MAT} from '../engine/surface.js'
 const {min,max,hypot,sin,cos,floor,round,PI}=Math
-const sat=v=>v<0?0:v>1?1:v
+const sat=v=>v<0?0:v>1?1:v,mix=(a,b,t)=>a+(b-a)*t
 // ---- plan, site metres
 const X0=24.7,XT=46.5,XN=54.3,XE=75.8                                   // left end, stair tower, North Wing, right end
 const EDGE=-39.1,FIN=-38.78,PARA=-38.25,BACK=-38.1,COL=-36.35,WALL=-35.7 // ledge, dividing fins, balcony fronts (both faces), columns, rooms
@@ -24,6 +25,16 @@ const HEAD=[13.96,17.32,20.71,24.14,27.55,30.97,34.5],TT=36.5           // windo
 const NTOP=35.85,ROOF2=38.2                                             // North Wing parapet, top of the storey added later
 // ---- colours
 const PLASTER='#e6e1d5',WHITE='#ece8dd',SOFFIT='#e8e6e1',SHADE='#8e897e',CON='#a49e92',TILE='#a9876f',LATER='#ecebe4',GREEN='#c1dbd0',DARK='#33383a',BRONZE='#3a3833',PAINT='#dedacd'
+
+// Daylight fades towards the back of a balcony, but the renderer lights a wall there like one outside. What stands under such
+// a ceiling is therefore painted darker, corner by corner: f(x,y,z) in the present frame is the light that is left.
+function shaded(k,f,fn){
+ const from=k.all.map(b=>b.n),[ux,uy,vx,vy,ox,oy,oz]=k.m;fn();k.all.forEach((b,i)=>{for(let v=from[i];v<b.n;v++){
+  const c=v*4;if(b!==k.glassB&&(b.tint[c+3]===MAT.glow||b.tint[c+3]===MAT.lamp))continue
+  const X=b.pos[v*3]-ox,Y=-b.pos[v*3+2]-oy,q=Math.sqrt(f(X*ux+Y*uy,X*vx+Y*vy,b.pos[v*3+1]-oz));for(let j=0;j<3;j++)b.tint[c+j]*=q}})
+}
+// Light left behind the balcony front of storey g. In the photograph of 1956 these shallow white rooms are almost as bright as the wall outside.
+const inside=g=>(x,y,z)=>{if(y<BACK-.01)return 1;const d=sat((y-BACK)/(WALL-BACK)),fl=L[g]+FL,top=g<7?L[g+1]+CE:34.7;return z<fl-.02?mix(1,.86,d):mix(mix(1,.86,d),mix(.88,.68,d),sat((z-fl)/(top-fl)))}
 
 // ---- small parts
 // Section of [y,z] points, counter-clockwise seen from the right, drawn along x.
@@ -133,7 +144,7 @@ function skin(ctx,ajar){
 }
 function galleries(k,b){
  const parts=[[X0,FX[2]],[FX[2],FX[4]],[FX[4],XT]]
- for(let g=2;g<8;g++){
+ for(let g=2;g<8;g++)shaded(k,inside(g),()=>{
   // a thin ledge runs below and in front of the balcony wall; seen from the street the ceiling steps up behind it
   const z=L[g],f=z+TH+.012,fl=z+FL,ce=z+CE,top=z+1.19,s=b(g-1,0)
   parts.forEach(([a,c],n)=>k.piece({birth:s+n*.012},()=>{
@@ -150,17 +161,17 @@ function galleries(k,b){
    k.piece({birth:s+.1+n*.01},()=>{k.box(a,PARA,f,c,BACK,top,'blrt');k.use('stucco',WHITE,()=>cope(k,PARA-.05,BACK+.05,top,top+.1,a,c,{ends:''}))
     k.fine(()=>k.use('iron','#8f8b80',()=>k.tube([[c-.5,PARA+.02,f+.09],[c-.5,PARA-.15,f+.07]],.032,6)))})}
   k.piece({birth:s+.1},()=>{const y=g<7?COL:WALL;k.box(X0,-38.14,ce,X0+.1,y,top,'bfkt');k.use('stucco',WHITE,()=>k.side(X0,y,X0,-38.12,0,Q=>cope(k,-.05,.15,top,top+.1,0,Q,{ends:''})))})
-  if(g===7)continue
+  if(g===7)return
   // room fronts: four lights under the ceiling, double doors under the middle pair
   const ceil=L[g+1]+CE,h0=L[g+1]-.47,o=ROOMS.flatMap(x=>[{x,z:h0,w:2.56,h:.65},{x:x+.62,z:fl+.01,w:1.32,h:h0-fl-.04}])
   for(let n=0;n<3;n++){const a=n?ROOMS[2*n]-.4:X0+.1,c=n<2?ROOMS[2*n+2]-.4:XT;k.piece({birth:s+.12+n*.015},()=>k.wall(a,fl,c,ceil,o.filter(q=>q.x>a&&q.x<c),{y:WALL,depth:.14}))}
   ROOMS.forEach((x,n)=>{
    k.piece({birth:b(g-1,.42)+n*.01,style:'show'},()=>{
-    steel(k,x,h0,2.56,.65,WALL+.07,{cols:4,transom:0,v0:fl});const q=x+.62,H=h0-fl-.04,w=.66,y=WALL+.06
-    k.glass(q,fl+.01,q+1.32,fl+.01+H,{y:y+.03,type:'ward',tint:'#69736f',v0:fl,u0:x-.7})
+    const type=(n*3+g*5)%7<5?'lobby':'ward';steel(k,x,h0,2.56,.65,WALL+.07,{cols:4,transom:0,v0:fl,type,tint:'#6d7774'});const q=x+.62,H=h0-fl-.04,w=.66,y=WALL+.06
+    k.glass(q,fl+.01,q+1.32,fl+.01+H,{y:y+.03,type,tint:'#5a6460',v0:fl,u0:x-.7})
     k.use('paint',PAINT,()=>{for(const s of [0,1]){const a=q+s*w;surround(k,a+.008,fl+.02,w-.016,H-.02,y,.05,.058);lev(k,a+.066,fl+.078,a+w-.066,fl+.62,y+.012,.035);k.fine(()=>{lev(k,a+.066,fl+1.3,a+w-.066,fl+1.325,y+.01,.03);k.box(a+(s?.03:w-.05),y-.05,fl+1.02,a+(s?.05:w-.03),y,fl+1.14,'k')})}})})
    if(n%2===0)k.piece({birth:b(g-1,.55)},()=>{k.use('iron','#8b877c',()=>k.cylinder(x+1.28,-36.25,ceil-.045,ceil+.02,.135,.135,12));k.use('glow','#efe6cf',()=>k.lathe([[.0001,0],[.06,.008],[.1,.04],[.115,.09]],x+1.28,-36.25,ceil-.12,12))})})
- }
+ })
  // pairs of rainwater pipes in the corner beside each column, with a hopper under every balcony
  for(const x of [31.76,38.98,45.94])for(const d of [0,.22])k.piece({birth:.6+.2*d,style:'drop'},()=>downpipe(k,x+d,-35.86,7.2,L[7]+.1))
  for(const x of [31.87,39.09,46.05])for(let g=2;g<8;g++)k.piece({birth:b(g-1,.5),style:'show'},()=>hopper(k,x,-35.9,L[g]+.03,.42,.38))
@@ -180,7 +191,7 @@ function base(k,b,ajar){
  // tall dark doors with four small square lights, a hooded lamp above
  k.piece({birth:b(0,.6),style:'show'},()=>{const x=33.4,y=WALL+.1;k.use('varnish','#4a3324',()=>{for(const s of [0,1]){const a=x+.05+s*.97;k.box(a,y,7.13,a+.96,y+.05,10.34,'kb');k.fine(()=>{for(const [u,z,w,h] of [[.1,7.25,.34,1.05],[.52,7.25,.34,1.05],[.1,8.42,.34,.7],[.52,8.42,.34,.7]])k.box(a+u,y-.012,z,a+u+w,y,z+h,'k')})}k.box(x,y-.03,7.1,x+.05,y+.05,10.4);k.box(x+1.99,y-.03,7.1,x+2.04,y+.05,10.4);k.box(x+.05,y-.03,10.34,x+1.99,y+.05,10.4,'lr')})
   for(const a of [x+.62,x+1.12])for(const z of [9.3,9.78])k.glass(a,z,a+.3,z+.32,{y:y-.004,type:'clear',v0:7});k.use('gold','#a98a4a',()=>{for(const a of [x+.95,x+1.07])k.box(a,y-.05,8.15,a+.025,y,8.42)})
-  k.use('iron','#5a5d58',()=>{k.tube([[x+1.02,WALL,10.95],[x+1.02,WALL-.35,11.1],[x+1.02,WALL-.62,11.02],[x+1.02,WALL-.66,10.86]],.018,6);k.lathe([[.2,0],[.18,.05],[.06,.13],[.04,.2]],x+1.02,WALL-.66,10.68,12)});k.use('glow','#f0e6cc',()=>k.lathe([[.0001,-.07],[.06,-.05],[.075,.02]],x+1.02,WALL-.66,10.7,8));k.lamp(x+1.02,WALL-.7,10.6,{power:.7,radius:7})
+  k.use('iron','#5a5d58',()=>{k.tube([[x+1.02,WALL,10.95],[x+1.02,WALL-.35,11.1],[x+1.02,WALL-.62,11.02],[x+1.02,WALL-.66,10.86]],.018,6);k.lathe([[.2,0],[.18,.05],[.06,.13],[.04,.2]],x+1.02,WALL-.66,10.68,12)});k.use('glow','#f0e6cc',()=>k.lathe([[.0001,-.07],[.06,-.05],[.075,.02]],x+1.02,WALL-.66,10.7,8));k.lamp(x+1.02,WALL-.7,10.6,{power:.3,radius:4.2})
   k.use('rubber','#4b4741',()=>k.box(x+.3,WALL-1.05,7.2,x+1.75,WALL-.25,7.226))})
  // paved strip along the foot of the wall; planting beds of split-faced bricks between the columns
  k.piece({birth:b(0,.02)},()=>k.use('concrete','#8d877c',()=>{for(const [a,c] of [[25,31.9],[31.915,38.9],[38.915,46.28]])k.box(a,-37.98,7.02,c,WALL,7.2,'bk')}))
@@ -194,8 +205,8 @@ function tower(k,b,ajar){
  const sl=HEAD.map(h=>h-2.02),low=11.2,W=[0,1,2].map(i=>[FT[i]+.2,FT[i+1]])
  k.mat('stucco',PLASTER)
  // plain side walls. The left one looks into the balconies through one high window on each floor
- k.side(XT,WALL,XT,-39.72,0,Q=>{for(let j=0;j<8;j++){const z0=j?L[j+1]:low,z1=j<7?L[j+2]:TT-.12;if(j===6){k.piece({birth:b(7,.03)},()=>k.wall(0,z0,Q,TT-.12,[],{}));break}
-  const o=j&&j<6?[{x:.67,z:L[j+2]-1.05,w:1.4,h:.72}]:[];k.piece({birth:b(j+1,.03)},()=>k.wall(0,z0,Q,z1,o,{depth:.14}));if(o[0])k.piece({birth:b(j+1,.45),style:'show'},()=>steel(k,.67,o[0].z,1.4,.72,.07,{cols:2,transom:0,v0:z0}))}})
+ k.side(XT,WALL,XT,-39.72,0,Q=>{for(let j=0;j<8;j++){const z0=j?L[j+1]+CE:low,z1=j<7?L[j+2]+CE:TT-.12;if(j===6){k.piece({birth:b(7,.03)},()=>k.wall(0,z0,Q,TT-.12,[],{}));break}
+  const o=j&&j<6?[{x:.67,z:z1-1.12,w:1.76,h:.98}]:[];k.piece({birth:b(j+1,.03)},()=>k.wall(0,z0,Q,z1,o,{depth:.14}));if(o[0])k.piece({birth:b(j+1,.45),style:'show'},()=>steel(k,.67,o[0].z,1.76,.98,.07,{cols:3,transom:0,v0:z0,type:'lobby',tint:'#6d7774'}))}})
  k.side(XN,-39.72,XN,-11.8,0,Q=>{for(let j=0;j<8;j++){const z0=j?HEAD[j-1]+.1:low,z1=j<7?HEAD[j]+.1:TT-.12,o=j<7?[8.4,15.8,22.4].map(x=>({x,z:z1-1.75,w:1.2,h:1.45})):[];k.piece({birth:b(j+1,.03)},()=>k.wall(0,z0,Q,z1,o,{depth:.12}));for(const q of o)k.piece({birth:b(j+1,.45),style:'show'},()=>{steel(k,q.x,q.z,q.w,q.h,.06,{cols:2,v0:z0});k.use('stucco',WHITE,()=>k.box(q.x-.06,-.09,q.z-.07,q.x+q.w+.06,.06,q.z+.012,'k'))})}
   k.piece({birth:b(0,.05)},()=>k.wall(3.07,6.9,Q,low,[],{}))})
  // front: four piers carried from the porch roof to the top; panels and windows lie .35 m back between them, each window under a flat hood
@@ -247,7 +258,7 @@ function porch(k,b,{signs}){
  k.piece({birth:b(1,.62),style:'show'},()=>{k.side(cx,WALL,cx,fy,0,()=>{k.sign(en,1.47,11.18,2.7,.27,{y:-.004,depth:.035,tint:ink,edge:'#5a5146'});[...'樓芬樹李'].forEach((c,i)=>k.sign(signs.text(c,{font:'serif',weight:900,size:110}),4.98+i*.83,11.11,.4,.4,{y:-.004,depth:.035,tint:ink,edge:'#5a5146'}))})
   k.frame(0,fy,0,0,()=>k.sign(street,48.1,11.17,3.2,.29,{y:-.004,depth:.035,tint:ink,edge:'#5a5146'}))})
  // hanging lantern
- k.piece({birth:b(1,.6),style:'show'},()=>{const x=50,yy=-42.17;k.use('iron','#3b3a35',()=>{k.tube([[x,yy,11.25],[x,yy,10.98]],.014,5);k.lathe([[.05,.62],[.2,.5],[.23,.44],[.05,.68],[.03,.74]],x,yy,10.3,10);k.lathe([[.0001,-.05],[.05,0],[.14,.03],[.14,.05]],x,yy,10.28,10);for(let i=0;i<5;i++){const a=i/5*2*PI;k.tube([[x+.13*cos(a),yy+.13*sin(a),10.32],[x+.2*cos(a),yy+.2*sin(a),10.76]],.008,3)}});k.use('glow','#f3e8cb',()=>k.lathe([[.1,.04],[.13,.1],[.18,.42],[.17,.46]],x,yy,10.3,10));k.lamp(x,yy,10.4,{power:1.1,radius:11})})
+ k.piece({birth:b(1,.6),style:'show'},()=>{const x=50,yy=-42.17;k.use('iron','#3b3a35',()=>{k.tube([[x,yy,11.25],[x,yy,10.98]],.014,5);k.lathe([[.05,.62],[.2,.5],[.23,.44],[.05,.68],[.03,.74]],x,yy,10.3,10);k.lathe([[.0001,-.05],[.05,0],[.14,.03],[.14,.05]],x,yy,10.28,10);for(let i=0;i<5;i++){const a=i/5*2*PI;k.tube([[x+.13*cos(a),yy+.13*sin(a),10.32],[x+.2*cos(a),yy+.2*sin(a),10.76]],.008,3)}});k.use('glow','#f3e8cb',()=>k.lathe([[.1,.04],[.13,.1],[.18,.42],[.17,.46]],x,yy,10.3,10));k.lamp(x,yy,10.4,{power:.42,radius:6.5})})
 }
 // Lightwell side: corridor windows, soil pipes and the steel escape stair.
 function rear(k,b){
@@ -264,7 +275,7 @@ function rear(k,b){
    k.box(0,-1.75,z-.06,x0,0,z,'');k.box(x1,-1.75,zm-.06,x1+.95,0,zm,'')
    for(const [ya,za,zb] of [[-1.72,z,zm],[-.86,zm,z+h]]){const up=za===z;if(!up&&i===7)continue;const p=u=>up?x0+(x1-x0)*u:x1-(x1-x0)*u,q=u=>za+(zb-za)*u
     for(const e of [ya,ya+w])k.tube([[p(0),e,q(0)-.08],[p(1),e,q(1)-.08]],.05,4);for(let n=0;n<9;n++){const u=(n+.5)/9;k.box(p(u)-.15,ya,q(u),p(u)+.15,ya+w,q(u)+.025,'')}
-    for(const o of [.5,1])k.tube([[p(0),up?ya:ya+w,q(0)+o],[p(1),up?ya:ya+w,q(1)+o]],.018,5)}
+    for(const o of [.5,1])k.tube([[p(0),up?ya:ya+w,q(0)+o],[p(1),up?ya:ya+w,q(1)+o]],.018,5);for(const u of [.03,.35,.67,.97])k.box(p(u)-.013,(up?ya:ya+w)-.013,q(u)-.05,p(u)+.013,(up?ya:ya+w)+.013,q(u)+1,'tb')}
    for(const x of [.04,x1+.9])k.box(x-.03,-1.765,i===1?7.1:z-h,x+.03,-1.7,z+1,'b')
    k.tube([[.04,-1.72,z+1],[x0,-1.72,z+1]],.02,5);k.tube([[x1+.9,0,zm+1],[x1+.9,-1.72,zm+1],[x1,-1.72,zm+1]],.02,5)})}})})
 }
@@ -444,7 +455,7 @@ export function build(ctx){
  const f=g=>L[g]+FL+.008,to=W.southGlazed.in[0]-.01,fro=s1
  // ---- people on the balconies, at the door and on the roof terrace
  for(const [kind,x,y,g,face] of [['nurse1950',33.1,-37.75,4,-90],['nurse1950',34.1,-37.7,4,-70],['patient',27.3,-37.6,3,-90],['nurse1950',37.9,-37.6,5,-100],['patient',42.2,-37.55,6,-90],['patient',41.4,-37.7,2,-80],['visitor1950',29.9,-37.75,7,-85],['patient',30.8,-37.7,7,-95],['nurse1950',36.9,-37.6,7,-90]])person(kind,x,y,f(g),{face,from:fro,to:g===5?T.late[0]:to})
- for(const [kind,x,y,face,a,b] of [['nurse1950',49.3,-38.4,-95,fro,3.6],['doctor1950',50.6,-39.1,200,fro,3.3],['visitor1950',48.4,-45.3,60,fro,3.6],['porter',52.6,-37.7,-90,fro,3.4],['worker1950',30,-41.2,40,s0,s1-.02],['worker1950',38.4,-42.2,160,s0,s1-.02],['worker1950',50.2,-43,90,s0,s1-.05],['worker1950',60,-42,120,n0,n1],['worker1950',69,-41.6,60,n0,n1]])person(kind,x,y,7.12,{face,from:a,to:b})
+ for(const [kind,x,y,face,a,b] of [['nurse1950',49.3,-38.4,-95,fro,3.6],['doctor1950',50.6,-39.1,200,fro,3.3],['visitor1950',48.4,-45.3,60,fro,3.6],['porter',52.6,-37.7,-90,fro,3.4],['worker1950',30,-41.2,40,s0,s1-.02],['worker1950',38.4,-42.2,160,s0,s1-.02],['worker1950',60,-42,120,n0,n1],['worker1950',69,-41.6,60,n0,n1]])person(kind,x,y,7.12,{face,from:a,to:b})
  for(const [x,y,g,j] of [[28,-37,3,1],[36,-36.9,4,2],[44,-37.1,5,3],[34,-36.5,6,4]])person('worker1950',x,y,f(g),{face:-90,from:s0+ss*(.1*g),to:s0+ss*(.1*g+.16)})
  car('sedan1950',53.2,-45.7,7.1,{face:180,from:fro,to:3.12})
  // ---- planting: shrubs in the trough over the porch, ferns at the foot of the wall, pots on the balconies
@@ -455,11 +466,14 @@ export function build(ctx){
  for(const [x,g] of [[25.7,3],[31,4],[38.3,2],[44.6,3],[42.4,5],[26,7],[32.7,7],[39.9,7],[45.7,7]])plant('potted',x,-37.75,f(g),{s:.7,rot:x*40,from:fro,to:g===5?T.late[0]:to})
  // ---- lamps
  const lights=shell.lights.map(l=>({...l,from:fro,to:l.at[0]<40?3.7:9}))
- for(const [n,g] of [[0,2],[2,2],[4,3],[2,4],[0,5],[4,6]])lights.push({at:[ROOMS[n]+1.28,-36.4,L[g+1]-.05],colour:[1,.76,.48],power:.42,radius:6,from:fro,to})
- lights.push({at:[36,-36.4,33.6],colour:[1,.78,.5],power:.4,radius:6,from:fro,to})
+ for(const [n,g] of [[0,2],[2,2],[4,3],[2,4],[0,5],[4,6]])lights.push({at:[ROOMS[n]+1.28,-36.4,L[g+1]-.05],colour:[1,.76,.48],power:.3,radius:4,from:fro,to})
+ lights.push({at:[36,-36.4,33.6],colour:[1,.78,.5],power:.28,radius:4,from:fro,to})
+ // the lamps are out by day and while the town is dark
+ const bulbs={value:{x:0,y:0,z:0}};for(const b of [shell,fit])b.group.traverse(o=>{if(o.material?.uniforms)o.material.uniforms.uEmit=bulbs})
  return {name:'southwing',tris:all.reduce((n,b)=>n+b.tris,0),lights,
   anchors:{roof:[35.6,-37.1,36.3],portecochere:[50,-42.2,8.8],entrance:[50,-36.7,7.14],balcony:[34.2,-37.65,f(4)+1.55],balconyLook:[20,-140,10],roofTerrace:[35.5,-37.3,f(7)+1.5],stairTower:[50.4,TF,24],nameBoard:[45.9,-38.5,11.3],northWing:[65,NF,24]},
   update(s){
+   bulbs.value.x=bulbs.value.y=bulbs.value.z=2.1*(s.state?.emit??1)*(s.state?.lamps??0)
    const p=s.p,q=span(p,T.bones),off=span(p,T.off),nq=span(p,T.north),B={spread:.1,lift:3}
    bones.set(q,{spread:.05,lift:2});shell.set(span(p,T.shell),{spread:.07,lift:3})
    fit.set(p<T.off[0]?.868*span(p,T.fit)+.132*span(p,T.late):1-off,B)

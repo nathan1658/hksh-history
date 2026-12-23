@@ -56,7 +56,7 @@ const Z={road:3.9,pave:7.14,deck:7.16,hall:7.2,ceil:12.3,left:12.72,right:15.97,
 const WHEN={frame:[3.66,3.9],tile:[3.8,3.98],white:[3.78,3.965],strip:[6.42,6.6],metal:[6.5,6.93],glass:[6.6,6.965],hall:[6.68,6.99],signs:[6.93,6.99],lane:[3.27,3.31],frame2:[4.72,4.94],skin2:[4.79,5]}
 
 // ---- finishes
-const TILE='#dedacf',GREY='#a3a6a8',SOFFIT='#d6d8d9',DARK='#202325',TRIM='#c6c9ca',STEEL='#c3c7c9'
+const TILE='#dedacf',GREY='#a3a6a8',SOFFIT='#b1b3b5',DARK='#202325',TRIM='#c6c9ca',STEEL='#c3c7c9'
 // Runs fn and stretches the texture on everything it drew.
 const uv=(k,su,sv,fn)=>{const B=[k.solid,k.fineB],a=B.map(b=>b.n);fn(k);B.forEach((b,i)=>{for(let j=a[i];j<b.n;j++){b.uv[j*2]*=su;b.uv[j*2+1]*=sv}})}
 // White wall tiles are 100 by 50 mm in straight rows; the tile texture has a 50 mm module.
@@ -352,7 +352,8 @@ function white93(k){
   })
   const g={trans:[9.6],type:'lobby',tint:'#c1ddd4'}
   stage(k,.4,.86,()=>{for(const [a,b,n] of [[9.62,17.12,5],[18.68,24.9,4]])k.frame(a,-.3,0,0,()=>shopfront(k,b-a,Z.hall,12.4,n,g));for(let i=0;i<4;i++)k.side(...FRONT[i],...FRONT[i+1],0,L=>shopfront(k,L,Z.hall,12.38,Math.round(L/1.4),g))})
-  for(const [c,a,b] of [[COL.A,3.6,12.7],[COL.B,3.6,12.7],[COL.C,3.6,15.75],[COL.D,3.6,15.75],[[17.9,0],7.12,12.4],[[24.9,-.3],7.12,12.4]])k.piece({birth:.5},()=>k.use('paintwall','#d5d1c5',()=>k.cylinder(...c,a,b,.775,.775,22,{caps:false})))
+  // The last column stands behind the glass, where it is still cased today: the front beside the terrace is dark in 1993.
+  for(const [c,a,b] of [[COL.A,3.6,12.7],[COL.B,3.6,12.7],[COL.C,3.6,15.75],[COL.D,3.6,15.75],[[17.9,0],7.12,12.4],[[26.85,0],7.12,12.4]])k.piece({birth:.5},()=>k.use('paintwall','#d5d1c5',()=>k.cylinder(...c,a,b,.775,.775,22,{caps:false})))
   for(const p of POSTS)k.piece({birth:.45},()=>k.use('paintwall','#dcd8cc',()=>k.cylinder(...toF(...p),7.12,12.38,.41,.41,18,{caps:false})))
  })
 }
@@ -368,7 +369,8 @@ function metal08(k,by){
  const dot=SIGN.dot // by: the lenses, a build of their own because they only show while they are lit
  inF(k,()=>{
   const back='#8d9294' // laid board by board, then filled: the photographs show no joint in any of these soffits
-  // Soffits: the low one over the drop-off, the high one over the corner column, and the one under the gallery box.
+  // Soffits: the low one over the drop-off, the high one over the corner column, and the one under the gallery box. Grey metal, not white:
+  // in three street photographs they are hardly lighter than the panelled walls in the same shade.
   stage(k,.05,.4,()=>k.mat('panel',SOFFIT)&&(
    panels(k,[...shift(LEFT,-.21).slice(0,-1),[7.95,5.57],[8.92,5.57],[8.92,8.17],[8.38,8.17],[8.38,19]],Z.left,1.37,1.635,{u0:-5.95,v0:8.23,gap:0,back}),
    panels(k,[...shift(RIGHT,-.21),[7.93,5.34],[-1.93,5.34]],Z.right,1.35,1.25,{u0:.18,v0:.9,gap:0,back}),
@@ -383,7 +385,7 @@ function metal08(k,by){
    spot(k,dot,9.06,3.6,Z.box,{by});for(let i=0;i<6;i++)spot(k,dot,9.3+2.54*i,-1.86,Z.box,{by})
    const t=trail(shift(TERRACE,-1.5));for(let i=0;i<9;i++){const p=t.at(1.2+i*(t.L-2.4)/8);spot(k,dot,p[0],p[1],13.02,{by,power:i%2?.14:0,radius:8,tint:'#ffe2b0'})}
    const d=trail(shift(FRONT.slice(1),1.6));for(let i=0;i<8;i++){const p=d.at(1.2+i*2.2);spot(k,dot,p[0],p[1],13.02,{by,power:i%2?0:.14,radius:8,tint:'#ffe2b0'})}
-   const l=trail(site2f(LANE.slice(9,28)));for(let i=0;i<9;i++){const p=l.at(1+i*2.35);spot(k,dot,p[0],p[1],13.02,{by,r:.12,lens:.07,power:i%2?.14:0,radius:9,tint:'#ffe2b0'})}
+   const l=trail(site2f(LANE.slice(9,28)));for(let i=0;i<9;i++){const p=l.at(1+i*2.35);if(inRing(COVER,p[0],p[1]))spot(k,dot,p[0],p[1],13.02,{by,r:.12,lens:.07,power:i%2?.14:0,radius:9,tint:'#ffe2b0'})}
   })
   // Gallery box: rounded corner, open joints, planted top.
   stage(k,.3,.72,()=>{
@@ -834,10 +836,10 @@ const LIFT={spread:.14,lift:3},SLOW={spread:.07,lift:3}
 function greenery(plant){
  const P=(kind,[u,v],z,s,from,to,rot=0)=>plant(kind,...toS(u,v),z,{s,rot,from,to}),S0=3.93
  // planters at the drive corner
- const n1=toF(-45.1,-28),n2=toF(-43.75,-28.6);for(const [a,r,s] of [[20,.75,1.15],[75,.8,1.3],[140,.7,1.05],[190,.6,1.2]])P('fanpalm',[n1[0]+r*cos(a*PI/180),n1[1]+r*sin(a*PI/180)],4.6,s,S0,9,a*3)
+ const n1=toF(-45.1,-28),n2=toF(-43.75,-28.6);for(const [a,r,s] of [[20,.75,1.15],[75,.8,1.3],[140,.7,1.05],[190,.6,1.2]])P('fanpalm',[n1[0]+r*cos(a*PI/180),n1[1]+r*sin(a*PI/180)],4.6,s*.36,S0,9,a*3)
  for(let i=0;i<7;i++)P('shrub',lotLine(1.6+i*.95,.95+.25*(i%2)),5.2,.85+.12*(i%3),S0,9,i*70);for(const [d,s] of [[.4,.9],[1,1.05]])P('shrub',[n2[0]+d,n2[1]+.3],5.2,s,S0,9,d*200)
  const h=trail(shift(NOSE3,-.5).slice(1));for(let d=.2;d<h.L;d+=.8)P('hedge',h.at(d),6.72,.75,S0,9,h.at(d)[2]+DEG);for(let i=0;i<4;i++)P('hedge',lotLine(5.9+i*.85,.92),6.72,.75,S0,9,-23)
- for(let i=0;i<9;i++)P('flowerbed',lotLine(8+i*.88,.6),6.28,.8,S0,9,-23)
+ for(let i=0;i<9;i++)P('flowerbed',lotLine(8+i*.88,.36),6.45,.8,S0,9,-23)
  for(let i=0;i<12;i++){P('hedge',[10.4+i*1.15,-5.08],17.95,.7,6.95,9,DEG);P(i%3?'creeper':'shrub',[10.6+i*1.18,-5.2],16.5,.9,S0,6.42,DEG)}
  const l=trail(shift(LINK,-.75));for(let d=.5;d<l.L-1;d+=1.2)P('hedge',l.at(d),17.66,.62,6.95,9,l.at(d)[2]+DEG);for(let d=.6;d<l.L-1;d+=1.5)P(d%3<1.5?'creeper':'shrub',l.at(d),17.62,.8,S0,6.42,l.at(d)[2]+DEG)
  const t=trail(shift(TERRACE,-.75));for(let d=1;d<t.L-.6;d+=1.4)P('creeper',t.at(d),13.9,.85,S0,6.42,t.at(d)[2]+DEG)

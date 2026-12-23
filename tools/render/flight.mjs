@@ -50,13 +50,14 @@ export default async(engine,T,q)=>{
   }}
  console.log(plain.length+' meshes, '+many.length+' instanced; '+kept+' triangles near the paths; '+list.length+' camera positions')
  const shown=o=>{while(o){if(!o.visible)return false;o=o.parent}return true},M=new T.Matrix4(),V=new T.Vector3()
+ const dated=(g,i)=>{const A=g.attributes.aLife||g.attributes.aWin,p=stage.s.p;return !A||p>A.getX(i)&&p<A.getY(i)} // street furniture carries its own dates
  for(const p of list){
   p.own.cam=p.cam;d.set(p.t,0);const c=engine.camera.position;p.x=c.x;p.y=c.y;p.z=c.z;const say=(m,o)=>{if(m<p.near[0])p.near=[m,(o.userData.part||'?')+(o.parent?.name?'/'+o.parent.name:'')+(o.name?'/'+o.name:'')]}
   for(const n of p.cells)for(const [o,tri,w,at] of cells.get(n)){
-   if(!shown(o)||o.userData.stands?.(at)===false)continue;if(w>=0){const u=o.material.uniforms?.uBuild?.value;if(u&&u.x<1){const b=w-Math.floor(w/2)*2;if((u.x*(1+u.y)-b)/Math.max(u.y,1e-4)<.35)continue}}
+   if(!shown(o)||o.userData.stands?.(at)===false||!dated(o.geometry,at))continue;if(w>=0){const u=o.material.uniforms?.uBuild?.value;if(u&&u.x<1){const b=w-Math.floor(w/2)*2;if((u.x*(1+u.y)-b)/Math.max(u.y,1e-4)<.35)continue}}
    const m=reach(p.x,p.y,p.z,...tri);if(m<RANGE)say(m,o)}
   for(const o of many){if(!shown(o)||!o.count)continue;const g=o.geometry;if(!g.boundingSphere)g.computeBoundingSphere();const s=g.boundingSphere
-   for(let i=0;i<o.count;i++){o.getMatrixAt(i,M);M.premultiply(o.matrixWorld);const k=M.getMaxScaleOnAxis();V.copy(s.center).applyMatrix4(M);if(V.distanceTo(c)>s.radius*k+RANGE)continue
+   for(let i=0;i<o.count;i++){if(!dated(g,i))continue;o.getMatrixAt(i,M);M.premultiply(o.matrixWorld);const k=M.getMaxScaleOnAxis();V.copy(s.center).applyMatrix4(M);if(V.distanceTo(c)>s.radius*k+RANGE)continue
     const P=g.attributes.position,I=g.index,n=(I||P).count/3,t=[new T.Vector3(),new T.Vector3(),new T.Vector3()];for(let f=0;f<n;f++){for(let j=0;j<3;j++)t[j].fromBufferAttribute(P,I?I.getX(f*3+j):f*3+j).applyMatrix4(M);const m=reach(p.x,p.y,p.z,...t.map(q=>[q.x,q.y,q.z]));if(m<RANGE)say(m,o)}}}
   p.ground=c.y-stage.roof(c.x,-c.z,stage.s.p)
  }

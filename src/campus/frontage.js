@@ -7,7 +7,7 @@ import {MAT} from '../engine/surface.js'
 import {tone} from '../engine/kit.js'
 import {inside,street} from './site.js'
 const {min,max,abs,hypot,ceil,round,floor,sin,cos,atan2,PI}=Math,DEG=180/PI
-const TILE='#d8d5cd',CONC='#9c978c',DARK='#3e3735',IRON='#3a3d3f',GALV='#94978f',WHITE='#ddd8cc',DECK=7.14
+const TILE='#e2e0da',CONC='#9c978c',DARK='#3e3735',IRON='#3a3d3f',GALV='#94978f',WHITE='#ddd8cc',DECK=7.14
 // Wall tiles are laid on a module of 100 by 50 mm without bond, one course on end along every edge; 32 courses between the edges
 // make the 1.80 m of every band here. The mosaic texture repeats at 50 mm.
 const TU=.5,TV=1,EDGE=.1,ROW=.05,SHADE=[.34,.36,.38] // SHADE: light left on the undersides, where no bounce is calculated
@@ -93,6 +93,7 @@ const CUT=[0,1.2].flatMap(u=>[0,.6,1.2,1.8].map(v=>[u+.035,v+.03,u+1.165,v+.57])
 const RMEAN=[[1.21,1.16,1.1],[1.11,1.13,1.17],[1.31,1.26,1.2],[1.15,1.11,1.07],[1.11,1.12,1.16],[.88,.91,.97],[1.07,1.04,1.01],[1.05,1.06,1.08],[.98,.98,1],[1,1,1.02],[1.01,1,1],[1.19,1.17,1.15],[1.03,1.02,1.01],[.95,.94,.94],[.84,.88,.95],[.9,.89,.89],[1.08,1.07,1.06],[1.06,1.06,1.07],[1.14,1.1,1.05],[.99,1.02,1.07],[.94,.94,.93],[1,1,1.02],[1.07,1.08,1.11],[.85,.87,.92],[1.16,1.12,1.06],[1.19,1.15,1.13],[1.18,1.16,1.14]]
 // Squared or rough stonework, one block at a time: a dressed face, four chamfers and a recessed joint.
 function masonry(k,line,{a=0,b=line.len,rows,foot,w,open=[],tones,deep=.016,joint=.008,edge=.008,wild=.004,rough=.005,rock=0,lean=0,zr=0,mat='ashlar'}){
+ if(k.detail<.6)rock=0 // flat stones on light-weight devices
  const R=k.rand,wave=(c,s)=>wild*(sin(s*2.1+c*4.7)+.6*sin(s*5.3+c*1.9)),mix=(p,q,t)=>p+(q-p)*t
  const put=(s,o,z)=>{const p=line.at(min(line.len,max(0,s))),q=o-(z-zr)*lean;return [p.x+p.nx*q,p.y+p.ny*q,z]}
  const T=typeof tones==='function'?tones:()=>tones;k.mat(mat,T(rows[0])[0])
@@ -131,7 +132,7 @@ const dim=(c,f)=>tone(c).map((v,i)=>min(255,round(v*Math.sqrt(f[i]??f))))
 // Weathering: scales what fn draws by its place on the wall, so soot and lime fade out without an edge.
 const aged=(k,fn,f)=>{const B=[k.solid,k.fineB],n=B.map(b=>b.n);fn();B.forEach((b,j)=>{for(let i=n[j];i<b.n;i++){const m=f(b.pos[i*3],-b.pos[i*3+2],b.pos[i*3+1]);for(let c=0;c<3;c++)b.tint[i*4+c]=min(255,round(b.tint[i*4+c]*Math.sqrt(m[c]??m)))}})}
 // Weather louvres: posts, rails and sloping blades with a front lip, in front of a dark void.
-function blades(k,line,a,b,zb,zt,{bay=.7,heavy=4,pitch=.1,deep=.07,back=.24,colour='#655a55',post=.035,fill=.85,slope=.35}={}){
+function blades(k,line,a,b,zb,zt,{bay=.7,heavy=4,pitch=.1,deep=.07,back=.24,colour='#6a6462',post=.035,fill=.85,slope=.35}={}){
  const n=max(1,round((b-a)/bay)),P=k.detail<.6?pitch*2:pitch
  for(let i=0;i<n;i++){const s=a+(b-a)*i/n,t=a+(b-a)*(i+1)/n,z0=zb((s+t)/2),z1=zt
   k.piece({},()=>on(k,line,s,t,L=>{
@@ -192,7 +193,7 @@ export function build(ctx){
    for(let z=2.8;z<top;z+=1.75)for(const L of [I,O]){const a=s0/line.len*L.len,b=f*L.len;for(let s=a;s<b-1;s+=4.4)k.piece({birth:.8+.1*z/11},()=>{const p=L.at(s),q=L.at(min(b,s+5));k.use('bamboo','#a0864f',()=>k.tube([[p.x,p.y,z+R.range(-.04,.04)],[q.x,q.y,z+R.range(-.04,.04)]],.04,5))})}}
   scaffold(BAND,1.4,BAND.len-.8,12.6);scaffold(PAR,1.2,PAR.ofX(57),9.1)
   // stacks of tiles, sacks, reinforcement and timber waiting on the ground behind
-  for(const [x,y] of [[20,-40.6],[33,-41.2],[47,-40.4],[-4,-41]])k.piece({birth:.5},()=>{k.mat('timber','#8a7049');k.box(x,y,DECK,x+1.2,y+1,DECK+.14,'');k.mat('cloth','#a39a86');for(let j=0;j<4;j++)for(let i=0;i<3;i++)k.box(x+.02+i*.4,y+.05,DECK+.14+j*.13,x+.38+i*.4,y+.95-j*.05,DECK+.26+j*.13,'')
+  for(const [x,y] of [[20,-40.6],[33,-41.2],[47,-40.4],[-4,-41]])k.piece({birth:.8+.0035*x},()=>{k.mat('timber','#8a7049');k.box(x,y,DECK,x+1.2,y+1,DECK+.14,'');k.mat('cloth','#a39a86');for(let j=0;j<4;j++)for(let i=0;i<3;i++)k.box(x+.02+i*.4,y+.05,DECK+.14+j*.13,x+.38+i*.4,y+.95-j*.05,DECK+.26+j*.13,'')
    k.mat('rust','#7b4f36');for(let i=0;i<7;i++)k.tube([[x+2,y+i*.07,DECK+.05],[x+7,y+i*.07+.05,DECK+.05]],.016,4)})
   return k.build(engine,{probe:false})
  }
@@ -205,6 +206,8 @@ export function build(ctx){
   const s2=STONE.ofX(-25)
   wall(STONE,0,s2,2.4,7.2,[SQ]);wall(STONE,s2,STONE.len,1.2,6.66,HOLES);wall(JAMB,.05,JAMB.len,.7,6.62,[])
   wall(PLASTER,0,PLASTER.len,.4,6.6,[WIN1,WIN2,WIN3]);wall(BROWN,.05,BROWN.len,-.4,5.46,[PIPESLOT],.06);wall(YARD,0,YARD.len,-.2,6.55,YH)
+  // a dark back and floor behind the openings of the service bay: before doors and shutters come one would look through under the hill
+  k.piece({birth:.02},()=>k.use('concrete','#3d3a35',()=>{k.face([[60.86,-47.3,-.3],[77.42,-47.3,-.3],[77.42,-47.3,6.6],[60.86,-47.3,6.6]]);k.face([[60.86,-48.6,.3],[77.42,-48.6,.3],[77.42,-47.3,.3],[60.86,-47.3,.3]])}))
   // parapet and bastion cores, a finger's breadth inside the tiles
   const core=(line,a,b,z0,z1,t=.2)=>lengths(k,a,b,3,(s,u)=>strip(k,line,s,u,[[-t,z0],[-.016,z0+.012],[-.016,z1-.012],[-t,z1-.012],[-t,z0]]))
   core(BAND,0,BAND.len,6.62,bandTop(6.62,32));core(TIER2,0,TIER2.len,8.78,bandTop(8.78,32));core(WALL3,0,WALL3.len,8,10.8);core(TIER3,0,TIER3.len,10.74,bandTop(10.74,32));core(PAR,0,PAR.ofX(15.2),6.64,bandTop(6.64,32));core(PAR,PAR.ofX(15.55),PAR.len,6.64,bandTop(6.64,32));core(PANEL,0,PANEL.len,6.58,bandTop(6.58,34))
@@ -236,7 +239,7 @@ export function build(ctx){
  const envelope=()=>{
   const k=kit('wall',33),R=k.rand
   const lift=(l,f)=>l.map(c=>dim(c,f)),grey=lift(['#b3ada2','#ada69b','#b9b2a7','#a59e93','#aba49b','#b7ad9f','#9b958c','#b2aca3'],1.38),buff=lift(['#b3a99a','#aba091','#b9ae9e','#a49a8c','#afa394','#b6ac9f','#9d9487','#b1a796'],1.42)
-  const cool=['#aeaca6','#a4a29c','#b4b2ac','#9c9a94','#b0ada4','#a8a59d'],brown=lift(['#b5a996','#aca08e','#bdb19f','#b0a491','#b8ab96','#a89d8c','#c1b5a2','#b3a590','#ada190','#b9aa94'],[.9,.85,.8]),earth=lift(['#958b82','#8a8178','#9f9489','#948871','#857c74','#9b9085','#a39885','#908574'],.8)
+  const cool=['#aeaca6','#a4a29c','#b4b2ac','#9c9a94','#b0ada4','#a8a59d'],brown=lift(['#b5a996','#aca08e','#bdb19f','#b0a491','#b8ab96','#a89d8c','#c1b5a2','#b3a590','#ada190','#b9aa94'],[1.2,1.26,1.36]),earth=lift(['#958b82','#8a8178','#9f9489','#948871','#857c74','#9b9085','#a39885','#908574'],.8)
   const level=(a,b)=>{const o=[b];for(let z=6.14;z>a-.415;z-=.415)o.unshift(z);return o} // courses of 0.415 m, one joint at 6.14
   // --- squared granite, left of the car park. Soot gathers under the soffit, splash along the foot, runs below a few leaking joints
   const LEAK=[[-9.1,.45,5.3,.45],[-6.35,.25,4.9,.68],[-2.3,.3,4.3,.7],[-13.75,.3,5.2,.68],[-20.5,.3,4.2,.74],[-23.5,.25,4.6,.8],[-26.9,.3,3.6,.8]],grime=(x,y,z)=>{let m=curve([[0,.7],[.45,.9],[1,1]],z-street(x,y-.6))*curve([[5.8,1],[6.5,.8]],z);for(const [c,w,e,d] of LEAK)m*=1-(1-d)*max(0,1-abs(x-c)/w)*curve([[e-.7,0],[e+.3,1]],z);return m}
@@ -246,7 +249,7 @@ export function build(ctx){
   // return at the left end, back to the podium's planter wall
   const RET=new Line([[-30.95,-35.1],[-31.3,-36.12]]);k.mat('concrete',bed);sheet(k,RET,{z0:2.6,z1:7.2,o:-.014});masonry(k,RET,{...hew,rows:[...level(2.4,6.66),7.2],tones:grey})
   // --- the piece right of the car park: even stones, rust-stained under the louvres; above the ledge it runs on to the tiled wall
-  const J1=JAMB.ofX(8.9),J2=JAMB.ofX(13.92),stain=['#b1a283','#a99a7c','#b8aa8c','#a4977e'],jr=Array.from({length:13},(_,i)=>.912+.448*i),jt=z=>z>4.9?stain:cool;k.mat('concrete','#625c52');sheet(k,JAMB,{z0:.7,z1:6.62,o:-.014})
+  const J1=JAMB.ofX(8.9),J2=JAMB.ofX(13.92),stain=['#a0977f','#978e78','#a69d87','#938b77'],jr=Array.from({length:13},(_,i)=>.912+.448*i),jt=z=>z>4.9?stain:cool;k.mat('concrete','#625c52');sheet(k,JAMB,{z0:.7,z1:6.62,o:-.014})
   masonry(k,JAMB,{b:J1,rows:[...jr,6.62],foot,w:[.17,.26],tones:cool});aged(k,()=>{masonry(k,JAMB,{a:J1,b:J2,rows:jr.slice(0,7),foot,w:[.38,.45],tones:cool,rock:.005});masonry(k,JAMB,{a:J1,rows:[...jr.slice(6),6.62],foot,w:[.38,.45],tones:jt,rock:.005})},(x,y,z)=>curve([[0,.7],[.5,.92],[1,1]],z-street(x,y-.6)))
   k.piece({},()=>on(k,JAMB,JAMB.ofX(10.2),JAMB.ofX(10.6),()=>{k.use('flat','#30150f',()=>k.box(.15,-.004,3.82,.235,.002,3.93,'k'));k.use('stucco','#cbc6b8',()=>{k.box(.13,-.007,3.935,.27,.002,4,'k');k.box(.245,-.006,3.8,.29,.002,3.95,'k')})}))
   // --- brown rubble under the tiled wall: rough stones in wandering courses with light pointing, a stone ledge on top
@@ -256,8 +259,8 @@ export function build(ctx){
   // --- battered brown stone wall toward the temple
   // weep holes in three staggered rows, pale lime below some of them, soot running down from the slab, rust along the top course
   const WEEP=[[3.86,42.6],[2.29,40.75],[.95,42.3]].flatMap(([z,x0],i)=>Array.from({length:7},(_,j)=>[x0+3.1*j,z,(i*5+j*3)%4<2?1:.25])).filter(([x])=>x<60&&abs(x-39.7)>.6)
-  const SOOT=[[37.3,.35,2.6,.6],[43.65,.28,2.2,.42],[45.3,.2,3.8,.6],[46.15,.14,3.7,.5],[50.6,.3,2.9,.55],[53.6,.4,3.7,.6],[56.6,.3,2.3,.5],[60.3,.7,-.4,.6]]
-  const worn=(x,y,z)=>{const m=[1,1,1],by=(...f)=>f.forEach((v,i)=>m[i]*=v),t=curve([[5.02,0],[5.07,1]],z),g=curve([[3,0],[4.6,1]],z);by(1-.12*t,1-.3*t,1-.55*t);by(1-.1*g*(1-t),1-.05*g*(1-t),1);const f=curve([[0,.72],[.5,.94],[1,1]],z-street(x,y-.6));by(f,f,f)
+  const SOOT=[[37.3,.35,2.6,.7],[43.65,.24,2.2,.55],[45.3,.2,3.8,.7],[46.15,.14,3.7,.62],[50.6,.3,2.9,.66],[53.6,.4,3.7,.7],[56.6,.3,2.3,.62],[60.3,.7,-.4,.66]]
+  const worn=(x,y,z)=>{const m=[1,1,1],by=(...f)=>f.forEach((v,i)=>m[i]*=v),t=curve([[5.02,0],[5.07,1]],z),g=curve([[3,0],[4.6,1]],z);by(1-.14*t,1-.2*t,1-.27*t);by(1-.1*g*(1-t),1-.05*g*(1-t),1);const f=curve([[0,.72],[.5,.94],[1,1]],z-street(x,y-.6));by(f,f,f)
    for(const [c,w,e,d] of SOOT){const q=1-(1-d)*max(0,1-abs(x-c-.07*sin(z*4.3+c))/(w*(.55+.45*curve([[e,0],[5,1]],z))))*curve([[e-.6,0],[e+.4,1]],z);by(q,q,q)}for(const [c,h,q] of WEEP)if(z<h&&z>h-1.5&&abs(x-c)<.24){const b=q*(1-abs(x-c)/.24)*(1-(h-z)/1.5);by(1+.5*b,1+.62*b,1+.95*b)}return m}
   k.mat('concrete','#cbc4b5');aged(k,()=>{for(let i=-1;i<11;i++)sheet(k,BROWN,{z0:i<0?-.4:i*.5-.04,z1:i*.5+.46,open:[PIPESLOT],o:-.009,lean:.06,zr:2,len:.45});masonry(k,BROWN,{rows:courses(-.2,5.46,.4),foot,w:[.34,.46],open:[PIPESLOT],tones:brown,mat:'granite',deep:.013,joint:.0115,edge:.011,rough:.01,rock:.013,lean:.06,zr:2,wild:.012})},worn)
   k.mat('concrete','#8d7f6b');lengths(k,0,BROWN.len,3,(a,b)=>strip(k,BROWN,a,b,[[-.012-.2076,5.46],[-.62,5.46]]))
@@ -309,7 +312,7 @@ export function build(ctx){
 
   // --- service bay beside the temple: old painted render
   aged(k,()=>{k.mat('limewash','#d9d6cd');const Z=[-.2,1.2,2.4,3.2,3.4,3.9,4.6,5.04,5.4,6.6];for(let i=0;i<Z.length-1;i++)sheet(k,YARD,{z0:Z[i],z1:Z[i+1],open:YH,o:-.02,len:.9})
-   k.box(63.6,-48.592,3.33,65,-48.58,3.68,'k')},(x,y,z)=>{const m=curve([[0,.62],[.4,.86],[1.2,1]],z-street(x,-49.2))*curve([[3.2,1],[3.4,.78],[3.9,.48],[4.6,.38],[5.04,.22],[5.4,.07]],z)*(y<-48.59?1.45:1),g=.06*sin(x*3.1+z)*sin(x*1.3-z*2.1);return [m*(1+g),m*(.99+g),m*(.95+g)]})
+   k.box(63.6,-48.592,3.33,65,-48.58,3.68,'k')},(x,y,z)=>{const m=curve([[0,.62],[.4,.86],[1.2,1]],z-street(x,-49.2))*curve([[3.2,1],[3.4,.94],[3.9,.84],[4.6,.68],[5.04,.42],[5.4,.14]],z)*(y<-48.59?1.45:1),g=.06*sin(x*3.1+z)*sin(x*1.3-z*2.1);return [m*(1+g),m*(.99+g),m*(.95+g)]})
   k.mat('limewash',dim('#d9d6cd',[.44,.43,.38]));k.piece({},()=>k.box(65.82,-48.592,2.45,67.04,-48.58,3.25,'k'))
   k.fine(()=>k.piece({},()=>{k.mat('flat','#5b564b');for(const [a,b,c,d] of [[67.12,67.41,1.51,2.11],[67.89,68.19,2.22,3.02],[67.86,68.12,3.81,4.17]])for(let i=0;i<8;i++){const x=a+(b-a)*(i%2)+R.range(-.03,.03),z=c+(d-c)*((i>>1)+.5)/4+R.range(-.04,.04),w=R.range(.02,.035);k.face([[x-w,-48.585,z-w*.6],[x,-48.585,z-w*1.2],[x+w,-48.585,z],[x+w*.2,-48.585,z+w]])}}))
   k.mat('limewash','#cbc6b9');sheet(k,YARD,{a:YARD.ofX(73.38),z0:6.6,z1:8.3,o:-.02});k.piece({},()=>k.box(60.75,-48.62,-.2,60.86,-47.6,6.6,'kr'));k.piece({},()=>{k.box(73.4,-48.58,8.3,77.55,-48.3,8.36,'');k.box(77.42,-48.6,-.2,77.55,-35.4,8.3,'k')})
@@ -351,14 +354,15 @@ export function build(ctx){
   const vault=(x0,x1,y0,y1,ze,rise,ribs,glass,steel,solid)=>{
    const m=(y0+y1)/2,h=(y1-y0)/2,n=8,arc=i=>{const t=PI*i/n;return [m-h*cos(t),ze+rise*sin(t)]};k.mat('paint',steel)
    for(const x of [x0+.05,(x0+x1)/2,x1-.05])for(const y of [y0+.06,y1-.06])k.piece({birth:.5},()=>{k.box(x-.05,y-.05,DECK,x+.05,y+.05,ze,'tb');k.box(x-.11,y-.11,DECK,x+.11,y+.11,DECK+.02)})
-   k.piece({birth:.6},()=>{for(const y of [y0,y1])k.box(x0-.06,y-.05,ze-.09,x1+.06,y+.05,ze+.09,'');for(let i=0;i<=ribs/2;i++){const x=x0+(x1-x0)*i*2/ribs;k.box(x-.03,y0,ze-.05,x+.03,y1,ze+.03,'')}})
+   k.piece({birth:.6},()=>{for(const y of [y0,y1])k.box(x0-.06,y-.05,ze-.09,x1+.06,y+.05,ze+.09,'');for(const x of [x0+.05,(x0+x1)/2,x1-.05])k.box(x-.045,y0,ze-.08,x+.045,y1,ze+.06,'')})
    k.piece({birth:.68},()=>{for(let i=0;i<=ribs;i++){const x=x0+(x1-x0)*i/ribs;for(let j=0;j<n;j++){const a=arc(j),b=arc(j+1),w=.035;k.face([[x-w,a[0],a[1]+.02],[x+w,a[0],a[1]+.02],[x+w,b[0],b[1]+.02],[x-w,b[0],b[1]+.02]].reverse());k.face([[x-w,a[0],a[1]-.05],[x+w,a[0],a[1]-.05],[x+w,b[0],b[1]-.05],[x-w,b[0],b[1]-.05]]);for(const q of [-w,w])k.face(q<0?[[x+q,b[0],b[1]-.05],[x+q,a[0],a[1]-.05],[x+q,a[0],a[1]+.02],[x+q,b[0],b[1]+.02]]:[[x+q,a[0],a[1]-.05],[x+q,b[0],b[1]-.05],[x+q,b[0],b[1]+.02],[x+q,a[0],a[1]+.02]])}}})
    // tinted plastic sheets, seen from both sides
    k.piece({birth:.78},()=>{k.mat('plastic',solid);const N=j=>{const t=PI*j/n;return [0,-cos(t),sin(t)]};for(let j=0;j<n;j++){const a=arc(j),b=arc(j+1),p=[[x0,a[0],a[1]],[x1,a[0],a[1]],[x1,b[0],b[1]],[x0,b[0],b[1]]];k.face(p,{normals:[N(j),N(j),N(j+1),N(j+1)]});k.use('plastic',glass,()=>k.face([p[3],p[2],p[1],p[0]].map(v=>[v[0],v[1],v[2]-.012]),{normals:[N(j+1),N(j+1),N(j),N(j)].map(v=>v.map(q=>-q))}))}})
    // glazed gables with two mullions
-   k.piece({birth:.84},()=>{for(const [x,s] of [[x0+.02,-1],[x1-.02,1]]){const P=[];for(let i=0;i<=n;i++)P.push([x,...arc(i)]);const Q=s>0?P:[...P].reverse();k.mat('plastic','#a28d70');k.face(Q);k.face([...Q].reverse().map(v=>[v[0]-s*.012,v[1],v[2]]));k.mat('paint',steel);for(const t of [.36,.66]){const y=y0+(y1-y0)*t,z=ze+rise*Math.sqrt(1-((y-m)/h)**2);k.box(x-.025,y-.025,ze,x+.025,y+.025,z-.02,'tb')}}})
+   k.piece({birth:.84},()=>{for(const [x,s] of [[x0+.02,-1],[x1-.02,1]]){const P=[];for(let i=0;i<=n;i++)P.push([x,...arc(i)]);const Q=s>0?P:[...P].reverse();k.mat('plastic',solid);k.face(Q);k.use('plastic','#c9bd9f',()=>k.face([...Q].reverse().map(v=>[v[0]-s*.012,v[1],v[2]])));k.mat('paint',steel);for(const t of [.36,.66]){const y=y0+(y1-y0)*t,z=ze+rise*Math.sqrt(1-((y-m)/h)**2);k.box(x-.025,y-.025,ze,x+.025,y+.025,z-.02,'tb')}}})
   }
-  vault(9.73,15.8,-47.5,-44.7,10.2,1.2,6,'#ded9cb','#41434c','#756c63')
+  // smoky grey from outside, cream where the light comes through (panoramas of 2009 and 2026)
+  vault(9.73,15.8,-47.5,-44.7,10.2,1.2,6,'#ded9cb','#363c42','#5e605f')
 
   // --- hut behind the North Wing (survey: z 7.4 to 10.1) and its yard
   k.mat('concrete','#8f8b82');k.piece({birth:.4,style:'show'},()=>flatPoly(k,[[60.5,-19],[78,-19],[78,-9.4],[60.5,-9.4]],DECK));const hut=site.RING.kiosk,cc=hut.reduce((s,p)=>[s[0]+p[0]/hut.length,s[1]+p[1]/hut.length],[0,0]);k.mat('paintwall','#d0cbbf')
@@ -394,8 +398,8 @@ export function build(ctx){
   const k=kit('fittings',35,{birth:(x,y,z)=>min(.92,.1+.6*(x+50)/128+.2*z/12)}),R=k.rand
   // --- left granite wall
   hole(k,STONE,SQ,.3);hole(k,STONE,SLIT,.26,L=>{k.mat('panel','#54585b');k.louvre(0,3.42,L,1.87,{y:.05,deep:.1,pitch:.12,stile:.04});k.use('concrete','#a9a69d',()=>k.box(-.03,-.012,2.98,L+.03,.06,3.42,'k'))})
-  const slats=(x,z,w,h,yy,c='#8d8f82',p=.1,mid=1)=>{k.use('flat','#191a18',()=>k.box(x,yy-.004,z,x+w,yy,z+h,'k'));k.mat('panel',c);k.fine(()=>{const n=max(2,round(h/p));for(let i=0;i<n;i++){const b=z+h*i/n;k.face([[x,yy-.03,b],[x+w,yy-.03,b],[x+w,yy-.01,b+h/n*.55],[x,yy-.01,b+h/n*.55]])}if(mid)k.box(x+w/2-.012,yy-.036,z,x+w/2+.012,yy-.004,z+h,'k')})}
-  hole(k,STONE,VDOOR,.3,L=>{for(const [a,b] of [[0,L/2],[L/2,L]]){k.mat('panel','#5c6671');k.box(a+.01,.08,2.8,a+.05,.13,5.1);k.box(b-.05,.08,2.8,b-.01,.13,5.1);slats(a+.05,2.83,b-a-.1,2.25,.12,'#6b7682',.08,0)}})
+  const slats=(x,z,w,h,yy,c='#8d8f82',p=.1,mid=1,fill=.55)=>{k.use('flat','#191a18',()=>k.box(x,yy-.004,z,x+w,yy,z+h,'k'));k.mat('panel',c);k.fine(()=>{const n=max(2,round(h/p));for(let i=0;i<n;i++){const b=z+h*i/n;k.face([[x,yy-.03,b],[x+w,yy-.03,b],[x+w,yy-.01,b+h/n*fill],[x,yy-.01,b+h/n*fill]])}if(mid)k.box(x+w/2-.012,yy-.036,z,x+w/2+.012,yy-.004,z+h,'k')})}
+  hole(k,STONE,VDOOR,.3,L=>{for(const [a,b] of [[0,L/2],[L/2,L]]){k.mat('panel','#7e8a96');k.box(a+.01,.08,2.8,a+.05,.13,5.1);k.box(b-.05,.08,2.8,b-.01,.13,5.1);slats(a+.05,2.83,b-a-.1,2.25,.12,'#98a4b0',.08,0,.8)}})
   // stainless double doors, mirror-dull: the sky above, the dark footway below
   for(const [q,z] of [[STEEL1,2.62],[STEEL2,2.45]])hole(k,STONE,q,.3,L=>{const t=q.z1;k.mat('paintwall','#6a655b');k.box(0,.235,z,L,.3,t,'k');aged(k,()=>{for(const [a,b,n] of [[.03,L/2,L/2-.09],[L/2,L-.03,L/2+.09]])leaf(k,a,b,z,t-.03,.18,'#bcb6a9',{vents:[[t-2.38,t-1.86],[t-.95,t-.44]],knob:n})},(x,y,h)=>{const v=curve([[z,.36],[z+1.2,.5],[z+1.9,.95],[t,1.05]],h);return [v,v*.98,v*curve([[z,1.05],[t,.9]],h)]});k.use('concrete','#827d72',()=>k.box(0,.0,z-.35,L,.3,z,'kb'))})
   k.piece({},()=>on(k,STONE,STEEL1.a-.12,STEEL1.b+.2,L=>k.use('ashlar','#5a5348',()=>k.box(0,-.035,5.42,L,.02,5.54,'k'))))
@@ -447,7 +451,7 @@ export function build(ctx){
   k.piece({},()=>{for(const [x,w] of [[-3.9,.62],[-1.85,.5]]){const y=PAR.yAt(x)+.16;k.mat('panel','#868c8d');k.face([[x,y,8.95],[x+w,y-.12,8.95],[x+w,y-.12,11],[x,y,11]]);k.face([[x,y+.02,8.95],[x,y+.02,11],[x+w,y-.1,11],[x+w,y-.1,8.95]]);k.mat('steel','#8a8f90');k.box(x-.02,y-.02,8.4,x+.02,y+.02,11.02);k.box(x+w-.02,y-.14,8.4,x+w+.02,y-.1,11.02)}})
   // floodlights on the bastion
   const flood=(x,y,z,d)=>k.piece({},()=>k.frame(x,y,z,d,()=>{k.mat('iron','#2c2d2e');k.box(-.2,-.32,-.13,.2,-.12,.16,'');k.mat('panel','#c8ccc8');k.face([[-.17,-.325,-.1],[.17,-.325,-.1],[.17,-.325,.13],[-.17,-.325,.13]]);k.mat('iron','#4a4b4b');k.box(-.03,-.14,-.3,.03,.02,-.12,'')}))
-  flood(-21.75,-39.2,10.15,-75);flood(-8.35,-42.5,11.9,70);k.lamp(-22.2,-39.4,10.1,{colour:[1,.92,.78],power:.5,radius:8})
+  flood(-21.75,-39.2,10.15,-75);flood(-8.59,-42.5,11.9,70);k.lamp(-22.2,-39.4,10.1,{colour:[1,.92,.78],power:.5,radius:8})
 
   // --- car-park mouth and what can be seen inside
   blades(k,new Line([[2.75,-45.3],[7.85,-45.3]]),0,5.1,()=>5.79,6.62,{bay:1.02,heavy:9,colour:'#5c5850',pitch:.075,back:.12})
@@ -468,7 +472,7 @@ export function build(ctx){
   // --- dark louvre bands left and right of the clinic door
   const a0=PAR.ofX(7.8),a1=PAR.ofX(29.55),lv=PAR.shift(-.06),q0=lv.ofX(7.8),q1=lv.ofX(29.55);blades(k,lv,q0,q1,s=>5.58-.14*(s-q0)/(q1-q0),6.63,{bay:.7,heavy:4,pitch:.095,back:.09})
   k.piece({},()=>{k.mat('paint',DARK);k.box(7.78,-47.55,5.58,7.82,-46.9,6.63,'');k.box(29.53,-48.02,5.44,29.57,-47.72,6.63,'')});blades(k,VENT,0,VENT.len,()=>5.5,6.58,{bay:.69,heavy:4,pitch:.095});k.piece({},()=>{k.mat('paint',DARK);k.box(34.27,-47.86,5.5,34.31,-47.2,6.6,'');k.box(34.3,-47.84,5.48,36.2,-47.3,5.51,'')})
-  k.piece({},()=>{k.mat('paint','#8c2b2a');pipe(k,[[36.4,-47.93,5.42],[59.9,-48.42,5.42],[59.98,-48.5,4.6]],.034,7);pipe(k,[[59.98,-48.5,4.62],[60.05,-48.95,4.48],[62.2,-48.85,4.5],[62.2,-48.76,2.72],[60.87,-48.8,2.7]],.048,8);k.tube([[62.05,-48.86,4.5],[62.13,-48.855,4.5]],.075,9);k.tube([[60.2,-48.945,4.482],[60.27,-48.94,4.483]],.075,9)})
+  k.piece({},()=>{k.mat('paint','#79453f');pipe(k,[[36.4,-47.93,5.43],[59.9,-48.42,5.43],[59.98,-48.5,4.6]],.027,7);k.mat('paint','#8c2b2a');pipe(k,[[59.98,-48.5,4.62],[60.05,-48.95,4.48],[62.2,-48.85,4.5],[62.2,-48.76,2.72],[60.87,-48.8,2.7]],.048,8);k.tube([[62.05,-48.86,4.5],[62.13,-48.855,4.5]],.075,9);k.tube([[60.2,-48.945,4.482],[60.27,-48.94,4.483]],.075,9)})
 
   // --- clinic wall: lattice windows, signs, cabinet
   const lattice=signs.draw('frontage lattice',150,90,(g)=>{g.strokeStyle='#8d8878';g.lineWidth=2.6;const c=30;for(let i=0;i<5;i++)for(let j=0;j<3;j++){const x=15+i*c,y=15+j*c;g.beginPath();g.arc(x,y,4.2,0,7);g.stroke();for(let q=0;q<4;q++){const a=q*PI/2+PI/4;g.beginPath();g.arc(x+cos(a)*8.2,y+sin(a)*8.2,4.6,0,7);g.stroke()}g.beginPath();g.arc(x+c/2,y+c/2,5.5,0,7);g.stroke()}})
@@ -555,6 +559,8 @@ export function build(ctx){
    k.mat('plastic','#74573f');for(let j=0;j<n;j++){const a=arc(j),b=arc(j+1),p=[[x0,...a],[x1,...a],[x1,...b],[x0,...b]];k.face(p);k.use('plastic','#8d6c4c',()=>k.face([p[3],p[2],p[1],p[0]].map(v=>[v[0],v[1]+.01,v[2]-.008])))}
    for(const [x,s] of [[x0,-1],[x1,1]]){const P=[[x,y1,ze]];for(let i=0;i<=n;i++)P.push([x,...arc(i)]);const Q=s>0?P:[...P].reverse();k.mat('plastic','#6a4f3a');k.face(Q);k.face([...Q].reverse().map(v=>[v[0]-s*.01,v[1],v[2]]))}})
   const note=(a,b,z0,z1,c,s,t)=>k.piece({style:'pop'},()=>on(k,VENT,VENT.ofX(a),VENT.ofX(b),L=>{k.mat('cloth',c);k.box(0,-.05,z0,L,-.02,z1,'');letters(k,s,L/2,(z0+z1)/2,L*.84,{font:'sans',weight:700,size:36,colour:t},{y:-.056})},.0))
+  // big white notice on the yard wall beside the temple's door, arrows toward the clinic (photograph of the old temple door)
+  k.piece({birth:.35},()=>on(k,YARD,YARD.ofX(74.05),YARD.ofX(77.25),L=>{k.mat('panel','#dbd9d0');k.box(0,-.06,3.55,L,0,5.35,'k');const T=(t,z,w,o)=>letters(k,t,L/2,z,w,{weight:600,colour:'#5a5d5e',...o},{y:-.066});T('養和醫院',5.07,1.6,{font:'serif',gap:.3,size:56});T('HONG KONG SANATORIUM & HOSPITAL',4.76,2.66,{font:'roman',size:36});T('日夜門診  假日照常',4.42,2.5,{font:'sans',gap:.1,size:48});T('24 HOURS OUTPATIENT SERVICE',4.07,2.9,{font:'roman',size:40});T('\u2190 \u2190 \u2190 \u2190 \u2190',3.8,1.6,{font:'sans',size:40})}))
   note(42,46.05,5.42,6.44,'#cf6f93','養和醫院 日夜門診\n24 HOURS CLINIC','#8e1d2c');note(46.6,49.3,5.38,6.46,'#d9b23a','泊車入口\nCAR PARK','#7d2a1d')
   // grey instrument board beside the ventilation louvres
   k.piece({},()=>on(k,STONE,STONE.ofX(-2.7),STONE.ofX(-.5),L=>{k.mat('panel','#5c5f63');k.box(0,-.06,2.45,L,0,3.05,'k')}))
@@ -612,6 +618,9 @@ function greenery(plant,R){
  const on=(kind,x0,x1,o,z,step,s,from,to)=>{for(let x=x0+step/2;x<x1;x+=step)plant(kind,x,PAR.yAt(x)+o,z,{s:s*R.range(.85,1.12),rot:R.range(-3,3),from,to})}
  on('flowerbed',16.6,58,.6,7.95,1.15,.62,3.96,5.45);on('flowerbed',61,73,.7,7.95,1.15,.62,3.96,5.45);on('hedge',17,57.8,.62,7.95,1.6,.42,5.45,9);on('hedge',-7.4,2,.6,7.95,1.5,.45,3.95,9)
  row('hedge',-30.6,-36,-25.9,-38,7.1,1.25,.62,3.95,9);row('shrub',-30.1,-35.2,-26,-37,7.08,1,.5,3.95,9);row('creeper',-24.6,-38.9,-22.4,-39.9,8.27,.9,.6,3.95,9)
+ // leaves over the right half of the name wall; red and pink bedding on the planter left of it (panorama of 2026)
+ for(let i=0;i<7;i++)plant(i%3===1?'fern':'shrub',-28+i*.42,-37.12-i*.175,7.2+.05*(i%2),{s:i%3===1?.62:R.range(.42,.54),rot:i*77,from:3.95,to:9})
+ for(let i=0;i<4;i++)plant('flowerbed',-31.35-i*.62,-36-i*.37,6.46,{v:i===2?2:0,s:R.range(1.05,1.25),rot:-31,from:5.45,to:9});row('hedge',-33.9,-34.45,-36.6,-32.85,6.2,.8,.5,5.45,9)
  for(const [x,y] of [[-14.6,-37.75],[-12.8,-37.9],[-12.4,-38.5],[-10.9,-38],[-10.8,-39],[-9.8,-38.4],[-9.6,-39.4]])plant('shrub',x,y,7.24,{s:R.range(.55,.75),rot:R.range(0,360),from:3.95,to:9})
  for(const [x,y] of [[12.3,-41.4],[15.2,-41.4]]){plant('tree',x,y,7.68,{s:.62,rot:40*x,from:3.95,to:5.45});plant('tree',x,y,7.68,{s:.9,rot:40*x,from:5.45,to:7.5})}
  for(const [x,y,s] of [[-2,-31.2,.9],[1.2,-31.2,1],[4.4,-31.2,.8]])plant('palm',x,y,7.27,{s:.55*s,rot:70*x,from:3.95,to:9})
@@ -624,5 +633,5 @@ function traffic(car,person,street,cpFloor){
  const s=(x,y)=>street(x,y)
  for(const [k,x,y,f,a,b] of [['visitor2000',31.4,-49.3,75,3.98,9],['patient',32.9,-49.1,100,3.98,9],['nurse2000',32,-47,-80,3.98,9],['visitor2000',28.3,-49.6,10,4.4,9],['visitor2000',43.7,-49.7,180,4,9],['porter',7.6,-48.5,-90,3.98,9],['visitor2000',-27.4,-40.6,-25,4,9],['visitor2000',-21,-43.8,155,5.5,9]])person(k,x,y,s(x,y),{face:f,from:a,to:b})
  for(const [k,x,y,f] of [['doctor2000',14.2,-45.6,200],['nurse2000',13.4,-45.4,20],['visitor2000',11.1,-46,-60],['patient',49,-40.2,-90],['nurse2000',50,-40.4,-120],['visitor2000',22,-37.2,0],['visitor2000',35,-36.9,180],['porter',58,-37.4,0],['doctor2000',-6,-36.4,20]])person(k,x,y,DECK,{face:f,from:3.98,to:9})
- for(const [x,y,z,f] of [[-22,-44.8,0,60],[-4,-48.2,0,80],[10.6,-49.8,0,100],[27,-50.6,0,90],[44,-50.9,0,70],[18,-41.5,DECK,0],[31,-42,DECK,120],[48,-41,DECK,200],[-2,-40,DECK,30]])person('worker2000',x,y,z||s(x,y),{face:f,from:3.68,to:3.95})
+ for(const [x,y,z,f] of [[-22,-44.8,0,60],[-4,-48.2,0,80],[10.6,-49.8,0,100],[27,-50.6,0,90],[44,-50.9,0,70],[18,-41.5,DECK,0],[31,-42,DECK,120],[48,-41,DECK,200],[-2,-40,DECK,30]])person('worker2000',x,y,z||s(x,y),{face:f,from:z?3.8:3.68,to:3.95})
 }

@@ -3,8 +3,9 @@
 // Every period is lit as one part of a day, so that a hundred years pass from first light to night.
 // Hills stand east and west of the valley. On the longest day the sun reaches the hospital from 6.4 to 18.7 hours, in late September from 7 to 17.2.
 import {sat,mix,smooth,sin,PI,exp} from '../engine/util.js'
-import {fly,orbit,steps} from './path.js'
+import {fly,orbit,steps,drift} from './path.js'
 import {garden} from '../campus/site.js'
+import {Kit} from '../engine/kit.js'
 // Years that pass in a steady run, with a small push on every beat.
 const run=(a,b,push=.55,beat=1)=>(u,t,d)=>mix(a,b,u)+(b-a)*push*beat/d*sin(2*PI*t/beat)/(2*PI)*smooth(0,.08,u)*(1-smooth(.92,1,u))
 const at=(u,v,z)=>[...garden(u,v),z]
@@ -12,92 +13,117 @@ const flicker=(t,k=1)=>1-.12*k+.12*k*(sin(t*11.3)*.5+sin(t*17.9+1)*.3+sin(t*5.1+
 // Lightning: a sharp stroke, a gap, then two weaker ones.
 const stroke=x=>x<0?0:exp(-x*16)+.75*exp(-Math.abs(x-.16)*30)+.5*exp(-Math.abs(x-.34)*18)
 const LAMP=[1,.55,.2]
+// A stroke is a light of its own: it comes from one side, draws hard shadows and hides nothing. The haze takes only a little of it.
+// Rows of [second, power, where it stands: along the house front, out from it, up, 1 for a distant one that glows and dies slowly].
+// Never more than three flashes in one second.
+const sheet=x=>x<0?0:smooth(0,.06,x)*exp(-x*3.4)*(1-.14*sin(x*31))
+function bolt(stage,x,rows){
+ let k=0,d;for(const [t,p,...q] of rows){const v=(q[3]?sheet:stroke)(x-t)*p;if(v>k){k=v;d=q}}
+ stage.engine.state.key=k>.02?{dir:{x:.6756*d[0]+.7373*d[1],y:d[2],z:.6756*d[1]-.7373*d[0]},color:{r:1.35*k,g:1.62*k,b:2.1*k}}:null;return k
+}
+const dark=stage=>{stage.engine.state.key=null}
+const STORM=[[1.2,.22,.6,.5,.6,1],[3,1.25,-.75,.55,.5],[4.25,.8,-.5,.55,.75,1],[5.2,.95,-.15,-.3,.95,1],[6.1,.8,-.6,.5,.6,1],[7,.8,-.1,-.25,.95,1],[7.9,1.35,-.3,.8,.5]]
+// Film stock of the first ten years: warm sun, cool shade, and no red glow round everything pale, which turns daylight brown.
+const MORNING={halation:.03,contrast:1.36,saturation:1.03,lift:[-.008,.01,.05],gamma:[1.045,1,.94],colour:[1.03,1,.96],vignette:.3,ev:.72}
+// Night over the valley: seen from the racecourse the moon stands on the left, a little behind the houses, and draws edges; the windows are the warm part, the streets are still wet.
+const NIGHT={day:300,night:1,sky:.25,lamps:1.4,moon:3,moonAz:2.3,moonEl:.62,wet:.6,puddles:.35,temperature:-.05}
+const FORENOON={...MORNING,temperature:-.16,colour:[1.012,1,.988]} // the sun stands higher over the Central Block, and white is white
+const REOPEN=steps([[0,-.4],[3.2,0],[4.2,1],[5.2,.8],[8,.85]]) // the lens follows the light: a dark house, blue dawn, sun
 export const FILM={
  length:280,bpm:60,title:'山村道二號',
  base:{grain:.02,vignette:.36,halation:.16,bloom:.065,contrast:1.2,saturation:1.14,balance:.85,ev:.42,flare:.8,streak:.05,shutter:.5},
  fade:steps([[0,0],[3.2,1],[63.6,1],[64.1,0],[64.9,0],[67.5,1],[272,1],[278.4,0],[280,0]]),
  shots:[
-  {name:'mist',t:[0,20],p:0,grip:'drone',stop:11,speed:1,clouds:14,
-   cam:fly([[0,690,-262,168, 240,-330,16, 26],[.35,475,-214,118, 96,-196,12, 27],[.7,268,-150,60, 12,-62,13, 30],[1,122,-98,21, -4,-22,14, 34]]),
-   look:{hour:5.78,day:172,cover:.26,cirrus:.25,cloudBase:1.6,haze:1.5,fog:.0062,fall:.034,fogBase:-3,ambient:.5,shaft:1.3,forward:.78,ev:.85,temperature:-1.5,saturation:1.1,lift:[.004,.007,.016],lit:.3,lamps:.5,night:.72,wind:.12},
-   to:{hour:6.78,cirrus:.7,fog:.0026,night:0,lamps:0,lit:.1,ev:.2,temperature:.08},
-   // The sun clears the eastern hills as the title appears; until then the valley lies in blue shade and the lens is open wide.
-   grade(L,u){const k=smooth(.42,.72,u);L.ev=mix(1.55,.45,k);L.temperature=mix(-1.5,.06,smooth(.2,.66,u))}},
+  {name:'mist',near:3,t:[0,20],p:0,grip:'drone',stop:11,speed:1,clouds:14,
+   cam:fly([[0,760,-330,176, 40,-60,104, 27],[.35,452,-226,100, -10,-24,68, 28],[.7,226,-143,44, -13,-6,40, 29],[1,118,-97,19, -7,-15,23, 31]]),
+   // The mist lies on the turf no higher than the trees; the first sun comes down the hillside and reaches the house with the title.
+   look:{...MORNING,hour:5.8,day:172,cover:.3,cirrus:.45,cloudBase:1.6,haze:1.5,fog:.02,fall:.07,fogBase:-3,ambient:.8,shaft:1.3,forward:.78,contrast:1.16,saturation:.98,lit:.3,lamps:.5,night:.72,wind:.12},
+   to:{hour:6.8,cirrus:.7,fog:.0055,fall:.085,ambient:.5,contrast:1.36,saturation:1.03,night:0,lamps:0,lit:.1},
+   grade(L,u){const k=smooth(.3,.72,u);L.ev=mix(1.75,.78,k);L.temperature=mix(-.75,.1,smooth(.2,.6,u))}},
   // ---- 1922
-  {name:'gate',t:[20,28],p:u=>.05*smooth(.3,.92,u),grip:'crane',stop:5.6,cam:fly([[0,36,-58,2.7, 5,-25,11, 30],[.5,27.8,-48.2,8.6, 1,-21,13, 31],[1,20.6,-41.2,12.4, -1.4,-19,14.6, 34]]),
-   look:{hour:6.8,day:172,cover:.3,cirrus:.6,haze:1.6,fog:.0034,fall:.06,shaft:1.35,forward:.7,ev:.38,temperature:.08,night:0,lit:.22,wind:.16,wet:.12},to:{hour:6.9,fog:.0024}},
-  {name:'fountain',t:[28,36],p:.05,grip:'dolly',stop:1.9,cam:fly([[0,...at(13.4,20.2,9.75), ...at(9.2,3,11.4), 40],[1,...at(6.6,20.4,9.9), ...at(8.4,2,11.7), 40]]),focus:steps([[0,4.4],[.42,4.6],[.72,18.5],[1,19]]),
-   look:{hour:6.95,day:172,cover:.3,cirrus:.5,haze:1.5,fog:.002,fall:.06,shaft:1.2,temperature:.08,night:0,wind:.16,wet:.08},to:{hour:7.05}},
-  {name:'verandah',t:[36,44],p:.05,grip:'crane',stop:3.2,cam:fly([[0,...at(15.5,7.6,10.3), ...at(4.5,.4,11.6), 32],[.55,...at(13.4,9.6,13.4), ...at(5.4,.2,13.6), 32],[1,...at(11.4,13.6,18.6), ...at(7,-3,15.6), 32]]),
-   look:{hour:7.1,day:172,cover:.32,cirrus:.5,haze:1.4,fog:.0013,fall:.05,temperature:.072,night:0,wind:.2}},
-  {name:'valley 1922',t:[44,52],p:.05,grip:'drone',stop:11,cam:fly([[0,-16,20,37, 6,-30,8, 26],[.5,-26,40,52, 34,-88,2, 26],[1,-40,64,72, 84,-190,0, 26]]),
-   look:{hour:7.3,day:172,cover:.36,cirrus:.5,haze:1.5,fog:.0011,fall:.022,fogBase:-3,shaft:1.2,temperature:.052,night:0,wind:.25},to:{hour:7.6}},
+  {name:'gate',near:.5,t:[20,28],p:u=>.05*smooth(.3,.92,u),grip:'crane',stop:5.6,cam:fly([[0,34.6,-59.2,2.8, 6,-26,9.9, 30],[.5,26.9,-49,8.6, 1,-21,13, 31],[1,20.6,-41.2,12.4, -1.4,-19,14.6, 34]]),
+   look:{...MORNING,hour:6.8,day:172,cover:.3,cirrus:.6,haze:1.4,fog:.0026,fall:.07,shaft:1.35,forward:.7,ev:.8,temperature:.1,night:0,lit:.22,wind:.16,wet:.12},to:{hour:6.95,fog:.0016}},
+  {name:'fountain',near:.55,t:[28,36],p:.05,grip:'dolly',stop:3.2,cam:fly([[0,...at(17.6,18.8,10.7), ...at(10.4,11.4,8.6), 28],[.45,...at(16.9,19.9,10.4), ...at(8.4,7.4,10.3), 28],[1,...at(15.4,21.4,10.2), ...at(7.9,3.4,11.9), 28]]),focus:steps([[0,8.6],[.4,9.5],[.8,16.5],[1,18]]),
+   look:{...MORNING,hour:7.3,day:172,cover:.3,cirrus:.5,haze:1.3,fog:.0012,fall:.06,shaft:1.2,ev:.78,temperature:.1,night:0,wind:.16,wet:.08},to:{hour:7.42}},
+  {name:'verandah',near:.75,t:[36,44],p:.05,grip:'crane',stop:3.2,cam:fly([[0,...at(15.5,7.6,10.3), ...at(4.5,.4,11.6), 32],[.55,...at(13.4,9.6,13.4), ...at(5.4,.2,13.6), 32],[1,...at(11.4,13.6,18.6), ...at(7,-3,15.6), 32]]),
+   look:{...MORNING,hour:7,day:172,cover:.32,cirrus:.5,haze:1.3,fog:.0008,fall:.05,ambient:.38,ev:.95,temperature:.1,night:0,wind:.2}},
+  {name:'valley 1922',near:3,t:[44,52],p:.05,grip:'drone',stop:11,cam:fly([[0,-15,17,33, 8,-34,9, 26],[.5,-26,40,52, 80,-140,30, 24],[1,-38,60,74, 260,-380,62, 24]]),
+   look:{...MORNING,hour:7.2,day:172,cover:.36,cirrus:.5,haze:1.2,fog:.0005,fall:.02,fogBase:-3,shaft:1.2,ev:.7,temperature:.05,night:0,wind:.25},to:{hour:7.5}},
   // ---- June 1925: the hillside comes down. October 1926: the patients come back.
-  {name:'storm',t:[52,60],p:.68,grip:'hand',unrest:1.5,stop:4,cam:fly([[0,...at(17.5,21.5,10), ...at(8,-4,15.5), 28],[1,...at(14,17,10.1), ...at(7,-8,16), 30]]),
-   look:{hour:5.35,day:166,cover:1,cloudBase:.55,cloudThick:2.4,cirrus:0,haze:3.2,fog:.0052,fall:.012,ambient:.4,shaft:.4,night:.8,moon:3,moonAz:5.2,moonEl:.9,lit:.1,lamps:0,emit:0,wet:1,rain:1,puddles:.9,wind:1.7,ev:.6,saturation:.86,temperature:-.12,contrast:1.12},
-   grade(L,u,x){L.flash=stroke(x-3)*1.1+stroke(x-7.9)*1.2},
-   fx(stage,u,x){stage.part('estate').slide?.(smooth(3.3,8.6,x));lamp(stage,1,x)},leave:stage=>stage.part('estate').slide?.(1)},
-  {name:'last lamp',t:[60,64],p:.68,grip:'hand',unrest:1.1,stop:1.8,cam:fly([[0,...at(13.6,15.5,10.3), ...at(9.9,-1,16.7), 50],[1,...at(13.1,14.4,10.35), ...at(9.9,-1,16.8), 54]]),
-   look:{hour:5.2,day:166,cover:1,cloudBase:.55,cloudThick:2.4,cirrus:0,haze:3.2,fog:.006,fall:.012,ambient:.4,shaft:.4,night:.9,moon:3,moonAz:5.2,moonEl:.9,lit:0,lamps:0,emit:0,wet:1,rain:1,puddles:1,wind:1.7,ev:.5,saturation:.86,temperature:-.12,contrast:1.12},
-   grade(L,u,x){L.flash=stroke(x)*1.3},fx(stage,u,x){stage.part('estate').slide?.(1);lamp(stage,x<3.3?1:x<3.42?.3:0,x)}},
+  {name:'storm',near:.5,t:[52,60],p:.68,grip:'hand',unrest:1.6,stop:4,
+   // The lamp in the verandah; the slope beside the house; the mud, coming straight at us; and the lamp again.
+   cam:(f=>(u,x)=>{const v=f(u),k=smooth(3.05,3.5,x)*(1-.55*smooth(7.2,8,x));for(let i=0;i<3;i++)v[3+i]+=drift(x*9,1.1+i*.6)*.34*k;v[2]+=drift(x*8,1.7)*.035*k;return v})(
+    fly([[0,...at(2.4,17.2,10.4), ...at(9.4,-2,14.6), 27],[.36,...at(1.6,12.8,10.5), ...at(9.8,-2,14.9), 27],[.5,...at(1.8,10.9,10.5), ...at(15.4,1.4,12.6), 24],[.8,...at(1,12,10.45), ...at(13.8,2,12), 24],[1,...at(-.8,14.6,10.5), ...at(9.8,1,12.9), 26]])),
+   look:{hour:5.2,day:166,cover:1,cloudBase:.55,cloudThick:2.4,cirrus:0,haze:2.4,fog:.0022,fall:.012,ambient:.4,shaft:.5,night:.8,moon:3,moonAz:5.2,moonEl:.9,lit:.1,lamps:0,emit:0,wet:1,rain:1,puddles:.9,wind:1.7,ev:-.2,saturation:.95,temperature:-.5,contrast:1.3,lift:[0,.003,.012],halation:.08},
+   grade(L,u,x){L.flash=.025+.02*smooth(3.4,4.2,x)+.03*(stroke(x-3)+stroke(x-7.9)); // a trace of it always, or the rain would not show
+    L.ev+=.35*smooth(3.4,4.2,x)*(1-smooth(7.3,7.8,x))},
+   fx(stage,u,x){stage.part('estate').slide?.(smooth(2.7,7.5,x));bolt(stage,x,STORM);lamp(stage,1,x)},leave(stage){stage.part('estate').slide?.(1);dark(stage)}},
+  {name:'last lamp',near:1,t:[60,64],p:.68,grip:'hand',unrest:1.1,stop:1.8,cam:fly([[0,...at(15.4,14.4,10.8), ...at(9.9,-1,16.7), 50],[1,...at(15,13.2,10.8), ...at(9.9,-1,16.8), 54]]),
+   look:{hour:5.2,day:166,cover:1,cloudBase:.55,cloudThick:2.4,cirrus:0,haze:2.2,fog:.0024,fall:.012,ambient:.4,shaft:.4,night:.9,moon:3,moonAz:5.2,moonEl:.9,lit:0,lamps:0,emit:0,wet:1,rain:1,puddles:1,wind:1.7,ev:.1,saturation:.95,temperature:-.4,contrast:1.24,lift:[0,.003,.012]},
+   grade(L,u,x){L.flash=.02+.03*sheet(x);L.ev=mix(.1,-1.3,smooth(3.3,3.5,x))},fx(stage,u,x){stage.part('estate').slide?.(1);bolt(stage,x,[[0,.95,-.62,.62,.55,1]]); // the last stroke of the storm dies away over the lamp
+    lamp(stage,x<3.3?1:x<3.42?.3:0,x)},leave:dark},
   // The same picture again, sixteen months later: the lamp comes on, and the camera draws back to the whole house.
-  {name:'reopening',t:[64,72],p:.965,grip:'crane',stop:2.6,cam:fly([[0,...at(13.1,14.4,10.35), ...at(9.9,-1,16.8), 54],[.4,...at(13.6,16.4,10.5), ...at(9.7,-1,16), 46],[1,...at(13.8,25.5,11.6), ...at(8.7,0,13.9), 28]]),
-   look:{hour:6.55,day:172,cover:.8,cirrus:.4,haze:1.6,fog:.0036,fall:.05,shaft:1.5,night:.4,wet:1,puddles:.75,wind:.2,ev:-.3,temperature:-.2},to:{hour:7.05,cover:.3,fog:.002,night:0,ev:.45,temperature:.06},turn:u=>smooth(.12,.95,u),
-   grade(L,u,x){L.emit=smooth(2.4,3.6,x)*(1-smooth(5.5,7.5,x))},fx(stage,u,x){lamp(stage,smooth(.9,1.6,x),x)}}, // the others follow, and go out again as the day comes
+  {name:'reopening',near:1,t:[64,72],p:.965,grip:'crane',stop:2.6,cam:fly([[0,...at(15,13.2,10.8), ...at(9.9,-1,16.8), 54],[.4,...at(15.2,16,11), ...at(9.7,-1,16), 46],[1,...at(14.4,25.5,11.8), ...at(8.7,0,13.9), 28]]),
+   look:{...MORNING,hour:5.25,day:172,cover:.6,cirrus:.4,haze:1.5,fog:.0026,fall:.05,shaft:1.5,night:.9,lamps:0,lit:0,moonAz:5.2,moonEl:.9,wet:1,puddles:.75,wind:.2,temperature:-.4,contrast:1.24,lift:[-.002,.006,.022],bloom:.09,halation:.1},to:{hour:7.05,cover:.3,fog:.0014,night:0,lit:.1,lift:MORNING.lift,temperature:.1,contrast:1.36,bloom:.065,halation:.04},turn:u=>smooth(.16,.94,u),
+   grade(L,u,x){L.ev=REOPEN(x);L.moon=2*(1-smooth(5.28,5.5,L.hour));L.emit=smooth(2.4,3.6,x)*(1-smooth(5,6.6,x))},fx(stage,u,x){lamp(stage,smooth(.9,1.6,x),x)}}, // the others follow, and go out again as the day comes
   // ---- 1931-32: the Central Block goes up behind bamboo
-  {name:'central rises',t:[72,84],p:run(1.40,1.80),grip:'drone',stop:9,speed:6,clouds:70,cam:orbit(14,-22,[[0,214,66,27, 12,-21,13, 32],[.5,236,60,30, 13,-21,17, 32],[1,262,56,36, 14,-20,20, 32]]),
-   look:{hour:6.6,day:150,cover:.45,cirrus:.4,haze:1.3,fog:.0006,fall:.03,temperature:.04,wind:.3},to:{hour:11.2,temperature:0},turn:u=>u},
-  {name:'scaffold',t:[84,92],p:run(1.80,1.965),grip:'dolly',stop:5,speed:3,clouds:50,cam:fly([[0,-1.5,-40.5,12.2, 14.5,-22.5,18, 24],[1,3.5,-38.5,16.5, 14.5,-22,22, 24]]),
-   look:{hour:8.4,day:150,cover:.4,cirrus:.4,haze:1.3,fog:.0006,fall:.03,wind:.3},to:{hour:10.4},turn:u=>u},
-  {name:'opening 1932',t:[92,100],p:2,grip:'crane',stop:6.5,cam:fly([[0,3.4,-27.4,10.3, 13.2,-18.6,9.7, 24],[.45,2.2,-31.4,14.4, 14,-20,14.4, 26],[1,-3.5,-45,27, 15,-18,19, 28]]),
-   look:{hour:7.6,day:138,cover:.36,cirrus:.5,haze:1.3,fog:.0007,fall:.03,temperature:.048,wind:.25}},
+  {name:'central rises',near:3,t:[72,84],p:run(1.40,1.80),grip:'drone',stop:9,speed:6,clouds:70,cam:fly([[0,-37,-50,21, 9,-20,14, 29],[.5,-43,-37,22, 11,-20.5,18, 28],[1,-45,-24,23, 13,-21,22, 28]]),
+   look:{...FORENOON,hour:7,day:150,cover:.42,cirrus:.4,haze:1.2,fog:.0004,fall:.03,wind:.3},to:{hour:11.2},turn:u=>u},
+  {name:'scaffold',near:.6,t:[84,92],p:run(1.80,1.965),grip:'crane',stop:5,speed:3,clouds:50,cam:fly([[0,3.6,-19.2,11.2, 13,-34,12, 24],[1,2.6,-20.4,19.6, 13,-34,18, 24]]),
+   look:{...FORENOON,hour:8.4,day:150,cover:.38,cirrus:.4,haze:1.2,fog:.0004,fall:.03,wind:.3},to:{hour:10.2},turn:u=>u},
+  {name:'opening 1932',near:.6,t:[92,100],p:2,grip:'crane',stop:6.5,cam:fly([[0,2.4,-25.6,9.7, 13,-18.2,8.8, 30],[.4,.6,-32,13, 13,-19.4,13.8, 26],[1,-16,-62,22, 9,-18,21.6, 25]]),
+   look:{...FORENOON,hour:9.6,day:138,cover:.36,cirrus:.5,haze:1.2,fog:.0004,fall:.03,wind:.25}},
   // ---- 1941-45: darkness, and one window
-  {name:'occupation',t:[100,116],p:u=>mix(2.215,2.25,u),grip:'dolly',stop:4,cam:fly([[0,-26,-104,27, 10,-24,16, 34],[.5,-9,-66,22.6, 13.6,-21.8,18.4, 42],[1,4.4,-35.4,19.9, 14.2,-21.6,19.2, 58]]),
-   look:{hour:21.5,day:355,cover:.72,cloudBase:.9,cirrus:.2,haze:2.4,fog:.0034,fall:.02,ambient:.35,shaft:1,night:1,lamps:0,lit:0,moon:.8,moonAz:3.6,moonEl:.62,stars:.35,ev:-.25,saturation:.62,temperature:-.14,contrast:1.14,vignette:.6,wind:.25},
-   traffic:0,fx(stage,u,x){lamp(stage,mix(.55,1,u),x,'central')}},
+  {name:'occupation',near:.9,t:[100,116],p:u=>mix(2.215,2.25,u),grip:'dolly',stop:4,cam:fly([[0,-3,-85,6.5, 8,-24,17.5, 30],[.5,-9,-57,13.5, 12.4,-22.2,18.2, 38],[1,.5,-31,18.2, 14.4,-21.6,18.3, 56]]),
+   look:{hour:21.5,day:355,cover:.72,cloudBase:.9,cirrus:.2,haze:2.4,fog:.0034,fall:.02,ambient:.35,shaft:1,night:1,emit:0,lamps:0,lit:0,sky:.05,moon:3,moonAz:2.95,moonEl:.6,stars:.35,ev:.5,saturation:.95,temperature:-.4,contrast:1.14,vignette:.5,wind:.25},to:{ev:.08},
+   traffic:0,fx(stage,u,x){vigil(stage,1,x)},leave:stage=>vigil(stage,0)},
   // ---- 1953-56: peace
-  {name:'tram',t:[116,124],p:2.655,grip:'dolly',stop:3.4,traffic:.6,tram:{time:116,offset:67},cam:fly([[0,-2,-75.5,2.5, 14,-60,3.4, 28],[.5,24,-70.5,2.5, 36,-52,4.6, 28],[1,51,-67.5,2.7, 56,-40,9, 28]]),
+  {name:'tram',near:.75,t:[116,124],p:2.655,grip:'dolly',stop:3.4,focus:steps([[0,27],[.3,17],[.55,6.6],[.7,6.6],[.84,24],[1,26]]),traffic:.6,tram:{time:116,offset:76},cam:fly([[0,26,-71.2,2.3, 1.02,-72.07,4.05, 30],[.1875,27.03,-70.9,2.34, 2.03,-70.9,4.09, 29.5],[.3125,27.72,-70.7,2.36, 3.46,-64.65,4.37, 28.6],[.4375,28.41,-70.5,2.39, 11.68,-51.92,5.02, 27.4],[.5625,29.09,-70.3,2.41, 24.32,-45.76,6.1, 26.2],[.6875,29.78,-70.1,2.44, 29.78,-45.1,7.3, 25.2],[1,31.5,-69.6,2.5, 33.68,-44.7,8.92, 24]]),
    look:{hour:8.1,day:150,cover:.34,cirrus:.5,haze:1.2,fog:.0004,fall:.03,temperature:.056,saturation:1.18,wind:.3}},
-  {name:'south wing rises',t:[124,136],p:run(2.68,2.975),grip:'drone',stop:9,speed:6,clouds:70,traffic:.7,cam:orbit(46,-27,[[0,300,60,9, 47,-31,9, 30],[.5,279,58,20, 47,-31,15, 30],[1,254,60,34, 46,-30,20, 30]]),
-   look:{hour:7,day:150,cover:.42,cirrus:.4,haze:1.2,fog:.0004,fall:.03,temperature:.032,saturation:1.18,wind:.3},to:{hour:11},turn:u=>u},
-  {name:'balconies 1956',t:[136,144],p:3,grip:'drone',stop:7,cam:fly([[0,66,-72,7, 38,-37,19, 28],[.5,44,-80,17, 37,-36,22, 28],[1,14,-86,29, 36,-34,21, 28]]),
-   look:{hour:8.4,day:140,cover:.35,cirrus:.5,haze:1.2,fog:.0004,fall:.03,temperature:.048,saturation:1.16,wind:.3}},
+  {name:'south wing rises',near:3,t:[124,136],p:run(2.68,2.975),grip:'drone',stop:9,speed:6,clouds:70,traffic:.7,cam:fly([[0,78,-70,30, 46,-28,8, 28],[.5,66,-92,22, 43,-30,17.5, 26],[1,52,-105,10, 40,-31,22, 25]]),
+   look:{hour:6.3,day:150,cover:.42,cirrus:.4,haze:1.2,fog:.0004,fall:.03,temperature:.032,saturation:1.18,wind:.3},to:{hour:9.8},turn:u=>u},
+  {name:'balconies 1956',near:.9,t:[136,144],p:3,grip:'drone',stop:7,cam:fly([[0,22,-51,18.6, 38,-37.6,18.8, 30],[1,-3.4,-62.8,15.8, 34,-31,20.4, 26]]),
+   look:{hour:8.6,day:290,cover:.35,cirrus:.5,haze:1.2,fog:.0004,fall:.03,temperature:.048,saturation:1.16,wind:.3}},
   // ---- 1956-93: the city closes in, Phase One
-  {name:'city grows',t:[144,152],p:run(3,3.62,.8,1),grip:'drone',stop:14,speed:8,clouds:150,traffic:.8,cam:fly([[0,-34,128,96, 60,-150,20, 25],[.5,24,6,80, 150,-300,10, 25],[1,96,-130,74, 330,-560,20, 25]]),
-   look:{hour:6.6,day:160,cover:.45,cirrus:.5,haze:1.35,fog:.0003,fall:.02,temperature:.024,wind:.4},to:{hour:17.6,temperature:.056},turn:u=>u},
-  {name:'the old house goes',t:[152,160],p:run(3.48,3.70,.6),grip:'drone',stop:10,speed:6,clouds:70,cam:orbit(-6,-20,[[0,226,74,42, -6,-18,12, 32],[1,264,66,33, -8,-18,13, 32]]),
-   look:{hour:7,day:150,cover:.5,cirrus:.3,haze:1.5,fog:.0006,fall:.03,wind:.4},to:{hour:10.6},turn:u=>u},
-  {name:'phase one',t:[160,168],p:run(3.70,3.935,.7),grip:'drone',stop:11,speed:8,clouds:110,cam:orbit(-18,-12,[[0,264,84,30, -16,-14,18, 28],[.5,292,92,56, -17,-14,38, 28],[1,322,98,88, -18,-13,52, 28]]),
-   look:{hour:6.7,day:150,cover:.46,cirrus:.4,haze:1.4,fog:.0004,fall:.02,wind:.4},to:{hour:17.8,temperature:.048},turn:u=>u},
-  {name:'1993',t:[168,172],p:4,grip:'crane',stop:7,cam:fly([[0,58,-168,5, 2,-20,30, 34],[1,52,-154,7, 0,-20,33, 34]]),
+  {name:'city grows',near:3,t:[144,152],p:run(3,3.62,.8,1),grip:'drone',stop:14,speed:8,clouds:150,traffic:.8,cam:fly([[0,46,-26,56, -10,-300,34, 24],[1,50,-46,88, 0,-300,40, 24]]),
+   look:{hour:14.5,day:160,cover:.45,cirrus:.5,haze:1.35,fog:.0003,fall:.02,temperature:.024,wind:.4},to:{hour:18.8,temperature:.05},turn:u=>u},
+  {name:'the old house goes',near:3,t:[152,160],p:run(3.48,3.70,.6),grip:'drone',stop:10,speed:6,clouds:70,cam:fly([[0,-2,-49,16.5, -8,-18,12.5, 24],[1,1,-53,25.5, -8,-18,11, 24]]),
+   look:{hour:8.9,day:285,cover:.42,cirrus:.4,haze:1.2,fog:.0005,fall:.03,saturation:1.08,ev:.56,wind:.4},to:{hour:10.6,ev:.42},turn:u=>u},
+  {name:'phase one',near:2,t:[160,168],p:run(3.70,3.935,.7),grip:'drone',soft:[0,.5],stop:11,speed:8,clouds:110,cam:fly([[0,8,-60,20, -14,-16,16, 26],[.5,37,-109,16.5, -14,-15,29, 27],[1,57,-166,6, -8,-18,36, 27]]),
+   look:{hour:6.72,day:150,cover:.38,cirrus:.5,haze:1.4,fog:.0004,fall:.02,temperature:.03,wind:.4},to:{hour:7.7},turn:u=>u},
+  {name:'1993',near:2,t:[168,172],p:4,grip:'crane',soft:[.5,0],stop:7,cam:fly([[0,57,-166,6, -8,-18,36, 27],[1,51.6,-153,6.6, -6,-18,35.4, 27.6]]),
    look:{hour:7.5,day:150,cover:.36,cirrus:.5,haze:1.4,fog:.0006,fall:.03,temperature:.04,wind:.3}},
   // ---- 1998-2000: Phase Two on the slope behind
-  {name:'phase two',t:[172,184],p:run(4.62,5,.5),grip:'drone',stop:11,speed:6,clouds:80,cam:orbit(-34,14,[[0,62,120,104, -28,4,34, 30],[.5,82,110,95, -29,4,38, 30],[1,100,102,88, -28,4,42, 30]]),
-   look:{hour:11.6,day:290,cover:.36,cirrus:.6,haze:1.3,fog:.0004,fall:.02,temperature:.02,wind:.3},to:{hour:15.6,temperature:.05},turn:u=>u},
+  {name:'phase two',near:3,t:[172,184],p:run(4.70,5,.5),grip:'drone',stop:11,speed:6,clouds:80,cam:orbit(-38,16,[[0,110,114,69, -38,10,48, 26],[1,99,116,82, -37,8,58, 26]]),
+   look:{hour:8.9,day:300,cover:.36,cirrus:.6,haze:1.3,fog:.0004,fall:.02,temperature:.02,contrast:1.26,wind:.3},to:{hour:13,ev:.2,temperature:.05},turn:u=>u},
   // ---- 2005-08: twenty storeys of steel over a working hospital, then the glass
-  {name:'first steel',t:[184,192],p:run(5.5,5.68,.6),grip:'drone',stop:3,speed:2,clouds:30,cam:orbit(-22,-12,[[0,306,62,92, -22,-13,74, 42],[1,284,52,85, -22,-12,77, 42]]),
-   look:{hour:5.45,day:262,cover:.4,cirrus:.6,haze:1.7,fog:.0005,fall:.01,night:.8,lit:.5,moon:1,stars:.3,ev:.5,wind:.4},to:{hour:6.05,night:.35,lit:.35,ev:.42,temperature:.032},turn:u=>u},
-  {name:'the climb',t:[192,204],p:run(5.68,6.25,.8),grip:'drone',stop:11,speed:8,clouds:120,cam:orbit(-24,-12,[[0,284,80,84, -23,-13,80, 26],[.34,336,82,112, -23,-12,98, 26],[.68,406,88,146, -23,-11,120, 26],[1,466,92,170, -22,-14,138, 26]]),
-   look:{hour:6.3,day:262,cover:.45,cirrus:.5,haze:1.4,fog:.0003,fall:.01,temperature:.04,wind:.5},to:{hour:16.6,temperature:.04},turn:u=>u},
-  {name:'glass',t:[204,212],p:run(6.25,6.6,.8),grip:'drone',stop:7,speed:6,clouds:90,cam:fly([[0,-9,-46,58, -27,-25,66, 26],[.5,-11,-44,98, -27,-25,106, 26],[1,-15,-46,138, -26,-24,140, 26]]),
-   look:{hour:6.6,day:172,cover:.42,cirrus:.6,haze:1.3,fog:.0003,fall:.01,temperature:.048,wind:.4},to:{hour:8.6},turn:u=>u},
-  {name:'last panels',t:[212,220],p:run(6.6,6.95,.6),grip:'drone',stop:14,speed:4,clouds:60,cam:orbit(-22,-14,[[0,322,214,42, -20,-15,72, 34],[.5,288,214,52, -20,-15,74, 34],[1,252,220,64, -20,-15,76, 34]]),
-   look:{hour:17.7,day:172,cover:.4,cirrus:.9,haze:1.5,fog:.0004,fall:.012,temperature:.072,wind:.3},to:{hour:18.65,temperature:.104},turn:u=>u},
-  {name:'2008',t:[220,224],p:7,grip:'drone',stop:16,cam:orbit(-10,-10,[[0,104,330,182, -6,-30,122, 24],[1,97,322,188, -6,-30,124, 24]]),
-   look:{hour:18.12,day:172,cover:.42,cirrus:1,haze:1.4,fog:.0003,fall:.01,shaft:1.2,temperature:.06,wind:.3}},
+  {name:'first steel',near:3,t:[184,192],p:run(5.5,5.68,.6),grip:'drone',stop:3,speed:2,clouds:30,cam:orbit(-24,-10,[[0,40,64,86, -22,-12,77, 28],[1,32,58,70, -23,-11,82, 28]]),
+   look:{hour:5.86,day:262,cover:.22,cirrus:.9,haze:1.9,fog:.0005,fall:.01,night:.8,sky:.12,lit:.5,moon:0,ev:.4,temperature:-.4,saturation:.86,wind:.4},to:{hour:6.24,night:.3,lit:.35,ev:.36,temperature:.02,saturation:1.06},turn:u=>1-(1-u)**1.7,
+   grade(L,u){L.ev+=.2*sin(PI*u)}},
+  {name:'the climb',near:3,t:[192,204],p:run(5.68,6.25,.8),grip:'drone',stop:11,speed:8,clouds:120,cam:orbit(-24,-12,[[0,100,86,74, -24,-13,84, 25],[.34,128,92,100, -24,-12,104, 25],[.68,162,98,132, -24,-11,126, 25],[1,196,104,158, -23,-12,142, 25]]),
+   look:{hour:6.8,day:262,cover:.45,cirrus:.5,haze:1.6,fog:.0003,fall:.01,temperature:.04,wind:.5},to:{hour:17.4,temperature:.09,ev:.52},turn:u=>u},
+  {name:'glass',near:3,t:[204,212],p:run(6.25,6.6,.8),grip:'drone',stop:7,speed:6,clouds:90,cam:fly([[0,7,-36,56, -30,-28,66, 24],[.5,8,-38,94, -30,-28,107, 24],[1,10,-42,132, -30,-28,146, 24]]),
+   look:{hour:7.5,day:172,cover:.4,cirrus:.6,haze:1.6,fog:.0003,fall:.01,temperature:.048,wind:.4},to:{hour:8.4},turn:u=>u},
+  {name:'last panels',near:3,t:[212,220],p:run(6.6,6.95,.6),grip:'drone',stop:14,speed:4,clouds:60,lean:.25,cam:orbit(-24,-12,[[0,316,234,46, -20,-15,91, 24],[.5,284,225,74, -20,-15,96, 26.5],[1,240,215,104, -22,-15,104, 28]]),
+   look:{hour:17.9,day:172,cover:.32,cirrus:.9,haze:1.5,fog:.0004,fall:.012,temperature:.072,wind:.3},to:{hour:18.78,temperature:.104},turn:u=>u},
+  {name:'2008',near:3,t:[220,224],p:7,grip:'drone',stop:16,cam:orbit(-24,-12,[[0,194.5,222,121, -2,-26,107, 24],[1,189,226,124, 0,-26,107, 24]]), // the sun slides out from behind the tower
+   look:{hour:18.77,day:172,cloud:0,cirrus:1,haze:1.3,fog:.0003,fall:.01,shaft:1.3,fogTint:[1.12,.95,.78],temperature:.12,tint:.7,bloom:.1,contrast:1.32,saturation:1.24,ev:.46,wind:.3}},
   // ---- 2022: dusk, night
   // The street of the tram shot again, 69 years on: along the footway by the racecourse, then the look goes up the tower while its windows come on.
-  {name:'blue hour',t:[224,236],p:8,grip:'dolly',stop:2.4,tram:{time:228,offset:70},cam:fly([[0,-7.5,-89.2,2, 5,-50,7, 26],[.42,.5,-85.2,2.15, -1,-44,15, 25],[1,11,-80.7,2.4, -13,-24,56, 22]]),
-   look:{hour:17.95,day:300,cover:.42,cirrus:.9,haze:1.6,fog:.0006,fall:.03,ev:.35,temperature:-.02,wet:.6,puddles:.35,wind:.2},to:{hour:18.3,ev:.45},
+  {name:'blue hour',near:.5,t:[224,236],p:8,grip:'dolly',stop:2.4,traffic:.45,tram:{time:225.8,offset:70},cam:fly([[0,-2.2,-86.2,2.4, 5,-50,7, 26],[.42,3.4,-84,2.5, -1,-44,15, 25],[1,10,-81.2,2.7, -14,-23,84, 18]]),
+   look:{hour:18,day:300,cover:.3,cirrus:.9,haze:1.6,fog:.0006,fall:.03,ev:.35,temperature:-.02,wet:.8,puddles:.5,wind:.2},to:{hour:18.32,ev:.45},
    grade(L,u){L.lit=mix(.04,.56,smooth(.05,.95,u))}},
-  // Down on the turf: the field comes round the bend and past the lens, then the camera lifts off and finds the hospital.
-  {name:'race night',t:[236,252],p:8,grip:'drone',stop:u=>mix(5,8,smooth(.2,.5,u)),race:1,cam:fly([[0,66,-121,-.8, 20,-139,1, 30],[.16,66,-121,-.7, 30,-112,1.5, 28],[.3,65,-123,1.5, 10,-60,14, 27],[.5,62,-138,22, -8,-30,34, 28],[.75,40,-160,50, -14,-20,50, 30],[1,1,-177.6,74, -14,-18,56, 30]]),
-   look:{hour:18.26,day:300,cover:.4,cirrus:.7,haze:1.6,fog:.0006,fall:.02,night:1,sky:.6,lit:.6,glow:1.05,ev:-.5,moon:2.2,moonAz:.1,moonEl:.6,stars:.4,wind:.2},to:{hour:18.36},
-   fx(stage,u,x,d){d.ghost?.set(smooth(8,13.5,x),smooth(8,12,x),smooth(12.4,13.6,x))}},
-  {name:'the lamp',t:[252,260],p:8,grip:'crane',stop:2.2,dissolve:1.2,cam:fly([[0,20,-52,16.2, 2,-22,15.4, 32],[1,11.5,-37,16.9, -.4,-17.8,16.7, 42]]),
-   look:{hour:18.36,day:300,cover:.4,cirrus:.5,haze:1.7,fog:.0012,fall:.03,night:1,sky:.6,lit:.42,glow:1.05,ev:-.6,moon:2.2,moonAz:.1,moonEl:.6,stars:.5,wind:.15},fx(stage,u,x,d){d.ghost?.set(1,1.1,1);lamp(stage,1,x)}},
-  {name:'epilogue',t:[260,280],p:8,grip:'drone',lean:.2,stop:9,dissolve:1.6,cam:fly([[0,16,-45,17, -1,-20,16, 32],[.4,46,-98,36, -6,-18,30, 29],[1,118,-250,138, -10,-8,62, 28]]),
-   look:{hour:18.38,day:300,cover:.3,cirrus:.4,haze:1.6,fog:.0006,fall:.016,night:1,sky:.6,lit:.5,glow:1.05,ev:-.55,moon:2.2,moonAz:.1,moonEl:.6,stars:1,wind:.15},to:{hour:18.5},fx(stage,u,x,d){d.ghost?.set(1,1.1*(1-smooth(.15,.62,u)),1-.35*smooth(.6,.9,u));lamp(stage,1-smooth(.5,.85,u)*.6,x)}}
+  // Down on the turf: the field comes round the bend and past the lens, then the camera lifts off. The floodlights go out after the last race,
+  // the windows grow dim, and the house of 1922 stands there again, drawn in light.
+  {name:'race night',near:.8,t:[236,252],p:8,grip:'drone',stop:u=>mix(5,8,smooth(.2,.5,u)),race:u=>1-smooth(.42,.62,u),cam:fly([[0,66,-121,-.7, 18,-147,-1, 48],[.1,66,-121,-.7, 33,-131,-.8, 42],[.16,66,-121,-.7, 41,-118,-.3, 33],[.21,66,-121,-.7, 48,-104,.6, 28],[.27,66,-121,-.5, 38,-88,4, 27],[.36,67,-123,3.5, 14,-60,15, 27],[.52,70,-122,15, -2,-28,25, 30],[.74,66,-105,22, -5,-24,22, 36],[1,56,-88,22, -7,-24,17.5, 44]]),
+   look:{...NIGHT,hour:18.26,cover:.25,cirrus:.7,haze:1.6,fog:.0006,fall:.02,lit:.56,glow:1.05,ev:-.5,stars:.6,wind:.2},to:{hour:18.36,lit:.46,glow:.5,sky:.14,lamps:1,ev:-.45},turn:u=>smooth(.42,.82,u),
+   fx(stage,u,x,d){d.ghost?.set(smooth(8,13.5,x),smooth(8,12,x),smooth(12.4,13.6,x));if(x>8)watch(stage)}},
+  // A nurse of today stands at the rail of the terrace, just where the verandah of 1922 was: old lamp and night watch in one picture.
+  {name:'the lamp',near:.85,t:[252,260],p:8,grip:'crane',stop:2.2,dissolve:1.2,cam:fly([[0,17.5,-50,15, -1.6,-20,15.2, 32],[.5,12.8,-39,16, -1.4,-19.6,16, 38],[1,9,-30.2,16.8, -1.7,-21,15.9, 44]]),
+   look:{...NIGHT,hour:18.36,cover:.25,cirrus:.5,haze:1.7,fog:.0012,fall:.03,lit:.46,glow:.5,sky:.14,lamps:1,ev:-.45,stars:.6,wind:.15},fx(stage,u,x,d){d.ghost?.set(1,1.1,1);lamp(stage,1,x);watch(stage)}},
+  {name:'epilogue',near:3,t:[260,280],p:8,grip:'drone',lean:.2,stop:9,dissolve:1.6,cam:orbit(-1.1,-18.6,[[0,297,28,18.4, -1.1,-18.6,17, 36],[.1,296.5,50,29, -2,-18.3,24.5, 32],[.2,296,84,43, -3,-18,31, 29],[.38,295,212,96, -8,-17,68, 26],[.5,293.5,385,164, -13,-16,128, 21.5],[.62,292.2,455,194, -14,-16,144, 20.2],[1,290.5,530,226, -14,-16,154, 20]]),
+   look:{...NIGHT,hour:18.12,cover:.03,cirrus:.2,haze:2,fog:.0006,fall:.016,lit:.46,glow:.5,sky:.14,lamps:1,ev:-.45,stars:2,wind:.15},to:{hour:18.24,glow:1.2,sky:.25,lamps:1.5,ev:-.4},turn:u=>smooth(.1,.5,u),fx(stage,u,x,d){d.ghost?.set(1,1.1*(1-smooth(.15,.55,u)),1+34*smooth(.12,.5,u)**2+30*smooth(.62,.9,u));lamp(stage,1+2*smooth(.2,.5,u),x);watch(stage)
+    const q=stage.engine.state.points.at(-1);q.haze=1.4*(1-smooth(.05,.22,u));q.radius=16+10*smooth(.2,.5,u)}} // from afar the lamp itself has to shine: the haze is too coarse there. It is the last light to leave the picture
  ]
 }
 // The way of the camera in every shot, with the phases it passes. Plants keep an arm's length from it.
@@ -110,6 +136,24 @@ export const ways=(step=.5)=>FILM.shots.map(s=>{
 function lamp(stage,k,x,where='mansion'){
  const a=stage.anchor(where,'lamp',where==='central'?[14.25,-21.55,19.35]:at(10.1,-1.45,17.1));if(k<=0){stage.part(where).flame?.(0);return}
  const q=k*flicker(x,where==='central'?.4:1);stage.part(where).flame?.(q);stage.engine.state.points.push({at:{x:a[0],y:a[2],z:-a[1]},radius:16,color:LAMP.map(c=>c*q*9),haze:1.4})
+}
+const NURSE=[{kind:'nurse2020',x:-.25,y:-24.2,z:13.95,face:-62,act:'rail',rail:1.1,night:1,from:7.5,to:9,seed:.37}],watch=stage=>{const P=stage.part('people'),h=P.extras?.(NURSE,'night watch');if(h&&!h.seen){h.seen=1;P.refresh()}}
+// The war years have a light of their own: a hurricane lamp in the glazed door of a ward, on the second verandah of the Central Block. The room
+// behind that door is the only one with light in it. The point light stands inside, so that the walls of the other floors stay dark.
+const WARD=[[9.8,-10.62],[17.65,-26.35]],BEHIND=[15.53,-20.88,18.45] // ward wall as in central.js; half a metre behind the door
+function vigil(stage,k,x){
+ let v=stage.extra.vigil;if(!v){if(!k)return
+  const q=new Kit({name:'night duty',seed:1941,detail:1}),T=stage.engine.shared.uGlow.value.constructor;v=stage.extra.vigil={room:{value:new T()},flame:{value:new T()}}
+  q.side(...WARD[0],...WARD[1],0,()=>{
+   q.glass(10.71,17.81,12.77,19.66,{y:.138,type:'old',seed:.2425,u0:9.84,v0:17.11})
+   q.use('iron','#4a463d',()=>{q.lathe([[0,0],[.07,0],[.08,.015],[.08,.05],[.05,.07],[.03,.075]],11.86,.02,18.5,14);q.lathe([[.035,.2],[.055,.205],[.03,.245],[.03,.265],[.045,.27],[0,.3]],11.86,.02,18.5,14)
+    for(const s of [-1,1])q.tube([[11.86+s*.07,.02,18.54],[11.86+s*.085,.02,18.62],[11.86+s*.07,.02,18.7],[11.86+s*.04,.02,18.74]],.005,5)
+    q.tube([[11.8,.02,18.72],[11.83,.03,18.88],[11.86,.06,18.95],[11.89,.03,18.88],[11.92,.02,18.72]],.003,4);q.box(11.857,.06,18.95,11.863,.066,19.22,'')})
+   q.use('lamp','#ffb45e',()=>q.lathe([[.03,.075],[.05,.11],[.052,.15],[.036,.2]],11.86,.02,18.5,14))})
+  const b=v.built=q.build(stage.engine,{probe:false});b.group.traverse(o=>{const u=o.material?.uniforms;if(u){u.uEmit=v.flame;if(u.uLit){u.uLit={value:2};u.uGlow=v.room}}})
+ }
+ v.built.set(k>0?1:0);if(k<=0)return
+ const q=k*flicker(x,.4);v.room.value.set(q*.42,q*.31,q*.2);v.flame.value.setScalar(q);stage.engine.state.points.push({at:{x:BEHIND[0],y:BEHIND[2],z:-BEHIND[1]},radius:3.9,color:LAMP.map(c=>c*q*11),haze:1.1})
 }
 // ---- What is written on the picture. [from, to, year, 中文, English, place]
 export const WORDS=[
