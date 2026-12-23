@@ -142,7 +142,7 @@ function frame(now){
  requestAnimationFrame(frame)
  if(!ready||film.active()||oldFilm.active()||popup.open||pictureBook.open()||document.hidden||view.busy)return
  let dt=Math.max(.001,Math.min(.2,(now-lastRendered)*.001)) // down to five pictures a second everything still takes its proper time
- const busy=auto||jump||dragging||view.k<1||now-touched<2500
+ const ride=!!(auto||jump),rested=now-lastRendered>350,busy=ride||dragging||view.k<1||now-touched<2500
  // Nobody is steering: thirty pictures a second are enough for a street, and none once a still has been developed.
  if(!busy&&(motion?now-lastRendered<30:developed>70))return
  lastRendered=now
@@ -160,7 +160,9 @@ function frame(now){
   }
  }
  if(motion)time+=dt
- view.governor.begin();const moving=view.render(p,time,dt,{street:motion,still:!motion&&!busy||!motion&&developed>0});if(busy&&!view.engine.fine)view.governor.end(dt,s=>view.apply(s))
+ // The page's own ride through the years is never a jump, however fast. By hand it is one if the bar moves far at once, or after a rest.
+ const reach=ride?9:rested?0:Math.max(dragging?.35:0,4*Math.min(dt,.06))
+ view.governor.begin();const moving=view.render(p,time,dt,{reach,street:motion,still:!motion&&!busy||!motion&&developed>0});if(busy&&view.engine.going>1)view.governor.end(dt,s=>view.apply(s))
  developed=moving?0:developed+1
  angle.style.transform='rotate('+(-view.heading())+'rad)'
  locate()

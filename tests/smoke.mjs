@@ -78,6 +78,7 @@ const visits={
 }
 let failed=0
 try{
+ const unknown=only.filter(n=>!visits[n]);if(unknown.length)throw Error('No visit called '+unknown.join(', ')+'. There are: '+Object.keys(visits).join(', '))
  const queue=Object.entries(visits).filter(([n])=>!only.length||only.includes(n))
  // Two visits at a time: enough to be quick, few enough for a small machine.
  await Promise.all([0,1].map(async()=>{while(queue.length){const [n,f]=queue.shift();try{await f()}catch(e){failed++;console.log('FAILED',n,e.message.split('Browser logs')[0].slice(0,900))}}}))

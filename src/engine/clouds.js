@@ -95,7 +95,7 @@ export class Clouds{
  }
  // The whole dome, or the next of n upright strips when it is large and time is short.
  renderDome(n=1){const d=this.domeRT,w=Math.ceil(d.width/n);d.scissorTest=n>1;if(n>1){d.scissor.set(this.strip*w,0,w,d.height);this.strip=(this.strip+1)%n}this.dome.render(this.r,d);d.scissorTest=false}
- resize(w,h){if(this.a.width===w&&this.a.height===h)return;this.a.setSize(w,h);this.b.setSize(w,h);this.valid=0}
+ resize(w,h,copy){if(this.a.width===w&&this.a.height===h)return;this.b.setSize(w,h);if(this.valid){copy.u.tC.value=this.a.texture;copy.render(this.r,this.b)}this.a.setSize(w,h);[this.a,this.b]=[this.b,this.a]}
  // vp without translation: clouds are far enough to ignore camera movement
  renderView(cam,invVP,prevRot,depth,frame,blend){
   const u=this.view.u;u.uInvVP.value.copy(invVP);u.uPrevVP.value.copy(prevRot);u.uEye.value.setFromMatrixPosition(cam.matrixWorld)

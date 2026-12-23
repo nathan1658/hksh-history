@@ -13,7 +13,7 @@ import blocks from '../blocks.json'
 
 const GOLD=2.399963,TAU=PI*2
 // Phase axis to calendar year, the same knots as the page's own.
-const KNOTS=[[0,1922],[1,1927],[1.26,1928],[1.39,1931],[1.5,1931],[2,1932],[2.45,1950],[2.62,1953],[3,1956],[3.32,1979],[3.45,1986],[3.94,1991],[4,1993],[5,2000],[5.1,2003],[5.24,2005],[5.64,2006],[5.94,2007],[6.92,2007],[7,2008],[8,2022]]
+const KNOTS=[[0,1922],[1,1927],[1.26,1928],[1.39,1931],[1.5,1931],[2,1932],[2.45,1950],[2.52,1952],[2.62,1953],[3,1956],[3.32,1979],[3.45,1986],[3.94,1991],[4,1993],[5,2000],[5.1,2003],[5.24,2005],[5.64,2006],[5.94,2007],[6.92,2007],[7,2008],[8,2022]]
 export const yearAt=p=>{let i=0;while(i<KNOTS.length-2&&p>KNOTS[i+1][0])i++;const [a,x]=KNOTS[i],[b,y]=KNOTS[i+1];return mix(x,y,sat((p-a)/(b-a)))}
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -673,9 +673,12 @@ export async function build(ctx){
  }
  // How far the camera may move before the choice is made again: more when it flies high
  const step=y=>2.4+.04*max(0,y-25)
- let pace=0 // years that pass in about a second: when they rush by, nothing shoots up or is gone from one picture to the next
+ // When the years rush by, nothing shoots up or is gone from one picture to the next: coming takes at least rush years, going fall. Back in
+ // time the same widths count from the other end, as for the houses in city.js.
+ let rush=0,fall=.7,back=false,late=0
+ const hurry=pace=>{rush=abs(pace)*.8;fall=max(.7,abs(pace)*.35);back=pace<0;late=back?fall-.7:0}
  const size=(q,p,year)=>{
-  let g=q.size;if(year<q.y0)return 0;if(q.tau){const a=year-q.y0;g*=mix(.14,1,1-Math.exp(-a/q.tau))*sat(a/max(1.2,pace*.8))}if(year>q.y1)g*=1-sat((year-q.y1)/max(.7,pace*.35))
+  let g=q.size;const a=year-q.y0,r=q.tau?1.2:0,b=max(r,rush),e=back?b-r:0;if(a+e<0)return 0;if(q.tau)g*=mix(.14,1,1-Math.exp(-max(0,a)/q.tau));if(b)g*=sat((a+e)/b);if(year>q.y1-late)g*=1-sat((year-q.y1+late)/fall)
   if(q.from>0)g*=smooth(q.from,q.from+q.span,p);if(q.to<9)g*=1-smooth(q.to-.04,q.to,p);return g
  }
  // The ways of the film camera, as far as they run low enough to meet a tree
@@ -694,7 +697,7 @@ export async function build(ctx){
  const part={name:'vegetation',tris:0,anchors,plants,stats,kinds:Object.keys(KINDS),update(s){
   const c=s.camera||engine.camera,p=s.p,e=c.getWorldPosition(eye);c.getWorldDirection(dir);uniforms.uEye.value.copy(e)
   const turn=dir.dot(last.d),moved=hypot(e.x-last.x,e.y-last.y,e.z-last.z);if(moved<step(e.y)&&turn>.9925&&abs(p-last.p)<(astir(p,last.p)?.0004:.004)&&abs((s.pace||0)-last.pace)<.1&&abs(c.fov/last.fov-1)<.03)return
-  pace=s.pace||0;Object.assign(last,{p,pace,x:e.x,y:e.y,z:e.z,fov:c.fov});last.d.copy(dir);const year=yearAt(p);const full=K*min(2.6,max(1,.42/Math.tan(c.fov*PI/360)));let k=full,t=pick(p,year,c,k,full);for(let i=0;i<4&&t>BUDGET;i++){k*=max(.45,Math.pow(BUDGET/t,1.25)*.97);t=pick(p,year,c,k,full)} // a long lens brings the trees nearer: they keep more of their leaves
+  const pace=s.pace||0;hurry(pace);Object.assign(last,{p,pace,x:e.x,y:e.y,z:e.z,fov:c.fov});last.d.copy(dir);const year=yearAt(p);const full=K*min(2.6,max(1,.42/Math.tan(c.fov*PI/360)));let k=full,t=pick(p,year,c,k,full);for(let i=0;i<4&&t>BUDGET;i++){k*=max(.45,Math.pow(BUDGET/t,1.25)*.97);t=pick(p,year,c,k,full)} // a long lens brings the trees nearer: they keep more of their leaves
   uniforms.uReach.value=k;for(const l of all)l.flush();part.tris=stats.tris=t;stats.chunks=all.map(l=>l.n)
  }}
  return part

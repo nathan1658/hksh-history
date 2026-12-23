@@ -185,7 +185,7 @@ export const WORDS=[
  [185.2,191.4,'2005–06','九月動工，醫院照常運作。翌年夏末，鋼架從舊天台升起。','Work began in September above a hospital that kept running. A year later, steel rose from the old roof.'],
  [193.5,199.8,'','二十層鋼架，加在舊樓頂上。','Twenty storeys of steel, set on the old roof.'],
  [200.4,204,'2007','四月廿六日，平頂儀式。','26 April. The topping-out ceremony.'],
- [206,212.6,'','鋼架到頂之後，淡藍色的玻璃把新舊樓層連成一體。','Then one skin of pale blue glass joined the old floors to the new.'],
+ [205.4,211.8,'','鋼架到頂之後，淡藍色的玻璃把新舊樓層連成一體。','Then one skin of pale blue glass joined the old floors to the new.'],
  [220.3,223.8,'2008','','' ],
  [226.5,233.4,'2022','一百年後，同一個山坡。','A hundred years later, on the same hillside.'],
  [246,251.6,'','舊房子的燈，仍然亮着。','The lamp in the old house is still burning.'],

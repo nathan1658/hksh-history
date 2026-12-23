@@ -47,12 +47,12 @@ export class View{
  }
  // One picture for the page. Returns true while something other than the street is still moving.
  // The street may stand still; the camera, the light and the eye go on at their own pace all the same.
- render(p,time,dt,{still=false,street=true}={}){
+ render(p,time,dt,{still=false,street=true,reach}={}){
   const e=this.engine,s=this.stage,r=this.rig,flow=street?dt:0;let moving=r.update(p,dt,e.camera)
   if(r.cut){r.cut=false;e.cut()}
   if(this.k<1){this.k=min(1,this.k+max(dt,.001)/this.time);const t=smoother(0,1,this.k);blend(this.from,this.to,t,this.now);const a=this.from,b=this.to;if(b.hour-a.hour>5&&a.rain===0&&b.rain===0)this.now.hour=mix(a.hour,b.hour,smooth(0,1,this.k));this.now.night=-1;this.now.ease=this.k<1?{from:this.was,to:b,k:t}:null;moving=true}
   s.light(lightAt(this.now,p,this.lit||={}),{time,dt:flow});e.state.dof.amount=0;e.state.points.length=0;e.state.dissolve=0
-  s.set(since(p),{time,dt:flow,real:dt,race:this.now.hour>18.6||this.now.hour<5?1:0,traffic:1,film:null,tramHold:null,clear:r.lock?7:r.now[5]<1?1.5:0});moving||=s.s.pace!==0;e.frame(max(dt,1/240),{still:still&&!moving});return moving
+  s.set(since(p),{time,dt:flow,real:dt,reach,race:this.now.hour>18.6||this.now.hour<5?1:0,traffic:1,film:null,tramHold:null,clear:r.lock?7:r.now[5]<1?1.5:0});moving||=s.s.pace!==0;e.frame(max(dt,1/240),{still:still&&!moving});return moving
  }
  // Where a site point falls on the page: [x px, y px, depth -1 to 1].
  project([x,y,z]){const v=S(x,y,z).project(this.engine.camera);return [(v.x*.5+.5)*this.canvas.clientWidth,(.5-v.y*.5)*this.canvas.clientHeight,v.z]}
@@ -63,7 +63,7 @@ export class View{
  // A weak machine gets them a little smaller: they fill the same frame, only less finely.
  async develop(shots,{frames=this.engine.tier.name==='low'?12:26,width,height,light=this.now,alive=()=>true}={}){
   const e=this.engine,s=this.stage,cam=e.camera,keep=[this.rig.off,e.scale,e.tier.pixels],k=min(1,Math.sqrt(e.tier.pixels*1.6/(width*height)));width=Math.round(width*k);height=Math.round(height*k)
-  this.busy=true;this.rig.off=true;e.scale=1;e.tier.pixels=max(e.tier.pixels,width*height);e.resize(width,height,1)
+  this.busy=true;this.rig.off=true;e.scale=1;e.tier.pixels=max(e.tier.pixels,width*height);e.resize(width,height,1);e.cut()
   try{for(const {p,pose,canvas,cut} of shots){
    const r=Object.create(this.rig);r.now=pose.slice();r.goal=pose.slice();r.k=1;r.free=true;r.lock=0;r.aspect=width/height;r.update(p,0,cam);s.light(lightAt(light,p),{time:12});e.state.dof.amount=0;s.set(since(p),{time:12,dt:0,race:0,traffic:1,film:null,tramHold:null,clear:pose[5]<1?1.5:0});e.invalidate(true);if(cut!==false)e.cut()
    for(let i=0;i<frames;i++){if(!alive())return false;e.frame(1/60,{still:i>1});if(i%3===2)await new Promise(k=>requestAnimationFrame(k))}

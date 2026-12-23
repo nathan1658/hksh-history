@@ -44,7 +44,7 @@ export class Stage{
  // parts: [name, module, share of the loading bar, label]. A part that fails is reported and left out; the rest still opens.
  constructor(engine,parts,{detail=engine.tier.density||1,opts={}}={}){
   Object.assign(this,{engine,list:parts,detail,opts});this.parts=[];this.by={};this.anchors={};this.failed=[];this.stats=[];this.extra={}
-  this.s={p:0,year:1922,pace:0,time:0,dt:0,night:0,wet:0,race:0,traffic:1,state:engine.state,camera:engine.camera}
+  this.s={p:0,year:1922,pace:0,rate:0,time:0,dt:0,real:0,night:0,wet:0,race:0,traffic:1,state:engine.state,camera:engine.camera}
   this.lampKey='';this.cloudTime=0;this.rush=0;this.now=look()
  }
  async build(progress=()=>{}){
@@ -73,9 +73,11 @@ export class Stage{
  // Put the world at phase p. The camera has to be in place first: trees, traffic and people choose their detail by it.
  set(p,o){
   const s=this.s,{p:from,year,pace}=s,dt=o?.real??o?.dt??0;let moved=Math.abs(p-s.p)>1e-5||!this.placed;s.p=p;s.year=yearOf(p);if(o)Object.assign(s,o)
+  // rate: how much of the axis passes in a second. reach: how far p may move in one picture without being a jump, which has no rate; a paused picture keeps its own.
+  const d=Math.abs(p-from),ride=this.placed&&dt>0&&dt<.3&&d<=(o?.reach??4*dt);s.real=dt;if(dt||d)s.rate=ride?d/dt:0
   // pace: the years that pass in about a second, negative back in time. The film names it; on the page it follows the time bar and dies away
-  // when that rests. A jump to another year has none, and below .8 it makes no difference: no house is built in less.
-  if(o?.pace===undefined){const r=this.rush=this.placed&&dt>0&&dt<.3&&Math.abs(p-from)<4*dt?(this.rush+s.year-year)*Math.exp(-dt/.9):0;s.pace=Math.abs(r)<.8?0:r}else this.rush=0
+  // when that rests. Below .8 it makes no difference: no house is built in less.
+  if(o?.pace===undefined){const r=this.rush=ride?(this.rush+s.year-year)*Math.exp(-dt/.9):0;s.pace=Math.abs(r)<.8?0:r}else this.rush=0
   if(s.pace!==pace)moved=true;s.night=this.engine.state.night;s.wet=this.engine.state.wet
   for(const m of this.parts)m.update?.(s)
   if(moved){this.placed=true;this.engine.invalidate()}

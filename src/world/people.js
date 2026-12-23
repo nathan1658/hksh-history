@@ -884,7 +884,7 @@ const CUE={gate:67,fountain:82,verandah:97,reopening:153,'opening 1932':278,tram
 const STEADY={mist:[0,.7],reopening:[0,.85],'first steel':[0,.7],'blue hour':[1,.9],'race night':[1,.9],'the lamp':[1,.85],epilogue:[1,.85]}
 // Years at which the picture can come to rest: whoever is there at such a moment is there entirely.
 const RESTS=[0,.05,.68,.965,1,2,2.215,2.25,2.655,3,4,5,5.5,6,7,8]
-const FADE=.005 // how much of a year somebody takes to come or go when the years pass
+const FADE=.005 // how much of a year somebody takes to come or go when the years pass slowly; when they rush by, it takes most of a second
 const KERB=.125 // footways stand this much above the carriageway
 export function build(ctx){
  const {engine,height,rng,asked={people:[]},opts={}}=ctx,detail=ctx.detail??1,shape=shapes(),tris=shape.n,move=acts(shape),cast=[],pool={},r=rng(1922)
@@ -982,14 +982,19 @@ export function build(ctx){
  const BUSY=table([[-1,.38],[.7,.44],[2,.54],[2.2,.16],[2.35,.16],[2.45,.62],[3,.74],[3.3,.88],[4,.98],[5,1],[7,1],[7.72,.92],[7.86,.72],[8,.86],[9,.9]])
  let key='',shown=0,scale=1
  const guests=group('asked')
+ let rush=0,cue=false,wasP=0,shot // how much of the time axis passes in a second, evened out over the beat of the film; a new shot has it from its second picture
+ function hurry(s){
+  const dt=s.real||0,r=s.rate||0;if(s.film!==shot){shot=s.film;rush=0;cue=!!shot}else if(!dt||!r){if(s.p!==wasP)rush=0;else rush*=exp(-dt)}else{rush=cue?r:mix(r,rush,exp(-dt));cue=false}
+  wasP=s.p;return min(.05,.7*rush)
+ }
  function gather(s){
   if(stale)obstacles()
   const p=s.p,t=s.time||0,night=s.night||0,rain=s.state?.rain||0,gale=smooth(.4,.9,rain)*smooth(.7,1.3,s.state?.wind||0),sun=s.state?.sun,east=sun?.66*sun.z-.75*sun.x:0,held=s.film&&STEADY[s.film],hour=held?held[1]:mix(sun?mix(1,mix(.42,1,smooth(.02,.22,sun.y)),smooth(-.05,.05,east)):1,mix(.66,.2,smooth(0,.4,east)),night),busy=BUSY(p)[0]*hour*(1-.45*sat(rain))*(1-gale)*(s.people??1)*(opts.density??1)*mix(.55,1,sat(detail))
   // Early mornings are quieter than evenings, and after midnight hardly anybody is about.
   const curfew=(p>2.19&&p<2.38?1-smooth(.47,.53,night):1)*(1-smooth(.47,.53,gale)) // nobody is out of doors in a typhoon, or at night during the occupation
-  const py=s.film==='gate'?0:p // the first shot passes 1922 in one look: whoever is there stays
+  const py=s.film==='gate'?0:p,slow=hurry(s) // the first shot passes 1922 in one look: whoever is there stays
   for(const q of still){
-   if(!q.g.on||py<q.from-FADE||py>q.to+FADE)continue;let f=q.g.on*(q.out||q.g.out?curfew:1)*min(1,(py-q.from)/FADE+1,(q.to-py)/FADE+1)*q.k;if(q.night){const k=held?held[0]:sat((night-.4-.2*q.h)/.004);f*=q.night===1?k:1-k}
+   if(!q.g.on||py<q.from-FADE||py>q.to+FADE)continue;const soft=max(FADE,min(slow,(q.to-q.from)*.35));let f=q.g.on*(q.out||q.g.out?curfew:1)*min(1,(py-q.from+FADE)/soft,(q.to+FADE-py)/soft)*q.k;if(q.night){const k=held?held[0]:sat((night-.4-.2*q.h)/.004);f*=q.night===1?k:1-k}
    if(f<=.01||s.film&&q.g===guests&&hypot(q.x-ex,q.y-ey,(q.zv??ez)+1.2-ez)<3.7)continue // the film keeps its lens clear
    const c=castOf(q.kind,p,q.h),a=ACT[rain>.3&&q.act==='stand'&&q.z===undefined?'umbrella':q.act]??0,A=move[a],T0=cast[c]
    if(q.path){const P=q.path;let u=q.start+(q.film?s.film===q.film&&s.cue!==undefined?s.cue:t-(CUE[q.film]||0):t);const lap=floor(u/P.time);u-=lap*P.time;const d=P.when(u,w),e=q.once?1:min(1,d/.7,(P.len-d)/.7);P.at(d,w);const o=q.ahead||0,go=q.beside+aside(q.S||q.with.S,d,q.beside-(q.side?.3:0),q.beside+(q.side?.3:0),1,p),h=w.h+step[1],x=w.x-sin(w.h)*go,y=w.y+cos(w.h)*go;put(c,a,x+cos(h)*o,y+sin(h)*o,w.z+w.s*o,h,lap*P.steps+w.c,o?0:1,w.st/T0.tall,w.s,0,q.h,f*e,q.seat>=0?q.seat/T0.tall:A.h,0,t+q.h*90)}

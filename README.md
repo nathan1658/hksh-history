@@ -51,7 +51,7 @@ Visit http://127.0.0.1:4173/hksh-history/. The source is in `src/`; GitHub Pages
 npm test
 ```
 
-runs the page in the installed Google Chrome: a desktop, a street comparison, the film, a phone, and the picture fallback for browsers without WebGL 2. `CHROME=/path/to/chrome` picks another browser, `SITE_URL=https://nathan1658.github.io/hksh-history/` checks the published copy, and `npm test film` runs one part only.
+runs the page in the installed Google Chrome: a desktop, a street comparison, the film, a phone, and the picture fallback for browsers without WebGL 2. `CHROME=/path/to/chrome` picks another browser, `SITE_URL=https://nathan1658.github.io/hksh-history/` checks the published copy, and `npm test phone` runs one visit only (`desktop`, `phone`, `stills`, `address`; the film is part of the first two).
 
 ### Where things are
 

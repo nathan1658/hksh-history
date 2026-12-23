@@ -1,6 +1,6 @@
 // Stills of the documentary without opening the site:
-//   node tools/render/film.mjs --t 14,24.5,86 [--size 956x400] [--tier high] [--frames 10] [--out dir] [--parts terrain,streets] [--hold 1]
-// --looks '[{},{"ev":0.5}]' compares variants of the light;  --parts loads only some parts of the world (default: every part whose file exists); --p 3.2 replaces the year of the shot.
+//   node tools/render/film.mjs --t 14,24.5,86 [--size 956x400] [--tier high] [--frames 10] [--out dir] [--parts terrain,streets] [--move 1]
+// --move 1 lets the film run on while the picture gathers (default: it holds still);  --looks '[{},{"ev":0.5}]' compares variants of the light;  --parts loads only some parts of the world (default: every part whose file exists); --p 3.2 replaces the year of the shot.
 // --try cams.json draws every moment once per entry of [{"shot":"scaffold","as":"B","fly":[[0,x,y,z, x,y,z, mm],[1,…]]} or "orbit":[x,y,[[0,bearing,distance,z, x,y,z, mm],…]]] with that camera; flight.mjs measures the same file.
 import {writeFile,mkdtemp,rm} from 'node:fs/promises'
 import {existsSync,readFileSync} from 'node:fs'

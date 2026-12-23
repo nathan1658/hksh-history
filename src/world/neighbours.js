@@ -11,7 +11,7 @@ import {inside,span,garden,OLD,RING,TERR22,WHEN} from '../campus/site.js'
 const {floor,round,abs,sin,cos,atan2}=Math
 const B=blocks.blocks,ring=id=>B[id][4],topOf=id=>B[id][2]-8.1
 // ---- years on the page's time axis (the same knots as history.js)
-const KNOT=[[0,1922],[1,1927],[1.26,1928],[1.39,1931],[1.5,1931],[2,1932],[2.45,1950],[2.62,1953],[3,1956],[3.32,1979],[3.45,1986],[3.94,1991],[4,1993],[5,2000],[5.1,2003],[5.24,2005],[5.64,2006],[5.94,2007],[6.92,2007],[7,2008],[8,2022]]
+const KNOT=[[0,1922],[1,1927],[1.26,1928],[1.39,1931],[1.5,1931],[2,1932],[2.45,1950],[2.52,1952],[2.62,1953],[3,1956],[3.32,1979],[3.45,1986],[3.94,1991],[4,1993],[5,2000],[5.1,2003],[5.24,2005],[5.64,2006],[5.94,2007],[6.92,2007],[7,2008],[8,2022]]
 const at=y=>{if(y<1922)return -1;for(let i=1;i<KNOT.length;i++){const [a,u]=KNOT[i-1],[b,v]=KNOT[i];if(y<=v)return v>u?a+(b-a)*(y-u)/(v-u):a}return 8+(y-2022)/14}
 // Years of work as a stretch of the axis; never so short that nobody sees it.
 const during=([a,b])=>{const q=at(b),p=a<1922&&b<1922?-2:min(at(a),q-.035);return [p,q]}

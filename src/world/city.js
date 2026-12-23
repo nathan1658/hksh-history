@@ -13,19 +13,24 @@ import blocks from '../blocks.json'
 const NEVER=2077,round=Math.round
 // Years of work for a building of height h, and years to clear it away. The shader uses the same rule, but lets both take longer when
 // the years rush by: uPace is what passes in about a second, and no house goes up or down faster than the eye can follow. Back in time
-// it is negative, and a house keeps its height until its own year is reached.
+// it is negative, and a house keeps its height until its own year is reached. Whatever comes next on a plot waits until the place is
+// free, in both directions, and what hangs on a house or stands on its roof is there only while the house has its full height.
+// Parts that stand on one another share the time and go up one by one: for them gone is NEVER + place from below + 8 x (parts - 1).
 const rise=h=>.8+h*.014,fall=h=>.45+h*.006
 
 // ---- shaders
 const LIFE='in vec4 aLife;out float vNet,vAge;uniform float uYear,uPace; // works begin, clearance begins (1950 + n/256) | foot, roof (n/32 m)\n'
-const GROW=`void displace(inout vec3 p,inout vec3 n){
+const grow=(up,dn)=>`void displace(inout vec3 p,inout vec3 n){
  float a=1950.+aLife.x/256.,b=1950.+aLife.y/256.,f=aLife.z/32.,top=aLife.w/32.,h=top-f,y=p.y;vNet=-1.;vAge=uYear-a;
- float r1=.8+h*.014,r0=.45+h*.006,R1=max(r1,abs(uPace)),R0=max(r0,abs(uPace)*.35),back=step(uPace,-.001),up=max(0.,(uYear-a+back*(R1-r1))/R1),dn=clamp((uYear-b+back*(R0-r0))/R0,0.,1.),k=min(up,1.);
+ float c=32767.-aLife.y,N=c<64.?floor(c/8.)+1.:1.,l=c<64.?mod(c,8.):0.,Q=abs(uPace),P=Q/N,r1=.8+h*.014,r0=.45+h*.006,R1=max(r1,P),R0=max(r0,Q*.35),back=step(uPace,-.001);
+ float e=max(0.,P-.8),U=max(0.,Q-.8),D=max(0.,Q*.35-.45); // how much longer one part, a whole house and its clearance take, at most
+ float up=max(0.,(uYear-a+${up})/R1),dn=clamp((uYear-b+${dn})/R0,0.,1.),k=min(up,1.);
  if(up<=0.||dn>=1.){p=vec3(0.,-3000.,0.);return;}
  vUv=uv/32.;
- if(up<1.2){float r=f+h*k*(1.2-.2*k);if(up<1.){p.y=y>top-.02?y-top+r:min(y,r);vUv.y+=p.y-y;}vNet=r+(up-k)*75.-p.y;} // the nets of the last floors are taken off from below
+ if(up<1.2){float r=f+h*k*(1.2-.2*k);if(up<1.){p.y=y>top-.02?y-top+r:min(y,r);vUv.y+=p.y-y;}vNet=up<1.||y<top+.05?r+(up-k)*75.-p.y:-999.;} // the nets of the last floors are taken off from below; what stands on the roof has none
  if(dn>0.)p.y-=(h+9.)*dn*dn;
 }`
+const GROW=grow('mix(-D-l*e,R1-r1+(N-1.-l)*e,back)','back*(R0-r0+U)'),HUNG=grow('(back-1.)*(U+D)','R0-r0+back*(U+D)')
 const WALLS={attributes:'in vec4 aA,aA2;out vec4 vA,vA2;'+LIFE,vertex:GROW,vmain:'vA=aA/vec4(32.,32.,8000.,65535.);vA2=vec4(aA2.x,aA2.y/255.,aA2.z/255.,aA2.w);'}
 // Works in progress: the top floors stand behind bamboo and netting, tan mats at first, green nets from the late 1970s.
 const NET=`in float vNet,vAge;uniform float uYear;
@@ -140,7 +145,7 @@ class Shell{
   if(this.n+v>this.cap){const c=this.cap=max(this.cap*2,this.n+v),n=this.n;this.P=grow(Float32Array,this.P,3,c,n);this.N=grow(Int8Array,this.N,4,c,n);this.V=grow(Int16Array,this.V,2,c,n);this.C=grow(Uint8Array,this.C,4,c,n);this.W=grow(Int16Array,this.W,4,c,n);if(this.walls){this.A=grow(Uint16Array,this.A,4,c,n);this.B=grow(Uint8Array,this.B,4,c,n)}}
   if(this.i+i>this.icap){const c=this.icap=max(this.icap*2,this.i+i);this.I=grow(Uint32Array,this.I,1,c,this.i)}
  }
- life(born,gone,foot,top){const l=this.l;l[0]=round((born-1950)*256);l[1]=gone>=NEVER?32767:round((gone-1950)*256);l[2]=round(foot*32);l[3]=round(top*32);this.foot=l[2]/32;this.top=l[3]/32}
+ life(born,gone,foot,top){const l=this.l;l[0]=round((born-1950)*256);l[1]=gone>=NEVER?32767+NEVER-gone:round((gone-1950)*256);l[2]=round(foot*32);l[3]=round(top*32);this.foot=l[2]/32;this.top=l[3]/32}
  paint(t,id,k=1){const c=this.c;c[0]=min(255,t[0]*k);c[1]=min(255,t[1]*k);c[2]=min(255,t[2]*k);c[3]=id}
  size(L,H,fh,seed){const a=this.a;a[0]=min(65535,L*32);a[1]=min(65535,H*32);a[2]=min(65535,fh*8000);a[3]=seed*65535}
  v(x,y,z,nx,ny,nz,u,w){
@@ -232,8 +237,8 @@ const KNOWN=[
  // Stubbs Road: Evergreen Villas, the towers on the site of the priory, the school
  [-222,343,14,1974.6,{st:'slab',tint:'#c6c7c2',how:villas}],[-195,354,14,1974.7,{st:'slab',tint:'#c6c7c2',how:villas}],[-170,366,14,1974.8,{st:'slab',tint:'#c6c7c2',how:villas}],[-145,375,14,1974.9,{st:'slab',tint:'#c6c7c2',how:villas}],[-42,449,14,1974.2,{st:'slab',tint:'#a98d80'}],
  [-355,380,3,1977.4,{st:'podium',tint:'#b9b5aa'}],[-356,390,52,1977.7,{st:'slab',tint:'#d0d0ca'}],[-531,426,14,1966.4,{}],[-390,488,14,1960.6,{}],[-349,518,14,1965.4,{}],[-14,368,26,1963.5,{st:'luxury',tint:'#d0d3cf'}],[-231,386,12,1974.9,{st:'slab',tint:'#c6c7c2'}],
- // The white pair of towers under Mount Nicholson, and a tower off Shan Kwong Road that the photograph of 2008 does not show yet
- [-761,320,26,1984.5,{st:'tower',tint:'#d9d7cf'}],[-286,59,8,2010.4,{st:'luxury',tint:'#bdb8ae'}]
+ // The white pair of towers under Mount Nicholson, the Bank of China, and a tower off Shan Kwong Road that the photograph of 2008 does not show yet
+ [-761,320,26,1984.5,{st:'tower',tint:'#d9d7cf'}],[2381,631,18,1989.4,{st:'curtain',tint:'#6a8798'}],[-286,59,8,2010.4,{st:'luxury',tint:'#bdb8ae'}]
 ]
 const byPlace=(x,y)=>{for(const k of KNOWN)if(abs(k[0]-x)<k[2]&&abs(k[1]-y)<k[2])return k;return null}
 
@@ -329,7 +334,7 @@ export function build(ctx){
 
  // ---- the finished city
  // Drawn by hand further down, or (3630 to 3636) outlines on the top of Mount Nicholson where the photograph of 2008 shows woods
- const skip=new Set([2214,2215,2216,5435,5173,5170,5174,5176,4716,3630,3631,3632,3633,3634,3635,3636]),plots=[]
+ const skip=new Set([2214,2215,2216,5435,5173,5170,5174,5176,4716,3630,3631,3632,3633,3634,3635,3636]),plots=[],recs=[]
  B.forEach((b,i)=>{
   if(b.stand||site.inside(W,b.x,b.y))return
   const y=dateOf(i),k=byPlace(b.x,b.y),root=rootOf(i)===i,area=areaOf(b.ring),top=k&&k[4].top||b.top,H=top-b.base;let [st,tint]=lookOf(b,i,y,area);if(k){if(k[4].st&&!(host[i]>=0&&k[4].st==='podium'))st=ST[k[4].st];if(k[4].tint&&!(host[i]>=0&&k[4].st==='podium'))tint=tone(k[4].tint)}
@@ -337,9 +342,16 @@ export function build(ctx){
   const zone=zoneOf(b.x,b.y),box=boxOf(b.ring);let ring=b.ring,foot=b.foot;if((!b.stacked||host[i]<0&&foot-low(ring)<6)&&zone<2)foot=min(foot,low(ring)-.4)
   if(zone===3&&ring.length>8&&box.w*box.d*.66<area){const q=sqrt(area/(box.w*box.d));ring=rect(box.cx,box.cy,box.ux,box.uy,box.w*q,box.d*q)}
   const born=y-rise(top-foot)-(k?0:hash(i,5)*.4),rec={i,ring,box,foot,base:b.base,top,st,tint,fh:floorsOf(H,st),seed:hash(i,6),born,gone:NEVER,zone,kind:b.kind,floors:b.floors,area,stacked:b.stacked,year:y,look:k&&k[4].st,how:k&&k[4].how,roof:k&&k[4].roof,street:!b.stacked&&b.base<34&&(b.kind<3||b.kind===6)&&!(k&&k[4].st==='villa')}
-  if(!skip.has(i))add(0,rec)
+  if(!skip.has(i)){add(0,rec);recs[i]=rec}
   if(root&&!b.stacked)plots.push(rec)
  })
+ // A part starts on the finished roof of the one below it. The tallest keeps its date: the podium was there before, the rooms on the roof come
+ // after. crowned: one more part is drawn on top by hand
+ const crowned=new Set([5172,6072,6073,6074,6076,6189]),chain=i=>{const c=[i];while(recs[host[i]]&&c.length<7)c.push(i=host[i]);return c},piled=[]
+ recs.forEach((q,i)=>{const c=chain(i),r=c.at(-1),l=c.map(j=>recs[j]),m=l.reduce((m,q,k)=>q.top-q.foot>l[m].top-l[m].foot?k:m,0),fit=(k,d)=>{const late=l[k+1].born+rise(l[k+1].top-l[k+1].foot)-l[k].born-.1,q=d>0?l[k]:l[k+1];if(late>0){q.born+=late*d;q.year+=late*d}}
+  for(let k=m;k<l.length-1;k++)fit(k,-1);for(let k=m-1;k>=0;k--)fit(k,1);piled[r]=max(piled[r]||0,c.length+(crowned.has(i)?1:0))})
+ recs.forEach((q,i)=>{const c=chain(i);q.gone=NEVER+c.length-1+8*(piled[c.at(-1)]-1)})
+ const crown=i=>{const c=chain(i);return {born:recs[i].year-.1,gone:NEVER+c.length+8*(piled[c.at(-1)]-1)}}
 
  // ---- what stood on the same plot before: [share of plots built over, first year, last year, storeys, kind]
  const town=(x,y,z,o22,o31,kow)=>{
@@ -406,7 +418,7 @@ export function build(ctx){
 
  // ---- landmarks that the survey shows as plain blocks
  const special=(old,b,draw)=>{b.draw=draw;b.box=b.box||{cx:b.x,cy:b.y,ux:1,uy:0,w:10,d:10};b.H=b.top-b.base;b.zone=max(1,b.zone??zoneOf(b.box.cx,b.box.cy));list[old].push(b);return b}
- landmarks({B,height,special,blocks:blocks.blocks})
+ landmarks({B,height,special,blocks:blocks.blocks,recs,crown})
 
  // ---- write everything, in the order the draw range needs: the finished city by the year works begin, the old town by the year it goes
  list[0].sort((a,b)=>a.born-b.born);list[1].sort((a,b)=>b.gone+fall(b.top-b.foot)-a.gone-fall(a.top-a.foot))
@@ -643,8 +655,8 @@ class Boards{
 
  build(engine,time){
   if(!this.n)return null;const g=new T.BufferGeometry(),at=(k,A,a,s,norm)=>g.setAttribute(k,new T.BufferAttribute(new A(a),s,!!norm));at('position',Float32Array,this.P,3);at('normal',Float32Array,this.N,3);at('uv',Float32Array,this.V,2);at('aTint',Uint8Array,this.C,4,true);at('aLife',Int16Array,this.W,4);g.setIndex(this.I)
-  const m=new T.Mesh(g),mat=engine.material({name:'city signs',attributes:LIFE,vertex:GROW,vmain:'vUv=uv;',surface:SIGNS,uniforms:{...time,tSign:U(this.signs.tex)}});m.name='city signs';m.renderOrder=1;g.computeBoundingSphere();engine.add(m,mat,{cast:false})
-  return {tris:this.n/2,signs:this.n/4,update(y){m.visible=y>1951.5}}
+  const m=new T.Mesh(g),mat=engine.material({name:'city signs',attributes:LIFE,vertex:HUNG,vmain:'vUv=uv;',surface:SIGNS,uniforms:{...time,tSign:U(this.signs.tex)}});m.name='city signs';m.renderOrder=1;g.computeBoundingSphere();engine.add(m,mat,{cast:false})
+  return {tris:this.n/2,signs:this.n/4,update(y){m.visible=y>1950}}
  }
 }
 
@@ -652,19 +664,19 @@ class Boards{
 function beacons(engine,time,list){
  const P=[],V=[],L=[],I=[];let n=0
  for(const b of list){
-  const h=b.top-b.foot;if(b.top<128||h<70||b.stacked&&h<40||b.zone>2&&b.top<190)continue;const o=b.box,l=[round((b.born+rise(h)-1950)*256),32767,round(b.foot*32),round(b.top*32)]
+  const h=b.top-b.foot;if(b.top<128||h<70||b.stacked&&h<40||b.zone>2&&b.top<190)continue;const o=b.box,l=[round((b.born+rise(h)-1950)*256),32767,round((b.top-2)*32),round(b.top*32)]
   for(const u of b.top>210?[-.42,.42]:[0]){const x=o.cx+o.ux*o.w*u,y=o.cy+o.uy*o.w*u;for(const [a,c] of [[-32,-32],[32,-32],[32,32],[-32,32]]){P.push(x,b.top+2.2,-y);V.push(a,c);L.push(...l)}I.push(n,n+1,n+2,n,n+2,n+3);n+=4}
  }
  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array(P),3));g.setAttribute('normal',new T.BufferAttribute(new Float32Array(n*3),3));g.setAttribute('uv',new T.BufferAttribute(new Int16Array(V),2));g.setAttribute('aLife',new T.BufferAttribute(new Int16Array(L),4));g.setIndex(I)
- const mat=engine.material({name:'city beacons',tinted:false,uniforms:{...time},attributes:LIFE+'uniform vec4 uScene;',vertex:GROW,
-  vmain:'{vec2 q=uv/32.;float d=distance(w.xyz,cameraPosition),k=fract(aLife.w*.137+aLife.x*.071),on=uScene.y<.25||vNet>=0.?0.:.55+.45*step(.5,fract(uTime*.66+k));vec3 r=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]),t=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);w.xyz+=(r*q.x+t*q.y)*max(.55,d*.0011)*on;vUv=q;}',
+ const mat=engine.material({name:'city beacons',tinted:false,uniforms:{...time},attributes:LIFE+'uniform vec4 uScene;',vertex:HUNG,
+  vmain:'{vec2 q=uv/32.;float d=distance(w.xyz,cameraPosition),k=fract(aLife.w*.137+aLife.x*.071),on=uScene.y<.25?0.:.55+.45*step(.5,fract(uTime*.66+k));vec3 r=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]),t=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);w.xyz+=(r*q.x+t*q.y)*max(.55,d*.0011)*on;vUv=q;}',
   surface:'void surface(inout Surf s){float r=dot(vUv,vUv);if(r>1.)discard;s.alb=vec3(.02);s.emit=vec3(2.6,.16,.07)*(1.-r)*uEmit*uScene.y;}'})
  const m=new T.Mesh(g);m.name='city beacons';m.frustumCulled=false;m.renderOrder=3;engine.add(m,mat,{cast:false})
  return {tris:n/2,update(y,s){m.visible=s.night>.25&&y>1965}}
 }
 
 // ---- Landmarks
-function landmarks({B,height,special,blocks}){
+function landmarks({B,height,special,blocks,recs,crown}){
  const flat=id=>blocks[id][4].flat(),curve=(m,b,ring,z0,z1,base)=>{ // a wall with a continuous curve: normals run on from facet to facet
   const n=ring.length,N=[];for(let i=0;i<n;i+=2){const a=(i+n-2)%n,c=(i+2)%n,x=ring[c+1]-ring[a+1],y=ring[a]-ring[c],l=hypot(x,y)||1;N.push([x/l,y/l])}
   for(let i=0;i<n;i+=2){const j=(i+2)%n,L=hypot(ring[j]-ring[i],ring[j+1]-ring[i+1]);m.size(L,z1-base,b.fh,b.seed);m.side(ring[i],ring[i+1],ring[j],ring[j+1],z0,z1,base,0,N[i/2],N[j/2])}
@@ -672,37 +684,36 @@ function landmarks({B,height,special,blocks}){
  const start=(m,b,st=b.st,tint=b.tint)=>{m.life(b.born,b.gone,b.foot,b.top);m.paint(tint,st);m.size(1,b.top-b.base,b.fh,b.seed);m.b[0]=0;m.b[1]=200;m.b[2]=b.pale||0;m.b[3]=0}
  // Highcliff, 2003: a slim lens of sky-blue glass, fine bands, two reddish refuge floors, the crown raked up to one side
  {const r=soft(flat('176830')),o=boxOf(r),s=o.ux>0?1:-1,z0=blocks['176830'][1]-8.1,top=blocks['176830'][2]-8.1,pod=flat('175933'),p0=blocks['175933'][1]-8.1,body=top-18,n=r.length
-  special(0,{x:o.cx,y:o.cy,foot:z0,base:z0,top:body,born:1999.6,gone:NEVER,st:ST.curtain,tint:tone('#93b9cc'),fh:3.35,seed:.31,box:o,pale:120},(m,b)=>{
+  special(0,{x:o.cx,y:o.cy,foot:z0,base:z0,top:body,born:1999.6,gone:NEVER+9,st:ST.curtain,tint:tone('#93b9cc'),fh:3.35,seed:.31,box:o,pale:120},(m,b)=>{
    start(m,b);curve(m,b,r,z0+6.5,body,z0);m.paint(tone('#4b565c'),ST.blank);curve(m,b,about(r,o.cx,o.cy,.94),z0,z0+6.5,z0)
    const rake=i=>{const t=sat((((r[i]-o.cx)*o.ux+(r[i+1]-o.cy)*o.uy)/(o.w/2)*s+.96)/1.9);return 18*sqrt(max(0,1-(1-t)*(1-t)))*(1-.08*sat((t-.85)/.15))},at=(i,k)=>[r[i],r[i+1],body+rake(i)*k]
    for(let i=0;i<n;i+=2){const j=(i+2)%n;if(rake(i)+rake(j)<.05)continue;m.size(hypot(r[j]-r[i],r[j+1]-r[i+1]),18,b.fh,b.seed);m.paint(b.tint,ST.curtain);m.face([at(i,0),at(j,0),at(j,.5),at(i,.5)]);m.paint(tone('#a2a9b4'),ST.ribbon);m.size(hypot(r[j]-r[i],r[j+1]-r[i+1]),18,1.5,b.seed);m.face([at(i,.5),at(j,.5),at(j,1),at(i,1)]);m.paint(tone('#7e8b94'),ST.blank);m.face([at(j,0),at(i,0),at(i,1),at(j,1)])}
    m.paint(tone('#8d979c'),ST.blank);m.flat(r,body);m.box(o.cx-o.ux*o.w*.3*s,o.cy-o.uy*o.w*.3*s,o.ux,o.uy,5,4,body,body+5);m.paint(tone('#7d6a68'),ST.blank);for(const f of [.384,.73])curve(m,b,about(r,o.cx,o.cy,1.008),z0+(top-z0)*f,z0+(top-z0)*f+2.6,z0)
   })
-  special(0,{x:o.cx,y:o.cy,foot:p0-14,base:p0,top:z0,born:1998.8,gone:NEVER,st:ST.ribbon,tint:tone('#b9bebe'),fh:4.2,seed:.4046,box:boxOf(pod)},(m,b)=>{start(m,b);curve(m,b,pod,b.foot,b.top,b.base);m.paint(b.tint,ST.blank);m.flat(pod,b.top)})
+  special(0,{x:o.cx,y:o.cy,foot:p0-14,base:p0,top:z0,born:1998.1,gone:NEVER+8,st:ST.ribbon,tint:tone('#b9bebe'),fh:4.2,seed:.4046,box:boxOf(pod)},(m,b)=>{start(m,b);curve(m,b,pod,b.foot,b.top,b.base);m.paint(b.tint,ST.blank);m.flat(pod,b.top)})
  }
  // The Summit, 2001: teal glass behind pale wavy slabs at every second floor, a louvred crown over a green glass band
  {const r=flat('176825'),o=boxOf(r),z0=blocks['176825'][1]-8.1,top=blocks['176825'][2]-8.1
-  special(0,{x:o.cx,y:o.cy,foot:z0,base:z0,top:top-11,born:1997.6,gone:NEVER,st:ST.curtain,tint:tone('#5f8488'),fh:3.1,seed:.57,box:o,pale:28},(m,b)=>{
+  special(0,{x:o.cx,y:o.cy,foot:z0,base:z0,top:top-11,born:1997.6,gone:NEVER+9,st:ST.curtain,tint:tone('#5f8488'),fh:3.1,seed:.57,box:o,pale:28},(m,b)=>{
    start(m,b);curve(m,b,about(r,o.cx,o.cy,.94),z0,b.top,z0);m.paint(tone('#a9aab3'),ST.blank)
    for(let z=z0+6.2;z<b.top-3;z+=6.2){curve(m,b,r,z-.4,z+.45,z);m.flat(r,z+.45);m.flat(r,z-.4,-1)}
    m.paint(tone('#6da39f'),ST.curtain);curve(m,b,about(r,o.cx,o.cy,.99),b.top,b.top+3.4,b.top);m.paint(tone('#a4a4ae'),ST.ribbon);const fh=b.fh;b.fh=1.5;curve(m,b,r,b.top+3.4,b.top+11,b.top+3.4);b.fh=fh;m.paint(tone('#a9a9b0'),ST.blank);m.flat(r,b.top+11);m.flat(r,b.top+3.4,-1);m.box(o.cx,o.cy,o.ux,o.uy,8,6,b.top+11,b.top+14)
   })
-  for(const id of ['176385','103409']){const q=flat(id),z=blocks[id][1]-8.1,t=blocks[id][2]-8.1;special(0,{x:o.cx,y:o.cy,foot:z-(id==='176385'?16:0),base:z,top:t,born:1997,gone:NEVER,st:ST.ribbon,tint:tone('#aeb0a8'),fh:4,seed:.5203,box:boxOf(q)},(m,b)=>{start(m,b);curve(m,b,q,b.foot,b.top,b.base);m.paint(b.tint,ST.blank);m.flat(q,b.top)})}
+  for(const id of ['176385','103409']){const q=flat(id),z=blocks[id][1]-8.1,t=blocks[id][2]-8.1;special(0,{x:o.cx,y:o.cy,foot:z-(id==='176385'?16:0),base:z,top:t,born:1996.1,gone:NEVER+8,st:ST.ribbon,tint:tone('#aeb0a8'),fh:4,seed:.5203,box:boxOf(q)},(m,b)=>{start(m,b);curve(m,b,q,b.foot,b.top,b.base);m.paint(b.tint,ST.blank);m.flat(q,b.top)})}
  }
  // Hopewell Centre, 1980: a round tower with a ring of windows on every floor and the wide drum on top
  {const b=B[5435],o=boxOf(b.ring),R=(o.w+o.d)/4,ring=oval(o.cx,o.cy,1,0,R,R,32);special(0,{x:o.cx,y:o.cy,foot:b.base,base:b.base,top:b.top-14,born:1977.6,gone:NEVER,st:ST.slab,tint:tone('#cbc7bc'),fh:3.3,seed:.2,box:o},(m,b)=>{start(m,b);curve(m,b,ring,b.foot,b.top,b.base);const g=about(ring,o.cx,o.cy,1.06);m.paint(tone('#8f918c'),ST.ribbon);curve(m,b,g,b.top,b.top+5,b.top);m.paint(b.tint,ST.blank);curve(m,b,g,b.top+5,b.top+8,b.top);m.flat(g,b.top+8);m.flat(g,b.top,-1);const e=about(ring,o.cx,o.cy,.5);curve(m,b,e,b.top+8,b.top+14,b.top);m.flat(e,b.top+14)})}
  // Central Plaza, 1992: stepped golden crown and glass pyramid under the mast
- {const b=B[5172],o=boxOf(b.ring),cx=1499,cy=-250,g=b.ring;special(0,{x:cx,y:cy,foot:b.top-2,base:b.top-2,top:b.top,born:1991.6,gone:NEVER,st:ST.curtain,tint:tone('#b2a58f'),fh:3.6,seed:.3,box:o,zone:2},(m,b)=>{start(m,b);let z=b.top;for(const [k,h] of [[.9,9],[.74,9],[.56,8]]){const r=about(g,cx,cy,k);for(let i=0;i<r.length;i+=2){const j=(i+2)%r.length;m.size(hypot(r[j]-r[i],r[j+1]-r[i+1]),h,3.6,.3);m.side(r[i],r[i+1],r[j],r[j+1],z,z+h)}m.flat(r,z+h);z+=h}
+ {const b=B[5172],o=boxOf(b.ring),cx=1499,cy=-250,g=b.ring;special(0,{x:cx,y:cy,foot:b.top-2,base:b.top-2,top:b.top,...crown(5172),st:ST.curtain,tint:tone('#b2a58f'),fh:3.6,seed:.3,box:o,zone:2},(m,b)=>{start(m,b);let z=b.top;for(const [k,h] of [[.9,9],[.74,9],[.56,8]]){const r=about(g,cx,cy,k);for(let i=0;i<r.length;i+=2){const j=(i+2)%r.length;m.size(hypot(r[j]-r[i],r[j+1]-r[i+1]),h,3.6,.3);m.side(r[i],r[i+1],r[j],r[j+1],z,z+h)}m.flat(r,z+h);z+=h}
   const r=about(g,cx,cy,.42);for(let i=0;i<r.length;i+=2){const j=(i+2)%r.length;m.face([[r[i],r[i+1],z],[r[j],r[j+1],z],[cx,cy,z+24]])}})}
  // Bank of China, 1990: each quarter ends in a sloping face; pale lines of the frame cross the glass
  {const cx=2381,cy=631
-  for(const b of [6073,6074,6072,6076].map(i=>B[i])){const ring=[...b.ring],o=boxOf(ring);special(0,{x:cx,y:cy,foot:b.top-1,base:b.top-1,top:b.top,born:1988.8,gone:NEVER,st:ST.curtain,tint:tone('#6a8798'),fh:3.7,seed:.3,box:o,zone:2},(m,B0)=>{
-   start(m,B0);const z=B0.top,h=17,P=[];for(let i=0;i<ring.length;i+=2)P.push([ring[i],ring[i+1]]);const c=P.reduce((q,p,i)=>hypot(p[0]-cx,p[1]-cy)<hypot(P[q][0]-cx,P[q][1]-cy)?i:q,0),a=P[c],e=P[(c+1)%3],f=P[(c+2)%3];m.face([[...e,z],[...f,z],[...a,z+h]]);m.face([[...a,z],[...e,z],[...a,z+h]]);m.face([[...f,z],[...a,z],[...a,z+h]])
-   // the frame on the outer face, one cross to every storey-high square
-   m.paint(tone('#d6d9d8'),ST.blank);m.life(1988.8,NEVER,-4,z);const g=front(e,f),L=g.L,bar=(u0,z0,u1,z1,w)=>{const l=hypot(u1-u0,z1-z0),du=(z1-z0)/l*w,dz=(u1-u0)/l*w;m.face([g.q(u0+du,.25,z0-dz),g.q(u1+du,.25,z1-dz),g.q(u1-du,.25,z1+dz),g.q(u0-du,.25,z0+dz)])}
+  for(const i of [6073,6074,6072,6076]){const b=B[i],{born,gone,foot}=recs[i],ring=[...b.ring],o=boxOf(ring),z=b.top,h=17,P=[];for(let i=0;i<ring.length;i+=2)P.push([ring[i],ring[i+1]]);const c=P.reduce((q,p,i)=>hypot(p[0]-cx,p[1]-cy)<hypot(P[q][0]-cx,P[q][1]-cy)?i:q,0),a=P[c],e=P[(c+1)%3],f=P[(c+2)%3];special(0,{x:cx,y:cy,foot:b.top-1,base:b.top-1,top:b.top,...crown(i),st:ST.curtain,tint:tone('#6a8798'),fh:3.7,seed:.3,box:o,zone:2},(m,b)=>{start(m,b);m.face([[...e,z],[...f,z],[...a,z+h]]);m.face([[...a,z],[...e,z],[...a,z+h]]);m.face([[...f,z],[...a,z],[...a,z+h]])})
+   // the frame on the outer face, one cross to every storey-high square; it climbs with the glass
+   special(0,{x:cx,y:cy,foot,base:foot,top:z,born,gone,st:ST.blank,tint:tone('#d6d9d8'),fh:3.7,seed:.3,box:o,zone:2},(m,b)=>{start(m,b);const g=front(e,f),L=g.L,bar=(u0,z0,u1,z1,w)=>{const l=hypot(u1-u0,z1-z0),du=(z1-z0)/l*w,dz=(u1-u0)/l*w;m.face([g.q(u0+du,.25,z0-dz),g.q(u1+du,.25,z1-dz),g.q(u1-du,.25,z1+dz),g.q(u0-du,.25,z0+dz)])}
    for(let q=12.5;q<z-4;q+=L){const t=min(z,q+L),k=(t-q)/L;bar(0,q,L*k,t,.8);bar(L,q,L*(1-k),t,.8);bar(0,q,L,q,.7)}bar(.6,-3,.6,z,.7);bar(L-.6,-3,L-.6,z,.7)})}}
  // Two IFC, 2003: the crown of upright fins
- {const b=B[6189],o=boxOf(b.ring),r=b.ring;special(0,{x:o.cx,y:o.cy,foot:b.top-1,base:b.top-1,top:b.top,born:2002.6,gone:NEVER,st:ST.blank,tint:tone('#c3cbcf'),fh:4,seed:.3,box:o,zone:2},(m,b)=>{start(m,b);for(let i=0;i<r.length;i+=2){const j=(i+2)%r.length,L=hypot(r[j]-r[i],r[j+1]-r[i+1]),n=max(1,round(L/5));for(let k=0;k<n;k++){const t=(k+.5)/n;m.box(r[i]+(r[j]-r[i])*t,r[i+1]+(r[j+1]-r[i+1])*t,(r[j]-r[i])/L,(r[j+1]-r[i+1])/L,1.6,1,b.top,b.top+6+4*sin(t*PI))}}})}
+ {const b=B[6189],o=boxOf(b.ring),r=b.ring;special(0,{x:o.cx,y:o.cy,foot:b.top-1,base:b.top-1,top:b.top,...crown(6189),st:ST.blank,tint:tone('#c3cbcf'),fh:4,seed:.3,box:o,zone:2},(m,b)=>{start(m,b);for(let i=0;i<r.length;i+=2){const j=(i+2)%r.length,L=hypot(r[j]-r[i],r[j+1]-r[i+1]),n=max(1,round(L/5));for(let k=0;k<n;k++){const t=(k+.5)/n;m.box(r[i]+(r[j]-r[i])*t,r[i+1]+(r[j+1]-r[i+1])*t,(r[j]-r[i])/L,(r[j+1]-r[i+1])/L,1.6,1,b.top,b.top+6+4*sin(t*PI))}}})}
  // Hong Kong Stadium: an open bowl from 1955, rebuilt in 1994 under two great arched roofs
  {const cx=-178,cy=-684,ax=-.667,ay=.746,bx=.746,by=.667,z0=max(6.5,height(cx,cy)-.5),P=(u,v,z)=>[cx+ax*u+bx*v,cy+ay*u+by*v,z],n=40,E=(k,a,b)=>{const t=k/n*2*PI;return [a*cos(t),b*sin(t)]}
   const bowl=(m,b,A,D,h,seat)=>{start(m,b,ST.blank,tone(seat));for(let k=0;k<n;k++){const [u0,v0]=E(k,71,36),[u1,v1]=E(k+1,71,36),[U0,V0]=E(k,A,D),[U1,V1]=E(k+1,A,D),hh=z0+h*(.55+.45*abs(V0)/D),h1=z0+h*(.55+.45*abs(V1)/D),a=P(U0,V0,0),c=P(U1,V1,0);m.paint(tone(k%5?seat:'#8f8d86'),ST.blank);m.face([P(u1,v1,z0+1),P(u0,v0,z0+1),P(U0,V0,hh),P(U1,V1,h1)]);m.paint(tone('#b1ada2'),ST.blank);m.size(8,h,4,.5);m.face([[c[0],c[1],b.foot],[a[0],a[1],b.foot],[a[0],a[1],hh],[c[0],c[1],h1]])}

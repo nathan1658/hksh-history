@@ -183,23 +183,27 @@ export class Post{
     c=c*(1.-uLook.w)+uLook.w*vec3(.035,.032,.03);c*=uFade;
     oColor=vec4(toSRGB(sat(c)),1.);
    }`,{tC:U(null),tBloom:U(null),tStreak:U(this.stB.texture),tHal:U(this.bu[2].texture),tFlare:U(this.flareRT.texture),tDepth,uLook:U(new T.Vector4(1,1,1,0)),uLook2:U(new T.Vector4()),uFl:U(new T.Vector4()),uBal:U(new T.Vector3(1,1,1)),uLift:U(new T.Vector3()),uGamma:U(new T.Vector3(1,1,1)),uGain:U(new T.Vector3(1,1,1)),uSunC:U(new T.Vector3()),uAspect:U(new T.Vector2()),uFade:U(1),uMono:U(0),uAdapt:U(0),tEye:U(null)},{defines:tier.chroma?{CHROMA:''}:{}})
-  this.heldRT=target(4,4,{type:T.UnsignedByteType});this.held=false
+  this.heldRT=target(4,4,{type:T.UnsignedByteType});this.held=false;this.copy=new Pass('copy',COMMON+`uniform sampler2D tC;void main(){oColor=textureLod(tC,vUv,0.);}`,{tC:U(null)})
   this.out=new Pass('present',COMMON+`uniform sampler2D tC,tHeld,tBlue;uniform vec2 uPx;uniform vec4 uOut; // sharpen, grain, frame, share of the held picture
    void main(){vec3 a=textureLod(tC,vUv+vec2(0,-uPx.y),0.).rgb,b=textureLod(tC,vUv+vec2(-uPx.x,0),0.).rgb,c=textureLod(tC,vUv,0.).rgb,d=textureLod(tC,vUv+vec2(uPx.x,0),0.).rgb,e=textureLod(tC,vUv+vec2(0,uPx.y),0.).rgb;
     float mn=min(a.g,min(b.g,min(c.g,min(d.g,e.g)))),mx=max(a.g,max(b.g,max(c.g,max(d.g,e.g))));float k=sqrt(sat(min(mn,1.-mx)/max(mx,1e-3)))*-mix(.0,.2,uOut.x);c=sat((c+(a+b+d+e)*k)/(1.+4.*k));if(uOut.w>0.)c=mix(c,textureLod(tHeld,vUv,0.).rgb,uOut.w);
     vec2 gp=gl_FragCoord.xy+vec2(hash11(uOut.z)*813.,hash11(uOut.z+7.)*517.);float g=(hash12(gp)+hash12(gp*.5+31.)+hash12(gp+vec2(1.,0.))*.5-1.25);float l=lum(c);c+=g*uOut.y*(.25+sqrt(l)*(1.-l)*1.6);
     c+=(texelFetch(tBlue,ivec2(gl_FragCoord.xy)&127,0).rgb-.5)/255.;oColor=vec4(c,1.);}`,{tC:U(this.ldr.texture),tHeld:U(this.heldRT.texture),tBlue,uPx:U(new T.Vector2()),uOut:U(new T.Vector4(.6,0,0,0))})
  }
+ // What was drawn last goes along to the new size: the smoothing from picture to picture, the mirrors and a dissolve run on. Whoever
+ // jumps to another place at the same time says so with engine.cut().
  resize(w,h){
-  w=max(8,w|0);h=max(8,h|0);if(this.w===w&&this.h===h)return;this.w=w;this.h=h;this.valid=this.same=false;this.still=0
+  w=max(8,w|0);h=max(8,h|0);if(this.w===w&&this.h===h)return;this.w=w;this.h=h;this.still=0
+  const carry=(a,b)=>{this[b].setSize(w,h);this.copy.u.tC.value=this[a].texture;this.copy.render(this.r,this[b]);[this[a],this[b]]=[this[b],this[a]]}
+  if(this.valid||this.same)carry('hA','hB');if(this.held)carry('heldRT','ldr')
   const hw=Math.ceil(w/2),hh=Math.ceil(h/2),vs=this.tier.volScale||2,vw=Math.ceil(w/vs),vh=Math.ceil(h/vs)
   this.gRT.setSize(w,h);this.hdr.setSize(w,h)
-  for(const t of [this.hA,this.hB,this.lensRT,this.mbRT,this.ldr,this.heldRT])t.setSize(w,h);this.held=false
+  for(const t of [this.hA,this.hB,this.lensRT,this.mbRT,this.ldr,this.heldRT])t.setSize(w,h)
   for(const t of [this.aoA,this.aoB,this.ssrRT,this.dofRT])t.setSize(hw,hh)
   for(const t of [this.volA,this.volB])t.setSize(vw,vh)
   this.bl.forEach((t,i)=>t.setSize(max(2,w>>(i+1)),max(2,h>>(i+1))));this.bu.forEach((t,i)=>t.setSize(max(2,w>>(i+1)),max(2,h>>(i+1))))
   for(const t of [this.stA,this.stB])t.setSize(max(4,w>>3),max(4,h>>3))
-  const cs=this.tier.cloudScale||2;if(this.tier.clouds)this.clouds.resize(Math.ceil(w/cs),Math.ceil(h/cs))
+  const cs=this.tier.cloudScale||2;if(this.tier.clouds)this.clouds.resize(Math.ceil(w/cs),Math.ceil(h/cs),this.copy);this.r.setRenderTarget(null)
   const px=(p,W,H)=>p.u.uPx.value.set(1/W,1/H);px(this.ao,hw,hh);px(this.aoBlur,hw,hh);px(this.volBlur,vw,vh);px(this.taa,w,h);px(this.dof,w,h);px(this.dofMix,w,h);px(this.out,w,h)
  }
  // Keep the picture just shown, to dissolve from it into the next one.

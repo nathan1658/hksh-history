@@ -70,10 +70,10 @@ export function theatre({canvas,load,governor,onOpen,onClose,older}){
    const now=sound.time();const dt=max(0,min(.25,now-last));last=now;t=now;if(t>=FILM.length-.02){finish();return}
    if(view.yaw||view.pitch||view.push){const k=Math.exp(-dt*5);view.yaw*=k;view.pitch*=k;view.push*=k;if(abs(view.yaw)+abs(view.pitch)+abs(view.push)<.002)view={yaw:0,pitch:0,push:0}}
    // One long wait is a hiccup and does not count; a machine that is late with every picture gets fewer pixels.
-   late=dt>.24?late+1:0;relight(director.set(t,dt));look();governor.begin();stage.engine.frame(max(dt,1/240));governor.end(late>2?.2:dt,x=>{stage.engine.scale=x;fit()});sound.follow(t);words();dial();idle=0;dirty=turned=false
+   late=dt>.24?late+1:0;const shot=director.set(t,dt);look();relight(shot);governor.begin();stage.engine.frame(max(dt,1/240));governor.end(late>2?.2:dt,x=>{stage.engine.scale=x;fit()});sound.follow(t);words();dial();idle=0;dirty=turned=false
   }else{
    // Looking round is no jump in time: the smoothing from picture to picture goes on, or every edge would break up into steps.
-   if(dirty||turned){relight(director.set(t,dirty?0:1e-6));dirty=turned=false;idle=0;look();words();dial()}
+   if(dirty||turned){const shot=director.set(t,dirty?0:1e-6);look();relight(shot);dirty=turned=false;idle=0;words();dial()}
    if(idle<70){stage.engine.frame(1/60,{still:idle>1});idle++}
   }
  }

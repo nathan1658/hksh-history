@@ -1083,7 +1083,7 @@ export async function build(ctx){
   update(s){
    const p=s.p,cam=s.camera||engine.camera,e=UN.uEye.value.setFromMatrixPosition(cam.matrixWorld),lit=isLit(p,s),k=forced===null?(lit>.25?evening(s.film==='race night'&&s.cue>=0?CUE+s.cue:s.time||0,loops.now.L):null):forced===false?null:forced
    era=p<FIFTIES?0:p<SEVENTIES?1:2
-   const dug=max(smooth(2.925,2.955,p)*(1-smooth(2.968,3.004,p)),smooth(SEVENTIES-.08,SEVENTIES-.006,p)*(1-smooth(SEVENTIES+.006,SEVENTIES+.09,p))*.8,smooth(DIG[0],DIG[1],p)*(1-smooth(TURF[0],TURF[1],p)))
+   const dug=max(smooth(2.925,2.955,p)*(1-smooth(2.968,3.004,p)),smooth(SEVENTIES-.08,SEVENTIES-.006,p)*(1-smooth(SEVENTIES+.006,LIT+min(.062,abs(s.pace||0)*.0125),p))*.8,smooth(DIG[0],DIG[1],p)*(1-smooth(TURF[0],TURF[1],p)))
    const running=k!==null&&k!==undefined
    UN.uCo.value.set(lit,dug,p,crowdTo??(running?.86:.05+.81*smooth(0,.3,lit)));UN.uCo2.value.set(p>=LIT?s.night||0:0,era===0?.75:era===1?.6:p<REBUILT?.6:.42,p>=REBUILT-.03?1:0,era)
    floor3.forEach((m,i)=>{m.visible=i===era})
