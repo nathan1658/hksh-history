@@ -35,12 +35,15 @@ const bend=(P,step=.55)=>{
 const lotY=x=>-47.4-(x-11.5)*.01946 // the surveyed lot line right of x 11.5
 const STONE=bend([[-31.3,-36.15],[-28.2,-37.48],[-25.2,-38.77],[-22,-40.15],[-20,-40.95],[-18,-41.7],[-15.24,-42.7],[-14,-43.15],[-12,-43.83],[-10.9,-44.11],[-10,-44.32],[-9.2,-44.5],[-8.5,-44.6],[-7.4,-44.73],[-6.1,-44.9],[-3,-45.36],[0,-45.73],[1.9,-45.9],[2.34,-45.84],[2.62,-45.64],[2.73,-45.36]])
 const JAMB=bend([[8.33,-45.3],[8.33,-46.6],[8.37,-46.86],[8.52,-47.05],[8.8,-47.16],[10,-47.3],[12,-47.5],[14.7,-47.69],[15.08,-47.71]])
-const BAND=bend([[-24.6,-38.1],[-25.1,-38.45],[-25.32,-38.95],[-25.15,-39.4],[-24.7,-39.74],[-24,-39.97],[-22,-40.62],[-20,-41.31],[-18,-42],[-16,-42.67],[-14,-43.34],[-12,-44.02],[-10.2,-44.65],[-9.75,-44.8],[-9.5,-44.74],[-9.4,-44.5],[-9.4,-44.2]])
+const BAND=bend([[-24.45,-37.98],[-24.85,-38.36],[-24.95,-38.82],[-24.86,-39.24],[-24.56,-39.64],[-24,-39.97],[-22,-40.62],[-20,-41.31],[-18,-42],[-16,-42.67],[-14,-43.34],[-12,-44.02],[-10.2,-44.65],[-9.75,-44.8],[-9.5,-44.74],[-9.4,-44.5],[-9.4,-44.2]])
 const TIER2=bend([[-21,-37.4],[-21.45,-38.3],[-21.55,-39.2],[-21.4,-40],[-21,-40.48],[-20.5,-40.7],[-19.95,-40.86],[-19,-41.18],[-18.2,-41.47]])
 const WALL3=bend([[-18.2,-41.6],[-17.4,-41.94],[-16,-42.51],[-14,-43.22],[-12,-43.9],[-10.4,-44.45],[-9.85,-44.46],[-9.45,-44.05],[-9.15,-43],[-8.95,-42],[-8.75,-40.6],[-8.7,-40.1]])
 const TIER3=bend([[-16.75,-37.35],[-18,-38.65],[-18.95,-39.6],[-19.4,-40.3],[-19.4,-40.75],[-19.05,-41.1],[-18.5,-41.33],[-17.9,-41.72],[-17,-42.19],[-16,-42.66],[-14,-43.36],[-12,-44.04],[-10.35,-44.61],[-9.75,-44.62],[-9.3,-44.2],[-9,-43.1],[-8.78,-42],[-8.58,-40.6],[-8.5,-39.95]])
 const PAR=bend([[-9.2,-44.3],[-9.22,-44.65],[-9.05,-44.9],[-8.6,-45],[-8,-45.07],[-6,-45.48],[-4,-45.9],[-2,-46.32],[0,-46.73],[2,-47.13],[4,-47.43],[6,-47.56],[8,-47.63],[10,-47.72],[12,-47.84],[14,-47.9],[17,-47.94],[20,-47.98],[24,-48.03],[28,-48.09],[40,-48.31],[50,-48.51],[57.6,-48.66],[58.4,-48.69],[59.3,-48.88],[59.96,-49.34],[60.4,-50],[60.56,-50.92]],.9)
 const PANEL=new Line([[60.56,-50.92],[66.98,-51.035],[73.4,-51.15]]),NAME=new Line([[-31.08,-36.4],[-25.29,-38.81]])
+// The name wall in full: its left end turns round a quarter circle into the slope behind it.
+const atName=(s,d)=>{const p=NAME.p[0],[x,y]=NAME.n[0];return [p[0]-y*s-x*d,p[1]+x*s-y*d]}, // s along the wall, d into the hill
+ NAMEW=new Line([atName(.09,1.3),atName(.09,.6),...Array.from({length:9},(_,i)=>atName(.34-.25*cos(i*PI/16),.25-.25*sin(i*PI/16))),NAME.p[1]])
 const PLASTER=new Line([[15.07,-47.75],[22,-47.77],[29.6,-47.79]]),RUBBLEW=new Line([[13.92,-47.67],[15.1,-47.79],[22,-47.82],[26.42,-47.83]]),BROWN=new Line([35.95,40,45,50,55,60.8].map(x=>[x,lotY(x)])),YARD=new Line([[60.8,-48.6],[68,-48.6],[77.5,-48.6]])
 const VENT=new Line([[34.29,-47.86],[36.2,-47.88],[36.8,-47.62],[37.55,-47.56],[38.4,-47.66],[39.2,-47.74],[40.5,-47.78],...[44,48,52,56,60.57].map(x=>[x,lotY(x)+.1])])
 // Private drive. The apron runs level from the lot line to the opening under the hall; from there a ramp comes up through the
@@ -156,7 +159,10 @@ const frontY=x=>x<-9.3?BAND.yAt(x):x<60.5?PAR.yAt(x):-51,footY=x=>x<2.7?STONE.yA
 export function bed(x,y,p){if(p<3.68)return undefined;const f=footY(x);if(x>-31.4&&x<77.6&&y>f-1.5&&y<f+(x>-12.6&&x<-6.2?3.6:1.2))return street(x,f-1)-.2;if(x>-6.6&&x<60.6&&y>f&&y<(x<10.6?-17.5:-37))return x<10.6&&y>-36?-2.6:-.8;if(x<-31)return onApron(x,y)?dz(x,y)-.15:undefined;const z=rampZ(x,y,5.4);return z!==undefined?z-.5:x<78.2&&y>f&&y<-35?DECK-.4:undefined}
 // The outlines of what is hollow under the forecourt, for a ground sheet that wants to be cut along them.
 export const HOLLOW=[[[-6.6,-17.5],[10.6,-17.5],[10.6,-37],[60.6,-37],[60.6,-46.4],[10.6,-46.2],[-6.6,-44]],APRON]
-export function build(ctx){
+// The English line is cut in a book weight, which the sign lettering lacks; the site's own text face has it.
+const text=async engine=>{try{const h=await fetch(engine.base+'fonts/newsreader.woff2');if(h.ok){const F=new FontFace('HKSH Text',await h.arrayBuffer(),{weight:'200 800'});await F.load();document.fonts.add(F)}}catch{}}
+export async function build(ctx){
+ await text(ctx.engine)
  const {engine,Kit,site,signs,detail,rng,plant,person,car}=ctx,{street,span}=site
  const foot=p=>street(p.x+p.nx*.6,p.y+p.ny*.6)-.12,low=(x,y)=>street(x,y)-.45
  const along=(x,y,z)=>min(.95,max(0,.68*(x+50)/128+.24*(z-.5)/11))
@@ -203,8 +209,8 @@ export function build(ctx){
   const k=kit('structure',32,{style:'grow',birth:(x,y,z)=>min(.95,.6*(x+45)/123+.34*max(0,z)/12.5)});k.mat('concrete',CONC)
   const wall=(line,a,b,z0,z1,open,lean=0)=>{sheet(k,line,{a,b,z0,z1,open,o:-.06,lean,zr:2});for(const r of runs(a,b,z0,z1,open))lengths(k,r.a,r.b,3,(s,t)=>strip(k,line,s,t,[[-.06-(r.zb-2)*lean,r.zb],[-.42-(r.zb-2)*lean,r.zb]]))
    const back=line.shift(-.42),flip=new Line([...back.p].reverse()),q=flip.len/line.len;sheet(k,flip,{a:flip.len-b*q,b:flip.len-a*q,z0,z1,open:open.map(o=>({...o,a:flip.len-o.b*q,b:flip.len-o.a*q})),len:4})}
-  const s2=STONE.ofX(-25)
-  wall(STONE,0,s2,2.4,7.2,[SQ]);wall(STONE,s2,STONE.len,1.2,6.66,HOLES);wall(JAMB,.05,JAMB.len,.7,6.62,[])
+  const s1=STONE.ofX(-30.5),s2=STONE.ofX(-25)
+  wall(STONE,0,s1,2.4,6.34,[]);wall(STONE,s1,s2,2.4,7.2,[SQ]);wall(STONE,s2,STONE.len,1.2,6.66,HOLES);wall(JAMB,.05,JAMB.len,.7,6.62,[])
   wall(PLASTER,0,PLASTER.len,.4,6.6,[WIN1,WIN2,WIN3]);wall(BROWN,.05,BROWN.len,-.4,5.46,[PIPESLOT],.06);wall(YARD,0,YARD.len,-.2,6.55,YH)
   // a dark back and floor behind the openings of the service bay: before doors and shutters come one would look through under the hill
   k.piece({birth:.02},()=>k.use('concrete','#3d3a35',()=>{k.face([[60.86,-47.3,-.3],[77.42,-47.3,-.3],[77.42,-47.3,6.6],[60.86,-47.3,6.6]]);k.face([[60.86,-48.6,.3],[77.42,-48.6,.3],[77.42,-47.3,.3],[60.86,-47.3,.3]])}))
@@ -243,11 +249,14 @@ export function build(ctx){
   const level=(a,b)=>{const o=[b];for(let z=6.14;z>a-.415;z-=.415)o.unshift(z);return o} // courses of 0.415 m, one joint at 6.14
   // --- squared granite, left of the car park. Soot gathers under the soffit, splash along the foot, runs below a few leaking joints
   const LEAK=[[-9.1,.45,5.3,.45],[-6.35,.25,4.9,.68],[-2.3,.3,4.3,.7],[-13.75,.3,5.2,.68],[-20.5,.3,4.2,.74],[-23.5,.25,4.6,.8],[-26.9,.3,3.6,.8]],grime=(x,y,z)=>{let m=curve([[0,.7],[.45,.9],[1,1]],z-street(x,y-.6))*curve([[5.8,1],[6.5,.8]],z);for(const [c,w,e,d] of LEAK)m*=1-(1-d)*max(0,1-abs(x-c)/w)*curve([[e-.7,0],[e+.3,1]],z);return m}
-  const s2=STONE.ofX(-25),s3=STONE.ofX(2.12),hew={foot,w:[.35,.46],rock:.0055},bed='#6b6459';k.mat('concrete',bed)
-  sheet(k,STONE,{b:s2,z0:2.4,z1:7.2,open:[SQ],o:-.014});sheet(k,STONE,{a:s2,z0:1.2,z1:6.66,open:HOLES,o:-.014})
-  aged(k,()=>{const ts=(z,x)=>x<-17?grey:buff;masonry(k,STONE,{...hew,b:s2,rows:[...level(2.4,6.66),7.2],open:[SQ],tones:ts});masonry(k,STONE,{...hew,a:s2,b:s3,rows:level(1.32,6.66),open:HOLES,tones:ts});masonry(k,STONE,{a:s3,rows:level(1.32,6.66),foot,w:[.16,.24],tones:ts})},grime)
-  // return at the left end, back to the podium's planter wall
-  const RET=new Line([[-30.95,-35.1],[-31.3,-36.12]]);k.mat('concrete',bed);sheet(k,RET,{z0:2.6,z1:7.2,o:-.014});masonry(k,RET,{...hew,rows:[...level(2.4,6.66),7.2],tones:grey})
+  // stones laid out with a throw of their own; the common one runs on n places, so that the wall right of them keeps the pattern it was checked in
+  const aside=(n,fn)=>{const r=k.rand;k.rand=rng(61);fn();k.rand=r;for(let i=0;i<n;i++)r()}
+  const s1=STONE.ofX(-30.5),s2=STONE.ofX(-25),s3=STONE.ofX(2.12),hew={foot,w:[.35,.46],rock:.0055},bed='#6b6459';k.mat('concrete',bed)
+  sheet(k,STONE,{b:s1,z0:2.4,z1:6.4,o:-.014});sheet(k,STONE,{a:s1,b:s2,z0:2.4,z1:7.33,open:[SQ],o:-.014});sheet(k,STONE,{a:s2,z0:1.2,z1:6.66,open:HOLES,o:-.014})
+  aged(k,()=>{const ts=(z,x)=>x<-17?grey:buff;aside(2442,()=>{masonry(k,STONE,{...hew,b:s1,rows:level(2.4,6.4),tones:ts});masonry(k,STONE,{...hew,a:s1,b:s2,rows:[...level(2.4,6.55),6.97,7.33],open:[SQ],tones:ts})});masonry(k,STONE,{...hew,a:s2,b:s3,rows:level(1.32,6.66),open:HOLES,tones:ts});masonry(k,STONE,{a:s3,rows:level(1.32,6.66),foot,w:[.16,.24],tones:ts})},grime)
+  aside(388,()=>{}) // likewise for the planters and copings that follow
+  // left of the name wall the stone ends lower, level with the planter beside it; right of it a pier stands as high as the wall
+  k.piece({},()=>k.use('ashlar',grey[1],()=>k.prism([atName(-.3,.125),atName(.36,.125),atName(.36,1.2),atName(-.3,1.2)],6.34,6.4)));k.piece({},()=>k.use('ashlar',grey[2],()=>k.prism([atName(6.27,.09),atName(6.62,.09),atName(6.62,.5),atName(6.27,.5)],7.27,7.33)))
   // --- the piece right of the car park: even stones, rust-stained under the louvres; above the ledge it runs on to the tiled wall
   const J1=JAMB.ofX(8.9),J2=JAMB.ofX(13.92),stain=['#a0977f','#978e78','#a69d87','#938b77'],jr=Array.from({length:13},(_,i)=>.912+.448*i),jt=z=>z>4.9?stain:cool;k.mat('concrete','#625c52');sheet(k,JAMB,{z0:.7,z1:6.62,o:-.014})
   masonry(k,JAMB,{b:J1,rows:[...jr,6.62],foot,w:[.17,.26],tones:cool});aged(k,()=>{masonry(k,JAMB,{a:J1,b:J2,rows:jr.slice(0,7),foot,w:[.38,.45],tones:cool,rock:.005});masonry(k,JAMB,{a:J1,rows:[...jr.slice(6),6.62],foot,w:[.38,.45],tones:jt,rock:.005})},(x,y,z)=>curve([[0,.7],[.5,.92],[1,1]],z-street(x,y-.6)))
@@ -293,9 +302,8 @@ export function build(ctx){
   k.piece({},()=>on(k,TIER2,2.05,2.98,L=>{k.mat('paintwall','#c3c1ba');k.box(0,-.03,8.24,L,.1,9.62,'k')}))
 
   // --- name wall in front of the stone, its top planted
-  const slab=(line,a,b,z0,rows,th)=>{const H=bandTop(z0,rows);band(k,line,a,b,z0,rows,{th,back:H-z0,len:3.1});for(const [s,q] of [[a,1],[b,-1]])k.piece({},()=>on(k,line,min(s,s+q*.3),max(s,s+q*.3),L=>tiled(k,()=>{k.mat('walltile',TILE);k.box(q>0?-.002:L-.01,0,z0,q>0?.01:L+.002,th,H-.004,q>0?'kr':'kl')},z0)))
-   k.piece({},()=>on(k,line,a,b,L=>{k.mat('concrete','#8f8b81');k.face([[0,th,z0+.004],[L,th,z0+.004],[L,0,z0+.004],[0,0,z0+.004]])}))}
-  slab(NAME,0,NAME.len,5.53,32,.26)
+  {const H=bandTop(5.53,32),n=NAME.len;band(k,NAMEW,0,NAMEW.len,5.53,32,{th:.26,back:H-5.53,len:3.3});k.piece({},()=>on(k,NAME,n-.3,n,L=>tiled(k,()=>{k.mat('walltile',TILE);k.box(L-.01,0,5.53,L+.002,.26,H-.004,'kl')},5.53)))
+   k.piece({},()=>k.use('concrete','#8f8b81',()=>k.prism([...NAMEW.p.slice(1),atName(n,.26),atName(.36,.6)],5.534,5.56,{top:false,bottom:true,sides:false})))}
 
   // --- car-park mouth: tiled reveals and lintel
   tiled(k,()=>{k.mat('walltile',TILE);k.piece({},()=>{k.box(2.5,-45.35,1.2,2.735,-45.16,5.32,'l');k.box(8.325,-45.35,1.2,8.6,-45.06,5.32,'r')});k.mat('walltile','#d2ccbf');k.piece({},()=>k.box(2.45,-45.42,5.3,8.5,-45.16,5.78,''))},5.3)
@@ -386,7 +394,7 @@ export function build(ctx){
   k.piece({birth:.5},()=>k.side(-30.35,-34.35,-24.42,-29.98,0,L=>{tiled(k,()=>{k.mat('walltile',TILE);k.box(0,-.06,6.55,L,.18,8,'')},6.55);k.mat('flat','#c39a1f');for(let x=0;x<L-.2;x+=.6)k.face([[x,-.066,6.58],[x+.3,-.066,6.58],[x+.42,-.066,6.78],[x+.12,-.066,6.78]])}))
   k.piece({birth:.45},()=>{k.mat('flat','#161616');k.side(RA[0][0],RA[0][1],RB[0][0],RB[0][1],0,L=>k.face([[L,0,4],[0,0,4],[0,0,7],[L,0,7]]))})
   // planting beds behind the name wall and behind the bastion
-  k.mat('ground','#5a4a36');k.piece({birth:.3,style:'show'},()=>k.prism([[-31.1,-36],[-28.2,-37.3],[-25.1,-38.6],[-24.6,-37.95],[-25.4,-36.95],[-28,-35.9],[-30.4,-34.75]],7,7.08,{sides:false}));k.piece({birth:.32,style:'show'},()=>k.prism([[-16.4,-37.55],[-8.95,-40.05],[-9.4,-37.55]],7.15,7.24,{sides:false}))
+  k.mat('ground','#5a4a36');k.piece({birth:.3,style:'show'},()=>k.prism([[-30.85,-36.2],[-28.2,-37.3],[-25.1,-38.6],[-24.6,-37.95],[-25.4,-36.95],[-28,-35.9],[-30.42,-35.2]],7,7.08,{sides:false}));k.piece({birth:.32,style:'show'},()=>k.prism([[-16.4,-37.55],[-8.95,-40.05],[-9.4,-37.55]],7.15,7.24,{sides:false}))
   k.lamp(12.8,-46,10.05,{colour:[1,.8,.55],power:.7,radius:7})
   for(const x of [-4,20,30,40,56])k.lamp(x,PAR.yAt(x)+1.3,7.9,{colour:[1,.8,.55],power:.35,radius:5})
   k.fine(()=>{for(const x of [20,30,40,56])k.piece({birth:.9},()=>{const y=PAR.yAt(x)+1.03;k.mat('iron','#5d5f5e');k.box(x-.16,y,7.72,x+.16,y+.07,7.9,'f');k.mat('lamp','#ffd7a0');k.box(x-.13,y+.07,7.75,x+.13,y+.085,7.87,'f')})})
@@ -540,8 +548,16 @@ export function build(ctx){
    k.mat('panel','#cfccc2');k.box(74.4,-50.95,6.75,76.1,-49.7,8.7,'');k.box(73.85,-50.4,6,74.35,-49.4,8.2,'');k.mat('flat','#303234');k.box(74.6,-50.965,7,75.9,-50.95,8.4,'k')})
   k.piece({},()=>{k.mat('panel','#8f918b');for(const [x,yy,r,z0,z1] of [[76.35,-50.55,.17,5.95,8.9],[76.78,-50.6,.15,5.7,9.4],[77.12,-50.3,.12,5.6,8.8]])pipe(k,[[x,yy,z0],[x,yy,z1],[x,yy+1.2,z1+.35]],r,10,.3);k.mat('paint','#2f3030');for(const x of [74.15,76.2,77])k.tube([[x,-49.3,5.4],[x,-49.3,8.7]],.07,7);k.mat('panel','#86857d');for(let i=0;i<5;i++)k.tube([[73.9,-50.3+.12*(i%2),9.05+i*.3],[77.2,-50.3+.12*(i%2),9.05+i*.3]],.11,9);k.mat('panel','#d5d2c8');pipe(k,[[73.62,-51.1,8.6],[73.62,-51.1,6],[74,-50.6,5.75],[75.4,-50.2,5.75]],.1,9)})
 
-  // --- name wall: raised letters and a slim lamp trough along the top
-  k.piece({style:'pop'},()=>on(k,NAME,0,NAME.len,()=>{letters(k,'養和醫院',3.25,6.67,2.26,{font:'serif',weight:800,colour:'#2b2d30',gap:.42,size:64},{y:-.012,depth:.04,edge:'#55585b',glow:.1});letters(k,'HONG KONG SANATORIUM & HOSPITAL',3.17,6.13,4.6,{font:'roman',weight:700,colour:'#2b2d30',size:48},{y:-.012,depth:.035,edge:'#55585b',glow:.1})}))
+  // --- name wall: raised letters and a slim lamp trough along the top. The hospital's name is written in clerical script: every
+  // stroke was traced from a photograph of 2006, as its width at both ends and then its points, in units of 2.5 mm
+  const NAMED=[[10,12,62,21,76,40],[11,10,113,20,102,40],[9,9,42,40,138,37],[9,9,42,56,135,53],[10,10,26,71,151,68],[9,9,88,38,88,69],[9,13,77,71,51,90,10,105],[8,14,101,71,131,89,170,103],[9,9,89,78,89,88],[10,10,67,90,67,145],[8,10,67,92,118,91,117,117],[7,7,69,105,115,103],[8,8,69,118,117,117],[8,9,50,149,97,141],[9,7,130,119,98,132],[8,12,96,128,123,141,149,148],[12,7,302,18,292,28,271,34],[10,10,250,61,317,57],[11,12,295,26,297,156],[9,14,291,71,273,98,247,115],[8,13,301,76,324,92],[12,13,340,74,345,60,357,57,383,57,396,61,399,73,397,97,391,106,359,106,344,100,340,74],[10,10,497,22,497,78],[8,8,497,22,554,19],[8,8,497,78,559,74],[8,6,523,28,513,40],[6,6,519,38,549,36],[7,7,510,53,552,50],[7,7,532,38,528,56,513,69],[7,9,536,58,550,69],[8,8,591,25,585,42,572,52],[7,8,591,24,614,24,615,40],[7,7,614,40,626,41],[8,7,575,52,623,41],[9,9,621,42,605,64,581,80],[8,13,589,54,614,74,644,84],[11,8,495,96,554,92,622,89],[11,11,518,115,520,106,533,103,599,102,610,106,610,139,602,144,529,145,520,140,518,115],[8,6,553,95,547,113,536,119],[8,6,577,93,579,112,594,114],[8,8,538,131,593,128],[13,13,724,21,727,151],[10,9,723,21,748,23,756,32,741,57,753,74,752,91,733,102],[9,13,812,10,812,25],[10,10,775,68,773,46,785,37,844,36,857,43,856,68],[9,9,794,59,834,58],[10,9,774,86,854,84],[10,16,804,88,794,119,765,143],[10,15,825,88,827,126,845,145,883,138]]
+  const brush=signs.draw('name in clerical script',896,166,g=>{g.strokeStyle='#3b3f39';g.lineCap=g.lineJoin='round'
+   for(const [a,b,...v] of NAMED){let p=[];for(let i=0;i<v.length;i+=2)p.push([v[i],v[i+1]]);if(p.length>2)for(let r=0;r<2;r++)p=[p[0],...p.slice(1).flatMap((q,i)=>{const o=p[i];return [[o[0]*.8+q[0]*.2,o[1]*.8+q[1]*.2],[o[0]*.2+q[0]*.8,o[1]*.2+q[1]*.8]]}),p[p.length-1]]
+    const l=new Line(p);for(let d=0;d<l.len;d+=2){const A=l.at(d),B=l.at(min(l.len,d+2.5));g.lineWidth=a+(b-a)*(d/l.len)**1.4;g.beginPath();g.moveTo(A.x,A.y);g.lineTo(B.x,B.y);g.stroke()}}})
+  // set small and drawn large: the face has sturdier hairlines at text sizes, which still show from across the road
+  const LINE='HONG KONG SANATORIUM & HOSPITAL',FACE="450 14px 'HKSH Text','HKSH Roman','HKSH Serif',serif"
+  const line=signs.draw('name in roman capitals',Math.round(90*4.6/.26),90,g=>{g.font=FACE;const q=90*4.545/.26/g.measureText(LINE).width,h=90*.175/.26/(g.measureText('H').actualBoundingBoxAscent||9.4);g.scale(q,h);g.fillStyle=g.strokeStyle='#3b3f39';g.lineWidth=.16;g.textBaseline='alphabetic';g.textAlign='center';g.fillText(LINE,45*4.6/.26/q,(90-90*.035/.26)/h);g.strokeText(LINE,45*4.6/.26/q,(90-90*.035/.26)/h);g.textAlign='left'})
+  k.piece({style:'pop'},()=>on(k,NAME,0,NAME.len,()=>{k.sign(brush,2.285,6.453,2.24,.415,{y:-.012,depth:.03,edge:'#565a54',glow:.1});k.sign(line,3.383-line.aspect*.13,6.02,line.aspect*.26,.26,{y:-.012,depth:.025,edge:'#565a54',glow:.1})}))
   k.piece({},()=>on(k,NAME,.5,NAME.len-.3,L=>{k.mat('alu','#bdb8a6');k.box(0,-.22,7.42,L,-.1,7.5,'');for(let x=.3;x<L;x+=1.6)k.box(x-.02,-.2,7.33,x+.02,.06,7.42,'');k.mat('lamp','#ffe9c4');k.box(.03,-.2,7.405,L-.03,-.12,7.421,'t')}));for(const t of [1.2,3.1,5])k.lamp(NAME.at(t).x-.12,NAME.at(t).y-.28,7.3,{colour:[1,.86,.62],power:.45,radius:4.5})
   return k.build(engine)
  }
@@ -618,10 +634,11 @@ function greenery(plant,R){
  const on=(kind,x0,x1,o,z,step,s,from,to)=>{for(let x=x0+step/2;x<x1;x+=step)plant(kind,x,PAR.yAt(x)+o,z,{s:s*R.range(.85,1.12),rot:R.range(-3,3),from,to})}
  on('flowerbed',16.6,58,.6,7.95,1.15,.62,3.96,5.45);on('flowerbed',61,73,.7,7.95,1.15,.62,3.96,5.45);on('hedge',17,57.8,.62,7.95,1.6,.42,5.45,9);on('hedge',-7.4,2,.6,7.95,1.5,.45,3.95,9)
  row('hedge',-30.6,-36,-25.9,-38,7.1,1.25,.62,3.95,9);row('shrub',-30.1,-35.2,-26,-37,7.08,1,.5,3.95,9);row('creeper',-24.6,-38.9,-22.4,-39.9,8.27,.9,.6,3.95,9)
+ for(const [a,d,q] of [[-.12,.7,.55],[-.18,1.15,.7],[-.6,1,.5]]){const [x,y]=atName(a,d);plant('shrub',x,y,6.36,{s:q,rot:d*200,from:3.95,to:9})} // green behind the low stones at its left end
  // leaves over the right half of the name wall; red and pink bedding on the planter left of it (panorama of 2026)
  for(let i=0;i<7;i++)plant(i%3===1?'fern':'shrub',-28+i*.42,-37.12-i*.175,7.2+.05*(i%2),{s:i%3===1?.62:R.range(.42,.54),rot:i*77,from:3.95,to:9})
- for(let i=0;i<4;i++)plant('flowerbed',-31.35-i*.62,-36-i*.37,6.46,{v:i===2?2:0,s:R.range(1.05,1.25),rot:-31,from:5.45,to:9});row('hedge',-33.9,-34.45,-36.6,-32.85,6.2,.8,.5,5.45,9)
- for(const [x,y] of [[-14.6,-37.75],[-12.8,-37.9],[-12.4,-38.5],[-10.9,-38],[-10.8,-39],[-9.8,-38.4],[-9.6,-39.4]])plant('shrub',x,y,7.24,{s:R.range(.55,.75),rot:R.range(0,360),from:3.95,to:9})
+ for(let i=0;i<4;i++)plant('flowerbed',-31.4-i*.6,-35.86+i*.287,6.42,{v:i===2?2:0,s:R.range(.95,1.15),rot:-26,from:5.45,to:9});row('hedge',-33.9,-34.45,-36.6,-32.85,6.2,.8,.5,5.45,9)
+ for(const [x,y] of [[-14.6,-37.75],[-12.8,-37.9],[-12.4,-38.5],[-10.9,-38],[-10.8,-39],[-9.8,-38.4],[-9.6,-39.4]])plant('shrub',x,y,7.24,{s:R.range(.55,.75),rot:R.range(0,360),from:3.95,to:7.6}) // gone in the panoramas of 2024-26
  for(const [x,y] of [[12.3,-41.4],[15.2,-41.4]]){plant('tree',x,y,7.68,{s:.62,rot:40*x,from:3.95,to:5.45});plant('tree',x,y,7.68,{s:.9,rot:40*x,from:5.45,to:7.5})}
  for(const [x,y,s] of [[-2,-31.2,.9],[1.2,-31.2,1],[4.4,-31.2,.8]])plant('palm',x,y,7.27,{s:.55*s,rot:70*x,from:3.95,to:9})
  for(let i=0;i<11;i++)plant(i%3?'shrub':'flowerbed',R.range(-3,5.4),R.range(-32.1,-30.3),7.27,{s:R.range(.5,.7),rot:R.range(0,360),from:3.95,to:9})

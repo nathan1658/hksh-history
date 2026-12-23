@@ -27,8 +27,8 @@ export const GATE=[27.5,-54.2] // middle of the street gate in that wall, 1922 t
 // ---- The way in of 1922: from the street gate through a lower garden with palms, up a stair along the outside of the terrace wall to
 // a landing between two piers with lanterns. Read from two postcards of the pleasure garden of about 1910, one looking down from the
 // terrace, one up from below; that the stair still stood in 1922 is an assumption. The landslide of 1925 went over it.
-export const STAIR22={top:[9.4,-30.5],along:[.395,.9187],out:[.9187,-.395],landing:2.3,width:2.1,z:9.06,n:29,rise:.16,run:.29} // landing and stair lie outside the wall line, on the side of `out`
-export const LOWER22=[[13.5,-31.5],[16.5,-37],[24,-38],[32,-34.5],[34,-27],[30,-20],[23,-17.5],[17.3,-17.5],[14.6,-21.1],[12.3,-28.8]] // level sandy court with benches and tea tables
+export const STAIR22={top:[9.4,-30.5],along:[.395,.9187],out:[.9187,-.395],landing:2.3,width:2.1,z:9.06,n:24,rise:.193,run:.26} // landing and stair lie outside the wall line, on the side of `out`
+export const LOWER22=[[13.5,-31.5],[16.5,-37],[24,-38],[32,-34.5],[34,-27],[30,-20],[23,-17.5],[17.3,-17.5],[13.6,-20.7],[12.8,-22.6],[12.3,-28.8]] // level sandy court with benches and tea tables
 export const lower22=(x,y)=>4.4+.04*(y+25)
 export const WALK22=[[27.5,-54.2,1.25],[27.4,-46,1.55],[26.9,-44.3,2.35],[25.8,-40.6,2.45],[24.8,-37.7,3.9],[22,-30,4.2],[17.5,-22.5,4.5]] // x, y, level; the two steep pieces are steps
 // When the right side was filled up after the slide, the same gate got a straight stair through the filling, open to the sky behind
@@ -36,9 +36,9 @@ export const WALK22=[[27.5,-54.2,1.25],[27.4,-46,1.55],[26.9,-44.3,2.35],[25.8,-
 export const WELL32={x0:25.7,x1:29.3,y0:-54,y1:-43.3,z0:1.2,z1:7.1,n:37,cover:-50.5} // roofed from y0 to cover
 // ---- Houses beside the main house: front-left corner, direction, width, depth, floor. The second house of 1922 is in the photograph of the
 // governor's visit in 1932, the narrow annexe and the white block of after the war in the view of about 1960.
-export const VILLA={x:-6.7,y:-2.9,deg:46.6,w:6.5,d:16,z:9}
+export const VILLA={x:-6.7,y:-2.9,deg:46.6,w:7.2,d:16,z:9}
 export const WHITE={x:.7,y:3.7,deg:53,w:7.4,d:12.8,z:9}
-export const ANNEXE={u0:-4,u1:-.5,v0:-22,v1:-14,z:8.9} // in garden(u,v)
+export const ANNEXE={u0:-3.7,u1:4.3,v0:-18.1,v1:-14.9,z:8.9} // in garden(u,v)
 // ---- The landslide of 15 June 1925: x, y, half width, depth of mud. A wall at Stubbs Road gave way; the mud passed the house on its
 // right, broke the street wall, crossed the road and ran out on the racecourse.
 export const SLIDE=[[-9,132,6,.5],[-6.5,100,6,.5],[-4.5,67,5.4,.45],[-3.4,30.3,4.6,.4],[-.3,25,4.4,.45],[3.2,19,4.4,.55],[6.6,12.6,4.6,.7],[9,6.6,4.9,1],[10,1.6,5.1,1.1],[9.9,-3.6,5.3,1.05],[9.4,-9,5.4,.95],[9.2,-16,5.4,.85],[9.6,-23,5.4,.8],[10.6,-29,5.5,.85],[13,-36,5.6,.9],[15.6,-43,5.7,.95],[17,-49,5.8,.95],[17.8,-56,6.6,.75],[18.8,-65,8,.5],[19.8,-76,10,.35],[20,-87,12.5,.26],[19.5,-97,13.5,.18]]
