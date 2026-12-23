@@ -56,7 +56,7 @@ const Z={road:3.9,pave:7.14,deck:7.16,hall:7.2,ceil:12.3,left:12.72,right:15.97,
 const WHEN={frame:[3.66,3.9],tile:[3.8,3.98],white:[3.78,3.965],strip:[6.42,6.6],metal:[6.5,6.93],glass:[6.6,6.965],hall:[6.68,6.99],signs:[6.93,6.99],lane:[3.27,3.31],frame2:[4.72,4.94],skin2:[4.79,5]}
 
 // ---- finishes
-const TILE='#dedacf',GREY='#a3a6a8',SOFFIT='#b1b3b5',DARK='#202325',TRIM='#c6c9ca',STEEL='#c3c7c9'
+const TILE='#dcdddc',GREY='#a3a6a8',SOFFIT='#999a99',DARK='#202325',TRIM='#a3a6a8',STEEL='#d6dade'
 // Runs fn and stretches the texture on everything it drew.
 const uv=(k,su,sv,fn)=>{const B=[k.solid,k.fineB],a=B.map(b=>b.n);fn(k);B.forEach((b,i)=>{for(let j=a[i];j<b.n;j++){b.uv[j*2]*=su;b.uv[j*2+1]*=sv}})}
 // White wall tiles are 100 by 50 mm in straight rows; the tile texture has a 50 mm module.
@@ -91,7 +91,7 @@ function cladding(k,L,z0,z1,xs,zs,{g=.012,t=.035,tones=[GREY],mat='panel',hole}=
 // Round column cased in rolled metal: rings with open joints, two upright seams each, a shadow gap top and bottom.
 function casing(k,[u,v],z0,z1,joints,r=.865,seam=237){
  const H=[z0+.07,...joints.filter(z=>z>z0+.2&&z<z1-.2),z1-.06],n=max(8,Math.round(16*k.detail)),d=.4
- for(let i=0;i<H.length-1;i++)k.piece({},()=>{k.use('flat','#17191a',()=>k.cylinder(u,v,i?H[i]:z0,i<H.length-2?H[i+1]:z1,r-.028,r-.028,24,{caps:false}));k.use('brushed',STEEL,()=>{for(const a of [seam,seam+180])k.cylinder(u,v,H[i]+.007,H[i+1]-.007,r,r,n,{caps:false,arc:[a+d,a+180-d]})})})
+ for(let i=0;i<H.length-1;i++)k.piece({},()=>{k.use('flat','#17191a',()=>k.cylinder(u,v,i?H[i]:z0,i<H.length-2?H[i+1]:z1,r-.028,r-.028,24,{caps:false}));k.use('satin',STEEL,()=>{for(const a of [seam,seam+180])k.cylinder(u,v,H[i]+.007,H[i+1]-.007,r,r,n,{caps:false,arc:[a+d,a+180-d]})})})
 }
 // Recessed downlight in a ceiling at z: metal ring, dark throat and a lens that shines after dark.
 function spot(k,art,u,v,z,{r=.09,lens=.05,power=0,radius=8,colour=[1,.86,.66],tint='#fff0d2',by}={}){

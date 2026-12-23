@@ -7,7 +7,7 @@ import {MAT} from '../engine/surface.js'
 import {tone} from '../engine/kit.js'
 import {inside,street} from './site.js'
 const {min,max,abs,hypot,ceil,round,floor,sin,cos,atan2,PI}=Math,DEG=180/PI
-const TILE='#e2e0da',CONC='#9c978c',DARK='#3e3735',IRON='#3a3d3f',GALV='#94978f',WHITE='#ddd8cc',DECK=7.14
+const TILE='#dfe0e0',CONC='#9c978c',DARK='#3e3735',IRON='#3a3d3f',GALV='#b9beb8',WHITE='#dcdad3',DECK=7.14
 // Wall tiles are laid on a module of 100 by 50 mm without bond, one course on end along every edge; 32 courses between the edges
 // make the 1.80 m of every band here. The mosaic texture repeats at 50 mm.
 const TU=.5,TV=1,EDGE=.1,ROW=.05,SHADE=[.34,.36,.38] // SHADE: light left on the undersides, where no bounce is calculated
@@ -410,7 +410,7 @@ export function build(ctx){
   k.piece({},()=>{const z=street(-9.4,-45.6),t=4.55,A=STONE.at(NICHE.a),E=STONE.at(NICHE.b),P=[[A.x,A.y],[-10.88,-43.76],[-9.4,-42.41],[-7.93,-44.02],[E.x,E.y]],face=(i,fn)=>k.side(...P[i],...P[i+1],0,fn),plain=L=>k.face([[0,0,z-.3],[L,0,z-.3],[L,0,t],[0,0,t]])
    k.mat('concrete','#8b867b');face(0,plain);face(3,plain);k.use('concrete','#77746b',()=>{k.face([...P].reverse().map(p=>[...p,z+.02]));k.side(...P[0],...P[4],0,L=>k.face([[0,0,z-.6],[L,0,z-.6],[L,0,z+.02],[0,0,z+.02]]))});k.use('paintwall','#a5a196',()=>k.face(P.map(p=>[...p,t-.002])))
    face(1,L=>{tiled(k,()=>{k.mat('walltile',TILE);plain(L)},t);k.use('panel','#cfcdc6',()=>k.tube([[.58,-.08,z],[.58,-.08,t]],.055,9))})
-   face(2,L=>{k.use('flat','#2a2622',()=>plain(L));leaf(k,.02,1.07,z,4.5,-.06,'#7b6a52',{knob:.96});leaf(k,1.28,L-.02,z,4.5,-.06,'#4d4236',{knob:1.38});tiled(k,()=>{k.mat('walltile',TILE);k.box(1.08,-.09,z,1.27,0,t,'kb')},t)
+   face(2,L=>{k.use('flat','#2a2622',()=>plain(L));leaf(k,.02,1.07,z,4.5,-.06,'#9c8b77',{knob:.96});leaf(k,1.28,L-.02,z,4.5,-.06,'#4d4236',{knob:1.38});tiled(k,()=>{k.mat('walltile',TILE);k.box(1.08,-.09,z,1.27,0,t,'kb')},t)
     const w=signs.draw('frontage fire door',40,64,g=>{g.strokeStyle='#e4e0d6';g.lineWidth=3;g.beginPath();g.arc(20,18,14,0,7);g.stroke();g.fillStyle='#a8322a';for(const [y,b] of [[42,24],[50,28],[58,20]])g.fillRect(20-b/2,y,b,4)});k.sign(w,.44,3.65,.3,.48,{y:-.068})})})
   for(const q of [L1,L2])blades(k,STONE,q.a,q.b,()=>q.z0,q.z1,{bay:1.06,heavy:1,colour:'#a3a69e',pitch:.086,deep:.075,back:.3,post:.022,fill:.62,slope:.5})
   hole(k,STONE,GRID,.16,L=>k.use('iron','#494a48',()=>{for(let i=1;i<8;i++)k.box(L*i/8-.008,.05,GRID.z0,L*i/8+.008,.07,GRID.z1,'tb')}))

@@ -20,7 +20,7 @@ const FACE=.08,EDGE=.5            // white wall and slab edge, measured in from 
 const UP=.5,HEAD=.7,SILL=2.3,LOW=2.84,DROP=1.2 // below the slab above: window head, sill, deeper sill of the end bays; transom under the head
 const PITCH=.761                  // one window light, 2.5 feet: twelve of them make a structural bay
 const PLATE=[16.15,17],PLANT=66.7,ROOF=70.2,TOP=72.72,LOUVRE=[65.07,68.03],HEM=15.72
-const WHITE='#dedcd3',DARK='#3b3e40',CONC='#a9a59b',CONC2='#9d998f',RED='#bd5439'
+const WHITE='#dcdcd8',DARK='#3b3e40',CONC='#a9a59b',CONC2='#9d998f',RED='#bd5439'
 const LIFT={s0:10,s1:16.4,t0:13.3,t1:20.6} // lift core between four columns
 // Columns stand on a 9.14 m (30 ft) grid, with a freer layout in the right wing.
 const COLS=[];for(let i=0;i<4;i++)for(let j=0;j<3;j++)COLS.push(at(-.5+9.144*i,3.35+9.144*j))

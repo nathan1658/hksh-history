@@ -23,7 +23,7 @@ const landing=i=>i>0&&i<8?[{x:.8,z:LAND[i]+.9,w:1.3,h:1.45}]:[]
 const HEAD=[12.85,14.6,15.75,-2.4,1.8] // stair head on the roof: low part x0-x1, lift room x1-x2, then y0 and y1
 const BAY=[0,3.2,6.7,9.7,13.2,16.6] // posts of the long run from its far end; the entrance has the narrow bay
 const DOOR=8.49 // entrance centre on the ward wall Q1-Q2
-const WHITE='#e2dccd',CREAM='#d6cdb9',SOFFIT='#c6bda9',GREY='#d4d0c5',TRIM='#e6e0d2',CEMENT='#a19a8c',IRON='#33353a',DARK='#15140f',FLOOR='#8e867a'
+const WHITE='#e1dfd7',CREAM='#d6d0c1',SOFFIT='#c6c0b1',GREY='#d3d1ca',TRIM='#e5e3db',CEMENT='#a19a8c',IRON='#33353a',DARK='#15140f',FLOOR='#8e867a'
 const PATCH='#e5e4de' // later masonry paint
 // Parallel path, d metres to the right of travel (outwards on a counter-clockwise ring).
 function shift(path,d,closed=false){

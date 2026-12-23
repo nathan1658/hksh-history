@@ -17,7 +17,8 @@ export const MATS={
  rust:['metal',1.25,.1,1,.7,.3,.5,1,0],bamboo:['timber',.75,0,.3,.35,0,.4,.6,0],net:['render',1,0,.4,.3,0,.3,.5,0],
  cloth:['render',1.1,0,.3,.2,0,.3,.4,0],plastic:['metal',.7,0,.05,.05,0,.1,.1,0],rubber:['asphalt',1,0,.2,.1,0,.3,.3,0],
  flat:['',.7,0,0,.05,0,.2,0,0],skin:['',.55,0,0,0,0,0,0,0],glow:['',.6,0,0,0,0,0,0,1],sign:['',.5,0,0,0,0,0,0,.35],lamp:['',.5,0,0,0,0,0,0,2],
- walltile:['mosaic',1,0,.8,.14,.35,.3,.6,0] // white wall tiles, their dark grout is drawn by the shader
+ walltile:['mosaic',1,0,.8,.14,.35,.3,.6,0], // white wall tiles, their dark grout is drawn by the shader
+ satin:['metal',.6,.55,.12,.04,.06,.15,.3,0] // painted or anodised sheet: half matt, half mirror
 }
 export const MAT=Object.fromEntries(Object.keys(MATS).map((k,i)=>[k,i]))
 const NM=Object.keys(MATS).length

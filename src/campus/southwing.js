@@ -24,7 +24,7 @@ const TH=.16,FL=.56,CE=.42,HP=.11,L=[7.1,...SOUTH.floors.slice(1,8).map(z=>z+.08
 const HEAD=[13.96,17.32,20.71,24.14,27.55,30.97,34.5],TT=36.5           // window heads and top of the stair tower
 const NTOP=35.85,ROOF2=38.2                                             // North Wing parapet, top of the storey added later
 // ---- colours
-const PLASTER='#e6e1d5',WHITE='#ece8dd',SOFFIT='#e8e6e1',SHADE='#8e897e',CON='#a49e92',TILE='#a9876f',LATER='#ecebe4',GREEN='#c1dbd0',DARK='#33383a',BRONZE='#3a3833',PAINT='#dedacd'
+const PLASTER='#e5e3dd',WHITE='#ebeae5',SOFFIT='#e7e7e4',SHADE='#8e897e',CON='#a49e92',TILE='#a9876f',LATER='#ebebe8',GREEN='#c1dbd0',DARK='#33383a',BRONZE='#3a3833',PAINT='#dddbd3'
 
 // Daylight fades towards the back of a balcony, but the renderer lights a wall there like one outside. What stands under such
 // a ceiling is therefore painted darker, corner by corner: f(x,y,z) in the present frame is the light that is left.
