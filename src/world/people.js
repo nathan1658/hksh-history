@@ -648,7 +648,7 @@ const DRESS={
  office:(r,e)=>({top:'shirtM',arm:r()<.6?'shirtA':'rollA',leg:e>4?'slimP':'straightP',neck:'foldM',up:'shirt',low:'crease',c:[r.pick(['#dfe0dd','#b9c9da','#e2ddd0','#c9d4df','#a9b8c4']),r.pick(['#26282d','#33363d','#4a4c52','#2c3444']),'#1d1817','#5a6a86'],pat:r()<.3?1:0}),
  jacket:(r,e)=>({top:'jacketM',arm:'suitA',leg:e>4?'slimP':'straightP',neck:'standM',up:'zip',low:'jeans',c:[r.pick(['#2a2f38','#4a4f45','#26282b','#6a5a48','#3a4a63','#6d7378']),r.pick(DENIM),r.pick(['#2a2a2d','#d5d0c6','#4a3323']),'#8f9499'],shoe:'sneaker',pale:1}),
  jacketW:(r,e)=>({top:'jacketW',arm:'shirtA',leg:'slimP',neck:e>4&&r()<.5?null:'openW',up:r()<.5?'open':'zip',low:'jeans',c:[r.pick(['#2a2f38','#8a7f72','#26282b','#b9a48c','#6a6f78','#7a4a4a']),r.pick(['#26282b',...DENIM]),r.pick(['#2a2322','#d5d0c6']),r.pick(['#dcd6c8','#8f9499','#c7a9a7'])],shoe:'sneaker',pale:1}),
- officeW:(r,e)=>({top:'shirtW',arm:r()<.6?'shirtA':'teeA',leg:r()<.5?'slimP':'bareP',skirt:null,neck:'openW',up:'shirt',low:'fine',c:[r.pick(['#dfe0dd','#c9b6a2','#b9c9da','#cfc0c4']),r.pick(['#26282d','#33363d','#5a4a48']),'#1d1817','#8a7a72'],shoe:'pump',low2:1,lips:1}),
+ officeW:(r,e)=>{const arm=r()<.6?'shirtA':'teeA',bare=r()>=.5;return {top:'shirtW',arm,leg:bare?'bareP':'slimP',skirt:bare?'kneeS':null,own:1,neck:'openW',up:'shirt',low:'fine',c:[r.pick(['#dfe0dd','#c9b6a2','#b9c9da','#cfc0c4']),r.pick(['#26282d','#33363d','#5a4a48']),'#1d1817','#8a7a72'],shoe:'pump',low2:1,lips:1}},
  granny:(r,e)=>({top:'teeW',arm:'teeA',leg:'straightP',up:'shirt',neck:'openW',low:'plain',c:[r.pick(['#8a6a72','#6d7f8a','#a48a72','#7a6a86','#5f7a72']),r.pick(['#24262b','#3a3a40']),'#1b1919',r.pick(['#d9cdb0','#c7a9a7','#2b2d38'])],pat:r.pick([4,4,3]),age:r.range(.86,1),stoop:r.range(.3,1)}),
  // the three on the steps in the photograph of 1922
  lady:r=>({f:1,top:'dressW',arm:'slimA',leg:'bareP',skirt:'longS',neck:'openW',up:'dress',low:'fine',c:['#e4dfd3','#c8b4a0','#cfc8ba','#d6cfbf','#d2c39d'],shoe:'pump',low2:1,hat:'boater',straw:1,hair:'back',knot:'bun',age:r.range(.2,.5),specs:0,skin:r.pick(SKIN),hairC:'#16110f'}),
@@ -733,7 +733,8 @@ class Path{
   const len=this.len=L[L.length-1],n=this.n=max(2,Math.ceil(len/step)),A=k=>this[k]=new Float32Array(n+1),x=A('x'),y=A('y'),z=A('z'),h=A('h'),s=A('s');this.step=len/n
   for(let i=0,j=1;i<=n;i++){const d=i*this.step;while(j<L.length-1&&L[j]<d)j++;const t=(d-L[j-1])/(L[j]-L[j-1]||1);x[i]=mix(p[j-1][0],p[j][0],t);y[i]=mix(p[j-1][1],p[j][1],t);z[i]=height(x[i],y[i])+(typeof lift==='function'?lift(x[i],y[i]):lift)}
   // A street has no steps higher than a stair: where the ground jumps, the line has touched a wall or a doorway and keeps its level
-  if(flat){const jump=.75*this.step+.12;let m=0;for(let i=1,run=0,best=0;i<=n;i++){run=abs(z[i]-z[i-1])<jump?run+1:0;if(run>best){best=run;m=i}}for(let i=m-1;i>=0;i--)if(abs(z[i]-z[i+1])>jump)z[i]=z[i+1];for(let i=m+1;i<=n;i++)if(abs(z[i]-z[i-1])>jump)z[i]=z[i-1]}
+  if(flat){const jump=.75*this.step+.12;let m=0;for(let i=1,run=0,best=0;i<=n;i++){run=abs(z[i]-z[i-1])<jump?run+1:0;if(run>best){best=run;m=i}}const held=[];for(let i=m-1;i>=0;i--)if(abs(z[i]-z[i+1])>jump){z[i]=z[i+1];held[i]=1}for(let i=m+1;i<=n;i++)if(abs(z[i]-z[i-1])>jump){z[i]=z[i-1];held[i]=1}
+   for(let i=1;i<n;i++)if(held[i]){let j=i;while(held[j])j++;if(j<=n)for(let q=i,a=z[i-1],b=z[j];q<j;q++)z[q]=mix(a,b,(q-i+1)/(j-i+1));i=j}} // under a deck the street goes on evenly
   let last=0;for(let i=0;i<=n;i++){const a=max(0,i-1),b=min(n,i+1);let q=atan2(y[b]-y[a],x[b]-x[a]);if(i)while(q-last>PI)q-=TAU;if(i)while(q-last<-PI)q+=TAU;h[i]=last=q;s[i]=(z[b]-z[a])/((b-a)*this.step||1)}
  }
  at(d,o){const f=min(this.n-1e-4,max(0,d/this.step)),i=f|0,t=f-i,j=i+1;o.x=mix(this.x[i],this.x[j],t);o.y=mix(this.y[i],this.y[j],t);o.z=mix(this.z[i],this.z[j],t);o.h=mix(this.h[i],this.h[j],t);o.s=mix(this.s[i],this.s[j],t);return o}
@@ -776,7 +777,7 @@ function CROSSINGS(trip,line){
  // until 1980: from the hospital's own gate and door, from the town along Shan Kwong Road and up from the flats in the south. The gate of the first
  // thirty years stood five metres farther out than the door of 1956.
  const old={cycle:58,n:3},first=[[27.5,-53.9],[27.6,-54.95]],door56=[[33.1,-47.3],[33.1,-49]]
- for(const [d,kerb,near,ring,from,to,come] of [[first,[30.6,-55.55],[31.4,-56],[[-6.8,-57.2],[-2.6,-54.4],...round.filter(q=>q[0]>1)],-9,2.54,town],[door56,[33.4,-50.3],[34.6,-49.6],[[-9.4,-57.6],[-3,-54],[2.6,-48.2],...side],2.98,3.6,kwong]]){const o={...old,from,to,shut:SLID}
+ for(const [d,kerb,near,ring,from,to,come] of [[first,[30.6,-55.55],[31.4,-56],[[-6.8,-57.2],[-2.6,-54.4],...round.filter(q=>q[0]>1)],-9,2.54,town],[door56,[33.4,-50.3],[34.6,-49.6],[[-9.4,-57.6],[-3,-54],[2.6,-48.2],...side],2.98,3.35,kwong]]){const o={...old,from,to,shut:SLID}
   trip([...d,kerb,[31,-62],[30.5,-69.5],[34.5,-71.6],...east],[kerb],{...o,door0:1});trip([...back(east),[46,-70.6],[43,-69],[37,-59],near,...back(d)],[[43,-69]],{...o,door1:1})
   trip([...come,[-13,-56.6],...ring,...back(d)],[ring[0]],{...o,door1:1,n:4})}
  // from the flats; until 1946 round the low wall of the two houses in the corner
@@ -954,7 +955,7 @@ export function build(ctx){
   const now=make(3.35,o.to),old=make(o.from,3.35);if((o.from??0)<3.35&&(o.to??8)>3.35&&old.path.z.some((z,i)=>abs(z-now.path.z[i])>.08))streams.push(old,now);else streams.push(make(o.from,o.to))}}
  ROUTES(walk,nearWalk)
  // Trips across the road. Stops are points on the way; a trip knows how far along they lie.
- const trips=[],trip=(pts,stops,o)=>{const path=new Path(pts,(x,y)=>floorAt(x,y,o.signals?6:1.5,!o.signals),{round:2,step:.4,flat:true}).even(4),near=q=>{let b=1e9,k=0;for(let i=0;i<=path.n;i++){const d=hypot(path.x[i]-q[0],path.y[i]-q[1]);if(d<b){b=d;k=i}}return k*path.step};const S=stops.map(near);trips.push({path,stops:S,b:S[S.length-1]+13,n:o.n||6,slot:o.slot||0,cycle:o.signals?CYCLE:o.cycle,signals:!!o.signals,from:o.from??-9,to:o.to??99,shut:o.shut,d0:o.door0?.5:4,d1:o.door1?.5:4,seed:trips.length*31+7,g:group('crossings')})}
+ const trips=[],trip=(pts,stops,o)=>{const path=new Path(pts,(x,y)=>floorAt(x,y,o.signals?6:(o.from??0)>2.6?3.2:1.5,!o.signals),{round:2,step:.4,flat:true}).even(4),near=q=>{let b=1e9,k=0;for(let i=0;i<=path.n;i++){const d=hypot(path.x[i]-q[0],path.y[i]-q[1]);if(d<b){b=d;k=i}}return k*path.step};const S=stops.map(near);trips.push({path,stops:S,b:S[S.length-1]+13,n:o.n||6,slot:o.slot||0,cycle:o.signals?CYCLE:o.cycle,signals:!!o.signals,from:o.from??-9,to:o.to??99,shut:o.shut,d0:o.door0?.5:4,d1:o.door1?.5:4,seed:trips.length*31+7,g:group('crossings')})}
  // When does the green figure come on after a moment, if there is less than about five seconds of it left?
  const GREEN=(()=>{let a=0;while(signal(2,a)!==2)a+=.25;let b=a;while(signal(2,b)===2)b+=.25;return [a,b]})(),green=t=>{const c=floor(t/CYCLE)*CYCLE,q=t-c;return q<GREEN[0]?c+GREEN[0]:q<GREEN[1]-3?t:c+CYCLE+GREEN[0]}
  CROSSINGS(trip,nearWalk)

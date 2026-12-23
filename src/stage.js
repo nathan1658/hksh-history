@@ -85,10 +85,12 @@ export class Stage{
  // Turn a look into sun, sky, air, lamps and film stock.
  light(l,{time=this.s.time,dt=0}={}){
   const s=this.engine.state,c=s.clouds,f=s.fog,g=s.look,sun=solar(l.hour,l.day),dark=l.night>=0?l.night:darkness(sun);this.now=l
+  // What a look leaves open (-1) follows from the darkness; while one light passes into another it is mixed with what was there before.
+  const own=(k,auto)=>{const e=l.ease,v=(e?e.to:l)[k];return e?mix(e.from[k],v>=0?v:auto,e.k):v>=0?v:auto}
   s.time=time;s.sun=sun;s.haze=l.haze;s.rayleigh=l.rayleigh;s.moon=compass(l.moonAz,l.moonEl);s.moonPower=l.moon;s.stars=l.stars*smooth(.3,1,dark);s.flash=l.flash
   this.cloudTime+=dt*l.cloudSpeed;c.time=this.cloudTime;c.cover=l.cover;c.base=l.cloudBase;c.thick=l.cloudThick;c.density=l.cloud;c.cirrus=l.cirrus;c.shadow=l.shade;c.gap=l.gap
   f.density=l.fog;f.falloff=l.fall;f.base=l.fogBase;f.air=l.air;f.ambient=l.ambient;f.sun=l.shaft;f.g=l.forward;f.tint=l.fogTint
-  s.night=dark;s.city=l.sky>=0?l.sky:dark*CITY(this.s.p);s.lamps=l.lamps>=0?l.lamps:smooth(.35,.8,dark);s.lit=l.lit>=0?l.lit:mix(.08,.6,smooth(.3,.9,dark));s.glow=l.glow;s.emit=l.emit
+  s.night=dark;s.city=own('sky',dark*CITY(this.s.p));s.lamps=own('lamps',smooth(.35,.8,dark));s.lit=own('lit',mix(.08,.6,smooth(.3,.9,dark)));s.glow=l.glow;s.emit=l.emit
   s.wet=l.wet;s.rain=l.rain;s.puddles=l.puddles;s.wind=l.wind;if(this.rain)this.rain.strength=l.rain
   s.gainEV=l.ev;s.exposureKey=l.meter;s.fade=l.fade;s.aoRadius=l.ao;s.shutter=l.shutter
   g.balance=l.balance;g.contrast=l.contrast;g.saturation=l.saturation;g.fade=l.black;g.temperature=l.temperature;g.tint=l.tint;g.lift=l.lift;g.gamma=l.gamma;g.colour=l.colour;g.mono=l.mono

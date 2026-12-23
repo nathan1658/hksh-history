@@ -65,8 +65,8 @@ function sync(force=false,yearOverride){
   set('#chapter',c.title);set('#summary',c.text)
   $('#facts').innerHTML=c.fields.map(([k,v])=>'<dt>'+k+'</dt><dd>'+v+'</dd>').join('')
   const photo=$('#photo'),yr=frameYear(c)
-  photo.src=pictures[yr];photo.alt=yr+' 年馬場視角的院舍重構'
-  set('#caption',yr+' 年馬場定鏡重構　·　點圖查閱院方史料');announce(c.year+' 年，'+c.title)
+  photo.src=pictures[yr];photo.alt=yr+' 年的院舍重構'
+  set('#caption',yr+' 年院舍重構　·　點圖查閱院方史料');announce(c.year+' 年，'+c.title)
   years.querySelectorAll('button').forEach((b,k)=>{b.classList.toggle('current',k===i);b.classList.toggle('passed',k<=i);b.setAttribute('aria-current',k===i?'step':'false')})
   if(!reduce.matches&&!dragging&&i>0)$('#update').animate([{opacity:.52},{opacity:1}],{duration:210,easing:'cubic-bezier(.23,1,.32,1)'})
   if(!mobile.matches)$('#story').scrollTop=0
@@ -285,7 +285,8 @@ window.addEventListener('keydown',e=>{
  e.preventDefault()
 })
 reduce.addEventListener('change',()=>{motion=!reduce.matches;invalidate()})
-new ResizeObserver(()=>{if(ready&&!film.active()){view.resize();invalidate()}}).observe($('.viewer'))
+// A canvas of a new size is empty: it has to be drawn again before the browser shows it.
+new ResizeObserver(()=>{if(ready&&!film.active()){view.resize();if(!view.busy)view.render(p,time,0);invalidate()}}).observe($('.viewer'))
 sync()
 function showStill(i){
  const ph=$('#stillFrame')

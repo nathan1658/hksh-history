@@ -5,12 +5,13 @@
 // seaZ = -6.8. Grids and masks run row by row: index = j*nx+i, x = x0+i*step, y = y0+j*step (cell centres for the masks).
 // Rings and lines are flat [x,y, x,y, ...]; rings run counter-clockwise in (x,y) and do not repeat the first corner.
 import {gunzipSync} from 'fflate'
+import {ask} from '../engine/util.js'
 
 export const KINDS=['residential tower','low residential','office or commercial','institution','industrial','stadium or stand','podium or other']
 export const ROADS=['trunk','main','local','service','path']
 
 export async function loadCity(url='data/city.bin.gz'){
- const r=await fetch(url)
+ const r=await ask(url)
  if(!r.ok)throw Error('City data: '+r.status+' '+url)
  return decodeCity(await unpack(new Uint8Array(await r.arrayBuffer())))
 }

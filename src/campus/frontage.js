@@ -5,6 +5,7 @@
 // sits where it can be checked against a photograph.
 import {MAT} from '../engine/surface.js'
 import {tone} from '../engine/kit.js'
+import {ask} from '../engine/util.js'
 import {inside,street} from './site.js'
 const {min,max,abs,hypot,ceil,round,floor,sin,cos,atan2,PI}=Math,DEG=180/PI
 const TILE='#dfe0e0',CONC='#9c978c',DARK='#3e3735',IRON='#3a3d3f',GALV='#b9beb8',WHITE='#dcdad3',DECK=7.14
@@ -152,7 +153,7 @@ const flatPoly=(k,ring,z)=>k.prism(ring,z-.3,z,{sides:false})
 const loft=(k,A,B,seg=1)=>{for(let i=0;i<A.length-1;i++)for(let j=0;j<seg;j++){const m=(p,q,t)=>p.map((v,n)=>v+(q[n]-v)*t),t0=j/seg,t1=(j+1)/seg;k.face([m(A[i],B[i],t0),m(A[i],B[i],t1),m(A[i+1],B[i+1],t1),m(A[i+1],B[i+1],t0)])}}
 
 // Level of the ramp at a plan position, undefined beside it.
-const rampZ=(x,y,w=3.35)=>{const P=RAMP.p;for(let i=0;i<P.length-1;i++){const X=P[i+1][0]-P[i][0],Y=P[i+1][1]-P[i][1],L=X*X+Y*Y,t=((x-P[i][0])*X+(y-P[i][1])*Y)/L;if(t>=-.02&&t<=1.02&&abs((x-P[i][0])*Y-(y-P[i][1])*X)/Math.sqrt(L)<w)return RAMPZ[i]+(RAMPZ[i+1]-RAMPZ[i])*t}}
+const rampZ=(x,y,w=3.35)=>{const P=RAMP.p,n=P.length-1;let b=w,z;for(let i=0;i<n;i++){const X=P[i+1][0]-P[i][0],Y=P[i+1][1]-P[i][1],t=((x-P[i][0])*X+(y-P[i][1])*Y)/(X*X+Y*Y),q=Math.min(1,Math.max(0,t));if(!i&&t<-.02||i===n-1&&t>1.02)continue;const d=Math.hypot(x-P[i][0]-X*q,y-P[i][1]-Y*q);if(d<b){b=d;z=RAMPZ[i]+(RAMPZ[i+1]-RAMPZ[i])*q}}return z}
 const onApron=(x,y)=>inside(APRON,x,y),dz=(x,y)=>4-.07*min(1,max(0,((x+50)*.755+(y+26)*.656)/14))
 const frontY=x=>x<-9.3?BAND.yAt(x):x<60.5?PAR.yAt(x):-51,footY=x=>x<2.7?STONE.yAt(x):x<8.4?-45.2:x<15?JAMB.yAt(x):x<29.6?-47.77:x<36?-47.9:x<60.7?lotY(x):-48.6
 // Highest the natural ground may stand behind this wall: it has to stay clear of the car park, the cut and the drive.
@@ -160,7 +161,7 @@ export function bed(x,y,p){if(p<3.68)return undefined;const f=footY(x);if(x>-31.
 // The outlines of what is hollow under the forecourt, for a ground sheet that wants to be cut along them.
 export const HOLLOW=[[[-6.6,-17.5],[10.6,-17.5],[10.6,-37],[60.6,-37],[60.6,-46.4],[10.6,-46.2],[-6.6,-44]],APRON]
 // The English line is cut in a book weight, which the sign lettering lacks; the site's own text face has it.
-const text=async engine=>{try{const h=await fetch(engine.base+'fonts/newsreader.woff2');if(h.ok){const F=new FontFace('HKSH Text',await h.arrayBuffer(),{weight:'200 800'});await F.load();document.fonts.add(F)}}catch{}}
+const text=async engine=>{try{const h=await ask(engine.base+'fonts/newsreader.woff2');if(h.ok){const F=new FontFace('HKSH Text',await h.arrayBuffer(),{weight:'200 800'});await F.load();document.fonts.add(F)}}catch{}}
 export async function build(ctx){
  await text(ctx.engine)
  const {engine,Kit,site,signs,detail,rng,plant,person,car}=ctx,{street,span}=site
@@ -354,7 +355,7 @@ export async function build(ctx){
   // trough planter behind the parapet
   k.mat('walltile','#cfcabd');const trough=(x0,x1)=>{const a=PAR.ofX(x0),b=PAR.ofX(x1);lengths(k,a,b,2.8,(s,t)=>{const q=PAR.part(s,t),f=(p,o,z)=>[p.x+p.nx*o,p.y+p.ny*o,z];for(let i=0;i<q.length-1;i++){const [A,B]=[q[i],q[i+1]];k.mat('walltile','#cfcabd');k.face([f(B,-1.02,DECK),f(A,-1.02,DECK),f(A,-1.02,8.02),f(B,-1.02,8.02)],{uv:[[B.s*TU,0],[A.s*TU,0],[A.s*TU,.9],[B.s*TU,.9]]});k.mat('concrete','#aba598');k.face([f(A,-.92,8.02),f(B,-.92,8.02),f(B,-1.05,8.02),f(A,-1.05,8.02)]);k.mat('ground','#5a4936');k.face([f(A,-.22,7.95),f(B,-.22,7.95),f(B,-.93,7.95),f(A,-.93,7.95)])}})
    for(const s of [a,b])k.piece({},()=>{const p=PAR.at(s);k.mat('concrete','#aba598');k.frame(p.x,p.y,0,atan2(p.nx,-p.ny)*DEG,()=>k.box(-.05,.23,DECK,.05,1.04,8.03))})}
-  trough(-7.6,2.2);trough(16.4,58.2);k.mat('concrete','#aba598')
+  trough(-7.6,2.2);trough(16.4,58.2);trough(60.6,73.4);k.mat('concrete','#aba598')
   // boxes for the two trees behind the canopy
   for(const [x,y] of [[12.3,-41.4],[15.2,-41.4]])k.piece({},()=>tiled(k,()=>{k.mat('walltile','#cfcabd');k.box(x-.85,y-.85,DECK,x+.85,y+.85,DECK+.55);k.mat('ground','#54432f');k.box(x-.72,y-.72,DECK+.4,x+.72,y+.72,DECK+.552,'fklrb')},DECK))
 
@@ -648,7 +649,7 @@ function traffic(car,person,street,cpFloor){
  for(const [k,x,y,f,a,b] of [['ambulance',16.5,-43.2,0,3.98,5.4],['van',-1.8,-42.8,8,3.98,5.4],['van',3.2,-43.6,4,3.98,5.4],['minibus',4.8,-39.6,180,3.98,5.4],['taxi',-1.5,-27.2,0,3.98,9],['sedan1970',25.1,-45.9,0,3.98,5.4],['sedan1970',36,-46.1,180,3.98,5.4],['taxi',66,-46.2,0,3.98,5.5],['ambulance',49.8,-41.3,0,4.6,9],['van',30.5,-46,0,5.5,9],['taxi',41.4,-46.2,180,5.5,9],['van',46.8,-46.3,0,5.5,9],['van',.4,-43.2,6,6.9,9],['taxi',4,-27.1,0,5.5,9]])car(k,x,y,DECK,{face:f,from:a,to:b})
  car('van',6.6,-31.5,cpFloor(-31.5),{face:90,from:3.98,to:9});car('taxi',3.6,-27,cpFloor(-27),{face:-90,from:3.98,to:9});car('taxi',-47,-20.6,3.98,{face:42,from:5.5,to:9})
  const s=(x,y)=>street(x,y)
- for(const [k,x,y,f,a,b] of [['visitor2000',31.4,-49.3,75,3.98,9],['patient',32.9,-49.1,100,3.98,9],['nurse2000',32,-47,-80,3.98,9],['visitor2000',28.3,-49.6,10,4.4,9],['visitor2000',43.7,-49.7,180,4,9],['porter',7.6,-48.5,-90,3.98,9],['visitor2000',-27.4,-40.6,-25,4,9],['visitor2000',-21,-43.8,155,5.5,9]])person(k,x,y,s(x,y),{face:f,from:a,to:b})
+ for(const [k,x,y,f,a,b] of [['visitor2000',31.4,-49.3,75,3.98,9],['patient',32.9,-49.1,100,3.98,9],['nurse2000',32,-47,-80,3.98,9],['visitor2000',28.3,-49.6,10,4.4,9],['visitor2000',43.7,-49.7,180,4,9],['porter',7.6,-48.5,-90,3.98,9],['visitor2000',-26.5,-39.5,-25,4,9],['visitor2000',-20.2,-42,155,5.5,9]])person(k,x,y,s(x,y),{face:f,from:a,to:b})
  for(const [k,x,y,f] of [['doctor2000',14.2,-45.6,200],['nurse2000',13.4,-45.4,20],['visitor2000',11.1,-46,-60],['patient',49,-40.2,-90],['nurse2000',50,-40.4,-120],['visitor2000',22,-37.2,0],['visitor2000',35,-36.9,180],['porter',58,-37.4,0],['doctor2000',-6,-36.4,20]])person(k,x,y,DECK,{face:f,from:3.98,to:9})
  for(const [x,y,z,f] of [[-22,-44.8,0,60],[-4,-48.2,0,80],[10.6,-49.8,0,100],[27,-50.6,0,90],[44,-50.9,0,70],[18,-41.5,DECK,0],[31,-42,DECK,120],[48,-41,DECK,200],[-2,-40,DECK,30]])person('worker2000',x,y,z||s(x,y),{face:f,from:z?3.8:3.68,to:3.95})
 }

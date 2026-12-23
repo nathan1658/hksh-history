@@ -828,7 +828,7 @@ function frame2(k){inF(k,()=>{
  const U=[21.75,26.9,33.2,39.35],V=[28.5,33.45,39.05,44.65,50.25,55.25];for(let i=0;i<9;i++){const z0=i?FL[i]:19.9,q=.15+.78*i/9,top=u=>i<8?FL[i+1]:u<P2.s?50.92:51.9
   stage(k,q,q+.05,()=>{for(const u of U)for(const v of V){const s=.33,h=top(u);k.box(u-s,v-s,z0,u+s,v+s,h-.26,'bt');if(i<8)k.fine(()=>k.use('rust','#6e5344',()=>{for(const [x,y] of [[-1,-1],[1,-1],[1,1],[-1,1]])k.box(u+x*(s-.08)-.016,v+y*(s-.08)-.016,h-.26,u+x*(s-.08)+.016,v+y*(s-.08)+.016,h+.8,'bt')}),.6)}
    for(const [a,b,c,d] of [[27.4,39.3,32.6,39.55],[27.4,44.1,32.6,44.35],[27.4,39.55,27.65,44.1],[32.35,39.55,32.6,44.1]])k.box(a,b,z0,c,d,top(30)-.26,'bt')},over)
-  stage(k,q+.045,q+.095,()=>{const R=p2ring(-.16);for(const [v0,v1] of [[27,36.2],[36.2,46.2],[46.2,57]])for(const [u0,u1] of [[20,P2.s],[P2.s,41]]){const r=clip(R,u0,v0,u1,v1);k.prism(r,top(u1-.1)-.26,top(u1-.1),{bottom:true})}},over)}
+  stage(k,q+.045,q+.095,()=>{const R=p2ring(-.19);for(const [v0,v1] of [[27,36.2],[36.2,46.2],[46.2,57]])for(const [u0,u1] of [[20,P2.s],[P2.s,41]]){const r=clip(R,u0,v0,u1,v1);k.prism(r,top(u1-.1)-.26,top(u1-.1),{bottom:true})}},over)}
  // Beams of the link and of the canopy over the drive.
  stage(k,.66,.8,()=>{for(const u of [29.15,31.35])k.box(u-.16,21.5,30.62,u+.16,27.75,31,'');k.box(29,21.5,30.9,31.5,27.7,31.02,'')},()=>.4)
  stage(k,.84,.96,()=>{for(const v of [22.3,25.2,27.3])k.box(33.4,v-.12,26.02,38.35,v+.12,26.3,'');k.box(33.3,22,26.26,38.4,27.6,26.34,'')},()=>.4)
@@ -845,7 +845,7 @@ function ward2(k,x,z,w,ac=1){
  if(ac){const c=x+(k.rand()-.5)*.26,s=.33,q=z+h+.015,o=.5+k.rand()*.08,tint=COOL[Math.floor(k.rand()*4)];k.piece({},()=>{k.use('panel',tint,()=>k.box(c-s,-o,q,c+s,.02,q+.43,'kb'));k.fine(()=>{k.use('flat','#54585a',()=>k.face([[c-s+.05,-o-.003,q+.06],[c+s-.05,-o-.003,q+.06],[c+s-.05,-o-.003,q+.37],[c-s+.05,-o-.003,q+.37]]));k.use('panel',tint,()=>{for(let i=0;i<5;i++)k.box(c-s+.05,-o-.012,q+.09+i*.06,c+s-.05,-o-.002,q+.115+i*.06,'k')})})})}
 }
 // Brown louvres of the plant floor, set back in plain openings.
-function vent2(k,x,z,w,h){k.piece({},()=>{k.use('flat','#2a2422',()=>k.face([[x,.17,z],[x+w,.17,z],[x+w,.17,z+h],[x,.17,z+h]]));k.use('alu','#7a665b',()=>k.louvre(x,z,w,h,{y:.09,deep:.07,pitch:.1,stile:.05}));if(w>3)k.use('alu','#6e5b51',()=>{for(const q of [1/3,2/3])k.box(x+w*q-.03,.075,z,x+w*q+.03,.16,z+h,'k')})})}
+function vent2(k,x,z,w,h){k.piece({},()=>{k.use('flat','#2a2422',()=>k.face([[x,.17,z],[x+w,.17,z],[x+w,.17,z+h],[x,.17,z+h]]));k.use('panel','#7a665b',()=>k.louvre(x,z,w,h,{y:.09,deep:.07,pitch:.1,stile:.05}));if(w>3)k.use('alu','#6e5b51',()=>{for(const q of [1/3,2/3])k.box(x+w*q-.03,.075,z,x+w*q+.03,.16,z+h,'k')})})}
 function skin2(k){inF(k,()=>{
  const {a,b,c,d,r}=P2,over=(x,y)=>sat((y+4)/42),V0=c+r,V1=d-r,yard=v=>v-V0,road=v=>V1-v,TOP=52.75,LOW=51.2
  const YARD=fn=>k.side(b,V0,b,V1,0,fn),FFT=fn=>k.side(a,V1,a,V0,0,fn),HILL=fn=>k.side(b-r,d,a+r,d,0,fn),LINK2=fn=>k.side(a+r,c,b-r,c,0,fn)
@@ -1076,5 +1076,5 @@ function crowd(person,car){
  for(const [k,u,v,a] of [['visitor2000',34.6,-10.2,60],['patient',43.3,-9.3,-60],['visitor2000',20.6,-3.2,10],['nurse2000',14.4,-2.4,180]])N(k,u,v,u>25?Z.hall:Z.deck,a);for(const [k,u,v,a] of [['visitor2000',28.6,-10.7,40],['nurse2000',20.6,-3.2,10],['porter',34.4,-10.4,220]])N(k,u,v,u>25?Z.hall:Z.deck,a,3.97,u>25?7.02:6.42)
  for(const [k,u,v,a] of [['nurse2000',18.9,42.6,200],['visitor2000',18.2,44.4,160],['patient',17.6,44.7,150],['porter',42.6,30.2,120],['doctor2000',34.6,24.6,20]])N(k,u,v,lane2(u,v),a,4.99)
  BAYS.forEach(([u,v],i)=>{if(i!==EMPTY2)car(['sedan90','mpv','sedan90','sedan90','sedan90','van','sedan90','mpv'][i],...toS(u,v),lane2(u,v),{face:i%3===1?-90:90,from:4.99,to:9})})
- for(const [k,u,v] of [['sedan1970',10.65,9.2],['taxi',15.5,9.2],['van',20.65,9.1]])car(k,...toS(u,v),Z.road,{face:-90+DEG,from:3.97,to:9})
+ for(const [k,u,v] of [['sedan1970',11.45,9.2],['taxi',15.5,9.2],['van',20.65,9.1]])car(k,...toS(u,v),Z.road,{face:-90+DEG,from:3.97,to:9})
 }

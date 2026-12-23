@@ -50,15 +50,23 @@ export function depthTexture(w,h,type=T.UnsignedIntType){
  const d=new T.DepthTexture(w,h,type);d.minFilter=d.magFilter=T.NearestFilter;return d
 }
 export const U=v=>({value:v})
+// Asks for a file, and twice more if the line is bad: one lost request must not cost the visitor the whole valley.
+export async function ask(url,left=2){
+ for(;;left--){
+  try{const r=await fetch(url);if(r.ok||left<1||r.status===404)return r}catch(e){if(left<1)throw e}
+  await new Promise(k=>setTimeout(k,700))
+ }
+}
 export async function gunzip(url){
- const r=await fetch(url);if(!r.ok)throw Error('Cannot load '+url)
+ const r=await ask(url);if(!r.ok)throw Error('Cannot load '+url)
  const bytes=new Uint8Array(await r.arrayBuffer())
  if(bytes[0]!==31||bytes[1]!==139)return bytes
  if(typeof DecompressionStream!=='undefined')
   return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
  return (await import('fflate')).gunzipSync(bytes)
 }
+export const picture=blob=>createImageBitmap(blob,{premultiplyAlpha:'none',colorSpaceConversion:'none'})
 export async function bitmap(url){
- const r=await fetch(url);if(!r.ok)throw Error('Cannot load '+url)
- return createImageBitmap(await r.blob(),{premultiplyAlpha:'none',colorSpaceConversion:'none'})
+ const r=await ask(url);if(!r.ok)throw Error('Cannot load '+url)
+ return picture(await r.blob())
 }

@@ -25,7 +25,7 @@ export function compare(view,idx){
   $('.compareNote').textContent=a===b?'選擇另一個年份，即可對照同一位置的院舍。':(q>=7&&lo===4?'第一期的十八層白色大樓上方加建二十層，原有立面也換上藍色玻璃幕牆。':q>=7&&lo===0?'留意馬場旁的院舍高度、庭園範圍和附近住宅密度。':c.topic+'　／　'+d.topic+'。')+'左右拖動分隔線，兩幅畫面取自同一視角。'
   const key=[a,b,w,h]+'';if(key===shown)return;shown=key
   // [x, y, z, bearing, elevation, distance, field of view]. The tower stands in the middle, so that the line first cuts through it and the old house lies whole beside it.
-  const far=max(1,(q>=6?.72:1.2)/(w/h)),pose=q>=6?[-22,-22,62,301,8,350*far,32]:q>=4?[4,-14,34,296,10,218*far,34]:q===3?[24,-20,17,290,12,140*far,34]:[4,-18,13,297,13,98*far,34]
+  const far=max(1,(q>=6?.72:1.2)/(w/h)),pose=q>=6?[-22,-22,62,301,8,350*far,32]:q>=4?[4,-14,34,296,10,218*far,34]:q===3?[24,-20,17,290,12,140*far,34]:q===2?[2,-19,14,248,14,104*far,34]:[4,-18,13,297,13,98*far,34]
   const mine=++turn;wipe.classList.add('busy')
   queue=queue.then(async()=>{
    if(mine!==turn||!pop.open)return

@@ -1,4 +1,5 @@
 // GLSL shared by every pass. Colours are linear; distances are metres; directions are three.js world space (Y up).
+// hash11 to hash32 are 'Hash without Sine' by David Hoskins (MIT, https://www.shadertoy.com/view/4djSRW).
 export const COMMON=`
 #define PI 3.14159265358979
 float sat(float x){return clamp(x,0.,1.);}

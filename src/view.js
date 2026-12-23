@@ -5,10 +5,11 @@ import {Governor,measure,pick} from './engine/governor.js'
 import {Stage,look,blend} from './stage.js'
 import {Rig} from './rig.js'
 import {PARTS} from './parts.js'
-// The five kinds of light on the page's switch.
+// The five kinds of light on the page's switch. Shadows in daylight stay cool, as the open sky leaves them.
+const FRESH={halation:.03,lift:[-.006,.006,.03],gamma:[1.035,1,.955],key:-2.7}
 export const LIGHTS={
- dawn:['清晨',look({hour:6.75,day:172,cover:.34,cirrus:.7,haze:1.45,fog:.0009,fall:.03,shaft:1.25,temperature:.12,contrast:1.2,ev:.05,wind:.2,adapt:.8})],
- day:['日間',look({hour:9.4,day:150,cover:.42,haze:1.15,fog:.00014,fall:.02,adapt:.8})],
+ dawn:['清晨',look({hour:6.75,day:172,cover:.34,cirrus:.7,haze:1.45,fog:.0009,fall:.03,shaft:1.25,temperature:.12,contrast:1.2,ev:.05,wind:.2,adapt:.8,...FRESH})],
+ day:['日間',look({hour:9.4,day:150,cover:.42,haze:1.15,fog:.00014,fall:.02,adapt:.8,...FRESH})],
  dusk:['黃昏',look({hour:18.3,day:172,cover:.42,cirrus:.95,haze:1.5,fog:.0004,fall:.02,shaft:1.2,temperature:.13,ev:.1,streak:.03,adapt:.8})],
  night:['入夜',look({hour:20,day:300,cover:.36,cirrus:.4,haze:1.6,fog:.0005,fall:.02,moon:.8,moonAz:.1,moonEl:.6,sky:.4,glow:1.3,stars:.4,ev:-.3,bloom:.07,streak:.04,wind:.2,adapt:.8,key:-3.7})],
  rain:['雨天',look({hour:10.6,day:166,cover:1,cloudBase:.75,cloudThick:2.3,cirrus:0,haze:2.7,fog:.0011,fall:.012,ambient:.42,shaft:0,wet:1,rain:.8,puddles:.8,wind:1,saturation:1,temperature:-.04,ev:.1,lit:.3,adapt:.8})]
@@ -40,16 +41,16 @@ export class View{
  // Change the light by letting the hours run, always forward unless that would take most of a day.
  setLight(name,{cut=false}={}){
   if(!LIGHTS[name])return;this.light=name;this.from={...this.now};this.to={...LIGHTS[name][1]};let d=this.to.hour-(this.from.hour%24);if(d<0&&d<-10||d<0&&d+24<14)d+=24
-  this.from.hour%=24;this.to.hour=this.from.hour+d;this.k=cut?1:0;this.time=1.6+min(2.4,Math.abs(d)*.2);if(cut){this.now={...this.to};this.engine.invalidate(true)}this.changed() // light that jumps has to be renewed everywhere at once
+  this.from.hour%=24;this.to.hour=this.from.hour+d;this.k=cut||!this.engine?1:0;this.time=1.6+min(2.4,Math.abs(d)*.2);if(this.engine){const s=this.engine.state;this.was={sky:s.city,lamps:s.lamps,lit:s.lit}}if(this.k===1){this.now={...this.to};this.engine?.invalidate(true)}this.changed() // light that jumps has to be renewed everywhere at once
  }
  // One picture for the page. Returns true while something other than the street is still moving.
  // The street may stand still; the camera, the light and the eye go on at their own pace all the same.
  render(p,time,dt,{still=false,street=true}={}){
   const e=this.engine,s=this.stage,r=this.rig,flow=street?dt:0;let moving=r.update(p,dt,e.camera)
   if(r.cut){r.cut=false;e.cut()}
-  if(this.k<1){this.k=min(1,this.k+max(dt,.001)/this.time);blend(this.from,this.to,smoother(0,1,this.k),this.now);const a=this.from,b=this.to;if(b.hour-a.hour>5&&a.rain===0&&b.rain===0)this.now.hour=mix(a.hour,b.hour,smooth(0,1,this.k));this.now.night=this.now.lamps=this.now.lit=this.now.sky=-1;moving=true}
+  if(this.k<1){this.k=min(1,this.k+max(dt,.001)/this.time);const t=smoother(0,1,this.k);blend(this.from,this.to,t,this.now);const a=this.from,b=this.to;if(b.hour-a.hour>5&&a.rain===0&&b.rain===0)this.now.hour=mix(a.hour,b.hour,smooth(0,1,this.k));this.now.night=-1;this.now.ease=this.k<1?{from:this.was,to:b,k:t}:null;moving=true}
   s.light(this.now,{time,dt:flow});e.state.dof.amount=0;e.state.points.length=0;e.state.dissolve=0
-  s.set(since(p),{time,dt:flow,race:this.now.hour>18.6||this.now.hour<5?1:0,traffic:1,film:null,tramHold:null});e.frame(max(dt,1/240),{still:still&&!moving});return moving
+  s.set(since(p),{time,dt:flow,race:this.now.hour>18.6||this.now.hour<5?1:0,traffic:1,film:null,tramHold:null,clear:r.lock?7:r.now[5]<1?1.5:0});e.frame(max(dt,1/240),{still:still&&!moving});return moving
  }
  // Where a site point falls on the page: [x px, y px, depth -1 to 1].
  project([x,y,z]){const v=S(x,y,z).project(this.engine.camera);return [(v.x*.5+.5)*this.canvas.clientWidth,(.5-v.y*.5)*this.canvas.clientHeight,v.z]}
@@ -62,7 +63,7 @@ export class View{
   const e=this.engine,s=this.stage,cam=e.camera,keep=[this.rig.off,e.scale,e.tier.pixels],k=min(1,Math.sqrt(e.tier.pixels*1.6/(width*height)));width=Math.round(width*k);height=Math.round(height*k)
   this.busy=true;this.rig.off=true;e.scale=1;e.tier.pixels=max(e.tier.pixels,width*height);e.resize(width,height,1)
   try{for(const {p,pose,canvas,cut} of shots){
-   const r=Object.create(this.rig);r.now=pose.slice();r.goal=pose.slice();r.k=1;r.free=true;r.lock=0;r.aspect=width/height;r.update(p,0,cam);s.light(light,{time:12});e.state.dof.amount=0;s.set(since(p),{time:12,dt:0,race:0,traffic:1,film:null,tramHold:null});e.invalidate(true);if(cut!==false)e.cut()
+   const r=Object.create(this.rig);r.now=pose.slice();r.goal=pose.slice();r.k=1;r.free=true;r.lock=0;r.aspect=width/height;r.update(p,0,cam);s.light(light,{time:12});e.state.dof.amount=0;s.set(since(p),{time:12,dt:0,race:0,traffic:1,film:null,tramHold:null,clear:pose[5]<1?1.5:0});e.invalidate(true);if(cut!==false)e.cut()
    for(let i=0;i<frames;i++){if(!alive())return false;e.frame(1/60,{still:i>1});if(i%3===2)await new Promise(k=>requestAnimationFrame(k))}
    canvas.width=width;canvas.height=height;e.frame(1/60,{still:true});canvas.getContext('2d').drawImage(e.r.domElement,0,0,width,height)
   }return true}finally{this.busy=false;[this.rig.off,e.scale,e.tier.pixels]=keep;if(this.away)this.rig.off=true;this.resize();e.cut();e.invalidate(true);this.changed()} // the film may have been opened meanwhile

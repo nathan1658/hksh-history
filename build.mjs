@@ -1,18 +1,21 @@
-import {build} from 'esbuild'
+import {build,transform} from 'esbuild'
 import fs from 'node:fs'
 import {fileURLToPath} from 'node:url'
 const read=f=>fs.readFileSync(f,'utf8')
+const OLDEST=['es2021','safari15.4'] // Safari still wants some properties under their old names
+// Two short pieces of shader code by others, in src/engine/glsl.js and src/engine/post.js; their licence has the wording of fflate's.
+const SNIPPETS=[['Hash without Sine, https://www.shadertoy.com/view/4djSRW','Copyright (c) 2014 David Hoskins'],['Minimal AgX Implementation, https://iolite-engine.com/blog_posts/minimal_agx_implementation','Copyright (c) 2024 Missing Deadlines (Benjamin Wrensch)']],MIT=read('node_modules/fflate/LICENSE').replace(/^[\s\S]*?(?=\n\s*Permission is hereby granted)/,'')
 // Everything the page asks for at run time has to be in docs/ already; plugins lets a development build stand in for unfinished parts.
 export async function publish({out='docs/',plugins=[],minify=true,check=true}={}){
  if(check)for(const f of ['data/city.bin.gz','fonts/song.woff2','fonts/sign-serif.woff2','fonts/sign-sans.woff2','fonts/sign-roman.woff2','video/timelapse.mp4','textures/manifest.json','audio/score.webm','audio/score.m4a'])if(!fs.existsSync('docs/'+f)||!fs.statSync('docs/'+f).size)throw Error('Missing asset '+f)
  fs.mkdirSync(out+'fonts',{recursive:true})
  for(const font of ['newsreader','manrope'])fs.copyFileSync('node_modules/@fontsource-variable/'+font+'/files/'+font+'-latin-'+(font==='manrope'?'wght':'standard')+'-normal.woff2',out+'fonts/'+font+'.woff2')
- const made=await build({entryPoints:['src/app.js'],bundle:true,minify,target:'es2021',outfile:out+'site.js',legalComments:'inline',plugins,metafile:true})
- const licenses=['three','@fontsource-variable/newsreader','@fontsource-variable/manrope','@fontsource/noto-serif-tc','@fontsource/libre-baskerville'].map(p=>p+'\n'+read('node_modules/'+p+'/LICENSE')).join('\n\n')
+ const made=await build({entryPoints:['src/app.js'],bundle:true,minify,target:OLDEST,outfile:out+'site.js',legalComments:'inline',plugins,metafile:true})
+ const licenses=['three','@fontsource-variable/newsreader','@fontsource-variable/manrope','@fontsource/noto-serif-tc','@fontsource/libre-baskerville','fflate'].map(p=>p+'\n'+read('node_modules/'+p+'/LICENSE')).concat(SNIPPETS.map(([name,by])=>name+'\nMIT License\n\n'+by+'\n'+MIT)).join('\n\n')
  const html=read('src/template.html').replace('__FILM__',()=>read('src/film/screen.html')).replace('__THEATRE__',()=>read('src/cinema/screen.html')).replace('__LICENSES__',()=>licenses.replace(/<\/script/ig,'<\\/script'))
  if(/__[A-Z]+__/.test(html))throw Error('Missing template value')
  const ids=[...html.matchAll(/\sid="([^"]+)"/g)].map(m=>m[1]),twice=ids.filter((id,i)=>ids.indexOf(id)!==i);if(twice.length)throw Error('Id used twice: '+twice)
- fs.writeFileSync(out+'site.css',read('src/screen.css')+'\n'+read('src/cinema/player.css')+'\n'+read('src/film/film.css'))
+ fs.writeFileSync(out+'site.css',(await transform(['src/screen.css','src/cinema/player.css','src/film/film.css'].map(read).join('\n'),{loader:'css',minify,target:OLDEST})).code)
  fs.writeFileSync(out+'index.html',html)
  return made
 }

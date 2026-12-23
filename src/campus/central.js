@@ -781,9 +781,9 @@ export function build(ctx){
  for(let i=0;i<7;i++)plant('creeper',...at(P[3],P[4],.3+i*.6,-.04,LEDGE+1.4+.2*sin(i*2)),{s:.17,rot:V2+90,v:1,from:2.4,to:3.34})
  // The street corner: thick over the first balcony and over the end of the second, both in 1956 and 1957. The pier was still bare
  // at its foot and beside the second opening in 1956; a year later the leaves reached from the ground to the third balcony.
- const leaves=(x,z,s,from=2.35)=>plant('creeper',x,F-.06,z,{s,v:1,rot:0,from,to:3.36})
- for(let z=7.25;z<18.5;z+=.72)leaves(17.3+.12*sin(z*3),z,.62+.1*sin(z*5),z>12&&z<16.4?2.35:3.003)
- for(let i=0;i<9;i++){leaves(14.4+i*.37,12.3+.22*sin(i*2),.7);leaves(14.45+i*.37,13.2+.15*sin(i*1.3),.74)}
+ const leaves=(x,z,s,from=2.35,v=1,y=F-.06)=>plant('creeper',x,y,z,{s,v,rot:0,from,to:3.36,span:from>3?.009:.04})
+ for(let z=7.3,i=0;z<18.9;z+=.46,i++){const from=z>12&&z<16.4?2.35:3.003;leaves(17.28+.1*sin(z*3),z,.56+.08*sin(z*5),from,i%3);leaves(17.93+.1*sin(z*2.3),z+.2,.42+.07*sin(z*4),from,(i+1)%3,G-.06)}
+ for(let i=0;i<9;i++){leaves(14.4+i*.37,12.3+.22*sin(i*2),.7);leaves(14.45+i*.37,13.2+.15*sin(i*1.3),.74);leaves(14.35+i*.4,12.36+.1*sin(i*1.7),.52,2.35,i%3,F-.47);leaves(14.4+i*.39,19.3+.12*sin(i*2.6),.27+.06*sin(i*3.3),3.003,i%3,F-.03)}
  for(let i=0;i<5;i++){leaves(15.8+i*.38,15.75+.3*sin(i*2.2),.62);leaves(15.9+i*.38,16.5+.12*sin(i*2),.72)}
  for(let i=0;i<7;i++)plant('creeper',...at(P[3],P[4],5+i*.52,-.06,E[0]+.3+.15*sin(i*2)),{s:.8,rot:V2+90,v:1,from:2.35,to:3.36})
  for(const [x,z,s] of [[1.9,13.5,1.2],[6.2,15.5,1.2],[2,19.5,1.1],[6.3,21,1.2],[1.9,25,1.1],[6.1,27.5,1.2],[2.1,31.3,1.1]])plant('creeper',...at([3.2,2.4],[3.2,-5],x,-.05,z),{s,rot:face([3.2,2.4],[3.2,-5])+90,from:z>29?2.7:2.45,to:3.42})

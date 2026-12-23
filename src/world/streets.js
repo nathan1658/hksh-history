@@ -670,9 +670,10 @@ class Wires{
  }
  // A wire that hangs: sag in metres at its middle
  hang(a,b,sag,r,from,to,n=6){const q=[];for(let i=0;i<=n;i++){const t=i/n;q.push([mix(a[0],b[0],t),mix(a[1],b[1],t),mix(a[2],b[2],t)-sag*4*t*(1-t)])}this.add(q,r,from,to)}
+ // Near by a wire is never thinner than a pixel, farther off it may be: eight wires side by side would otherwise close up to a rope
  build(engine,uniforms){
   const g=new T.BufferGeometry(),f=(k,a,s)=>g.setAttribute(k,new T.BufferAttribute(new Float32Array(a),s));f('position',this.p,3);f('normal',this.n,3);f('uv',this.u,2);f('aLife',this.l,2);g.setIndex(this.i);g.computeBoundingSphere()
-  const mat=engine.material({name:'overhead wires',tinted:false,uniforms,side:T.DoubleSide,attributes:'in vec2 aLife;uniform float uP,uPix;',vertex:'void displace(inout vec3 p,inout vec3 n){if(uP<aLife.x||uP>=aLife.y){p=vec3(0.,-90.,0.);return;}float d=distance(p,cameraPosition);p+=n*max(uv.x,d*uPix*.5)*(1.-smoothstep(300.,460.,d));}',surface:'void surface(inout Surf s){s.alb=vec3(.045,.043,.04);s.rough=.55;s.metal=.3;}'})
+  const mat=engine.material({name:'overhead wires',tinted:false,uniforms,side:T.DoubleSide,attributes:'in vec2 aLife;uniform float uP,uPix;',vertex:'void displace(inout vec3 p,inout vec3 n){if(uP<aLife.x||uP>=aLife.y){p=vec3(0.,-90.,0.);return;}float d=distance(p,cameraPosition);p+=n*max(uv.x,d*uPix*.5)*(1.-smoothstep(300.,460.,d));}',surface:'uniform float uPix;void surface(inout Surf s){float c=vUv.x/max(distance(vP,cameraPosition)*uPix*.5,1e-4);if(c<1.&&fract(texelFetch(tBlue,ivec2(gl_FragCoord.xy)&127,0).r+uScene.w*.61803399)>max(c*1.6,.22))discard;s.alb=vec3(.045,.043,.04);s.rough=.55;s.metal=.3;}'}) // a wire thinner than a pixel covers only its share of it
   const m=new T.Mesh(g,mat.main);m.name='overhead wires';m.matrixAutoUpdate=false;engine.add(m,mat,{cast:false});return this.i.length/3
  }
 }

@@ -121,7 +121,7 @@ export function openDialog(type,idx,photo,c=chapters[idx]){
   key.textContent='院舍位置　/　現代地圖'
   html='<h2>香港跑馬地山村道 2 號</h2><svg role="img" aria-label="跑馬地馬場以南的養和醫院及鄰近道路" class="bigmap" viewBox="-186 -167 375 308">'+mapLayers(false)+'</svg><div class="mapkey"><span>養和院舍</span><span>電車軌道</span><span>綠地</span></div><p class="fine">院址參考點　22.26931° N　114.18294° E<br>深綠色為現代院舍，米白色細線為院內行車路線。底圖 © OpenStreetMap 貢獻者。院舍輪廓取自香港特別行政區政府地政總署空間數據共享平台，相關知識產權歸政府及相關機構所有。</p><div class="maplinks">'+ext('Google 衛星圖',satellite)+ext('Google 地圖','https://www.google.com/maps/@22.26946,114.18282,19z')+ext('OpenStreetMap','https://www.openstreetmap.org/?mlat=22.26931&mlon=114.18294#map=18/22.26931/114.18294')+ext('© OpenStreetMap 貢獻者','https://www.openstreetmap.org/copyright')+'</div>'
  }else{
-  key.textContent='馬場定鏡　/　'+c.frameYear+' 年重構'
+  key.textContent='院舍重構　/　'+c.frameYear+' 年'
   html='<h2>'+c.title+'</h2><div class="plate"><img alt="'+c.frameYear+' 年建築重構" src="'+photo+'"></div><p>'+c.note+'</p><h3>院方史料</h3><p>'+c.caption+'</p><div class="maplinks">'+ext('查看院方原圖','https://www.hksh.com/A100/timelines/images/'+c.archive+'a-tc.jpg')+ext('養和醫院網頁','https://www.hksh.com/zh-hk/about-hksh/li-shu-fan-medical-foundation/hong-kong-sanatorium-hospital')+'</div>'
  }
  content.innerHTML=html

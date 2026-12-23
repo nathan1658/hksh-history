@@ -80,7 +80,7 @@ export const LANES=[
 ]
 // Footways, centre lines; people walk both ways.
 export const WALKS=[
- {name:'hospital footway',pts:offset(after(KERB_TOWN,-30),-1.35),from:WIDENED,to:9,share:1},
+ {name:'hospital footway',pts:offset(after([...KERB_FRONT,...KERB_TOWN.filter(p=>p[0]>102)],-32),x=>-(x<4?.9:1.35)),from:WIDENED,to:9,share:1},
  // round the old garden wall: barely wide enough for two at the bend, two metres before the street gate
  {name:'hospital footway, before the widening',pts:offset(after(KERB_FRONT_OLD,-32),x=>-(x<-26?.76:x<-3?.8:x<8?.88:x<41?1.25:1.35)),from:-1,to:WIDENED,share:1},
  {name:'Shan Kwong Road south side',pts:[[-140,-41],[-122,-42],[-102,-46],...offset(upto(KERB_SOUTH.slice(0,14),-6),1.3)],from:-1,to:9,share:.8},

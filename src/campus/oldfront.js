@@ -481,8 +481,9 @@ export function build(ctx){
  asks(ctx)
  // The landslide follows the phase; the film may take it over until the phase moves on.
  let last=NaN,held=null,shown='',P=0
+ const bulbs={value:{x:0,y:0,z:0}};for(const b of Object.values(B))b.group.traverse(o=>{if(o.material?.uniforms)o.material.uniforms.uEmit=bulbs}) // the lanterns are out by day
  const storm=(k,c)=>{const q=k.toFixed(4)+c.toFixed(4)+P;if(q===shown)return;shown=q;const s=k<=0?-1:steps(FRONT,k);mud.run(c<1?s:-1,c);edge.run(s,c,span(P,[1.01,1.13]),span(P,[.84,.93]),span(P,[.952,.968]));B.traces.set(s>158?0:1)},slide=k=>{held=sat(k);storm(held,0)}
- const update=s=>{const p=s.p;if(p===last)return;last=P=p;held=null
+ const update=s=>{const p=s.p;bulbs.value.x=bulbs.value.y=bulbs.value.z=2.1*(s.state?.emit??1)*(s.state?.lamps??0);if(p===last)return;last=P=p;held=null
   B.wall.set(p<2.5?1:1-span(p,[2.52,2.6]),{spread:.08});B.gate.set(1-span(p,[.985,1.02]),{spread:.12});B.mended.set(p<1.5?span(p,[.92,.957]):1-span(p,[2.565,2.6]),{spread:.12});B.full.set(p<1.5?span(p,[1.005,1.11]):1-span(p,[2.58,2.62]),{spread:.1});B.house.set(p<2.2?span(p,[1.5,1.95]):1-span(p,[2.575,2.61]),{spread:.12})
   B.bamboo.set(p<1.3?span(p,[1,1.02])*(1-span(p,[1.115,1.14])):span(p,[1.48,1.52])*(1-span(p,[1.955,1.985])),{spread:.1});B.clearing.set(p<2.57?span(p,[2.47,2.52]):1-span(p,[2.622,2.67]),{spread:.1});B.spoil.set(p<2.58?span(p,[2.53,2.58]):1-span(p,[2.6,2.65]),{spread:.2})
   storm(p<.655?0:smooth(.655,.675,p),smooth(.78,.92,p))}

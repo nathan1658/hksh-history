@@ -1,9 +1,11 @@
 // Lettering. Text is drawn once into a canvas atlas and every sign is a quad that samples it, so the hospital's name,
 // a tram number and a shop board all cost the same two triangles. Raised letters are a few stacked copies.
-import {T,U,max,min} from './util.js'
+import {T,U,ask,max,min} from './util.js'
 const {ceil}=Math
 const STACK={serif:"'HKSH Serif','Noto Serif CJK HK','Noto Serif CJK TC','Noto Serif HK','Songti TC',serif",sans:"'HKSH Sans','Noto Sans CJK HK','Noto Sans CJK TC','Noto Sans HK','PingFang HK',sans-serif",
  roman:"'HKSH Roman','HKSH Serif','Noto Serif CJK HK',Georgia,serif",grotesk:"'HKSH Sans','Noto Sans CJK HK',Arial,sans-serif"}
+// Thin strokes average away in the reduced copies of the sheet: the farther the sign, the lower the share of a letter that still counts.
+const KEEP='float keep(vec2 u){vec2 q=fwidth(u)*vec2(textureSize(tSign,0));return texture(tSign,u).a*(1.+.3*max(0.,log2(max(q.x,q.y))));}'
 const FILES={'HKSH Serif':'sign-serif.woff2','HKSH Sans':'sign-sans.woff2','HKSH Roman':'sign-roman.woff2'}
 // Artwork is laid out for a 4096 atlas; smaller atlases keep the same layout at a lower resolution.
 export class Signs{
@@ -14,7 +16,7 @@ export class Signs{
  }
  // Load the lettering fonts before anything is drawn. Missing files fall back to the reader's own fonts.
  static async fonts(base=''){
-  await Promise.all(Object.entries(FILES).map(async([n,f])=>{try{const h=await fetch(base+'fonts/'+f);if(!h.ok)return;const F=new FontFace(n,await h.arrayBuffer());await F.load();document.fonts.add(F)}catch{}}))
+  await Promise.all(Object.entries(FILES).map(async([n,f])=>{try{const h=await ask(base+'fonts/'+f);if(!h.ok)return;const F=new FontFace(n,await h.arrayBuffer());await F.load();document.fonts.add(F)}catch{}}))
  }
  // Find room for a sign. The sheet fills from the top like a street of houses of uneven depth; a sign goes where its lower
  // edge stays highest, and the hollows it covers are kept for smaller signs.
@@ -56,7 +58,7 @@ export class Signs{
  // The shared lit material. Tint multiplies the artwork; the tint's alpha is how strongly the sign glows after dark.
  material(o={}){
   return this.engine.material({name:'signs',uniforms:{tSign:U(this.tex),...o.uniforms},assembled:!!o.assembled,side:o.side,shadowSide:o.shadowSide,
-   cut:'uniform sampler2D tSign;void cut(){if(texture(tSign,vUv).a<.5)discard;}',
-   surface:`uniform sampler2D tSign;void surface(inout Surf s){vec4 t=texture(tSign,vUv);if(t.a<.5)discard;t.rgb/=t.a;vec3 c=t.rgb*vTint.rgb*vTint.rgb;float g=float(vM)/255.;s.alb=clamp(c,vec3(.01),vec3(.9));s.rough=.46;s.f0=.045;s.emit=c*g*(.06+uScene.y)*2.6*uEmit;}`})
+   cut:'uniform sampler2D tSign;'+KEEP+'void cut(){if(keep(vUv)<.5)discard;}',
+   surface:`uniform sampler2D tSign;${KEEP}void surface(inout Surf s){vec4 t=texture(tSign,vUv);if(keep(vUv)<.5)discard;t.rgb/=t.a;vec3 c=t.rgb*vTint.rgb*vTint.rgb;float g=float(vM)/255.;s.alb=clamp(c,vec3(.01),vec3(.9));s.rough=.46;s.f0=.045;s.emit=c*g*(.06+uScene.y)*2.6*uEmit;}`})
  }
 }

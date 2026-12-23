@@ -19,6 +19,7 @@ float fogAt(float y){return uFog.x*exp(-max(0.,y-uFog.z)*uFog.y);}
 // Optical depth of the ground haze along a ray, integrated in closed form.
 float fogDepth(vec3 o,vec3 d,float t){float k=uFog.y,a=exp(-clamp((o.y-uFog.z)*k,-8.,40.)),z=d.y*k*t;return uFog.x*a*t*(abs(z)<1e-3?1.-z*.5:(1.-exp(-clamp(z,-30.,60.)))/z)+uFog2.x*t;}
 `
+// The film curve is AgX by Troy Sobotka in Benjamin Wrensch's short form (MIT, https://iolite-engine.com/blog_posts/minimal_agx_implementation).
 const LDR=`
 float grey(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
 // Contrast turns the curve about middle grey before it bends, so highlights still roll off instead of clipping.
@@ -181,7 +182,7 @@ export class Post{
     c=agxOut(clamp(v,0.,1.2));l=mix(grey(c),dot(c,vec3(.10,.53,.37)),uMono);c=mix(c,vec3(l)*vec3(1.07,1.,.87),uMono); // plates of that time saw little red: darker skin, paler sky
     c=c*(1.-uLook.w)+uLook.w*vec3(.035,.032,.03);c*=uFade;
     oColor=vec4(toSRGB(sat(c)),1.);
-   }`,{tC:U(null),tBloom:U(null),tStreak:U(this.stB.texture),tHal:U(this.bl[2].texture),tFlare:U(this.flareRT.texture),tDepth,uLook:U(new T.Vector4(1,1,1,0)),uLook2:U(new T.Vector4()),uFl:U(new T.Vector4()),uBal:U(new T.Vector3(1,1,1)),uLift:U(new T.Vector3()),uGamma:U(new T.Vector3(1,1,1)),uGain:U(new T.Vector3(1,1,1)),uSunC:U(new T.Vector3()),uAspect:U(new T.Vector2()),uFade:U(1),uMono:U(0),uAdapt:U(0),tEye:U(null)},{defines:tier.chroma?{CHROMA:''}:{}})
+   }`,{tC:U(null),tBloom:U(null),tStreak:U(this.stB.texture),tHal:U(this.bu[2].texture),tFlare:U(this.flareRT.texture),tDepth,uLook:U(new T.Vector4(1,1,1,0)),uLook2:U(new T.Vector4()),uFl:U(new T.Vector4()),uBal:U(new T.Vector3(1,1,1)),uLift:U(new T.Vector3()),uGamma:U(new T.Vector3(1,1,1)),uGain:U(new T.Vector3(1,1,1)),uSunC:U(new T.Vector3()),uAspect:U(new T.Vector2()),uFade:U(1),uMono:U(0),uAdapt:U(0),tEye:U(null)},{defines:tier.chroma?{CHROMA:''}:{}})
   this.heldRT=target(4,4,{type:T.UnsignedByteType});this.held=false
   this.out=new Pass('present',COMMON+`uniform sampler2D tC,tHeld,tBlue;uniform vec2 uPx;uniform vec4 uOut; // sharpen, grain, frame, share of the held picture
    void main(){vec3 a=textureLod(tC,vUv+vec2(0,-uPx.y),0.).rgb,b=textureLod(tC,vUv+vec2(-uPx.x,0),0.).rgb,c=textureLod(tC,vUv,0.).rgb,d=textureLod(tC,vUv+vec2(uPx.x,0),0.).rgb,e=textureLod(tC,vUv+vec2(0,uPx.y),0.).rgb;

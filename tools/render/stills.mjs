@@ -18,7 +18,7 @@ export default async(engine,T,q)=>{
  const stage=new Stage(engine,PARTS);await stage.build();console.log('[stills]',stage.stats.map(s=>s[0]+' '+Math.round(s[2]/1000)+'k').join(', '),stage.failed.length?'FAILED '+JSON.stringify(stage.failed):'')
  const rig=new Rig(engine.r.domElement,stage,()=>{})
  const shot=(name,p,light,size,type,quality,view)=>({name,size,type,quality,frames:+(q.frames||24),setup(){
-  engine.state.points.length=0;engine.state.dissolve=0;rig.aspect=size[0]/size[1];rig.lock=view?.lock||0;rig.p=p;stage.light(LIGHTS[light][1],{time:12});stage.set(Math.max(p,.05),{time:12,dt:0,race:0,traffic:1,film:null,tramHold:null})
+  engine.state.points.length=0;engine.state.dissolve=0;rig.aspect=size[0]/size[1];rig.lock=view?.lock||0;rig.p=p;stage.light(LIGHTS[light][1],{time:12});stage.set(Math.max(p,.05),{time:12,dt:0,race:0,traffic:1,film:null,tramHold:null,clear:view?7:0})
   rig.move(view?view.mode:0,view?view.pose:null,{cut:true});rig.update(p,0,engine.camera);engine.state.dof.amount=0;engine.invalidate(true)}})
  const HOME=[1129,760],PLATE=[1088,612]
  // The hour of the day differs from plate to plate, so that the years do not all look like one afternoon.
@@ -27,5 +27,5 @@ export default async(engine,T,q)=>{
   ...views.map((v,i)=>shot('stills/check'+(i+1),8,'day',[1280,800],'jpeg',.84,{mode:3,pose:v.pose,lock:1})),
   ...YEARS.map(([y,p,l])=>shot('frames/'+y,p,l,PLATE,'webp',.86))]
 }`)
-const r=spawnSync('node',[join(root,'tools/render/shoot.mjs'),join(tmp,'scene.js'),'--out',join(root,'docs'),'--timeout','3000000',...process.argv.slice(2)],{stdio:'inherit'})
+const r=spawnSync('node',[join(root,'tools/render/shoot.mjs'),join(tmp,'scene.js'),...process.argv.slice(2),'--out',join(root,'docs'),'--timeout','3000000'],{stdio:'inherit'})
 await rm(tmp,{recursive:true,force:true});process.exit(r.status??1)

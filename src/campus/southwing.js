@@ -251,7 +251,7 @@ function porch(k,b,{signs}){
  k.piece({birth:b(0,.1)},()=>{k.wall(XT-.25,6.9,XN,11.2,D.map(([x,w])=>({x,z:7.1,w,h:3.35})),{y,depth:.22});k.box(XT-.25,y,6.9,XT-.05,WALL,11.2,'bfkrt')})
  D.forEach(([x,w],n)=>k.piece({birth:b(0,.5)+n*.02,style:'show'},()=>{const h=3.35;k.glass(x,7.12,x+w,7.1+h,{y:y+.16,type:'lobby',tint:'#a9b0a8',v0:7.1,u0:x-1});k.use('varnish','#4a3324',()=>{surround(k,x,7.12,w,h-.02,y+.1,.08,.07);lev(k,x+.07,9.55,x+w-.07,9.63,y+.11,.07);for(const s of [0,1]){const a=x+.07+s*(w/2-.07),q=w/2-.075;surround(k,a+.005,7.13,q,2.41,y+.12,.05,.1);lev(k,a+.1,7.23,a+q-.1,7.85,y+.13,.035);k.fine(()=>{upr(k,a+q/2-.015,7.85,a+q/2+.015,9.45,y+.135,.03)})}});k.use('gold','#a98a4a',()=>{for(const a of [x+w/2-.1,x+w/2+.075])k.box(a,y+.05,8,a+.025,y+.12,8.45)})}))
  k.piece({birth:b(1,0)},()=>k.use('limewash',SOFFIT,()=>k.one(()=>k.face([[XT,y,11.18],[XN,y,11.18],[XN,TF+.5,11.18],[XT,TF+.5,11.18]]))))
- k.piece({birth:.01},()=>k.use('granite','#8a857b',()=>k.prism([[XT-.2,TF-.2],[XN,TF-.2],[XN,y],[XT-.2,y]],7,7.14)))
+ k.piece({birth:.01},()=>k.use('granite','#8a857b',()=>k.prism([[XT-.2,TF-.2],[XN,TF-.2],[XN,y],[XT-.2,y]],7,7.152)))
  // two square columns with a chequered tile foot
  for(const x of [cx+.32,dx-1.05])k.piece({birth:b(0,.12)},()=>{pier(k,x,fy+.12,x+.45,fy+.57,6.95,11.2,{back:true,c:.022});for(let r=0;r<4;r++)for(let c=0;c<4;c++)for(const [u,v,q] of [[1,0,0],[0,1,1],[1,0,2],[0,1,3]]){const s=.115;k.frame(x+.225,fy+.345,0,q*90,()=>k.use('mosaic',(r+c)%2?'#3d4844':'#d8d2c2',()=>k.box(-.23+c*s,-.237,7.1+r*s,-.23+(c+1)*s,-.22,7.1+(r+1)*s,'klrb'+(r<3?'t':''))))}})
  // beams, slab and the two-stepped planting trough

@@ -80,7 +80,15 @@ export const TERR22=[[-43.8,-29.55],[-32.8,-34.75],[-27.7,-38.9],[-21.7,-43.2],[
 export const TERR31=[...TERR22.slice(0,10),[31,-53.65],[31,-47.3],[41,-47.5],[41.3,-27],[37,-17.5],[30,-12.6],[21,-9.6],[16,-5.5],...TERR22.slice(15)]
 export const YARD=[[12.5,-39.3],[31.5,-39.3],[41.5,-36],[42.5,-20],[42.51,1.2],[4.2,1.21],[-1,-4],[1.2,-12],[4.3,-20],[8.5,-28]]
 export const DECK=[[12,-46.95],[77.9,-48.2],[77.91,-12],[62.6,-9.6],[45,-9],[42.5,1.2],[4.2,1.21],[-1,-4],[1.2,-12],[4.3,-20],[8.5,-28],[12,-38.6]]
-export const MODERN=[[-59.6,-22.6],[-25,-39],[-10.7,-44],[-3.7,-45.6],[11.5,-47.4],[78.3,-48.6],[78.6,-12],[45,-9],[42.5,3],[27,16],[14,23],[-25,9],[-42.7,-8.1]]
+export const MODERN=[[-59.6,-22.6],[-25,-39],[-10.7,-44],[-3.7,-45.6],[11.5,-47.4],[78.3,-48.6],[78.6,-12],[45,-9],[42.5,1.7],[26.7,2.1],[28.7,5.8],[30.7,9.6],[31.2,13.5],[27,16],[14,23],[-25,9],[-42.7,-8.1]]
+// The slope behind the tower was laid bare and made safe while the tower grew: panels of thin grass between concrete channels, and beside and below
+// them old concrete, a path and a strip of beds (corners measured in four aerial views of 2014-17)
+export const PANELS=[[1.9,31.5],[14.4,28.3],[21,25.6],[28.9,23.7],[33,25.9],[33.6,31.2],[37.4,34.8],[38.3,39.8],[37,43],[41.4,56.7],[46.2,66.5],[49.1,72.9],[20.2,78.4],[15.6,63.4],[11.6,50],[-1,53.2],[1.7,41]]
+export const CLEARED=[[-22.5,33.5],[-14,29.5],[-12,24.5],[9,23.5],[14.9,20.7],[33.5,14.9],[35,18.6],[33.3,25.3],[28.9,23.7],[14.4,28.3],[1.9,31.5],[1.7,41],[0,49],[-4,49.5],[-20,44]]
+// The path that crosses the slope behind the wards today, from a small hut to the head of a stair [x, y, z] (measured in two aerial views of 2014-17).
+export const TRACK=[[32.4,7.3,21],[35.3,7.4,21.2],[38.2,8.3,22.5],[41.9,9.6,24.3],[45.3,10.6,26.4],[49,10.5,26.9],[52.2,9.6,27],[55.1,8.4,26.8],[57.6,7.7,26.6],[60.8,7.2,26.6],[64,7.1,26.6]]
+// and the two flights of the stair that zigzags up to it from a small terrace
+export const FLIGHTS=[[[54.6,-2.4,16.1],[67.4,-2.4,21]],[[66.3,.3,21],[50.2,6.6,26.4]]]
 const line=(k,v)=>{let i=0;while(i<k.length-2&&v>k[i+1][0])i++;return mix(k[i][1],k[i+1][1],sat((v-k[i][0])/(k[i+1][0]-k[i][0])))}
 // Level of the lawn v metres out from the front: in 1922 it fell to the street wall (read from the photograph of 1922), later it
 // was filled up to the level of the yard.

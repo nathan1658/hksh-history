@@ -3,7 +3,7 @@
 // so paint reflects the street in long unbroken lines. Each model has four levels of detail and is drawn instanced.
 // Traffic is computed once per period with a car-following model over a loop of 288 seconds, four signal cycles; at run time every position is
 // read back from that loop, so any moment of any year can be shown in any order.
-import {T,U,rng,sat,mix,smooth,min,max,abs,sin,cos,sqrt,floor,PI} from '../engine/util.js'
+import {T,U,rng,sat,mix,smooth,min,max,abs,sin,cos,sqrt,hypot,floor,PI} from '../engine/util.js'
 import {tone} from '../engine/kit.js'
 import {fxMaterial} from '../engine/fx.js'
 import {TRACK,LANES,KERB_TOWN,KERB_TOWN_OLD,WIDENED,KERB_COURSE,CYCLE,signal,offset} from './lanes.js'
@@ -1202,9 +1202,10 @@ export function build(ctx){
  // ---- one frame: gather, sort by distance, choose the level of detail, write
  const MAX=220,item=Array.from({length:MAX},()=>({d:0,k:null,v:null,seen:false,s:{...O}})),order=[];let count=0
  const trams=Array.from({length:16},()=>({id:0,s:0,speed:0,x:0,y:0,z:0,face:0,kind:'',number:0,v:{a:null,b:null,flake:0,seed:0,plate:0,number:0,opt:0,livery:0,load:0,age:0}}));let tramN=0
- const cam={x:0,y:0,z:0,f:[0,0,0],r:[0,0,0],u:[0,0,0],th:1,tv:1,k:1}
+ const cam={x:0,y:0,z:0,f:[0,0,0],r:[0,0,0],u:[0,0,0],th:1,tv:1,k:1,clear:0} // clear: within so many metres of the eye nothing drives
  const add=(kd,v,p,far)=>{ // p is a pose
   if(count>=MAX)return;const dx=p.x-cam.x,dy=p.y-cam.y,dz=p.z+kd.H*.5-cam.z,d=sqrt(dx*dx+dy*dy+dz*dz);if(d>far)return
+  if(cam.clear&&d<cam.clear+kd.L){const c=cos(p.yaw),s=sin(p.yaw);if(hypot(max(0,abs(dx*c+dy*s)-kd.L/2),max(0,abs(dy*c-dx*s)-kd.W/2))<cam.clear)return} // whoever stands in the road is not driven through
   const z=dx*cam.f[0]+dy*cam.f[1]+dz*cam.f[2],x=abs(dx*cam.r[0]+dy*cam.r[1]+dz*cam.r[2]),y=abs(dx*cam.u[0]+dy*cam.u[1]+dz*cam.u[2]),r=kd.L*.5+.6,seen=z>-r&&x<max(z,0)*cam.th+r*1.5&&y<max(z,0)*cam.tv+r*1.5;if(!seen&&d>46)return
   const e=item[count];e.k=kd;e.v=v;e.seen=seen;e.d=d;const o=e.s;o.x=p.x;o.y=p.y;o.z=p.z;o.yaw=p.yaw;o.pitch=p.pitch;o.run=p.run;o.steer=p.steer;o.brake=p.brake;o.turn=p.turn;o.lamps=p.lamps;o.cabin=p.cabin;let i=count;order[count++]=e;while(i&&order[i-1].d>d){order[i]=order[i-1];i--}order[i]=e
  }
@@ -1220,7 +1221,7 @@ export function build(ctx){
   tram(i=0){return i<tramN?trams[i]:null},
   update(s){
    const p=s.p,modern=p>=3.35,stop=track.stops[modern?1:0];setHold(s.tramHold||null,stop);const sim=simulate(near=eraOf(p)),clock=s.time+shift,C=s.camera,m=C.matrixWorld.elements,q=C.projectionMatrix.elements,mud=p>.655&&p<.84,thin=opts.cars||mud?0:s.traffic??1,dark=p>2.19&&p<2.41 // mud: the slide of June 1925 lies across the road and nothing gets through
-   cam.x=m[12];cam.y=-m[14];cam.z=m[13];cam.r[0]=m[0];cam.r[1]=-m[2];cam.r[2]=m[1];cam.u[0]=m[4];cam.u[1]=-m[6];cam.u[2]=m[5];cam.f[0]=-m[8];cam.f[1]=m[10];cam.f[2]=-m[9];cam.th=1/q[0];cam.tv=1/q[5];count=0
+   cam.clear=s.clear||0;cam.x=m[12];cam.y=-m[14];cam.z=m[13];cam.r[0]=m[0];cam.r[1]=-m[2];cam.r[2]=m[1];cam.u[0]=m[4];cam.u[1]=-m[6];cam.u[2]=m[5];cam.f[0]=-m[8];cam.f[1]=m[10];cam.f[2]=-m[9];cam.th=1/q[0];cam.tv=1/q[5];count=0
    const night=s.night||0,lit=seed=>dark?0:smooth(.22+seed*.2,.32+seed*.2,night),far=1500*mix(.7,1,detail),blink=((s.time*1.45)%1+1)%1<.55?1:0
    // traffic
    for(const c of sim.cars){if(c.rank>=thin)continue;for(let a=((clock-c.t0)%LOOP+LOOP)%LOOP;a<c.D;a+=LOOP){const x=along(c,a),i=min((a/.5)|0,c.S.length/2-2),dv=(c.S[i*2+3]-c.S[i*2+1])/.5,kd=kinds[c.kind],g=sim.sign[c.lane];pose(sim.lanes[c.lane].path,x,kd.wb,P0);P0.brake=dv<-.45||c.S[i*2+1]<.12?1:0;P0.turn=g&&x>g[0]&&x<g[1]?g[2]*blink:0;P0.lamps=lit(c.v.seed);P0.cabin=kd.big?P0.lamps:0;if(kd.drum)c.v.livery=(clock*.8)%TAU;add(kd,c.v,P0,far)}}

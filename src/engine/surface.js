@@ -1,6 +1,6 @@
 // Materials. Every opaque surface goes through one lit fragment shader; a module supplies only the parts that
 // differ (vertex motion, surface pattern, cut-out alpha). A matching depth twin is made for the shadow maps.
-import {T,Pass,target,U,bitmap,max} from './util.js'
+import {T,Pass,target,U,ask,picture,max} from './util.js'
 import {LIGHT,GBUF} from './light.js'
 export const LAYERS=['lime','render','mosaic','granite','stoneclad','concrete','asphalt','paver','turf','ground','rooftile','gravelroof','timber','bark','metal']
 // name: [texture, roughness, metal, normal strength, mottling, streaking, wet response, texture contrast, emissive]
@@ -25,18 +25,18 @@ const NM=Object.keys(MATS).length
 export async function surfaces(renderer,{base='textures/',size=1024,aniso=8}={}){
  const n=LAYERS.length,mk=(srgb)=>{const rt=new T.WebGLArrayRenderTarget(size,size,n,{depthBuffer:false,generateMipmaps:false,minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter,wrapS:T.RepeatWrapping,wrapT:T.RepeatWrapping,colorSpace:srgb?T.SRGBColorSpace:T.NoColorSpace,anisotropy:aniso});return rt}
  const alb=mk(true),nrm=mk(false);let info={}
- try{info=await(await fetch(base+'manifest.json')).json()}catch{}
+ try{info=await(await ask(base+'manifest.json')).json()}catch{}
  const metas=LAYERS.map(k=>info.surfaces?.[k]||info[k]||{size_m:2,mean_albedo:[.5,.5,.5]})
  const blit=new Pass('texture-layer',`uniform sampler2D t;uniform vec4 uFill;void main(){oColor=uFill.a>0.?uFill:vec4(texture(t,vUv).rgb,1.);}`,{t:U(null),uFill:U(new T.Vector4())})
- const put=async(rt,i,url,srgb,fill,last)=>{
+ const put=async(rt,i,file,srgb,fill,last)=>{
   let tx=null
-  try{tx=new T.Texture(await bitmap(url));tx.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;tx.flipY=false;tx.generateMipmaps=true;tx.minFilter=T.LinearMipmapLinearFilter;tx.needsUpdate=true}catch{}
+  try{tx=new T.Texture(await picture(await file));tx.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;tx.flipY=false;tx.generateMipmaps=true;tx.minFilter=T.LinearMipmapLinearFilter;tx.needsUpdate=true}catch{}
   blit.u.t.value=tx;blit.u.uFill.value.set(...(tx?[0,0,0,0]:fill));rt.texture.generateMipmaps=last;blit.render(renderer,rt,i);renderer.setRenderTarget(null);tx?.image.close?.();tx?.dispose()
  }
- const urls=LAYERS.map(k=>[base+k+'.webp',base+k+'_n.webp'])
- // Upload in order: the mip chain is built once, after the last layer.
- for(let i=0;i<n;i++)await put(alb,i,urls[i][0],true,[...metas[i].mean_albedo,1],i===n-1)
- for(let i=0;i<n;i++)await put(nrm,i,urls[i][1],false,[.5,.5,.8,1],i===n-1)
+ // Everything is asked for at once and uploaded in order: the mip chain is built once, after the last layer.
+ const get=url=>{const f=ask(url).then(r=>r.ok?r.blob():Promise.reject(Error('Cannot load '+url)));f.catch(()=>{});return f},files=LAYERS.map(k=>[get(base+k+'.webp'),get(base+k+'_n.webp')])
+ for(let i=0;i<n;i++)await put(alb,i,files[i][0],true,[...metas[i].mean_albedo,1],i===n-1)
+ for(let i=0;i<n;i++)await put(nrm,i,files[i][1],false,[.5,.5,.8,1],i===n-1)
  blit.dispose()
  return {alb,nrm,metas,uniforms:surfaceUniforms(alb.texture,nrm.texture,metas)}
 }

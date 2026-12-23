@@ -34,7 +34,7 @@ const REOPEN=steps([[0,-.4],[3.2,0],[4.2,1],[5.2,.8],[8,.85]]) // the lens follo
 export const FILM={
  length:280,bpm:60,title:'山村道二號',
  base:{grain:.02,vignette:.36,halation:.16,bloom:.065,contrast:1.2,saturation:1.14,balance:.85,ev:.42,flare:.8,streak:.05,shutter:.5},
- fade:steps([[0,0],[3.2,1],[63.6,1],[64.1,0],[64.9,0],[67.5,1],[272,1],[278.4,0],[280,0]]),
+ fade:steps([[0,0],[3.2,1],[63.6,1],[64.1,0],[64.9,0],[67.5,1],[275,1],[279,0],[280,0]]),
  shots:[
   {name:'mist',near:3,t:[0,20],p:0,grip:'drone',stop:11,speed:1,clouds:14,
    cam:fly([[0,760,-330,176, 30,-62,104, 27],[.35,452,-226,100, -26,-27,68, 28],[.7,226,-143,44, -29,-10,40, 29],[1,118,-97,19, -23,-18,23, 31]]),
@@ -69,17 +69,17 @@ export const FILM={
   // The same picture again, sixteen months later: the lamp comes on, and the camera draws back to the whole house.
   {name:'reopening',near:1,t:[64,72],p:.965,grip:'crane',stop:2.6,cam:fly([[0,...at(15,13.2,10.8), ...at(9.9,-1,16.8), 54],[.4,...at(15.2,16,11), ...at(9.7,-1,16), 46],[1,...at(14.4,25.5,11.8), ...at(8.7,0,13.9), 28]]),
    look:{...MORNING,hour:5.25,day:172,cover:.6,cirrus:.4,haze:1.5,fog:.0026,fall:.05,shaft:1.5,night:.9,lamps:0,lit:0,moonAz:5.2,moonEl:.9,wet:1,puddles:.75,wind:.2,temperature:-.4,contrast:1.24,lift:[-.002,.006,.022],bloom:.09,halation:.1},to:{hour:7.05,cover:.3,fog:.0014,night:0,lit:.1,lift:MORNING.lift,temperature:.1,contrast:1.36,bloom:.065,halation:.04},turn:u=>smooth(.16,.94,u),
-   grade(L,u,x){L.ev=REOPEN(x);L.moon=2*(1-smooth(5.28,5.5,L.hour));L.emit=smooth(2.4,3.6,x)*(1-smooth(5,6.6,x))},fx(stage,u,x){lamp(stage,smooth(.9,1.6,x),x)}}, // the others follow, and go out again as the day comes
+   grade(L,u,x){L.ev=REOPEN(x);L.moon=2*(1-smooth(5.28,5.5,L.hour));L.emit=smooth(2.4,3.6,x)*(1-smooth(5,6.6,x))},fx(stage,u,x){lamp(stage,smooth(.9,1.6,x),x);const e=stage.engine,k=smooth(4.4,6.4,x),c=e.atmo.sunColor;if(x>2.9&&k<1)e.state.key={dir:e.state.sun,color:{r:c.r*k,g:c.g*k,b:c.b*k}}}}, // the others follow, and go out again as the day comes
   // ---- 1931-32: the Central Block goes up behind bamboo
   {name:'central rises',near:3,t:[72,84],p:run(1.40,1.80),grip:'drone',stop:9,speed:6,clouds:70,cam:fly([[0,-34,-56,19, 4,-24,13, 26],[.5,-36,-52,24, 6,-23,17, 26],[1,-38,-47,30, 8,-22,20, 26]]),
    look:{...FORENOON,hour:7,day:150,cover:.42,cirrus:.4,haze:1.2,fog:.0004,fall:.03,wind:.3},to:{hour:11.2},turn:u=>u},
   {name:'scaffold',near:.6,t:[84,92],p:run(1.80,1.965),grip:'crane',stop:5,speed:3,clouds:50,cam:fly([[0,3.6,-19.2,11.2, 13,-34,12, 24],[1,2.6,-20.4,19.6, 13,-34,18, 24]]),
    look:{...FORENOON,hour:8.4,day:150,cover:.38,cirrus:.4,haze:1.2,fog:.0004,fall:.03,wind:.3},to:{hour:10.2},turn:u=>u},
   // The photograph of the opening day, taken from where the plate camera stood. At the click of its shutter it turns into the day itself, and we rise away over the photographer.
-  {name:'opening 1932',near:.5,t:[92,100],p:2,grip:'crane',stop:6.5,cam:fly([[0,5.84,-22.07,8.82, 13.5,-18.24,8.98, 28],[.125,5.8,-22.09,8.83, 13.5,-18.24,8.98, 28],[.25,4.2,-22.9,9.85, 13.4,-18.3,9, 28],[.45,-2,-26.1,11.3, 12.6,-18.7,8.9, 27],[.7,-8.2,-36.5,15.6, 10.5,-19.6,12.4, 26],[1,-12,-54,21, 4.5,-20.4,19.5, 24]]),
+  {name:'opening 1932',near:.5,t:[92,100],p:2,grip:'crane',stop:6.5,cam:fly([[0,5.84,-22.07,8.82, 13.5,-18.24,9.45, 20],[.125,5.8,-22.09,8.83, 13.5,-18.24,9.45, 20],[.25,4.2,-22.9,9.85, 13.4,-18.3,9.2, 21.5],[.45,-2,-26.1,11.3, 12.6,-18.7,8.9, 23.5],[.7,-8.2,-36.5,15.6, 10.5,-19.6,12.4, 24],[1,-12,-54,21, 4.5,-20.4,19.5, 24]]),
    look:{...FORENOON,hour:9.6,day:138,cover:.36,cirrus:.5,haze:1.2,fog:.0004,fall:.03,wind:.25},
    // the plate: soft light under a veiled sun, gentle tones, bright whites that bleed a little; sun and colour return together
-   grade(L,u,x){const k=smooth(1.05,2.9,x);L.mono=1-k;L.grain=mix(.045,.02,k);L.contrast=mix(1.16,FORENOON.contrast,k);L.vignette=mix(.55,FORENOON.vignette,k);L.haze=mix(9,1.2,k);L.bloom*=mix(2.2,1,k);L.sharpen*=k;L.ev+=.55*(1-k);if(x>1)L.ev+=.35*exp(-(x-1)*5)+.24*smooth(1.6,2.8,x)*(1-smooth(4.6,6.6,x))}},
+   grade(L,u,x){const k=smooth(1.05,2.9,x);L.mono=1-k;L.grain=mix(.045,.02,k);L.contrast=mix(1.5,FORENOON.contrast,k);L.vignette=mix(.55,FORENOON.vignette,k);L.haze=mix(9,1.2,k);L.bloom*=mix(2.2,1,k);L.sharpen*=k;L.ev+=1.2*(1-k);if(x>1)L.ev+=.35*exp(-(x-1)*5)+.24*smooth(1.6,2.8,x)*(1-smooth(4.6,6.6,x))}},
   // ---- 1941-45: darkness, and one window
   {name:'occupation',near:.9,t:[100,116],p:u=>mix(2.215,2.25,u),grip:'dolly',stop:4,cam:fly([[0,-3,-85,6.5, 8,-24,17.5, 30],[.5,-9,-57,13.5, 12.4,-22.2,18.2, 38],[1,.5,-31,18.2, 14.4,-21.6,18.3, 56]]),
    look:{hour:21.5,day:355,cover:.72,cloudBase:.9,cirrus:.2,haze:2.4,fog:.0034,fall:.02,ambient:.35,shaft:1,night:1,emit:0,lamps:0,lit:0,sky:.05,moon:3,moonAz:2.95,moonEl:.6,stars:.35,ev:.5,saturation:.95,temperature:-.4,contrast:1.14,vignette:.5,wind:.25},to:{ev:.08},
@@ -96,13 +96,13 @@ export const FILM={
    look:{hour:14.5,day:160,cover:.45,cirrus:.5,haze:1.35,fog:.0003,fall:.02,temperature:.024,wind:.4},to:{hour:18.8,temperature:.05},turn:u=>u},
   {name:'the old house goes',near:3,t:[152,160],p:run(3.48,3.70,.6),grip:'drone',stop:10,speed:6,clouds:70,cam:fly([[0,-5.5,-56.2,18, -14.5,-10,13, 24],[1,1.5,-62,27, -13,-8,11.5, 24]]),
    look:{hour:8.9,day:285,cover:.42,cirrus:.4,haze:1.2,fog:.0005,fall:.03,saturation:1.08,ev:.56,wind:.4},to:{hour:10.6,ev:.42},turn:u=>u},
-  {name:'phase one',near:2,t:[160,168],p:run(3.70,3.935,.7),grip:'drone',soft:[0,.5],stop:11,speed:8,clouds:110,cam:fly([[0,8,-60,20, -14,-16,16, 26],[.5,43,-106,16.5, -14,-15,29, 27],[1,57,-166,6, -8,-18,36, 27]]),
-   look:{hour:6.72,day:150,cover:.38,cirrus:.5,haze:1.4,fog:.0004,fall:.02,temperature:.03,wind:.4},to:{hour:7.7},turn:u=>u},
+  {name:'phase one',near:2,t:[160,168],p:run(3.70,3.935,.7),grip:'drone',lean:0,dissolve:.8,soft:[0,.5],stop:11,speed:8,clouds:110,cam:fly([[0,8,-60,20, -14,-16,16, 26],[.5,43,-106,16.5, -14,-15,29, 27],[1,57,-166,6, -8,-18,36, 27]]),
+   look:{hour:6.72,day:150,cover:.38,cirrus:.5,haze:1.4,fog:.0004,fall:.02,temperature:.03,wind:.4},to:{hour:7.7},turn:u=>u,grade(L,u,x){L.ev+=.4*(1-smooth(.8,3.2,x))}}, // the site begins in the shade of its neighbours
   {name:'1993',near:2,t:[168,172],p:4,grip:'crane',soft:[.5,0],stop:7,cam:fly([[0,57,-166,6, -8,-18,36, 27],[1,51.6,-153,6.6, -6,-18,35.4, 27.6]]),
    look:{hour:7.5,day:150,cover:.36,cirrus:.5,haze:1.4,fog:.0006,fall:.03,temperature:.04,wind:.3}},
   // ---- 1998-2000: Phase Two on the slope behind
   {name:'phase two',near:3,t:[172,184],p:run(4.70,5,.5),grip:'drone',stop:11,speed:6,clouds:80,cam:orbit(-38,16,[[0,110,114,69, -38,10,48, 26],[1,99,116,82, -37,8,58, 26]]),
-   look:{hour:8.9,day:300,cover:.36,cirrus:.6,haze:1.3,fog:.0004,fall:.02,temperature:.02,contrast:1.26,wind:.3},to:{hour:13,ev:.2,temperature:.05},turn:u=>u},
+   look:{hour:8.9,day:300,cover:.36,cirrus:.6,haze:1.3,fog:.0004,fall:.02,temperature:.02,contrast:1.26,wind:.3},to:{hour:10.8,temperature:.05},turn:u=>u},
   // ---- 2005-08: twenty storeys of steel over a working hospital, then the glass
   {name:'first steel',near:3,t:[184,192],p:run(5.80,5.87,.6),grip:'drone',stop:3,speed:2,clouds:30,cam:orbit(-24,-10,[[0,40,64,86, -22,-12,77, 28],[1,32,58,70, -23,-11,82, 28]]),
    look:{hour:5.86,day:262,cover:.22,cirrus:.9,haze:1.9,fog:.0005,fall:.01,night:.8,sky:.12,lit:.5,moon:0,ev:.4,temperature:-.4,saturation:.86,wind:.4},to:{hour:6.24,night:.3,lit:.35,ev:.36,temperature:.02,saturation:1.06},turn:u=>1-(1-u)**1.7,
@@ -123,14 +123,14 @@ export const FILM={
    grade(L,u){L.lit=mix(.04,.56,smooth(.05,.95,u))}},
   // Down on the turf: the field comes round the bend and past the lens, then the camera lifts off. The floodlights go out after the last race,
   // the windows grow dim, and the house of 1922 stands there again, drawn in light.
-  {name:'race night',near:.8,t:[236,252],p:8,grip:'drone',stop:u=>mix(5,8,smooth(.2,.5,u)),race:u=>1-smooth(.42,.62,u),cam:fly([[0,66,-121,-.7, 18,-147,-1, 48],[.1,66,-121,-.7, 33,-131,-.8, 42],[.16,66,-121,-.7, 41,-118,-.3, 33],[.21,66,-121,-.7, 48,-104,.6, 28],[.27,66,-121,-.5, 38,-88,4, 27],[.36,67,-123,3.5, 14,-60,15, 27],[.52,70,-122,15, -14,-31,25, 30],[.74,60,-108,22, -20,-27,22, 36],[1,46,-92,22, -22,-26,17.5, 44]]),
+  {name:'race night',near:.8,t:[236,252],p:8,grip:'drone',lean:.15,stop:u=>mix(5,8,smooth(.2,.5,u)),race:u=>1-smooth(.42,.62,u),cam:fly([[0,66,-121,-.7, 18,-147,-1, 48],[.1,66,-121,-.7, 33,-131,-.8, 42],[.16,66,-121,-.7, 41,-118,-.3, 33],[.21,66,-121,-.7, 48,-104,.6, 28],[.27,66,-121,-.5, 38,-88,4, 27],[.36,67,-123,3.5, 14,-60,15, 27],[.52,70,-122,15, -14,-31,25, 30],[.74,60,-108,22, -20,-27,22, 36],[1,46,-92,22, -22,-26,17.5, 44]]),
    look:{...NIGHT,hour:18.26,cover:.25,cirrus:.7,haze:1.6,fog:.0006,fall:.02,lit:.56,glow:1.05,ev:-.5,stars:.6,wind:.2},to:{hour:18.36,lit:.46,glow:.5,sky:.14,lamps:1,ev:-.45},turn:u=>smooth(.42,.82,u),
    fx(stage,u,x,d){d.ghost?.set(smooth(8,13.5,x),smooth(8,12,x),smooth(12.4,13.6,x));if(x>8)watch(stage)}},
   // A nurse of today stands at the end of the terrace, just in front of the verandah of 1922: old lamp and night watch in one picture.
   {name:'the lamp',near:.85,t:[252,260],p:8,grip:'crane',stop:2.2,dissolve:1.2,cam:fly([[0,2,-54,15, -18,-23,15.4, 32],[.5,-3,-43.5,16, -17.4,-22.4,16.2, 38],[1,-6.5,-35,16.8, -17.2,-22.4,16.1, 44]]),
    look:{...NIGHT,hour:18.36,cover:.25,cirrus:.5,haze:1.7,fog:.0012,fall:.03,lit:.46,glow:.5,sky:.14,lamps:1,ev:-.45,stars:.6,wind:.15},fx(stage,u,x,d){d.ghost?.set(1,1.1,1);lamp(stage,1,x);watch(stage)}},
   {name:'epilogue',near:3,t:[260,280],p:8,grip:'drone',lean:.2,stop:9,dissolve:1.6,cam:orbit(-18.6,-19.8,[[0,297,28,18.4, -18.6,-19.8,17, 36],[.1,296.5,50,29, -19.5,-19.5,20.2, 32],[.2,296,84,43, -20,-19,28.8, 29],[.38,295,212,96, -19,-18,68, 26],[.5,293.5,385,164, -18,-17,128, 21.5],[.62,292.2,455,194, -16,-16.5,144, 20.2],[1,290.5,530,226, -16,-16.5,154, 20]]),
-   look:{...NIGHT,hour:18.12,cover:.03,cirrus:.2,haze:2,fog:.0006,fall:.016,lit:.46,glow:.5,sky:.14,lamps:1,ev:-.45,stars:2,wind:.15},to:{hour:18.24,glow:1.2,sky:.25,lamps:1.5,ev:-.4},turn:u=>smooth(.1,.5,u),fx(stage,u,x,d){d.ghost?.set(1,1.1*(1-smooth(.15,.55,u)),1+34*smooth(.12,.5,u)**2+30*smooth(.62,.9,u));lamp(stage,1+2*smooth(.2,.5,u),x);watch(stage)
+   look:{...NIGHT,halation:.04,hour:18.12,cover:.03,cirrus:.2,haze:2,fog:.0006,fall:.016,lit:.46,glow:.5,sky:.14,lamps:1,ev:-.45,stars:2,wind:.15},to:{hour:18.24,glow:1.2,sky:.25,lamps:1.5,ev:-.4},turn:u=>smooth(.1,.5,u),grade(L,u){const k=smooth(.6,.84,u);L.lit*=1-k;L.lamps*=1-k;L.glow*=1-.7*k;L.sky*=1-.6*k;L.emit*=1-k},fx(stage,u,x,d){d.ghost?.set(1,1.1*(1-smooth(.15,.55,u)),1+34*smooth(.12,.5,u)**2+30*smooth(.62,.9,u));lamp(stage,1+2*smooth(.2,.5,u),x);watch(stage)
     const q=stage.engine.state.points.at(-1);q.haze=1.4*(1-smooth(.05,.22,u));q.radius=16+10*smooth(.2,.5,u)}} // from afar the lamp itself has to shine: the haze is too coarse there. It is the last light to leave the picture
  ]
 }
@@ -172,20 +172,20 @@ export const WORDS=[
  [66,71.6,'1926','十月，病人重返。李樹芬醫生接掌醫院。','October. The patients came back, and Dr Li Shu-fan took charge.'],
  [73.5,80,'1931','經濟蕭條之中，花園旁搭起竹棚，中院漸漸成形。','In the middle of the Depression, bamboo went up beside the garden, and the Central Block grew behind it.'],
  [93,99.2,'1932','五月十八日，中院啟用。病床由廿八張增至九十四張。','18 May. The Central Block opened. Twenty-eight beds became ninety-four.'],
- [101.5,107.6,'1941','十二月，香港保衞戰。醫院擠滿了人，達容量的六倍。','December. In the battle for Hong Kong, the hospital was packed to six times its capacity.'],
+ [101.5,107.6,'1941','十二月，香港保衞戰。醫院擠滿了人，是平日容量的六倍。','December. In the battle for Hong Kong, the hospital was packed to six times its capacity.'],
  [109,115,'1943','李樹芬逃離香港。留下來的人變賣財物，讓醫院繼續開門。','Li Shu-fan escaped from Hong Kong. Those who stayed sold their belongings to keep the hospital open.'],
  [117.5,123,'1953','和平日子重來，電車繼續繞着馬場走。','Peace had returned, and the trams went on circling the racecourse.'],
  [126,132.6,'','中院旁新購的土地上，李樹芬院南翼一層一層升起。','On newly bought land beside the Central Block, the South Wing rose floor by floor.'],
  [137.5,143.2,'1956','南翼落成，樓高八層。','The South Wing opened, eight storeys high.'],
  [145,150.6,'','城市越長越高。','The city grew taller.'],
  [153,159,'約 1988','舊院舍退場，讓出山坡。','The old houses made way for something new.'],
- [161,167,'','十八層新樓的地基，已預留日後加建的重量。','Its foundations were made to carry more than its own eighteen storeys.'],
+ [161,167,'','十八層新樓的地基，已為日後加建預留承載力。','Its foundations were made to carry more than its own eighteen storeys.'],
  [168.4,171.8,'1993','李樹培院開幕。','The Li Shu Pui Block opened.'],
  [174,181,'2000','第二期沿着後山接上。','Phase Two joined it on the slope behind.'],
- [185.2,191.4,'2005','九月，工程在運作中的醫院上方展開。','September. Work began above a hospital that kept running.'],
- [193.5,200,'','二十層鋼架，加在舊樓頂上。','Twenty storeys of steel, set on the old roof.'],
- [204.4,210.4,'2007','四月廿六日，平頂。','26 April. The frame reached its full height.'],
- [213,218.8,'','鋼架到頂之後，淡藍色的玻璃把新舊樓層連成一體。','Then one skin of pale blue glass joined the old floors to the new.'],
+ [185.2,191.4,'2005–06','九月動工，醫院照常運作。翌年夏末，鋼架從舊天台升起。','Work began in September above a hospital that kept running. A year later, steel rose from the old roof.'],
+ [193.5,199.8,'','二十層鋼架，加在舊樓頂上。','Twenty storeys of steel, set on the old roof.'],
+ [200.4,204,'2007','四月廿六日，平頂儀式。','26 April. The topping-out ceremony.'],
+ [206,212.6,'','鋼架到頂之後，淡藍色的玻璃把新舊樓層連成一體。','Then one skin of pale blue glass joined the old floors to the new.'],
  [220.3,223.8,'2008','','' ],
  [226.5,233.4,'2022','一百年後，同一個山坡。','A hundred years later, on the same hillside.'],
  [246,251.6,'','舊房子的燈，仍然亮着。','The lamp in the old house is still burning.'],

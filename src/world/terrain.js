@@ -7,7 +7,7 @@ import {T,Pass,target,U,rng,sat,mix,smooth,min,max,hypot} from '../engine/util.j
 import {COMMON,SKYMAP} from '../engine/glsl.js'
 import {Kit} from '../engine/kit.js'
 import blocks from '../blocks.json'
-import {LOT,OLDLOT,RING,SLIDE,lotAt,stageAt,inside,edge} from '../campus/site.js'
+import {LOT,OLDLOT,DECK,MODERN,TRACK,FLIGHTS,PANELS,CLEARED,RING,SLIDE,lotAt,stageAt,inside,edge,follow} from '../campus/site.js'
 import {sample} from './data.js'
 const {abs,floor,ceil,sqrt,log,sin,cos,atan2,PI,round}=Math
 const SEA=-6.8,PLANTED=260 // real trees are planted out to this distance from the hospital
@@ -205,7 +205,7 @@ const AREAS={
  // Woods in the late 1950s: the whole lower slope behind the hospital and the hills round the course
  wood50:[[[-360,150],[-230,100],[-120,150],[-90,70],[-20,40],[70,20],[130,40],[260,90],[330,170],[250,300],[60,330],[-80,330],[-200,300],[-330,260]],[[62,-40],[300,-24],[430,-8],[545,-62],[640,-128],[720,-40],[640,110],[420,150],[150,66]],[[300,-640],[350,-560],[450,-540],[512,-615],[462,-722],[350,-722]],[[83,-9],[108,-11],[128,2],[132,42],[83,52]],[[0,-800],[150,-925],[330,-890],[330,-770],[180,-680],[40,-700]],[[-420,-420],[-60,-470],[150,-515],[110,-620],[-360,-560]]],
  // Slopes cut bare for building in the 1950s: the knoll below Stubbs Road, over Fung Fai Terrace, behind and beside the temple, the ridge
- bare50:[[[-240,382],[-120,382],[-112,452],[-165,484],[-246,452]],[[-94,98],[-58,104],[-66,152],[-82,152]],[[-38,60],[-33,76],[-25,79],[-19,75],[-17,60],[-24,56]],[[80,-43],[118,-43],[118,-20],[108,-12.5],[84,-9.5],[80,-9.5]],[[50,10],[83,10],[83,30],[50,30]],[[8,426],[102,430],[108,502],[28,508]],[[-206,106],[-150,104],[-150,140],[-158,180],[-175,202],[-210,186]],[[-520,-390],[-300,-360],[-280,-330],[-500,-350]]],
+ bare50:[[[-240,382],[-120,382],[-112,452],[-165,484],[-246,452]],[[-94,98],[-58,104],[-66,152],[-82,152]],[[-38,60],[-33,76],[-25,79],[-19,75],[-17,60],[-24,56]],[[80,-43],[118,-43],[118,-20],[108,-12.5],[84,-9.5],[80,-9.5]],[[43,10],[84,10],[84,20],[45,21]],[[8,426],[102,430],[108,502],[28,508]],[[-206,106],[-150,104],[-150,140],[-158,180],[-175,202],[-210,186]],[[-520,-390],[-300,-360],[-280,-330],[-500,-350]]],
  // Building terraces of the early 1920s: Fung Fai Terrace, earth works along the valley's south side, bare ground beside Shan Kwong Road
  bare22:[[[-168,92],[-102,98],[-54,34],[-38,48],[-68,112],[-100,146],[-162,138]],[[-330,-10],[-240,-30],[-190,-10],[-200,40],[-300,50]],[[-45,-18],[-87,3],[-131,2],[-200,-65],[-120,-78],[-76,-53],[-55,-15]],[[-260,-250],[-120,-250],[-90,-290],[-240,-310]]],
  // Cemeteries north of the temple, on terraces: the Parsee one first, then the colonial and the catholic
@@ -224,8 +224,18 @@ const SPUR=[[-35,7.4],[-30.6,7.9],[-24,16.7],[-12.7,24.9],[-11,25.4],[-7.4,28],[
 function spur(ground){
  if(ground.spur)return;ground.spur=true;const g=ground.grid,temple=RING.temple
  for(let j=0,k=0;j<g.ny;j++)for(let i=0;i<g.nx;i++,k++){
-  const x=g.x0+i*g.step,y=g.y0+j*g.step;if(x<60||x>136||y<-36||y>70||inside(LOT,x,y)||inside(temple,x,y))continue
-  const free=2.5*max(0,min(edge(LOT,x,y)-.9,edge(temple,x,y)-.2)),w=smooth(60,86,x+max(0,16-y)*3)*(1-smooth(112,134,x));g.h[k]+=min(free,max(0,table(SPUR,y-BEND(x))-g.h[k])*w)
+  const x=g.x0+i*g.step,y=g.y0+j*g.step;if(x<60||x>136||y<-36||y>70||inside(temple,x,y))continue
+  const up=smooth(-14,-8,y),d=mix(inside(LOT,x,y)?0:edge(LOT,x,y),yards(x,y),up),w=smooth(60,86,x+max(0,16-y)*3)*mix(1,smooth(75,88,x),up)*(1-smooth(112,134,x)) // farther up it passes into the slope behind the wards
+  g.h[k]+=min(2.5*max(0,min(d-.9,edge(temple,x,y)-.2)),max(0,table(SPUR,y-BEND(x))-g.h[k])*w)
+ }
+ // Behind the wards the hill was cut back at about 45 degrees, from the walls of the yard up to a terrace at 39 m. The photograph of 1958 shows
+ // the smooth face almost as high as the roof of the South Wing, the one of about 1960 the slope beside that roof, and two aerial views of
+ // 2014-17 a stair that zigzags up it to a path at 26 m. The survey's grid runs through all this at an even, gentle slope.
+ for(let j=0,k=0;j<g.ny;j++)for(let i=0;i<g.nx;i++,k++){
+  const x=g.x0+i*g.step,y=g.y0+j*g.step;if(x<18||x>92||y<-12||y>68||inside(temple,x,y))continue
+  const z0=g.h[k],top=z0+2.3*max(0,yards(x,y)-.9)+20*smooth(25,27,x)*(1-smooth(42.2,44.5,x))*smooth(.9,1.9,y);let z=min(top,z0+max(0,cutting(x,y)-z0)*cutAt(x,y)) // beside the wing of the 1950s a wall holds it at full height
+  for(const [line,drop,r0,r1] of BENCH){const [h,d]=follow(line,x,y);if(d<r1)z=min(top,mix(h-drop,z,smooth(r0,r1,d)))}
+  g.h[k]=z
  }
  // Behind Phase Two the hill comes down to the edge of a yard at 21.5 m, up to 2.5 m above the survey's grid (same aerial views)
  for(let j=0,k=0;j<g.ny;j++)for(let i=0;i<g.nx;i++,k++){
@@ -234,24 +244,31 @@ function spur(ground){
  }
 }
 const BANK=[-13,32.3,-24,27.8,-30,34.8]
+export const MOSS=[[1953,56],[1958.2,56.5],[1960,66],[1963,75],[1969,92]] // year, and how far to the right the plaster of the face had turned black
+const CUTTING=[[-12,8],[-9,9.7],[-5,14],[-2.5,17],[2,21.5],[6.5,25.9],[8,27.3],[10,29.1],[13,31.9],[17,35.8],[20,38.6],[24,39.1],[31,39.4],[44,39.8],[54,40.4],[66,42.2]]
+const LEDGE=[[-12,8],[-10,9.5],[-3.6,20.2],[0,20.6],[2,21.5]] // where the lower flight of the stair ends, at the right
+// Where the slope was levelled: a line [x, y, z], how far the ground lies below it, and between which distances it passes into the slope again. The
+// corner beside the rear wing of the Central Block, the wall behind the wing of the 1950s, the small terrace, the path and both flights of the stair.
+const BENCH=[[[[27.3,2.4,18.9],[29,5.6,19.9],[31,9.2,20.7],[32.6,12.4,20.9],[31.8,15.6,20.6],[28,17.6,20.1],[23.5,20.2,19.6]],0,.8,4.5],[[[31,1.9,18.7],[42.6,1.7,18.6]],0,.8,5],[[[46.6,-1.5,16],[54.4,-1.5,16]],0,.8,3],[FLIGHTS[1],1.2,1.5,3],[FLIGHTS[0],1,1.3,3.6],[TRACK,.06,1.1,2.4]]
+const yards=(x,y)=>inside(DECK,x,y)||inside(MODERN,x,y)?0:min(edge(DECK,x,y),edge(MODERN,x,y)) // distance from the levelled ground of the wings
+const cutting=(x,y)=>{const z=table(CUTTING,y-5.5*(1-smooth(44,58,x)));return y<2?mix(z,table(LEDGE,y),smooth(56,70,x)*(1-smooth(73,78,x))):z},cutAt=(x,y)=>{const f=max(0,y-4);return smooth(24+.5*f,34+.7*f,x)*(1-smooth(74,90,x))}
 // It was sprayed with concrete in two lifts with a path between them: there in the photograph of 2008, still closed wood in the one of 1993.
 // And the trees that had closed over the hillside round it by then. The plants keep to the same outlines.
 export const SPRAYED=[[84.4,-30.6],[93,-30.8],[99,-30.2],[104,-28.2],[108.7,-22],[109.5,-19.4],[109.4,-15.6],[106.8,-12.6],[102.2,-10.9],[99,-12],[88.4,-12.6],[87.2,-17],[84.9,-23.4]]
-// In the photograph of 1958 a smooth slope of lime plaster stands behind the north end of the wards, cut when the South Wing was built and overgrown again later.
-export const PLASTERED=[[60,15],[83,15],[83,50],[66,50],[60,38]]
+// The face behind the wards was covered with lime plaster. A light drain ran along its edge, up from the Central Block's roof and then level to the
+// right (photograph of about 1960, whose line falls on the brow of the slope as it is built here); a second one came down beyond the wing.
+export const BROW=[[42.7,11.5],[43,15],[43.5,18],[44.9,19.8],[46.2,21],[47.8,21.9],[50.2,21.9],[52.1,21.2],[54.2,20.6],[57,20.4],[62,20.4],[68,20.4],[73.5,20.3],[78,19.4]]
+export const PLASTERED=[[42.8,12],...BROW.slice(1,-1).map(([x,y])=>[x,y-.4]),[78,18.9],[84,17.6],[84,12]]
 // Low terraces of vegetable plots behind the Central Block, seen in the photograph of about 1960
 export const PLOTS=[[0,60],[0,73],[11,83],[42,83],[33,60],[29,45],[23,39],[6,41],[3.5,52]]
-// The slope above the new tower, made safe while it was built: grass between concrete channels (aerial views of 2014-17)
-export const PANELS=[[10.9,38.1],[27.8,32.9],[36.5,37.6],[37,43],[41.4,56.7],[46.2,66.5],[49.1,72.9],[20.2,78.4],[15.6,63.4],[12.7,49.6]]
-export const matted=(x,y)=>max(smooth(50,60,x),smooth(14,24,x)*smooth(24,34,y))*(1-smooth(165,190,x))*smooth(-6,6,y+26*smooth(80,88,x)*(1-smooth(112,130,x)))*(1-smooth(60,85,y))
+export const matted=(x,y)=>max(smooth(50,60,x),smooth(14,24,x)*smooth(24,34,y),smooth(30,36,x)*smooth(11.5,15,y))*(1-smooth(165,190,x))*smooth(-6,6,y+26*smooth(80,88,x)*(1-smooth(112,130,x)))*(1-smooth(60,85,y))
 // Outline of the landslide of June 1925 between Stubbs Road and the back of the house: a hollow at its head, a track below
 export const SCAR=(()=>{const V=[28,45,67,90,108,122,132,143],c=y=>table(SLIDE.slice(0,4).reverse().map(q=>[q[1],q[0]]),y),h=y=>mix(SLIDE[3][2],6,sat((y-30.3)/55))+6.5*smooth(110,124,y)+.8;return [...V.map(y=>[c(y)-h(y),y]),...V.reverse().map(y=>[c(y)+h(y),y])]})()
 const AREA=(name,ring)=>{const X=ring.map(p=>p[0]),Y=ring.map(p=>-p[1]),mid=a=>(min(...a)+max(...a))/2,half=a=>(max(...a)-min(...a))/2+4,n=ring.length // signed distance to an outline, negative inside
  return `const vec2 ${name}_P[${n}]=vec2[${n}](${ring.map(([x,y])=>`vec2(${f1(x)},${f1(-y)})`).join(',')});
 float ${name}(vec2 p){if(abs(p.x-(${f1(mid(X))}))>${f1(half(X))}||abs(p.y-(${f1(mid(Y))}))>${f1(half(Y))})return 9.;float d=1e9,s=1.;for(int i=0,j=${n-1};i<${n};j=i++){vec2 e=${name}_P[j]-${name}_P[i],q=p-${name}_P[i],b=q-e*clamp(dot(q,e)/dot(e,e),0.,1.);d=min(d,dot(b,b));bvec3 c=bvec3(p.y>=${name}_P[i].y,p.y<${name}_P[j].y,e.x*q.y>e.y*q.x);if(all(c)||all(not(c)))s=-s;}return s*sqrt(d);}
 `}
-const SPRAY=AREA('sprayed',SPRAYED)+AREA('plots',PLOTS)+AREA('panels',PANELS)
-const PLASTER=`float plastered(vec2 p){return max(max(60.+6.*smoothstep(-38.,-50.,p.y)-p.x,p.x-83.),max(15.+p.y,-p.y-50.));}`
+const SPRAY=AREA('sprayed',SPRAYED)+AREA('plots',PLOTS)+AREA('panels',PANELS)+AREA('cleared',CLEARED)+AREA('plastered',PLASTERED)
 const LAND_HALF=[800,3200,13000] // three nested squares of maps; each is four times coarser than the one inside it
 const BAKE=COMMON+`
 uniform vec4 uL; // half size of this square, metres per texel, level, texels
@@ -376,10 +393,10 @@ vec2 scrub(vec2 p){
  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 c=i+vec2(x,y);vec3 r=ph3(c,n);if(r.y<.30)continue;vec2 d=q-c-r.xz*.8-.1;float R=.28+.62*r.z,a=dot(d,d)/(R*R);if(a>=1.)continue;float h=(.35+.65*fract(r.x*7.7))*R*1.15*sqrt(1.-a);if(h>b){b=h;id=fract(r.y*13.7+r.x*3.1);}}
  return vec2(b-.05*pn(p*400.,400.),id);
 }
-vec2 rock(vec2 p){
- float w=pn(p*24.,24.);vec2 q=p*9.+(vec2(pn(p*36.,36.),pn(p*36.+3.3,36.))-.5)*.7,i=floor(q);float f1=9.,f2=9.,id=0.;
+vec2 rock(vec2 p){ // granite: a few open joints that run out, not a wall of single stones
+ vec2 q=p*9.+(vec2(pn(p*36.,36.),pn(p*36.+3.3,36.))-.5)*.25,i=floor(q);float f1=9.,f2=9.,id=0.;
  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 c=i+vec2(x,y);vec3 r=ph3(c,9.);float d=length(q-c-r.xy);if(d<f1){f2=f1;f1=d;id=r.z;}else f2=min(f2,d);}
- float crack=smoothstep(.0,.16,f2-f1);return vec2(crack*(.45+.35*id)+.35*pf(p*18.,18.,5)-.1*f1,crack);
+ float k=smoothstep(.42,.62,pf(p*9.+4.1,9.,3)),crack=1.-(1.-smoothstep(.0,.16,f2-f1))*k;return vec2(crack*(.45+.35*(.5+(id-.5)*.45*k))+.35*pf(p*18.,18.,5)-.1*f1*k,crack);
 }
 void main(){
  vec2 p=vUv;float k=uT.x;
@@ -443,7 +460,7 @@ const lin=h=>{const c=new T.Color(h);return `vec3(${[c.r,c.g,c.b].map(v=>v.toFix
 const READ=`
 uniform sampler2DArray tMap,tTile;
 uniform vec4 uCover,uShore; // share of each dated map, share of each dated shoreline
-uniform float uChunam;      // the plastered slope beside the South Wing
+uniform vec2 uChunam;       // the plastered slope behind the wards | how far from the left the moss has crossed it (site x)
 uniform vec3 uYears;        // vegetable plots behind the Central Block | how far down the hill the landslide has come (y in site metres) | grass panels above the tower
 uniform vec4 uEra;          // unmade roads, sprayed concrete on cut slopes, vegetable fields, scar of the landslide of June 1925
 uniform vec4 uHill;         // Morrison Hill: height, how far the quarry has eaten in | metres by which the canal has been closed | brightness of far street lamps
@@ -473,7 +490,7 @@ float morrison(vec2 w){return quarry(w).x;}
 void displace(inout vec3 p,inout vec3 n){vHill=0.;
  float m=morrison(p.xz);if(m>.05){vHill=m;p.y+=m;n=normalize(vec3(m-morrison(p.xz+vec2(3.,0.)),3.,m-morrison(p.xz+vec2(0.,3.))));}
 }`
-const LAND=READ+MOUND+BLUFF+SPRAY+PLASTER+`
+const LAND=READ+MOUND+BLUFF+SPRAY+`
 in float vHill;
 vec3 al(int l,vec2 p,vec2 dx,vec2 dy,float m){return textureGrad(tAlb,vec3(p/m,float(l)),dx/m,dy/m).rgb;}
 vec3 no(int l,vec2 p,vec2 dx,vec2 dy,float m){vec3 q=textureGrad(tNrm,vec3(p/m,float(l)),dx/m,dy/m).rgb;return vec3(q.xy*2.-1.,q.z);}
@@ -490,7 +507,7 @@ void surface(inout Surf s){
  bool flank=max(abs(n.x),abs(n.z))>n.y*(.8+.35*rnd),X=abs(n.x)>abs(n.z)*(.85+.3*fract(rnd*7.3));
  vec2 p=w,dx=wx,dy=wy;vec3 tx=vec3(1,0,0),ty=vec3(0,0,1);
  if(flank){p=vec2(X?w.y:w.x,-vP.y);dx=vec2(X?wx.y:wx.x,-yy.x);dy=vec2(X?wy.y:wy.x,-yy.y);tx=X?vec3(0,0,1):vec3(1,0,0);ty=vec3(0,-1,0);}
- float slope=1.-n.y,alt=vP.y,pv=sat(1.-2.*y)*(lv<.5&&w.x>81.&&w.x<128.&&w.y>-62.&&w.y<29.?0.:1.),br=sat(2.*y-1.),gul=smoothstep(.52,.76,a.z),rid=smoothstep(.48,.28,a.z),hilly=smoothstep(.018,.07,slope)*smoothstep(-1.,9.,alt),late=uCover.z+uCover.w;
+ float slope=1.-n.y,alt=vP.y,pv=sat(1.-2.*y)*(lv<.5&&(w.x>81.&&w.x<128.&&w.y>-62.&&w.y<29.||w.x>21.&&w.x<84.&&w.y<-8.&&w.y>-76.)?0.:1.),br=sat(2.*y-1.),gul=smoothstep(.52,.76,a.z),rid=smoothstep(.48,.28,a.z),hilly=smoothstep(.018,.07,slope)*smoothstep(-1.,9.,alt),late=uCover.z+uCover.w;
  vec4 q1=tileG(3,w,wx,wy,640.),q2=tileG(3,w.yx+31.,wx.yx,wy.yx,83.);float bl=q1.r*.62+q2.r*.38,sp=q1.g*.45+q2.g*.55;
  float near=1.-smoothstep(300.,700.,dist);vec2 nt=vec2(0.);float rough=.93,ao=mix(1.,.74,gul*hilly);vec4 rk=tileG(2,p,dx,dy,${f1(ROCK_M)});
  // Grass: lawns in the valley, coarse hill grass above, drier on the spurs and before the woods came
@@ -522,7 +539,7 @@ void surface(inout Surf s){
   col=mix(col,so,bw);nt=mix(nt,no(9,p,dx,dy,4.).xy*near+(rk.gb*2.-1.)*.8*steep,bw);rough=mix(rough,.95,bw);ao*=mix(1.,.8+.3*rk.r,bw*steep);}
  // Bedrock on the steepest faces
  float rw=over(sat(smoothstep(.24,.44,slope+(q2.b-.5)*.16)*(.55+.45*br)+smoothstep(.62,.92,q1.b*.5+q2.b*.5)*(.3+.7*rid)*hilly*smoothstep(50.,140.,alt)*mix(.52,.16,uCover.w))*(1.-pv),rk.r*rk.r*1.25);float fresh=smoothstep(.02,.3,vHill)*max(smoothstep(.16,.32,slope),smoothstep(-6.,1.,qz)*(1.-smoothstep(28.,36.,qz))*.8);
- float face=max(bluff(w),(own?0.:.9)*uChunam*step(lv,.5)*smoothstep(.05,.14,slope)*smoothstep(81.,84.,w.x)*smoothstep(119.,111.,w.x+q2.r*4.)*smoothstep(12.5,16.,w.y+q2.g*3.)*smoothstep(40.,35.,w.y)); // also the front of the spur when the temple was new: broken pale rock in the photograph of 1960
+ float face=max(bluff(w),(own?0.:.9)*uChunam.x*step(lv,.5)*smoothstep(.05,.14,slope)*smoothstep(81.,84.,w.x)*smoothstep(119.,111.,w.x+q2.r*4.)*smoothstep(12.5,16.,w.y+q2.g*3.)*smoothstep(40.,35.,w.y)); // also the front of the spur when the temple was new: broken pale rock in the photograph of 1960
  rw=max(rw,max(fresh*.9,face*(.45+.55*smoothstep(.2,.6,rk.r+q2.g*.4))));
  if(rw>.004){vec3 ro=mix(${lin('#948c7a')},${lin('#756f61')},smoothstep(.45,.7,sp))*(.52+.75*rk.r);ro=mix(ro,${lin('#4e4c44')},smoothstep(.62,.9,rill)*.55*steep);ro=mix(ro,${lin('#7f7a55')},.25*late*step(rk.r,.42));
   ro=mix(ro,${lin('#b3a690')}*(.62+.6*rk.r),fresh*.8);ro=mix(ro,mix(${lin('#5d5a50')},${lin('#aaa498')},smoothstep(.30,.72,vnoise(vec2(w.x*.55,w.y*.16)+q2.rg*3.)*.7+rk.r*.45)),face*.85);
@@ -536,18 +553,25 @@ void surface(inout Surf s){
   float up=smoothstep(16.6,17.6,alt),run=tileG(3,vec2(w.x,-vP.y*.05),vec2(wx.x,-yy.x*.05),vec2(wy.x,-yy.y*.05),11.).b,runs=tileG(3,vec2(w.x+4.,-vP.y*.09),vec2(wx.x,-yy.x*.09),vec2(wy.x,-yy.y*.09),29.).b,tufts=tileG(3,w+17.,wx,wy,9.).g*.55+tileG(3,w.yx+3.,wx.yx,wy.yx,3.7).b*.45,moss=smoothstep(.68,.77,tufts-up*.05+smoothstep(1.4,.2,abs(alt-17.5))*.16+(sp-.5)*.12);
   vec3 sh=mix(${lin('#e6dcc8')},${lin('#e8e0cd')},up)*(.86+.24*bl);float fan=vnoise(vec2(w.x*1.15+q2.r*1.2,alt*.16+3.))*.62+vnoise(vec2(w.x*3.1+q2.g*1.5,alt*.24+9.))*.38;sh=mix(sh,${lin('#5d5649')},mix(smoothstep(.48,.70,run)*.42+smoothstep(.54,.74,runs)*.36,smoothstep(.44,.70,fan)*.70,up));sh*=mix(vec3(1.),al(5,p,dx,dy,2.4)/${lin('#a6a39d')},.6);sh=mix(sh,col*1.1,moss*.85);
   col=mix(col,sh,k);nt=mix(nt,no(5,p,dx,dy,2.4).xy*.45,k);ao=mix(ao,1.,k);rough=mix(rough,.9,k);dim*=1.-k;dens*=1.-k;pv*=1.-k;}}
- if(uChunam>0.&&lv<.5&&!own){float e=plastered(w+(q2.rg-.5)*3.5),k=smoothstep(.7,-.6,e)*uChunam;if(k>0.){ // lime plaster: pale, with dark runs below the weep holes and grass in its cracks
+ if(uChunam.x>0.&&lv<.5&&!own){float e=plastered(w+(q2.rg-.5)*1.6),k=smoothstep(.5,-.4,e)*uChunam.x;if(k>0.){ // lime plaster: pale, with dark runs below the weep holes and grass in its cracks
   vec3 sh=${lin('#b9b19c')}*(.80+.28*bl)*(1.-.40*smoothstep(.50,.85,rill))*(1.-.30*smoothstep(.55,.8,sp));sh=mix(sh,col,.85*smoothstep(.56,.70,sp*.5+tuft*.5));
-  sh=mix(sh,mix(${lin('#2f3122')},${lin('#5e5b47')},smoothstep(.35,.75,rill*.6+tuft*.4))*(.7+.5*bl),.94*smoothstep(-2.,2.,48.6-w.y-w.x*.978+(q2.b-.5)*4.)); // black and mossy left of the drain that comes down over the corner of the wing, new and pale right of it (photographs of 1960 and 1958)
-  col=mix(col,sh,k);n=normalize(mix(n,vec3(0.,.928,.371),.85*k));nt*=1.-.7*k;ao=mix(ao,1.,k);rough=mix(rough,.9,k);dim*=1.-k;dens*=1.-k;pv*=1.-k;}}
+  sh=mix(sh,mix(${lin('#23271a')},${lin('#45462f')},smoothstep(.35,.75,rill*.6+tuft*.4))*(.7+.5*bl),.94*smoothstep(-3.,3.,uChunam.y-w.x+(q2.b-.5)*9.)); // black and mossy at the left, new and pale at the right (photographs of 1960 and 1958)
+  col=mix(col,sh,k);n=normalize(mix(n,vec3(0.,.72,.69),.7*k));nt*=1.-.7*k;ao=mix(ao,1.,k);rough=mix(rough,.9,k);dim*=1.-k;dens*=1.-k;pv*=1.-k;}}
  // Town ground: yards of concrete and asphalt, once of trodden earth; then the streets as far as they are not built
  float pw=over(pv,ed*.45);if(pw>.004){
   vec2 yc=w/vec2(17.,12.);yc.x+=hash12(vec2(floor(yc.y),7.))*3.;float cell=hash12(floor(yc)),k=step(.55,cell)*.24; // one yard, one paving
+  vec2 lo=w/vec2(52.,41.);lo.x+=hash12(vec2(floor(lo.y),11.))*5.;vec2 li=floor(lo);float plot=hash12(li+2.),away=smoothstep(90.,170.,dist)*step(130.,length(w))*(1.-smoothstep(.05,.1,slope));k=max(k,step(.45,plot)*.85); // some plots are asphalt all over
   vec3 aa=al(6,p,dx,dy,4.)/.099,cc=mix(vec3(1.),aa,.45);
   // Concrete is laid in bays with a joint between them
   vec2 bay=w/vec2(3.4,4.),jt=abs(fract(bay)-.5);float joint=smoothstep(.482,.496,max(jt.x,jt.y))*near,tone=hash12(floor(bay));
-  vec3 yd=mix(${lin('#8f897d')}*cc*(.90+.20*tone)*(1.-.35*joint),${lin('#6c6a66')}*aa,k)*(.80+.36*bl)*(.88+.22*q2.g);vec3 old=mix(${lin('#a08f6e')},${lin('#b3a58a')},cell)*ed*(.82+.36*bl);
+  vec3 yd=mix(${lin('#87827a')}*cc*(.90+.20*tone)*(1.-.35*joint),${lin('#62615f')}*aa,k)*(.80+.36*bl)*(.88+.22*q2.g);vec3 old=mix(${lin('#a08f6e')},${lin('#b3a58a')},cell)*ed*(.82+.36*bl);
+  yd=mix(yd,mix(${lin('#6f7148')},${lin('#9a8560')},smoothstep(.4,.6,tuft))*ed,step(plot,.17)*(.85-.6*uEra.y)*away); // land nobody has built on yet
   yd=mix(yd,old,uEra.x);
+  // Seen from a height every plot has its wall and its parked cars
+  if(away>0.&&uEra.x<.9){vec2 fw=max((abs(wx)+abs(wy))*.6,.03),b=(.5-abs(fract(lo)-.5))*vec2(52.,41.),q=fract(lo)*vec2(52.,41.)-vec2(2.,2.6),c=q/vec2(2.7,5.5),i=floor(c),f=(fract(c)-.5)*vec2(2.7,5.5);float show=away*(1.-uEra.x)*(1.-smoothstep(.7,1.7,max(fw.x,fw.y*.5)));
+   yd*=1.-.5*away*(1.-uEra.x)*max(smoothstep(.35+fw.x,.35,b.x),smoothstep(.35+fw.y,.35,b.y))*(1.-smoothstep(1.,3.,max(fw.x,fw.y)));
+   if(plot>.45&&show>0.&&min(b.x,b.y)>1.6&&abs(mod(i.y,3.)-1.)>.5){float h=hash12(i+li*7.);if(h<.16+.5*uEra.y){float t=fract(h*61.7);vec2 e=smoothstep(vec2(.86,2.15)+fw,vec2(.86,2.15)-fw,abs(f)),g=smoothstep(vec2(1.25,2.5)+fw,vec2(1.25,2.5)-fw,abs(f));
+    vec3 paint=t<.42?vec3(.6):t<.62?vec3(.32,.33,.34):t<.8?vec3(.035):t<.9?${lin('#8c2620')}:${lin('#2b4a70')};paint=mix(paint,vec3(.03),smoothstep(.34+fw.y,.34,abs(abs(f.y-.25)-1.05))*.85);yd*=1.-.5*g.x*g.y*show;yd=mix(yd,paint,e.x*e.y*show);}}}
   float kerb=smoothstep(-2.6,-2.3,rin),road=smoothstep(-.15,.15,rin);vec3 rc=mix(${lin('#5f5e5c')}*aa*(.86+.26*q2.r),${lin('#a89a7c')}*ed,uEra.x),pc=mix(${lin('#a7a297')}*cc,${lin('#a39272')}*ed,uEra.x);
   if(lv<.5||dist<2600.){yd=mix(yd,pc,kerb*.8);yd=mix(yd,rc,road);}else yd=mix(yd,rc,road*.8);
   col=mix(col,yd,pw);nt=mix(nt,no(6,p,dx,dy,4.).xy*mix(.4,.9,max(k,road))*near,pw);rough=mix(rough,.88,pw);ao=mix(ao,1.,pw*.5);
@@ -567,7 +591,11 @@ void surface(inout Surf s){
   col=mix(col,g,k);vec2 hd=normalize(n.xz+1e-4);n=normalize(mix(n,normalize(vec3(hd*mix(.10,1.5,bank),1.).xzy),.85*k*(1.-lane)));nt*=1.-.6*k;ao=mix(ao,1.-.3*smoothstep(.36,.26,f)*(1.-bank),k);dim*=1.-k;dens*=1.-k;}}
  if(uYears.z>0.&&lv<.5&&!own){float e=panels(w+(q2.rg-.5)*.8),k=smoothstep(.4,-.4,e)*uYears.z;if(k>0.){ // mown grass above, thin and brown on the lower panels
   float low=smoothstep(33.5,30.,alt+(q2.b-.5)*2.);vec4 pg=tileG(3,w+3.,wx,wy,11.);vec3 so=mix(${lin('#372f26')},${lin('#4e4438')},pg.b)*ed,g=mix(mix(${lin('#35452a')},${lin('#475632')},smoothstep(.35,.65,pg.r)),${lin('#5d5c40')},smoothstep(.50,.72,sp*.5+pg.g*.5)*.7)*(.52+.36*gd)*(.8+.35*tuft);g=mix(g,so,max(low*smoothstep(.22,.40,sp*.3+pg.a*.5+.12),.7*smoothstep(.60,.72,pg.a*.7+sp*.3)));
-  col=mix(col,g,k);ao=mix(ao,1.,k);nt*=1.-.4*k;dim*=1.-k;dens*=1.-k;pv*=1.-k;}}
+  col=mix(col,g,k);ao=mix(ao,1.,k);nt*=1.-.4*k;dim*=1.-k;dens*=1.-k;pv*=1.-k;}
+  e=cleared(w+(q2.rg-.5)*.4);k=smoothstep(.3,-.3,e)*uYears.z;if(k>0.){ // left of the panels old concrete, grey below the path and black above it; under them beds in rows along the slope
+   vec4 st=tileG(3,vec2(w.x,w.y*.3)+5.,vec2(wx.x,wx.y*.3),vec2(wy.x,wy.y*.3),13.);float run=smoothstep(.5,.72,st.b*.7+q2.r*.3),pale=smoothstep(.66,.8,st.r*.6+tuft*.4),up=smoothstep(30.7,31.5,-w.y),along=-w.y+w.x*.42;
+   vec3 lo=mix(${lin('#8b877e')},${lin('#4d4a45')},run*.75)*(.8+.34*q2.g),hi=mix(mix(${lin('#2a2825')},${lin('#474339')},st.g),${lin('#8d8a82')},pale*.8),bed=mix(${lin('#574a39')},mix(${lin('#3f5229')},${lin('#667441')},st.r),smoothstep(-.35,.25,sin(along*4.6+q2.b*3.)+(st.a-.5)*2.4))*(.75+.4*gd*.5);
+   col=mix(col,mix(mix(lo,hi,up),bed,smoothstep(1.2,2.1,w.x)*smoothstep(-.3,.3,-w.y-30.4+.4*w.x+8.*smoothstep(14.,19.,w.x))),k);ao=mix(ao,1.,k);nt*=1.-.5*k;rough=mix(rough,.9,k);dim*=1.-k;dens*=1.-k;pv*=1.-k;}}
  // The landslide of June 1925: a bank of spoil gave way under Stubbs Road and left a hollow there; below it the mud tore a track down to the back of the house
  if(uEra.w>0.&&abs(w.x+6.)<30.&&w.y<-27.&&w.y>-150.){vec4 r1=tileG(3,w+9.,wx,wy,27.),r2=tileG(3,w.yx+5.,wx.yx,wy.yx,6.3);
   float v=-w.y,cx=${f1(SLIDE[3][0])}+${f1(SLIDE[2][0]-SLIDE[3][0])}*sat((v-30.3)/36.7)+${f1(SLIDE[1][0]-SLIDE[2][0])}*sat((v-67.)/33.)+${f1(SLIDE[0][0]-SLIDE[1][0])}*sat((v-100.)/32.),head=smoothstep(110.,124.,v),hw=mix(${f1(SLIDE[3][2])},6.,sat((v-30.3)/55.))+head*6.5*(.8+.5*q2.r);
@@ -719,7 +747,7 @@ function walls(ctx,runs){
 // ---- On the sprayed slope behind the temple: the path between the two lifts with its drain, stairs with ochre handrails up the right side and
 // along the top edge, and the way on through the wood to a clearing with old graves (aerial views of 2014-17)
 function slopeWorks({height:H}){
- let k=new Kit({name:'slope behind the temple',seed:95});const r=rng(95),grey='#b3ab9b',pale='#c2b9a6',ochre='#a9742f'
+ let k=new Kit({name:'slope behind the temple',seed:95});const k0=k,r=rng(95),grey='#b3ab9b',pale='#c2b9a6',ochre='#a9742f'
  const normals=P=>P.map((p,i)=>{const a=P[max(0,i-1)],b=P[min(P.length-1,i+1)],l=hypot(b[0]-a[0],b[1]-a[1])||1;return [-(b[1]-a[1])/l,(b[0]-a[0])/l]})
  // A band along a line: between two distances to its left, its surface dz above the line, sides reaching down
  const band=(P,a,b,dz,deep)=>{const N=normals(P),q=(i,o,z)=>[P[i][0]+N[i][0]*o,P[i][1]+N[i][1]*o,P[i][2]+dz-z];for(let i=0;i+1<P.length;i++){const j=i+1;k.face([q(i,a,0),q(j,a,0),q(j,b,0),q(i,b,0)]);k.face([q(i,a,deep),q(j,a,deep),q(j,a,0),q(i,a,0)]);k.face([q(j,b,deep),q(i,b,deep),q(i,b,0),q(j,b,0)])}
@@ -743,8 +771,33 @@ function slopeWorks({height:H}){
  for(let i=0;i<13;i++){const x=r.range(84.5,98),y=r.range(7,17);if(hypot(x-q[0],y-q[1])<2.4||hypot(x-97,y-8)<1.6)continue;old.mat('granite',r()<.5?'#c9c5b8':'#a5a092').frame(x,y,H(x,y),r.range(-30,10),()=>{old.box(-.42,-.95,-.4,.42,.95,.16);if(r()<.6)old.box(-.36,.8,.1,.36,.95,.85)})}
  // Channels that frame the panels above the tower: each a trough between two low kerbs, stepped where it runs straight down
  const back=new Kit({name:'slope above the tower',seed:97}),lay=(k0,P,w=.2)=>k0.piece({},()=>{const L=ease(line(P,1.9));k=k0;k0.use('concrete','#bdb6a7',()=>{band(L,-w-.1,-w,.16,.8);band(L,-w,w,.02,.7);band(L,w,w+.1,.16,.8)})})
- const own=k;for(const [a,b] of [[[20.2,78.4],[49.1,72.9]],[[15.6,63.4],[41.4,56.7]],[[12.7,49.6],[37,43]],[[10.9,38.1],[27.8,32.9]]])lay(back,[a,b]);lay(back,[[27.8,32.9],[36.5,37.6],[37,43],[41.4,56.7],[46.2,66.5],[49.1,72.9]],.3);lay(back,[[10.9,38.1],[12.7,49.6],[15.6,63.4],[20.2,78.4]],.17);k=own
- return [k,old,back]
+ const own=k;for(const [a,b] of [[[20.2,78.4],[49.1,72.9]],[[15.6,63.4],[41.4,56.7]],[[-1,53.2],[37,43]],[[1.7,41],[33.6,31.2]]])lay(back,[a,b]);lay(back,PANELS.slice(0,4),.13);lay(back,PANELS.slice(4,12),.3);lay(back,PANELS.slice(12,15),.17);lay(back,[[1.9,29.8],[1.7,41],[-1,53.2]],.24);lay(back,[[-11.7,39],[-11.3,32.9]],.24)
+ // a tan path between the two lifts of the old concrete, another along its foot that goes on as a narrow pale one below the beds, and stairs
+ const on=(P,a,b,c)=>back.piece({},()=>{k=back;back.use('concrete',c,()=>band(ease(line(P,1.6)),a,b,-.02,.7))}),climb=(a,b,w)=>back.piece({},()=>{k=back;back.use('concrete','#a8a294',()=>flight([...a,H(...a)+.12],[...b,H(...b)+.12],w,.6))})
+ on([[-21,36.6],[-12,38.9],[-2.8,40.9]],-.55,.55,'#9b907f');on([[-14.4,29.7],[-9,30.9],[-3,31.5],[1.3,31.3]],-.5,.5,'#a09584');on([[2.3,29.6],[9.8,26.9],[15.6,24.4]],-.28,.28,'#c0b7a4')
+ climb([-1,33.2],[-.2,39.4],1.15);climb([6.3,40.4],[9.7,49.3],.95);climb([10,51.2],[10.6,59.6],.95);k=own
+ // The drains of the plastered face behind the wards
+ const rim=new Kit({name:'drains of the plastered face',seed:98});lay(rim,BROW,.16);lay(rim,[[67.6,20.2],[69.6,15.7],[71.9,13.9],[74.4,11.4],[76.8,8.4]],.13)
+ // Behind the wings today: a wide stair of boards and bamboo in two flights from a small terrace at 16 m up to a path at 27 m that comes along the slope
+ // from the corner beside the Central Block, with a light fence and a sheet-metal drain on its outer side (measured in the aerial views of 2014-17)
+ const up=new Kit({name:'stair behind the wings',seed:99}),wood='#8d7d66',cane='#a08f70',zink='#9db4b6';k=up
+ const post=(x,y,z)=>k.cylinder(x,y,min(H(x,y),z-.1)-.3,z+1.12,.04,.036,5,{caps:false})
+ const boards=([a,b],w)=>{const L=hypot(b[0]-a[0],b[1]-a[1]),n=round((b[2]-a[2])/.19),h=(b[2]-a[2])/n,d=L/n,m=max(2,round(L/2.1)),at=(t,o)=>[mix(a[0],b[0],t)-(b[1]-a[1])/L*o,mix(a[1],b[1],t)+(b[0]-a[0])/L*o,mix(a[2],b[2],t)]
+  k.use('timber',wood,()=>k.frame(a[0],a[1],a[2],atan2(b[1]-a[1],b[0]-a[0])*180/PI,()=>{for(let i=0;i<n;i++){const e=r()*.16,q=r()*.16;k.box(i*d,-w/2-e,(i+1)*h-.05,(i+.82)*d,w/2+q,(i+1)*h)}}))
+  k.use('timber',cane,()=>{for(const o of [-w/2-.05,0,w/2+.05]){for(const z of o?[-.12,.55,1.05]:[-.12])k.tube([at(0,o),at(1,o)].map(p=>[p[0],p[1],p[2]+z]),z<0?.05:.035,5);if(o)for(let i=0;i<=m;i++)post(...at(i/m,o))}})}
+ k.piece({},()=>boards(FLIGHTS[0],2.9));k.piece({},()=>boards(FLIGHTS[1],2.7))
+ k.piece({},()=>k.use('timber',wood,()=>{for(let x=66.2;x<70.75;x+=.19)k.box(x,x<67.4?-.93:-4.3,20.94,x+.155,x<68.6?1.62:.45,20.99)}))
+ k.piece({},()=>k.use('timber',cane,()=>{const Q=[[67.45,-4.36],[70.85,-4.36],[70.85,.5],[68.75,.5],[68.75,1.68],[66.9,1.68]];for(const z of [.55,1.05])k.tube(Q.map(p=>[...p,20.99+z]),.035,5);for(const [x,y] of [...Q,[70.85,-1.9],[69.2,-4.36]])post(x,y,20.99);for(const y of [-4.2,-1.9,.35])k.tube([[67.4,y,20.88],[70.8,y,20.88]],.05,5)}))
+ // the terrace it starts from, with a low white wall round a bed of shrubs, and planks laid along the foot of the slope behind it
+ k.piece({},()=>k.use('concrete',pale,()=>{k.box(46.6,-5.6,11,54.4,-1.9,16);k.box(46.6,-5.75,15.6,54.4,-5.5,16.5);k.box(46.45,-5.75,15.6,46.7,-1.9,16.5)}))
+ k.piece({},()=>k.use('timber','#9c9484',()=>{const A=[46.4,1.2],B=[53.8,-1.1],L=hypot(B[0]-A[0],B[1]-A[1]),c=(B[0]-A[0])/L,s=(B[1]-A[1])/L;for(let i=0;i<6;i++)for(let j=0;j<3;j++){const o=i*.29-.84,t=(j+r()*.12)*L/3,u=(j+.94)*L/3,p=q=>{const x=A[0]+c*q-s*o,y=A[1]+s*q+c*o;return [x,y,H(x,y)]},a=p(t),b=p(u);k.face([[a[0],a[1],a[2]+.16],[b[0],b[1],b[2]+.16],[b[0]-s*.25,b[1]+c*.25,b[2]+.16],[a[0]-s*.25,a[1]+c*.25,a[2]+.16]])}}))
+ // the path, its drain and fence, and the troughs that carry the water down
+ const P=[];TRACK.forEach((q,i)=>{const b=TRACK[i+1];if(!b)return P.push(q);const n=round(hypot(b[0]-q[0],b[1]-q[1])/1.2);for(let t=0;t<n;t++)P.push(q.map((v,j)=>mix(v,b[j],t/n)))})
+ for(let i=1;i+1<P.length;i++)P[i]=[...P[i].slice(0,2),(P[i-1][2]+2*P[i][2]+P[i+1][2])/4]
+ k.piece({},()=>{k.use('concrete','#77715f',()=>band(P,-.78,.6,.05,1.6));k.use('panel',zink,()=>band(P,-1.02,-.78,.09,1.6))})
+ k.piece({},()=>k.use('paint',zink,()=>{const N=normals(P),L=P.map((p,i)=>[p[0]-N[i][0]*1.02,p[1]-N[i][1]*1.02,p[2]+.08]);for(const z of [.12,1.05])k.tube(L.map(p=>[p[0],p[1],p[2]+z]),.022,4);for(let i=0;i<L.length;i++)k.cylinder(L[i][0],L[i][1],L[i][2]-.2,L[i][2]+1.07,.025,.025,5,{caps:false});for(let i=0;i+1<L.length;i++)for(let t=.14;t<1;t+=.14){const q=L[i].map((v,j)=>mix(v,L[i+1][j],t));k.tube([[q[0],q[1],q[2]+.12],[q[0],q[1],q[2]+1.05]],.007,3)}}))
+ for(const [Q,w] of [[[[37.7,6.2],[37.4,2.6]],.16],[[[48.6,11.9],[48.5,15.4]],.2],[[[69.2,-4.7],[73,-7.7]],.16]])lay(up,Q,w)
+ return [k0,old,back,rim,up]
 }
 // ---- Boats: small models in a few sizes, moored or under way along the fairway
 const FAIRWAY=[[700,-4600],[1050,-3300],[1250,-2400],[1600,-1500],[2150,-850],[2800,-480],[3700,-200],[4800,250],[6200,800]]
@@ -826,7 +879,7 @@ export function build(ctx){
  const mesh=landMesh(h,on,H,holes);skirt(mesh,OLDLOT,2.4);const land=finish(mesh,treeHeights(ctx));lap('mesh')
  const maps=bake(ctx,tier.tex>=1024?1024:512);lap('bake')
  // ---- materials
- const u={tMap:U(maps.maps),tTile:U(maps.tiles),tRise:U(maps.rise),uCover:U(new T.Vector4(0,0,0,1)),uShore:U(new T.Vector4(0,0,0,1)),uEra:U(new T.Vector4()),uChunam:U(0),uYears:U(new T.Vector3()),uHill:U(new T.Vector4()),uLampCol:U(new T.Vector3(1,.7,.4)),uTree:U(new T.Vector4(0,0,0,1)),uTex:U(maps.size),
+ const u={tMap:U(maps.maps),tTile:U(maps.tiles),tRise:U(maps.rise),uCover:U(new T.Vector4(0,0,0,1)),uShore:U(new T.Vector4(0,0,0,1)),uEra:U(new T.Vector4()),uChunam:U(new T.Vector2()),uYears:U(new T.Vector3()),uHill:U(new T.Vector4()),uLampCol:U(new T.Vector3(1,.7,.4)),uTree:U(new T.Vector4(0,0,0,1)),uTex:U(maps.size),
   tSky:U(engine.atmo.skyRT.texture),tDome:U(engine.clouds.domeRT.texture),uNightSky:engine.probe.night}
  const fine=tier.taps>5,landMat=engine.material({name:'land',tinted:false,uniforms:u,vertex:LAND_V,surface:LAND}),seaMat=engine.material({name:'sea',tinted:false,uniforms:u,surface:SEA_F})
  const crownMat=engine.material({name:'crowns',tinted:false,uniforms:u,vertex:CROWN_V,surface:CROWN,defines:{STEPS_N:fine?20:14,STEPS_M:fine?12:9,STEPS_F:fine?7:5,SHADE:fine?4:3}})
@@ -859,7 +912,7 @@ export function build(ctx){
  const near=[...Object.values(blocks.blocks).map(b=>b[4]),...city.buildings.map(b=>b.ring)].filter(r=>r&&hypot(r[0][0],r[0][1])<330).map(r=>({r,x0:min(...r.map(p=>p[0])),x1:max(...r.map(p=>p[0])),y0:min(...r.map(p=>p[1])),y1:max(...r.map(p=>p[1]))}))
  const runs=wallRuns(ctx,(x,y)=>near.some(b=>x>b.x0&&x<b.x1&&y>b.y0&&y<b.y1&&inside(b.r,x,y))),W=walls(ctx,runs),built=[];for(const k in W.kits){const b=W.kits[k].build(engine,{assembled:false,probe:false,parent:group}),late=k==='late';tris+=b.tris;built.push([b.group,late?1977:k.startsWith('new upper')?1964:k.startsWith('new')?1950:0,k.endsWith('until')?1977:3000])}
  if(W.strips.length){const m=new T.Mesh(patches(W.strips),landMat.main);engine.add(m,landMat,{cast:false,parent:group});tris+=W.strips.length*2}
- const [works,graves,channels]=slopeWorks(ctx).map((k,i)=>k.build(engine,{probe:false,assembled:i!==1,parent:group}));tris+=works.tris+graves.tris+channels.tris
+ const [works,graves,channels,rim,zigzag]=slopeWorks(ctx).map((k,i)=>k.build(engine,{probe:false,assembled:i!==1,parent:group}));tris+=works.tris+graves.tris+channels.tris+rim.tris+zigzag.tris
  lap('walls')
  const fleet=boats(engine,group),level=heightMap(ctx);tris+=fleet.tris;lap('boats')
  // The landslide follows the phase; the film may take it over until the phase moves on (as in the part that builds the mud itself)
@@ -869,10 +922,10 @@ export function build(ctx){
   const p=s.p,y=calendar(p);share(y,COVER,u.uCover.value);shoreShare(y,u.uShore.value);u.uTree.value.copy(u.uCover.value)
   u.uEra.value.set(1-smooth(1926,1938,y),smooth(1966,1984,y),1-smooth(1925,1929,y),p<.655?0:1-Math.pow(sat((y-1925.46)/7.9),.62));u.uYears.value.set(smooth(1945,1947,y)*(1-smooth(1964,1967,y)),SLIDE[0][1]+1-(slip??smooth(.655,.675,p))*FLOW,smooth(2005.6,2006.6,y))
   u.uHill.value.set(y<1965?mix(45,20,smooth(1924,1937,y)):0,mix(.20,.46,smooth(1922,1936,y)),60*smooth(1965,1972,y),(s.state?.lamps??s.night)*lampShare(y))
-  u.uChunam.value=smooth(1953.6,1954.8,y)*(1-smooth(1964,1971,y))
+  u.uChunam.value.set(smooth(1953.6,1954.8,y)*(1-smooth(1964,1971,y)),table(MOSS,y))
   const w=smooth(2012,2021,y);u.uLampCol.value.set(1,mix(.62,.86,w),mix(.28,.66,w)).multiplyScalar(1.1)
   for(const [g,a,b] of built)g.visible=y>=a&&y<b
-  works.set(sat((y-1995)/2.4),{spread:.3,lift:1.5});channels.set(sat((y-2005.4)/1.4),{spread:.3,lift:1.5})
+  works.set(sat((y-1995)/2.4),{spread:.3,lift:1.5});channels.set(sat((y-2005.4)/1.4),{spread:.3,lift:1.5});rim.set(sat((y-1953.6)/1.1),{spread:.3,lift:1.5});zigzag.set(sat((y-2009)/1),{spread:.3,lift:1.5})
   fleet.update(y,s.time||0,s.state?.wind??.35);level(p)
  }
  update({p:8,night:0,time:0});lap('done')
