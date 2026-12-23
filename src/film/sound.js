@@ -22,7 +22,15 @@ export class Sound{
   if(this.ctx)return this.ctx.resume().catch(()=>{})
   const C=window.AudioContext||window.webkitAudioContext;if(!C){this.failed=true;return}
   const c=this.ctx=new C(),x=EXT();this.master=c.createGain();this.master.gain.value=this.on?this.level:0;this.master.connect(c.destination)
-  const s=this.score=new Audio(this.base+'score'+x);s.preload='auto';s.onerror=()=>{this.failed=true};s.onplaying=()=>{this.ready=true;this.sync()};s.onwaiting=()=>{this.ready=false}
+  const s=this.score=new Audio(this.base+'score'+x);s.preload='auto';s.onwaiting=()=>{this.ready=false}
+  // Enough of the score has arrived to start with it, or it never will.
+  this.loaded=new Promise(k=>{s.oncanplaythrough=k;s.onerror=()=>{this.failed=true;k()}})
+  // After a gap in the connection the picture is ahead: the score skips to it, so that the film never jumps back.
+  s.onplaying=()=>{const lag=this.t+(performance.now()-this.mark)/1000-s.currentTime;this.ready=true;if(this.playing&&lag>.5&&lag<30)s.currentTime=Math.min(this.length-.05,s.currentTime+lag);else this.sync()}
+  // A media key or a call on the phone stops and starts the score behind our back; the picture goes with it.
+  s.onpause=()=>{if(this.playing&&s.paused&&!s.ended)this.onstop?.()};s.onplay=()=>{if(!this.playing&&!s.paused)this.onstart?.()}
+  if(navigator.mediaSession&&window.MediaMetadata)navigator.mediaSession.metadata=new MediaMetadata({title:'山村道二號',artist:'養和醫院建築史'})
+  s.play().catch(()=>{});s.pause() // started once inside the click, or Safari would keep it locked by the time the set is built
   const m=c.createMediaElementSource(s);this.music=c.createGain();m.connect(this.music).connect(this.master)
   const get=async n=>{const r=await fetch(this.base+n+x);if(!r.ok)throw Error(n);return c.decodeAudioData(await r.arrayBuffer())}
   for(const [k,b] of Object.entries(this.beds))get('amb_'+k).then(buf=>{b.buffer=buf;b.gain=c.createGain();b.gain.gain.value=0;b.gain.connect(this.master);if(this.playing)this.bed(b)}).catch(()=>{})
@@ -42,7 +50,8 @@ export class Sound{
   this.t=t;this.last=t;this.mark=performance.now();this.playing=true;const s=this.score;if(!s||this.failed)return Promise.resolve(false)
   for(const b of Object.values(this.beds))this.bed(b)
   if(Math.abs(s.currentTime-t)>.03)s.currentTime=t
-  return s.play().then(()=>{this.sync();return true}).catch(()=>{this.blocked=true;return false})
+  // Only a locked browser counts as blocked; a start that is called off by the next pause does not.
+  return s.play().then(()=>true).catch(e=>{if(e?.name==='NotAllowedError')this.blocked=true;return false})
  }
  pause(){this.time();this.playing=false;this.score?.pause();this.hush(.25);for(const n of this.live||[])try{n.stop(this.ctx.currentTime+.3)}catch{}this.live=[]}
  seek(t){this.t=t;this.last=t;this.mark=performance.now();if(this.score&&!this.failed)this.score.currentTime=Math.min(t,this.length-.05)}

@@ -17,6 +17,9 @@ const pad=i=>String(i).padStart(2,'0')
 let p=0,idx=-1,mode=0,jump=null,auto=false,tempo=1,hold=0,time=0,motion=!reduce.matches,marks=true,goal=0,fine=true
 let lastRendered=-10,wasRunning=false,noGL=false,developed=0,touched=0,ready=false
 const pictureBook=gallery(),view=new View(canvas,()=>{touched=performance.now();invalidate()})
+// What needs the finished set stays out of reach until it stands; the time bar and the texts work from the first moment.
+const needs=[...$$('.viewer>:is(.views,.compass,.labelLayer,.tools)'),canvas],asks=[$('#inspect'),$('[data-popup="compare"]')]
+const reach=(set,pages=set)=>{for(const e of needs)e.inert=!set;for(const b of asks)b.disabled=!pages}
 // A picture that is still being asked for keeps the renderer busy; otherwise it finishes the still and rests.
 const invalidate=()=>{developed=0}
 const announce=t=>{$('#announce').textContent=t}
@@ -43,7 +46,7 @@ function showing(p,i){
  if(!sub)return chapters[i]
  const [,,id,era,title,text,f1,f2,refs,archive,caption]=sub
  const c=chapters[id]
- return {...c,era,title,text,refs,archive:archive||c.archive,caption:caption||c.caption,fields:[f1,f2],year:yearAt(p),note:text+' 此段的街景和施工時間分配為示意。'}
+ return {...c,era,title,text,refs,archive:archive||c.archive,caption:caption||c.caption,fields:[f1,f2],year:yearAt(p),note:text+'此段的街景和施工時間分配為示意。'}
 }
 function sync(force=false,yearOverride){
  let i=Math.max(0,Math.min(last,Math.floor(p+1e-9)))
@@ -122,13 +125,14 @@ function pause(){jump=null;auto=false;hold=0;controls()}
 function goto(v){
  let to=Math.max(0,Math.min(last,v))
  pause();if(site>=0){exitSurvey();switchMode(0)}goal=to
- if(reduce.matches||Math.abs(to-p)<.025||noGL)setP(to)
+ if(reduce.matches||Math.abs(to-p)<.025||!ready)setP(to)
  else jump={from:p,to,dur:2.25+.49*(Math.abs(to-p)-1),t:0}
  controls();invalidate()
 }
 function previous(){goto(Math.ceil((jump?goal:p)-.000001)-1)}
 function next(){goto(Math.floor((jump?goal:p)+.000001)+1)}
 function toggle(){
+ if(!ready){goto(p>=last?0:Math.floor(p+.000001)+1);return} // without moving pictures the chapters are turned one by one
  if(auto||jump){pause();return}
  if(p>=last-.000001)setP(0)
  if(site>=0){exitSurvey();switchMode(0)}auto=true;hold=Number.isInteger(p)?1.6:0;controls();invalidate()
@@ -136,8 +140,8 @@ function toggle(){
 let dragging=false
 function frame(now){
  requestAnimationFrame(frame)
- if(!ready||film.active()||oldFilm.active()||popup.open||pictureBook.open()||document.hidden||view.away)return
- let dt=Math.max(.001,Math.min(.1,(now-lastRendered)*.001))
+ if(!ready||film.active()||oldFilm.active()||popup.open||pictureBook.open()||document.hidden||view.busy)return
+ let dt=Math.max(.001,Math.min(.2,(now-lastRendered)*.001)) // down to five pictures a second everything still takes its proper time
  const busy=auto||jump||dragging||view.k<1||now-touched<2500
  // Nobody is steering: thirty pictures a second are enough for a street, and none once a still has been developed.
  if(!busy&&(motion?now-lastRendered<30:developed>70))return
@@ -156,16 +160,16 @@ function frame(now){
   }
  }
  if(motion)time+=dt
- view.governor.begin();const moving=view.render(p,time,motion?dt:0,{still:!motion&&!busy||!motion&&developed>0});if(busy)view.governor.end(dt,s=>view.apply(s))
+ view.governor.begin();const moving=view.render(p,time,dt,{street:motion,still:!motion&&!busy||!motion&&developed>0});if(busy)view.governor.end(dt,s=>view.apply(s))
  developed=moving?0:developed+1
  angle.style.transform='rotate('+(-view.heading())+'rad)'
  locate()
 }
-function switchMode(k,pose=null,inspecting=false){
+function switchMode(k,pose=null,inspecting=false,cut=false){
  if(!inspecting)exitSurvey()
  mode=k;$$('[data-mode]').forEach(e=>{let on=+e.dataset.mode===k;e.classList.toggle('active',on);e.setAttribute('aria-pressed',on)})
  if(!ready)return
- view.rig.move(k,pose,{cut:reduce.matches,time:inspecting?1.5:1.9});invalidate()
+ view.rig.move(k,pose,{cut:cut||reduce.matches,time:inspecting?1.5:1.9});invalidate()
 }
 function pointYear(t){return Math.round(t/last*10000)/100+'%'}
 function hovering(e){
@@ -173,12 +177,18 @@ function hovering(e){
  const t=clip((e.clientX-rect.left-9)/(rect.width-18))*last
  bubble.classList.add('active');bubble.style.setProperty('--at',pointYear(t));bubble.textContent=yearAt(t)
 }
+// The street can be made to stand still, with the key or, where there is no keyboard, from the help page.
+function stir(on=!motion){
+ motion=on;const b=$('#stir');if(b){b.textContent=motion?'暫停街景動態':'繼續街景動態';b.hidden=noGL}
+ invalidate()
+}
 function openPop(kind){
  if(popup.open)return
  wasRunning=auto;auto=false
  if(kind==='compare'){if(ready)compare(view,idx);return}
  openDialog(kind,idx,pictures[frameYear(record)],{...record,frameYear:frameYear(record)})
  const book=$('#openBook'),old=$('#openOldFilm');if(book)book.onclick=()=>{popup.close();pictureBook.show(idx)};if(old)old.onclick=()=>{popup.close();oldFilm.open()}
+ if(kind==='help'){stir(motion);$('#stir').onclick=()=>stir()}
 }
 function fullscreen(){
  if(document.fullscreenElement)document.exitFullscreen()
@@ -193,9 +203,15 @@ function setFull(){
 }
 function goNorth(){if(!ready)return;const g=view.rig.goal;switchMode(2,[g[0],g[1],Math.min(g[2],33),131.4,g[5]>4?Math.max(g[4],48):50,Math.max(g[5],230),36])}
 init();miniMap()
-const film=theatre({canvas,load:f=>view.load(f),governor:view.governor,
- onOpen(){pause();view.away=true;if(view.rig)view.rig.off=true},
- onClose({p:at}){view.away=false;if(view.rig){view.rig.off=false;view.rig.move(0,null,{cut:true});view.now={...view.to};view.engine.state.race=0}if(!ready&&view.live)begin();lastRendered=performance.now();if(at!=null)setP(at);view.resize();invalidate()}
+const film=theatre({canvas,load:f=>view.load(f),governor:view.governor,older(){oldFilm.open(0,true)},
+ onOpen(){pause();exitSurvey();view.away=true;if(view.rig)view.rig.off=true},
+ // Back on the page in the year the film had reached, seen from the standard place.
+ onClose({p:at}){
+  view.away=false;canvas.hidden=noGL;if(at!=null)setP(at);if(!view.live)return
+  view.rig.off=false;view.now={...view.to};view.k=1;view.engine.state.race=0;view.engine.invalidate(true) // nothing may keep the light of the film
+  if(ready){view.rig.p=p;switchMode(0,null,false,true);view.resize()}else begin()
+  lastRendered=touched=performance.now();invalidate()
+ }
 })
 const oldFilm=archiveFilm({
  photos:pictures,available:()=>ready,full:fullscreen,release(){lastRendered=performance.now();invalidate()},
@@ -261,7 +277,7 @@ window.addEventListener('keydown',e=>{
  else if(key==='c')openPop('compare')
  else if(key==='m')openPop('map')
  else if(key==='p')pictureBook.show(idx)
- else if(key==='s'){motion=!motion;invalidate();announce(motion?'街景動態已開啟':'街景動態已暫停')}
+ else if(key==='s'){stir();announce(motion?'街景動態已開啟':'街景動態已暫停')}
  else if(key==='escape'&&document.body.classList.contains('fit')){document.body.classList.remove('fit');setFull()}
  else if(key==='+'||key==='=')view.rig?.dolly(.8)
  else if(key==='-'||key==='_')view.rig?.dolly(1.25)
@@ -278,31 +294,39 @@ function showStill(i){
  $('#stillYear').textContent=chapters[i].year+' 年　·　靜態預覽'
 }
 function begin(){
- if(ready)return;ready=true;view.resize();const want=view.light;view.light='dawn';if(want!=='dawn')setLight(want,true)
- view.render(p,time,0);locate();$('#wait').classList.add('gone');setTimeout(()=>{$('#wait').hidden=true},900);lastRendered=performance.now();touched=lastRendered;requestAnimationFrame(frame)
+ if(ready)return;ready=true;reach(true);view.resize();const want=view.light;view.light='dawn';if(want!=='dawn')setLight(want,true)
+ view.rig.p=p;switchMode(mode,null,false,true);view.render(p,time,0);locate();$('#wait').classList.add('gone');setTimeout(()=>{$('#wait').hidden=true},900);lastRendered=performance.now();touched=lastRendered;requestAnimationFrame(frame)
 }
 view.onlost=()=>{
- ready=false;if(film.active())film.leave();const w=$('#wait');w.hidden=false;w.classList.remove('gone');w.classList.add('lost');w.style.setProperty('--load','0%');$('#waitText').textContent='顯示卡中斷了三維畫面';$('#again').hidden=false;$('#again').onclick=()=>location.reload()
+ ready=false;reach(false);if(film.active())film.leave();if(popup.open)popup.close();const w=$('#wait');w.hidden=false;w.classList.remove('gone');w.classList.add('lost');w.style.setProperty('--load','0%');$('#waitText').textContent='顯示卡中斷了三維畫面';$('#again').hidden=false;$('#again').onclick=()=>location.reload()
+}
+// Addresses that lead straight to one part of the page.
+function visit(hash){
+ if(hash==='#documentary')film.open(0,{auto:!reduce.matches})
+ else if(/^#street-[1-7]$/.test(hash))inspect(+hash.at(-1)-1)
+ else if(hash==='#cinema')oldFilm.open(0,!reduce.matches)
 }
 async function start(){
  const hash=location.hash
+ reach(false)
  try{
-  await document.fonts.ready
+  await Promise.race([document.fonts.ready,new Promise(k=>setTimeout(k,4000))])
   if(hash==='#2022')setP(8)
   // The film shows its own loading screen; the page behind it wakes up when the film is left.
-  if(hash==='#documentary'){film.open(0,{auto:!reduce.matches});await view.load();return}
-  await view.load((v,name)=>{$('#wait').style.setProperty('--load',v*100+'%');if(name)$('#waitText').textContent=name})
+  if(hash==='#documentary')visit(hash)
+  await view.load((v,name)=>{const n=Math.round(v*100);$('#wait').style.setProperty('--load',n+'%');$('.loadingline').setAttribute('aria-valuenow',n);if(name)$('#waitText').textContent=name})
   if(film.active())return
-  begin();if(/^#street-[1-7]$/.test(hash))inspect(+hash.at(-1)-1);if(hash==='#cinema')oldFilm.open(0,!reduce.matches)
+  begin();if(hash!=='#documentary')visit(hash)
  }catch(e){
   console.warn('3D unavailable. Using stills.',e.message)
-  noGL=true;motion=false
+  noGL=true;motion=false;reach(false,true)
   $('.viewer').classList.add('staticOnly')
   $('[data-popup="compare"]').hidden=true
   $('#wait').hidden=true
-  canvas.hidden=true
+  canvas.hidden=!film.active()
   showStill(idx)
-  if(/^#street-[1-7]$/.test(hash))inspect(+hash.at(-1)-1)
+  if(hash!=='#documentary')visit(hash)
  }
 }
+addEventListener('hashchange',()=>{if(ready&&!film.active()&&!oldFilm.active()&&!popup.open)visit(location.hash)})
 start()

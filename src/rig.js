@@ -35,7 +35,8 @@ export class Rig{
   const c=this.canvas,f=new Map();let span=0,mid=null
   c.addEventListener('contextmenu',e=>e.preventDefault())
   c.addEventListener('pointerdown',e=>{if(this.off)return;f.set(e.pointerId,[e.clientX,e.clientY]);try{c.setPointerCapture(e.pointerId)}catch{}c.classList.add('dragging');span=0;mid=null})
-  c.addEventListener('pointermove',e=>{const q=f.get(e.pointerId);if(!q||this.off)return;const dx=e.clientX-q[0],dy=e.clientY-q[1];q[0]=e.clientX;q[1]=e.clientY
+  c.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&!e.buttons&&f.size)up(e); // let go outside the picture
+   const q=f.get(e.pointerId);if(!q||this.off)return;const dx=e.clientX-q[0],dy=e.clientY-q[1];q[0]=e.clientX;q[1]=e.clientY
    if(f.size>1){const [a,b]=[...f.values()],d=hypot(a[0]-b[0],a[1]-b[1]),m=[(a[0]+b[0])/2,(a[1]+b[1])/2];if(span)this.dolly(span/max(d,20));if(mid)this.slide(m[0]-mid[0],m[1]-mid[1]);span=d;mid=m}
    else if(e.shiftKey||e.buttons===2||e.buttons===4)this.slide(dx,dy);else this.turn(dx,dy)})
   const up=e=>{f.delete(e.pointerId);span=0;mid=null;if(!f.size)c.classList.remove('dragging')};c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up)

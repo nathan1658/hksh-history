@@ -5,13 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#103c35">
 <title>養和醫院建築史 ｜ 跑馬地 1922–2022</title>
-<meta name="description" content="從愉園到李樹培院，在互動地圖、三維場景和兩分鐘的工程延時影片中，探索養和醫院在跑馬地的百年建築史。非官方歷史重構。">
+<meta name="description" content="從愉園到李樹培院，在即時運算的三維跑馬地和一部互動紀錄片中，走過養和醫院一百年的建築史。非官方歷史重構。">
 <meta property="og:title" content="養和醫院建築史 ｜ 跑馬地 1922–2022">
 <meta property="og:type" content="website">
 <meta property="og:description" content="非官方歷史重構。從跑馬地馬場眺望養和，觀看一百年間的院舍變遷。">
 <meta property="og:image" content="https://nathan1658.github.io/hksh-history/frames/2007.webp">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
-<link rel="preload" href="images/0.webp" as="image" fetchpriority="high">
 <link rel="stylesheet" href="site.css">
 </head>
 <body>
@@ -25,8 +24,8 @@
  </div>
  <div class="dateSpan"><i></i>1922 <b></b> 2022</div>
  <nav>
-  <button id="cinemaStart" disabled aria-label="工程延時" title="馬場定鏡　工程延時 T"><i data-i="movie"></i><span>工程延時</span></button>
-  <button id="inspect" aria-label="實景核對" aria-pressed="false" title="實景核對 V"><i data-i="lens"></i><span>實景核對</span></button>
+  <button id="filmStart" aria-label="觀看紀錄片" title="紀錄片《山村道二號》 T"><i data-i="movie"></i><span>紀錄片</span></button>
+  <button id="inspect" aria-label="街景對照" aria-pressed="false" title="街景對照 V"><i data-i="lens"></i><span>街景對照</span></button>
   <button data-popup="compare" aria-label="今昔對照"><i data-i="compare"></i><span>今昔對照</span></button>
   <button data-popup="sources" aria-label="史料來源"><i data-i="book"></i><span>史料來源</span></button>
   <button data-popup="help" aria-label="操作指南"><i data-i="help"></i><span>操作指南</span></button>
@@ -38,20 +37,26 @@
  <section class="viewer" aria-label="跑馬地院舍三維模型">
   <canvas id="campus" tabindex="0" aria-label="三維院舍。拖動以旋轉，滾動以縮放，方向鍵切換章節。"></canvas>
   <img id="stillFrame" alt=""><span id="stillYear"></span>
-  <div id="wait"><div class="loadingline"></div><span>正在載入跑馬地院舍</span></div>
-  <div id="interpretation"></div>
-  <div class="modes">
-   <button id="photoMode" aria-pressed="false" title="查看寫實重構圖 P"><i data-i="lens"></i>寫實圖</button>
-   <button data-mode="0" class="active" aria-pressed="true"><i data-i="cube"></i>3D 全景</button>
+  <div id="wait"><strong>跑馬地，一九二二年</strong><div class="loadingline" role="progressbar" aria-label="載入進度" aria-valuemin="0" aria-valuemax="100"><span></span></div><span id="waitText" role="status">正在載入跑馬地院舍</span><button id="again" hidden>重新載入</button></div>
+  <div class="views">
+  <div class="modes" role="group" aria-label="視角">
+   <button data-mode="0" class="active" aria-pressed="true"><i data-i="cube"></i>全景</button>
    <button data-mode="1" aria-pressed="false"><i data-i="person"></i>近觀</button>
    <button data-mode="3" aria-pressed="false"><i data-i="tram"></i>街景</button>
    <button data-mode="2" aria-pressed="false"><i data-i="top"></i>鳥瞰</button>
+  </div>
+  <div class="lights" role="group" aria-label="時間與天氣">
+   <button data-light="dawn" aria-pressed="true" title="清晨 L" aria-label="清晨"><i data-i="dawn"></i><span>清晨</span></button>
+   <button data-light="day" aria-pressed="false" title="日間 L" aria-label="日間"><i data-i="day"></i><span>日間</span></button>
+   <button data-light="dusk" aria-pressed="false" title="黃昏 L" aria-label="黃昏"><i data-i="dusk"></i><span>黃昏</span></button>
+   <button data-light="night" aria-pressed="false" title="入夜 L" aria-label="入夜"><i data-i="night"></i><span>入夜</span></button>
+   <button data-light="rain" aria-pressed="false" title="雨天 L" aria-label="雨天"><i data-i="rain"></i><span>雨天</span></button>
+  </div>
   </div>
   <button class="compass" title="朝向正北" aria-label="朝向正北">
   <svg viewBox="0 0 60 60" class="direction"><g fill="none" stroke="#faf6ec" stroke-width="1.2"><circle cx="30" cy="30" r="19.5"/><path d="M30 46v7M7 30h7M46 30h7"/></g>
   <path fill="#fffdf2" d="M30 13l5.5 19-5.5-3.1-5.5 3.1z"/><path fill="#e3c286" d="M30 45l5.5-11-5.5-3-5.5 3z"/><text x="30" y="8" font-family="Manrope,sans-serif" font-size="10" font-weight="750" text-anchor="middle" fill="#fffdf6">N</text></svg></button>
   <div class="labelLayer"><button id="locator" title="按一下近看建築"><span id="label"></span><span class="labelrod"></span><span class="pin"></span></button></div>
-  <button id="renderBadge" title="放大寫實圖 E" hidden><i data-i="expand"></i>AI 寫實重構<span>放大</span></button>
   <div class="tools">
    <button id="quality" aria-pressed="true" aria-label="精細模式" title="切換精細或流暢模式 Q">精細</button>
    <button id="marks" title="隱藏建築標註" aria-label="顯示建築標註" aria-pressed="true"><i data-i="tag"></i></button>
@@ -66,9 +71,9 @@
    <span class="mapcopy">© OpenStreetMap contributors · © 香港特區政府 CSDI</span>
   </div>
   <div id="observing" hidden>
-   <button id="previousPoint" aria-label="上一個核對位置"><i data-i="left"></i></button>
+   <button id="previousPoint" aria-label="上一個對照位置"><i data-i="left"></i></button>
    <span><b id="siteIndex"></b><span id="siteName"></span></span>
-   <button id="nextPoint" aria-label="下一個核對位置"><i data-i="right"></i></button>
+   <button id="nextPoint" aria-label="下一個對照位置"><i data-i="right"></i></button>
   </div>
   <div class="viewerInfo"><i data-i="drag"></i>拖動旋轉<span></span>滾動縮放</div>
   <div id="construction" hidden></div>
@@ -90,7 +95,7 @@
  </aside>
  <aside id="survey" hidden>
   <div class="paper">
-   <div class="sectionhead"><span>實景核對</span><em></em><button id="backStory" title="返回院史 Esc">返回院史 <i data-i="close"></i></button></div>
+   <div class="sectionhead"><span>街景對照</span><em></em><button id="backStory" title="返回院史 Esc">返回院史 <i data-i="close"></i></button></div>
    <h2 id="landmark"></h2>
    <p id="clue"></p>
    <div class="proofActions">
@@ -101,9 +106,9 @@
     <svg id="orientation" role="img" aria-label="北向上，跑馬地院舍與街景視線" viewBox="-91 -130 196 169"></svg>
     <div class="azimuth"><b>N</b><span>↑</span></div>
    </div>
-   <div id="places" aria-label="選擇核對位置"></div>
+   <div id="places" aria-label="選擇對照位置"></div>
    <p class="proofHint" id="heading"></p>
-   <p class="proofHint">按 P 切換重構圖與 3D 模型。核對時請以 2024 年 1 月 Google 街景為準。模型角度與街道細節為估算，外部影像需連線。</p>
+   <p class="proofHint">畫面站在同一位置，朝同一方向。拖動可環視四周，滾動可沿街行走。2024 年 1 月的 Google 街景在新分頁開啟。</p>
   </div>
  </aside>
 </main>
@@ -129,6 +134,37 @@
   <div class="browse"><button id="lastPlate" aria-label="上一張"><i data-i="left"></i></button><button id="nextPlate" aria-label="下一張"><i data-i="right"></i></button></div>
  </div>
 </dialog>
+<section id="film" hidden aria-label="紀錄片《山村道二號》" role="dialog" aria-modal="true" tabindex="-1">
+ <div id="frame"><div id="reel"></div>
+  <div id="titleCard" class="words"><b></b><span lang="en"></span><em>養和醫院 1922–2022</em></div>
+  <div id="subtitle" class="words" aria-live="polite"><strong></strong><p lang="zh-HK"></p><p lang="en"></p></div>
+  <div id="dedication" class="words" aria-live="polite"><p lang="zh-HK"></p><p lang="en"></p>
+   <small>地圖及樓宇 © OpenStreetMap 貢獻者、Overture Maps Foundation、香港特別行政區政府、Shi 等人<br>地形 Mapzen、USGS、NOAA　植被 © ESA WorldCover 2021、Meta、Taylor Geospatial Engine Labs<br>音色 Alexander Holm、N. P. Brosowsky、S. Christian Collins、Versilian Studios、Frank Wen<br>授權條款列於網頁的「史料來源」</small></div>
+  <div id="filmHint" hidden><span class="byMouse">拖動可在這一刻環視四周，滾動可推近拉遠</span><span class="byTouch">拖動可在這一刻環視四周，雙指可推近拉遠</span></div>
+ </div>
+ <div id="slate">
+  <div class="slateMark"><i></i><i></i><i></i></div><strong>山村道二號</strong><p id="slateText" role="status">正在搭建場景</p>
+  <div class="slateBar" id="slateBar" role="progressbar" aria-label="載入進度" aria-valuemin="0" aria-valuemax="100"><span></span></div>
+  <button id="slateStart" hidden><i data-i="play"></i>開始放映</button><button id="slateOld" hidden><i data-i="movie"></i>觀看舊版定鏡影片</button>
+  <small>即時運算的三維紀錄片，片長 4 分 40 秒。建議開啟聲音<span id="slateWide">，並以全螢幕觀看</span>。<span class="turnPhone">手機橫放時，畫面會更闊。</span></small>
+ </div>
+ <div id="deck">
+  <div id="filmParts" role="group" aria-label="章節"></div>
+  <div class="rail"><div class="railLine"></div><div class="railDone"></div><input id="filmSeek" type="range" min="0" max="280" step="0.04" value="0" aria-label="放映位置"></div>
+  <div class="deckRow">
+   <button id="filmBack" title="上一章 ←" aria-label="上一章"><i data-i="prev"></i></button>
+   <button id="filmPlay" title="播放或暫停 空白鍵" aria-label="播放"><i data-i="play"></i></button>
+   <button id="filmOn" title="下一章 →" aria-label="下一章"><i data-i="next"></i></button>
+   <span id="filmStamp"><b>0:00</b> / 4:40</span><span id="filmPart" aria-live="polite"></span>
+   <span class="deckGap"></span>
+   <button id="filmSubs" title="切換字幕 C" aria-label="字幕，中英"><i data-i="cc"></i><span>中英</span></button>
+   <button id="filmTone" title="聲音 M" aria-pressed="true" aria-label="聲音"><i data-i="sound"></i></button>
+   <button id="filmWide" title="全螢幕 F" aria-label="全螢幕"><i data-i="max"></i></button>
+  </div>
+ </div>
+ <button id="filmLeave" title="離開放映 Esc" aria-label="離開放映"><i data-i="close"></i></button>
+</section>
+
 <dialog id="theatre" aria-label="馬場定鏡　養和醫院工程延時">
  <div id="filmBoard">
   <div id="rigTop">
@@ -201,29 +237,6 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-
-fflate
-MIT License
-
-Copyright (c) 2026 Arjun Barrett
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
 
 @fontsource-variable/newsreader
 Copyright 2020 The Newsreader Project Authors (http://github.com/productiontype/Newsreader) Newsreader-Italic[opsz,wght].ttf: Copyright 2020 The Newsreader Project Authors (http://github.com/productiontype/Newsreader)
@@ -419,6 +432,102 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 @fontsource/noto-serif-tc
 Google Inc.
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+
+
+@fontsource/libre-baskerville
+Copyright 2012 The Libre Baskerville Project Authors (https://github.com/impallari/Libre-Baskerville) LibreBaskerville-Italic[wght].ttf: Copyright 2012 The Libre Baskerville Project Authors (https://github.com/impallari/Libre-Baskerville)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

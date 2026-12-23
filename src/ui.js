@@ -70,6 +70,27 @@ function source(n){
  let inner='<strong>'+title+'</strong><span>'+desc+(unavailable?'　·　原網址已失效':'')+'</span>'
  return unavailable?'<div class="source">'+inner+'</div>':'<a class="source" href="'+url+'"'+rel+'>'+inner+'<i>'+icon('arrowUp')+'</i></a>'
 }
+const CC='<a href="https://creativecommons.org/licenses/by/4.0/"'+rel+'>CC BY 4.0</a>',CC3='<a href="https://creativecommons.org/licenses/by/3.0/"'+rel+'>CC BY 3.0</a>',rows=l=>'<div class="commands basis">'+l.map(([a,b])=>'<div><b>'+a+'</b><span>'+b+'</span></div>').join('')+'</div>'
+// How far the model can be trusted, in four steps.
+const TRUST=[
+ ['按測量','現存院舍及院外約 1.2 公里內樓宇的輪廓、底部和頂部標高，取自地政總署「建築物」圖層。道路、電車軌和山形取自公開的地圖及地形資料。'],
+ ['按照片','已拆卸或改建的院舍沒有圖則可用。模型由歷年照片反推鏡頭位置，再求出樓宇的位置、層高和開間。現存院舍的開窗、折角、平台和入口按 Google 街景量度。'],
+ ['推算','用色、背面、室內、天台機電設備和夜間亮燈的房間；1925 年山泥傾瀉的位置和範圍；1928 年病房的位置和外形；大宅縮減和拆卸、南翼露台圍封的年份；施工次序和每層進度；鄰近樓宇的落成年份、早年的街道設施、樹林和海岸線；遠處約五千幢樓宇的高度。'],
+ ['虛構','行人、招牌字號、廣告、車輛編號和路線，以及馬場賽事，只用來表達年代。天氣和燈光並非當日紀錄。']
+]
+// Everybody whose data, pictures or recordings are in here, with the words they ask for.
+const CREDITS=[
+ ['樓宇測量','© 香港特別行政區政府及相關機構。改編自空間數據共享平台的地政總署「建築物」圖層。'],
+ ['街道地圖','© <a href="https://www.openstreetmap.org/copyright"'+rel+'>OpenStreetMap 貢獻者</a>、<a href="https://overturemaps.org/"'+rel+'>Overture Maps Foundation</a>，按 <a href="https://opendatacommons.org/licenses/odbl/1-0/"'+rel+'>ODbL 1.0</a> 使用。由此整理的<a href="data/city.bin.gz" download>城市資料檔</a>以相同授權開放。'],
+ ['樓宇輪廓','部分取自 Shi 等人的<a href="https://doi.org/10.5281/zenodo.8174931"'+rel+'>東亞樓宇輪廓數據</a>（'+CC+'），經簡化。'],
+ ['地形','<a href="https://registry.opendata.aws/terrain-tiles/"'+rel+'>Terrain Tiles</a> by Mapzen。SRTM 及 GMTED2010 由美國地質調查局提供，ETOPO1 由美國國家海洋及大氣管理局提供。'],
+ ['土地覆蓋','<span lang="en">© <a href="https://esa-worldcover.org/en"'+rel+'>ESA WorldCover</a> project 2021, contains modified Copernicus Sentinel data (2021) processed by the ESA WorldCover consortium</span>（'+CC+'）'],
+ ['樹冠高度','<a href="https://arxiv.org/abs/2304.07213"'+rel+'>Canopy Height Map</a>，Meta（Data for Good），由 Taylor Geospatial Engine Labs 整理（'+CC+'），經改編。'],
+ ['物料貼圖','部分以 <a href="https://polyhaven.com/license"'+rel+'>Poly Haven</a>（CC0）的貼圖製作，其餘由程式繪製。'],
+ ['鋼琴','Salamander Grand Piano V3，Alexander Holm（'+CC3+'）'],
+ ['獨奏樂器','管樂、銅管、豎琴和大提琴取自 tonejs-instruments，N. P. Brosowsky（'+CC3+'）'],
+ ['樂團','MuseScore General，S. Christian Collins（MIT）。弦樂為 VSCO 2 Community Edition，Versilian Studios（CC0）。圓號組和定音鼓為 FluidR3 GM，Frank Wen（MIT）。各樂器樣本均經調音、濾波和混音。']
+]
 export function openDialog(type,idx,photo,c=chapters[idx]){
  const popup=$('#popup')
  const key=$('.kicker'),content=$('#content')
@@ -78,24 +99,24 @@ export function openDialog(type,idx,photo,c=chapters[idx]){
   key.textContent='操作指南'
   html='<h2>院舍導覽與簡報操作</h2><div class="commands">'+[
    ['紀錄片','觀看即時運算的紀錄片《山村道二號》，片長 4 分 40 秒。空白鍵播放或暫停，左右鍵跳章，加按 Shift 移動四秒，C 切換字幕，M 開關聲音，Esc 離開。暫停時可拖動環視四周。','T'],
-   ['時間與天氣','在清晨、日間、黃昏、入夜和雨天之間切換。日間太陽的位置按跑馬地的經緯度推算。','L'],
+   ['時間天氣','在清晨、日間、黃昏、入夜和雨天之間切換。日間太陽的位置按跑馬地的經緯度推算。','L'],
    ['逐章講解','按左右方向鍵，或點選下方年份。','←　→'],
-   ['播放或暫停','按播放鍵，或用空白鍵暫停年代推進。','空白鍵'],
-   ['查看工程','慢慢拖動時間軸，停在施工階段，看樓宇逐層搭建。按右下角倍速可切換速度。','0.5× – 2×'],
+   ['播放暫停','按播放鍵，或用空白鍵暫停年代推進。','空白鍵'],
+   ['查看工程','慢慢拖動時間軸，停在施工階段，看樓宇逐層搭建。按右下角的倍數可切換速度。','0.5× – 2×'],
    ['調整視角','拖動旋轉，滾動或雙指開合縮放，按住 Shift 拖動可平移。在街景中，滾動會沿街前行。','＋　−'],
    ['重設視角','點選建築名稱可近看，按重設鍵返回。','R'],
    ['今昔對照','選取兩個年份，左右拉動分隔線比較同一地點。','C'],
    ['街景對照','站到七個 Google 街景的位置，朝同一方向觀看模型。左右鍵切換位置，Esc 返回院史。','V'],
    ['查看地圖','點選左下角地圖，對照現代街道與院舍。','M'],
-   ['繪圖品質','開啟時會自動按裝置選擇品質。畫面不夠順暢時，可切換流暢模式。','Q'],
+   ['繪圖品質','開啟時會按裝置自動選擇品質。畫面不夠順暢時，可切換至流暢模式。','Q'],
    ['全螢幕','適合簡報。按 Esc 關閉彈窗或離開全螢幕。','F'],
-   ['街景動態','暫停或繼續行人、車輛、樹木和雲層的活動。','S'],
+   ['街景動態','暫停或繼續行人、車輛、樹木和雲層的活動。<button id="stir" type="button"></button>','S'],
    ['想像圖冊','翻閱早期以 AI 繪製的想像圖。這些圖像與現時的模型無關。','P']
   ].map(([name,desc,k])=>'<div><b>'+name+'</b><span>'+desc+'</span><kbd>'+k+'</kbd></div>').join('')+'</div><p class="fine">時間軸以里程碑分段。各段長度並不代表相同年數，工程過程為示意動畫。裝置未能使用 WebGL 2 時，網頁會改為顯示各年份的靜態畫面，時間軸與圖文照常可用。</p>'
  }else if(type==='sources'){
   key.textContent='史料來源　/　'+c.year
   let other=references.map((_,i)=>i).filter(i=>(i<13||i>16)&&!c.refs.includes(i))
-  html='<h2>'+c.title+'</h2><p>'+c.note+'</p><div class="sourceset">'+c.refs.map(source).join('')+'</div><h3>圖像與模型</h3><p>三維場景、今昔對照和紀錄片《山村道二號》都由同一個模型即時運算，沒有使用 AI 圖像。物料及植物貼圖取自 <a href="https://polyhaven.com/license" target="_blank" rel="noopener">Poly Haven（CC0）</a>。紀錄片的配樂和環境聲為這個網頁而作。鋼琴音色取自 Alexander Holm 錄製的 Salamander Grand Piano，獨奏管樂、銅管、豎琴和大提琴取自 tonejs-instruments，兩者均以 <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a> 授權，經調音、濾波和混音；其餘管弦樂音色來自 MuseScore General、VSCO 2 和 FluidR3。</p><p>較早期的 AI 想像圖和定鏡影片另行存放，其中的建築細節與史實及現時的模型都有出入。</p><div class="maplinks"><button id="openBook">翻閱 AI 想像圖冊</button><button id="openOldFilm">觀看舊版定鏡影片</button></div><h3>重建方法與限制</h3><p>院址為跑馬地山村道 2 號。現代樓宇按香港特別行政區政府地政總署「建築物」圖層的輪廓及標高建模，開窗、折角、平台及入口按 2024 年 1 月的 Google 街景和歷年照片逐一量度。早年院舍由多幅舊照片反推鏡頭位置，再推算樓宇的位置、層高和開間。院方檔案照片及街景只用作量度，沒有嵌入網頁。</p><p>用色、被遮擋的立面、各層分佈、園景、鄰近唐樓、街道設施和人車屬合理推演。施工次序和進度為示意，並無逐日紀錄。未展示建築內部或地庫。周邊城市的高度資料來自公開地圖數據，舊年代的城市範圍按歷史照片和文獻估計。</p><h3>街景對照位置</h3><div class="sourceset">'+views.map((v,i)=>'<a class="source" href="'+v.url+'"'+rel+'><strong>0'+(i+1)+'　'+v.name+'</strong><span>Google 街景　'+v.lat+'° N　'+v.lon+'° E　方向 '+v.hd+'°</span><i>'+icon('arrowUp')+'</i></a>').join('')+'</div><h3>地圖及樓宇資料</h3><div class="sourceset">'+[13,14,15,16].map(source).join('')+'</div><p class="fine">2024 年 1 月街景只作現代外觀比對，沒有嵌入街景或衛星照片。地政總署記錄李樹培院底部及頂部標高為 11.2 及 151.7 米，兩者相差 140.5 米。天台裝飾、機電設備及樓層分界按照片推算。政府數據取自空間數據共享平台，知識產權屬香港特別行政區政府及相關機構。</p><details><summary>其他文獻與圖資</summary><div class="sourceset">'+other.map(source).join('')+'</div></details><p class="fine">此為獨立歷史重構，與養和醫療集團沒有從屬關係。院方照片版權屬養和及原權利人。地圖 © '+ext('OpenStreetMap 貢獻者','https://www.openstreetmap.org/copyright')+'，按 ODbL 使用。地形資料來自 Mapzen Terrain Tiles，全球 GMTED2010 及 SRTM 數據由美國地質調查局提供。遠處樓宇來自 '+ext('Overture Maps Foundation','https://overturemaps.org/')+' 及 Shi 等人的東亞樓宇輪廓數據（CC BY 4.0），植被參考 '+ext('ESA WorldCover 2021','https://esa-worldcover.org/en')+' 及 Meta／Taylor Geospatial 樹冠高度數據（CC BY 4.0）。</p><details><summary>軟件及字體授權</summary><pre id="license"></pre></details>'
+  html='<h2>'+c.title+'</h2><p>'+c.note+'</p><div class="sourceset">'+c.refs.map(source).join('')+'</div><h3>測量與推算</h3><p>院址為跑馬地山村道 2 號。模型可以說明院舍如何一步步改變，不能用來量度實際的工期或尺寸。</p>'+rows(TRUST)+'<p class="fine">地政總署記錄李樹培院底部和頂部的標高為 11.2 及 151.7 米，相差 140.5 米。院方照片和街景只用作量度，沒有嵌入網頁，也沒有用作貼圖。模型沒有重建地庫，地下部分只在文字列明。</p><h3>圖像與聲音</h3><p>三維場景、今昔對照和紀錄片《山村道二號》都由同一個模型即時運算，沒有使用 AI 圖像。紀錄片的配樂為影片而作，環境聲由程式合成。</p><p>較早期的 AI 想像圖和定鏡影片另行存放，其中的建築細節與史實及現時的模型都有出入。</p><div class="maplinks"><button id="openBook">翻閱 AI 想像圖冊</button><button id="openOldFilm">觀看舊版定鏡影片</button></div><h3>街景對照位置</h3><p>七個位置都按 2024 年 1 月的 Google 街景核對。</p><div class="sourceset">'+views.map((v,i)=>'<a class="source" href="'+v.url+'"'+rel+'><strong>0'+(i+1)+'　'+v.name+'</strong><span>Google 街景　'+v.lat+'° N　'+v.lon+'° E　方向 '+v.hd+'°</span><i>'+icon('arrowUp')+'</i></a>').join('')+'</div><h3>地圖及樓宇資料</h3><div class="sourceset">'+[13,14,15,16].map(source).join('')+'</div><details><summary>其他文獻與圖資</summary><div class="sourceset">'+other.map(source).join('')+'</div></details><h3>資料來源及授權</h3>'+rows(CREDITS)+'<p class="fine">此為獨立歷史重構，與養和醫療集團沒有從屬關係。院方照片版權屬養和及原權利人。</p><details><summary>軟件及字體授權</summary><pre id="license"></pre></details>'
  }else if(type==='map'){
   key.textContent='院舍位置　/　現代地圖'
   html='<h2>香港跑馬地山村道 2 號</h2><svg role="img" aria-label="跑馬地馬場以南的養和醫院及鄰近道路" class="bigmap" viewBox="-186 -167 375 308">'+mapLayers(false)+'</svg><div class="mapkey"><span>養和院舍</span><span>電車軌道</span><span>綠地</span></div><p class="fine">院址參考點　22.26931° N　114.18294° E<br>深綠色為現代院舍，米白色細線為院內行車路線。底圖 © OpenStreetMap 貢獻者。院舍輪廓取自香港特別行政區政府地政總署空間數據共享平台，相關知識產權歸政府及相關機構所有。</p><div class="maplinks">'+ext('Google 衛星圖',satellite)+ext('Google 地圖','https://www.google.com/maps/@22.26946,114.18282,19z')+ext('OpenStreetMap','https://www.openstreetmap.org/?mlat=22.26931&mlon=114.18294#map=18/22.26931/114.18294')+ext('© OpenStreetMap 貢獻者','https://www.openstreetmap.org/copyright')+'</div>'

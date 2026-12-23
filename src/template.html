@@ -37,7 +37,8 @@
  <section class="viewer" aria-label="跑馬地院舍三維模型">
   <canvas id="campus" tabindex="0" aria-label="三維院舍。拖動以旋轉，滾動以縮放，方向鍵切換章節。"></canvas>
   <img id="stillFrame" alt=""><span id="stillYear"></span>
-  <div id="wait"><strong>跑馬地，一九二二年</strong><div class="loadingline"><span></span></div><span id="waitText" role="status">正在載入跑馬地院舍</span><button id="again" hidden>重新載入</button></div>
+  <div id="wait"><strong>跑馬地，一九二二年</strong><div class="loadingline" role="progressbar" aria-label="載入進度" aria-valuemin="0" aria-valuemax="100"><span></span></div><span id="waitText" role="status">正在載入跑馬地院舍</span><button id="again" hidden>重新載入</button></div>
+  <div class="views">
   <div class="modes" role="group" aria-label="視角">
    <button data-mode="0" class="active" aria-pressed="true"><i data-i="cube"></i>全景</button>
    <button data-mode="1" aria-pressed="false"><i data-i="person"></i>近觀</button>
@@ -50,6 +51,7 @@
    <button data-light="dusk" aria-pressed="false" title="黃昏 L" aria-label="黃昏"><i data-i="dusk"></i><span>黃昏</span></button>
    <button data-light="night" aria-pressed="false" title="入夜 L" aria-label="入夜"><i data-i="night"></i><span>入夜</span></button>
    <button data-light="rain" aria-pressed="false" title="雨天 L" aria-label="雨天"><i data-i="rain"></i><span>雨天</span></button>
+  </div>
   </div>
   <button class="compass" title="朝向正北" aria-label="朝向正北">
   <svg viewBox="0 0 60 60" class="direction"><g fill="none" stroke="#faf6ec" stroke-width="1.2"><circle cx="30" cy="30" r="19.5"/><path d="M30 46v7M7 30h7M46 30h7"/></g>
