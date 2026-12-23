@@ -34,11 +34,11 @@ const RISE=`void displace(inout vec3 p,inout vec3 n){
 const WALL=`in float vNet;
 void surface(inout Surf s){
  if(s.ng.y<.5&&vUv.y<0.)tableSurface(s,${MAT.concrete},vUv,vP,vec3(.27,.25,.215));else facadeSurface(s);
- if(vNet>=0.&&abs(s.ng.y)<.5){float k=1.-smoothstep(9.,14.,vNet);vec2 q=vUv;float pole=max(step(abs(fract(q.x*.55)-.5),.045),step(abs(fract(q.y*.62)-.5),.05))*(1.-smoothstep(.12,.5,fwidth(q.x)));
+ if(vNet>=0.&&abs(s.ng.y)<.5){float k=1.-smoothstep(9.,14.,vNet);vec2 q=vUv;float pole=max(step(abs(fract(q.x*.55)-.5),.045),step(abs(fract(q.y*.62)-.5),.05))*(1.-smoothstep(.12,.5,pxOf(q.x)));
   vec3 c=mix(mix(vec3(.40,.32,.20),vec3(.10,.22,.14),vA2.w)*(.75+.5*vnoise(q*.6)),vec3(.44,.34,.18),pole*.8);s.alb=mix(s.alb,c,k*.92);s.emit*=1.-k;s.rough=mix(s.rough,.9,k);s.f0=mix(s.f0,.03,k);s.metal*=1.-k;}
 }
 `
-const SIGN=`uniform sampler2D tSign;void surface(inout Surf s){vec4 t=texture(tSign,vUv);if(t.a<.5)discard;t.rgb/=t.a;vec3 c=t.rgb*vTint.rgb*vTint.rgb;float g=float(vM)/255.;s.alb=clamp(c,vec3(.01),vec3(.9));s.rough=.46;s.f0=.045;s.emit=c*g*(.06+uScene.y)*2.6*uEmit;}`
+const SIGN=`uniform sampler2D tSign;void surface(inout Surf s){vec4 t=texture(tSign,vUv,uBias);if(t.a<.5)discard;t.rgb/=t.a;vec3 c=t.rgb*vTint.rgb*vTint.rgb;float g=float(vM)/255.;s.alb=clamp(c,vec3(.01),vec3(.9));s.rough=.46;s.f0=.045;s.emit=c*g*(.06+uScene.y)*2.6*uEmit;}`
 
 // ---- distant walls: a footprint, a storey height and one of the façade styles
 class Walls{

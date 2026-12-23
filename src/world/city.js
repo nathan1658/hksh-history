@@ -35,7 +35,7 @@ const WALLS={attributes:'in vec4 aA,aA2;out vec4 vA,vA2;'+LIFE,vertex:GROW,vmain
 // Works in progress: the top floors stand behind bamboo and netting, tan mats at first, green nets from the late 1970s.
 const NET=`in float vNet,vAge;uniform float uYear;
 float soot(){return .68*mix(.12,1.,smoothstep(3.,28.,vAge)*(1.-.65*step(.45,fract(vA.w*57.3))*smoothstep(27.,31.,vAge)));} // new walls are clean; half of the old ones get a new coat of paint
-void netting(inout Surf s){if(vNet<0.||abs(s.ng.y)>.5)return;float k=1.-smoothstep(9.,15.,vNet);if(k<=0.)return;vec2 q=vUv;float pole=max(step(abs(fract(q.x*.55)-.5),.045),step(abs(fract(q.y*.62)-.5),.05))*(1.-smoothstep(.12,.5,fwidth(q.x)));
+void netting(inout Surf s){if(vNet<0.||abs(s.ng.y)>.5)return;float k=1.-smoothstep(9.,15.,vNet);if(k<=0.)return;vec2 q=vUv;float pole=max(step(abs(fract(q.x*.55)-.5),.045),step(abs(fract(q.y*.62)-.5),.05))*(1.-smoothstep(.12,.5,pxOf(q.x)));
  vec3 c=mix(vec3(.40,.32,.20),mix(vec3(.10,.22,.14),vec3(.13,.21,.30),step(.75,vA.w)),smoothstep(1975.,1982.,uYear));c=mix(c*(.75+.5*vnoise(q*.6)),vec3(.44,.34,.18),pole*.8);s.alb=mix(s.alb,c,k*.92);s.emit*=1.-k;s.rough=mix(s.rough,.9,k);s.f0=mix(s.f0,.03,k);s.metal*=1.-k;}
 // Street light caught between the houses: gas and tungsten, then sodium, then white from 2017.
 vec3 canyon(vec3 wall,float up){return wall*uScene.y*mix(mix(vec3(.5,.30,.13),vec3(1.,.50,.17),smoothstep(1955.,1975.,uYear)),vec3(.95,.86,.72),smoothstep(2016.,2019.,uYear))*exp(-max(up,0.)/6.5)*.055;}
@@ -54,7 +54,7 @@ void surface(inout Surf s){
  if(s.ng.y>.4){vec2 q=vP.xz;s.alb=(vM==${ST.blank}?tint:mix(vec3(.26,.25,.235),vec3(.37,.35,.32),fract(seed*7.31)))*(.70+.42*vnoise(q*.21+seed*50.)+.14*vnoise(q*1.3));s.rough=mix(.93,.3,wet);s.alb*=1.-.4*wet;return;}
  if(vUv.y<0.){s.alb=vec3(.23,.215,.19);s.rough=.92;return;}
  int id=vM*4;vec4 A=uSt[id],B=uSt[id+1],C=uSt[id+2],D=uSt[id+3];float kind=D.w,L=vA.x,fh=vA.z;
- vec2 px=max(fwidth(vUv),vec2(.02));float up=vUv.y/max(vA.y,1.);
+ vec2 px=max(pxOf(vUv),vec2(.02));float up=vUv.y/max(vA.y,1.);
  vec3 wall=tint*(.88+.24*vnoise(vUv*.09+seed*31.));
  float st=vnoise(vec2(vUv.x*1.3+seed*70.,vUv.y*.05))*vnoise(vec2(vUv.x*.4,vUv.y*.03+seed*9.));wall*=1.-C.z*soot()*(.44*smoothstep(.18,.6,st)+.18*smoothstep(.85,1.,up));
  if(kind>5.5||A.x<=0.){s.alb=wall;s.rough=.85;s.emit=canyon(wall,vUv.y)*vA2.w;netting(s);return;}
@@ -616,8 +616,8 @@ const vec3 TUBE[6]=vec3[6](vec3(1.,.13,.04),vec3(1.,.10,.32),vec3(.12,1.,.34),ve
 vec3 screen(vec2 q,float k){float h=hash11(k*3.7+.3),e=hash11(k*9.1+2.);vec3 a=.5+.5*cos(6.28*(h+vec3(0.,.33,.67))),b=.5+.5*cos(6.28*(e+vec3(.1,.4,.75)));float d=length((q-vec2(.3+.4*h,.5))*vec2(1.7,1.)),m=e<.4?smoothstep(.31,.27,d):e<.7?smoothstep(.45,.55,abs(fract(q.x*2.+q.y*h-uTime*.05)-.5)*2.):smoothstep(.2,.8,q.y+.16*sin(q.x*6.+uTime*.6));return mix(a*.22+.03,b,m);}
 void surface(inout Surf s){
  float dark=uScene.y;s.rough=.5;s.f0=.04;
- if(vM>239){float t=uTime*.13+vTint.r*37.,k=floor(t);vec3 c=mix(screen(vUv,k),screen(vUv,k+1.),smoothstep(.85,1.,fract(t)));vec2 g=vUv*vec2(120.,68.);c*=mix(.8+.3*step(.3,fract(g.x))*step(.3,fract(g.y)),1.,smoothstep(.2,.6,fwidth(g.x)));s.alb=vec3(.02);s.emit=c*c*mix(1.1,1.7,dark)*uEmit;return;}
- vec4 x=texture(tSign,vUv);vec3 m=x.rgb/max(x.a,.02);int c=vM&7,n=int(vTint.g*5.99),o=int(vTint.b*5.99);float dirt=.72+.36*vnoise(vP.xz*.9+vP.y*.7);
+ if(vM>239){float t=uTime*.13+vTint.r*37.,k=floor(t);vec3 c=mix(screen(vUv,k),screen(vUv,k+1.),smoothstep(.85,1.,fract(t)));vec2 g=vUv*vec2(120.,68.);c*=mix(.8+.3*step(.3,fract(g.x))*step(.3,fract(g.y)),1.,smoothstep(.2,.6,pxOf(g.x)));s.alb=vec3(.02);s.emit=c*c*mix(1.1,1.7,dark)*uEmit;return;}
+ vec4 x=texture(tSign,vUv,uBias);vec3 m=x.rgb/max(x.a,.02);int c=vM&7,n=int(vTint.g*5.99),o=int(vTint.b*5.99);float dirt=.72+.36*vnoise(vP.xz*.9+vP.y*.7);
  s.alb=mix(mix(BOARD[c],LETTER[c],m.r),LETTER[c]*.6,m.g)*dirt;
  if((vM&8)>0)s.emit=(BOARD[c]*.9+LETTER[c]*m.r*.6)*dark*.85*uEmit; // plastic boxes lit from behind
  else{float chase=vTint.r>.8?.35+.65*step(.35,fract(vUv.y*90.+vUv.x*60.-uTime*.8)):1.;s.emit=(TUBE[n]*m.r*2.6+TUBE[o]*m.g*2.*chase+BOARD[c]*.10)*dark*uEmit*1.15;}

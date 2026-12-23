@@ -467,7 +467,7 @@ uniform vec4 uHill;         // Morrison Hill: height, how far the quarry has eat
 uniform vec3 uLampCol;
 vec2 wx,wy;float lv,rnd;
 void locate(vec2 w){
- wx=dFdx(w);wy=dFdy(w);rnd=fract(texelFetch(tBlue,ivec2(gl_FragCoord.xy)&127,0).r+uScene.w*.61803399);
+ float fine=exp2(uBias);wx=dFdx(w)*fine;wy=dFdy(w)*fine;rnd=fract(texelFetch(tBlue,ivec2(gl_FragCoord.xy)&127,0).r+uScene.w*.61803399);
  float r=max(abs(w.x),abs(w.y));lv=r<700.+80.*rnd?0.:r<2950.+230.*rnd?1.:2.;}
 vec4 map(int m,vec2 w){float k=lv<.5?1600.:lv<1.5?6400.:26000.;return textureGrad(tMap,vec3(w/k+.5,float(m*3)+lv),wx/k,wy/k);}
 vec4 tileG(int k,vec2 p,vec2 dx,vec2 dy,float m){return textureGrad(tTile,vec3(p/m,float(k)),dx/m,dy/m);}
@@ -497,7 +497,7 @@ vec3 no(int l,vec2 p,vec2 dx,vec2 dy,float m){vec3 q=textureGrad(tNrm,vec3(p/m,f
 // Mix by height: the higher grain of the two materials shows first
 float over(float w,float h){return smoothstep(.30,.70,w+(h-.5)*.9*(1.-abs(2.*w-1.)));}
 void surface(inout Surf s){
- vec2 w=vP.xz;locate(w);float r=length(w),dist=length(cameraPosition-vP);vec2 yy=vec2(dFdx(vP.y),dFdy(vP.y));
+ vec2 w=vP.xz;locate(w);float r=length(w),dist=length(cameraPosition-vP);vec2 yy=vec2(dFdx(vP.y),dFdy(vP.y))*exp2(uBias);
  if(r>560.&&vHill<.02&&shoreAt(w)<0.)discard;
  vec4 a=map(0,w),d4=map(1,w),g4=map(2,w),x4=lv<.5?map(3,w):vec4(0.);bool own=vUv.x>.5,mirror=vUv.y>.5;float qz=99.;
  float dens=dot(d4,uCover),y=dot(g4,uCover),rin=(a.w-.5)*(lv<.5?24.:lv<1.5?48.:120.);
@@ -599,7 +599,7 @@ void surface(inout Surf s){
  // The landslide of June 1925: a bank of spoil gave way under Stubbs Road and left a hollow there; below it the mud tore a track down to the back of the house
  if(uEra.w>0.&&abs(w.x+6.)<30.&&w.y<-27.&&w.y>-150.){vec4 r1=tileG(3,w+9.,wx,wy,27.),r2=tileG(3,w.yx+5.,wx.yx,wy.yx,6.3);
   float v=-w.y,cx=${f1(SLIDE[3][0])}+${f1(SLIDE[2][0]-SLIDE[3][0])}*sat((v-30.3)/36.7)+${f1(SLIDE[1][0]-SLIDE[2][0])}*sat((v-67.)/33.)+${f1(SLIDE[0][0]-SLIDE[1][0])}*sat((v-100.)/32.),head=smoothstep(110.,124.,v),hw=mix(${f1(SLIDE[3][2])},6.,sat((v-30.3)/55.))+head*6.5*(.8+.5*q2.r);
-  float ac=(w.x-cx+(q2.b-.5)*3.+(q1.r-.5)*4.)/hw,rim=1.-abs(ac)+(r1.g-.5)*1.1+(r2.b-.5)*.42,fr=max(.05,fwidth(rim)); // tongues of turf left standing, clods along the edge
+  float ac=(w.x-cx+(q2.b-.5)*3.+(q1.r-.5)*4.)/hw,rim=1.-abs(ac)+(r1.g-.5)*1.1+(r2.b-.5)*.42,fr=max(.05,pxOf(rim)); // tongues of turf left standing, clods along the edge
   float in1=smoothstep(0.,fr,rim)*smoothstep(142.5+2.*q2.r,140.5+2.*q2.r,v)*step(uYears.y,v+(q2.g-.5)*5.);
   if(in1>.01){ // grass and ferns come back from the edges and between the rills
    float N=.36*smoothstep(.3,.7,r1.r)+.24*smoothstep(.3,.7,r2.r)+.2*tuft+.3*smoothstep(.7,.0,rim),k=in1*smoothstep(-.05,.09,uEra.w*1.32-.12-N);
@@ -632,7 +632,7 @@ float rise(vec2 w){return textureLod(tRise,vec3(w/(lv<.5?1600.:lv<1.5?6400.:2600
 vec4 crown(vec2 w,float lod){return textureLod(tTile,vec3(w/${f1(TREE_M)},0.),lod);}
 void surface(inout Surf s){
  vec2 w=vP.xz;locate(w);if(vH<.6)discard;
- vec3 o=vP-cameraPosition;float dist=length(o);vec3 d=o/dist;float px=max(length(dFdx(d)),length(dFdy(d)))*dist;
+ vec3 o=vP-cameraPosition;float dist=length(o);vec3 d=o/dist;float px=max(length(dFdx(d)),length(dFdy(d)))*exp2(uBias)*dist;
  float lod=max(0.,log2(px*uTex/${f1(TREE_M)})),far=smoothstep(3.6,5.6,lod),r2=fract(rnd*13.7+.31);
  vec3 nn=normalize(vN);vec2 g=-nn.xz/max(nn.y,.35);float sink=dot(g,d.xz)-d.y; // the hillside comes up to meet the ray by this much per metre
  // How far the ray has come down toward the ground half way along and at its end. Over a crest the ground falls away again: there the ray goes

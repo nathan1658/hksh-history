@@ -449,8 +449,8 @@ void surface(inout Surf s){
  // Outline: pointed oval; bauhinia has two round lobes, the slope acacia a narrow sickle
  float w=pow(max(0.,sin(3.14159*pow(t,.84))),.78);int k=vCell.x;
  if(k==2){w=sqrt(max(0.,1.-sq(2.*t-1.)))*1.12;y=t-.17*(1.-smoothstep(0.,.42,x));w*=step(0.,.88-t+x*.35);}else if(k==LOOSE_A)w=.42*sin(3.14159*pow(t,.9));else if(k==1)w*=.72;
- float e=w-x,aa=max(fwidth(e),1e-4);if(e/aa+.5<bn.r)discard;
- float rib=1.-smoothstep(.02,.05+aa,x),v=t*8.-x*2.2,fw=fwidth(v),vein=(1.-smoothstep(.06,.14+fw,abs(fract(v)-.5)))*(1.-smoothstep(.2,.7,fw));
+ float e=w-x,aa=max(pxOf(e),1e-4);if(e/aa+.5<bn.r)discard;
+ float rib=1.-smoothstep(.02,.05+aa,x),v=t*8.-x*2.2,fw=pxOf(v),vein=(1.-smoothstep(.06,.14+fw,abs(fract(v)-.5)))*(1.-smoothstep(.2,.7,fw));
  vec3 base=k==2?vec3(.074,.112,.040):k==LOOSE_A?vec3(.080,.108,.040):vec3(.066,.106,.035);
  s.alb=base*vTone*(.72+.62*vL.w)*(1.+vec3(.55,.30,.05)*smoothstep(.93,1.,vL.w));s.alb*=1.+rib*.45-vein*.16;if(under)s.alb=mix(s.alb,vec3(dot(s.alb,vec3(.3,.6,.1)))*1.15,.4);
  s.n=normalize(N+C*.45);s.rough=mix(under?.82:.5,.72,rib);s.f0=under?.02:.034;s.trans=.62;s.ao=vLeaf.x*mix(.8,1.,smoothstep(0.,.5,dot(vLoc,vLoc)));
@@ -463,7 +463,7 @@ const LEAFS=DAPPLE+`
 void surface(inout Surf s){
  vec4 bn=fract(texelFetch(tBlue,ivec2(gl_FragCoord.xy)&127,0)+uScene.w*.61803399);vec3 V=normalize(cameraPosition-vP);
  bool far=vLeaf.z>bn.g;vec2 d1=dFdx(vUv),d2=dFdy(vUv),e1=dFdx(vUw.xy),e2=dFdy(vUw.xy),uv=far?vUw.xy:vUv;vec2 dx=far?e1:d1,dy=far?e2:d2;float L=float(far?vCell.y:vCell.x),z=float(textureSize(tLeaf,0).x);
- dx*=.6;dy*=.6;vec4 c=textureGrad(tLeaf,vec3(uv,L),dx,dy);float lod=max(0.,.5*log2(max(max(dot(dx,dx),dot(dy,dy))*z*z,1e-6)));
+ dx*=.85*exp2(uBias);dy*=.85*exp2(uBias);vec4 c=textureGrad(tLeaf,vec3(uv,L),dx,dy);float lod=max(0.,.5*log2(max(max(dot(dx,dx),dot(dy,dy))*z*z,1e-6)));
  // Coverage: crisp outlines up close; far away the true share of leaf in each pixel, dithered so that it settles over frames
  float al=(c.a-.47)*mix(5.,1.1,smoothstep(0.,2.4,lod))+.5;al*=smoothstep(.03,.2,abs(dot(s.ng,V)));
  // Every card loses other parts of its cluster, so that no two sprays share an outline
@@ -504,7 +504,7 @@ void surface(inout Surf s){
  if(st==8){float k=fbm2(vWood.xz*9.+vWood.y*5.);s.alb=t*(.35+.8*k);s.ao=.55;s.rough=.9;return;}
  if(st==2||st==4||st==3){
   // Palm stem: leaf scars as rings; bamboo: pale line under each node
-  float pitch=st==4?.34:.13,v=vUv.y/pitch+(st==2?.25*vnoise(vec2(vUv.x*6.,vUv.y*2.)):0.),g=abs(fract(v)-.5)*2.,aa=fwidth(v)*2.,ring=(1.-smoothstep(.0,.2+aa,1.-g))*(1.-smoothstep(.5,2.,aa));
+  float pitch=st==4?.34:.13,v=vUv.y/pitch+(st==2?.25*vnoise(vec2(vUv.x*6.,vUv.y*2.)):0.),g=abs(fract(v)-.5)*2.,aa=pxOf(v)*2.,ring=(1.-smoothstep(.0,.2+aa,1.-g))*(1.-smoothstep(.5,2.,aa));
   s.alb=st==2?t*(.8+.35*vnoise(vec2(vUv.x*14.,vUv.y*3.)))*(1.-.42*ring):t*(st==4?mix(1.,1.5,ring):.85+.3*vnoise(vec2(vUv.x*30.,vUv.y*1.5)));s.rough=st==2?.86:.46;s.ao*=mix(.6,1.,smoothstep(0.,.4,vWood.y));return;}
  if(st==5||st==6){tableSurface(s,st==5?${MAT.stucco}:${MAT.polished},vUv,vP,t*2.);s.alb=min(s.alb,vec3(.5));return;}
  if(st==7){tableSurface(s,${MAT.ground},vP.xz,vP,t*1.6);return;}

@@ -72,7 +72,7 @@ export class Stage{
  anchor(part,name,fallback){return this.anchors[part]?.[name]||fallback}
  // Put the world at phase p. The camera has to be in place first: trees, traffic and people choose their detail by it.
  set(p,o){
-  const s=this.s,{p:from,year,pace}=s,dt=o?.real??o?.dt??0;let moved=Math.abs(p-s.p)>1e-5||!this.placed;s.p=p;s.year=yearOf(p);if(o)Object.assign(s,o)
+  const s=this.s,{p:from,year,pace}=s,dt=o?.real??o?.dt??0;let moved=Math.abs(p-s.p)>1e-5||!this.placed;s.p=p;s.year=this.engine.year=yearOf(p);if(o)Object.assign(s,o)
   // rate: how much of the axis passes in a second. reach: how far p may move in one picture without being a jump, which has no rate; a paused picture keeps its own.
   const d=Math.abs(p-from),ride=this.placed&&dt>0&&dt<.3&&d<=(o?.reach??4*dt);s.real=dt;if(dt||d)s.rate=ride?d/dt:0
   // pace: the years that pass in about a second, negative back in time. The film names it; on the page it follows the time bar and dies away

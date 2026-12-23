@@ -10,12 +10,12 @@ export const SOFT=DEPTH+`uniform highp sampler2D tDepth;uniform vec2 uClip;unifo
 float ahead(float d,float k){float z=texelFetch(tDepth,ivec2(gl_FragCoord.xy),0).r;return z>=1.?1.:sat((linDepth(z,uClip)-d)/k);}
 float hazeLeft(vec3 p){vec3 v=p-cameraPosition;float t=length(v),k=uFog.y,a=exp(-clamp((cameraPosition.y-uFog.z)*k,-8.,40.)),z=v.y*k;return exp(-(uFog.x*a*t*(abs(z)<1e-3?1.-z*.5:(1.-exp(-clamp(z,-30.,60.)))/z)+uFog2.x*t));}
 `
-// A transparent material that already knows the light, the haze and the scene depth.
-export function fxMaterial(engine,{name='fx',vertexShader,fragmentShader,uniforms={},defines={},add=false,side=T.DoubleSide}){
+// A transparent material that already knows the light, the haze and the scene depth. veil: it drifts through the picture, so the smoothing from picture to picture must not hold on to it.
+export function fxMaterial(engine,{name='fx',vertexShader,fragmentShader,uniforms={},defines={},add=false,veil=false,side=T.DoubleSide}){
  return new T.ShaderMaterial({name,glslVersion:T.GLSL3,vertexShader:HEAD+'uniform float uTime;\n'+vertexShader,
   fragmentShader:HEAD+'uniform float uTime;layout(location=0) out highp vec4 oColor;\n'+LIGHT+SOFT+fragmentShader,
   uniforms:{...engine.shared,...engine.fxU,...uniforms},defines:{SHTAPS:4,SHSIZE:engine.tier.shadow,...defines},side,transparent:true,depthTest:false,depthWrite:false,toneMapped:false,
-  blending:T.CustomBlending,blendEquation:T.AddEquation,blendSrc:T.OneFactor,blendDst:add?T.OneFactor:T.OneMinusSrcAlphaFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor})
+  blending:T.CustomBlending,blendEquation:T.AddEquation,blendSrc:T.OneFactor,blendDst:add?T.OneFactor:T.OneMinusSrcAlphaFactor,blendSrcAlpha:veil?T.OneFactor:T.ZeroFactor,blendDstAlpha:T.OneFactor})
 }
 const lin=c=>Array.isArray(c)?c:tone(c).map(v=>(v/255)**2)
 const quad=(count,seed)=>{
@@ -30,7 +30,7 @@ export class Puffs{
   const v=S(...velocity)
   this.u={uA:U(new T.Vector3()),uB:U(new T.Vector3()),uVel:U(v),uLife:U(new T.Vector4(life,spread,gravity,1)),uSize:U(new T.Vector4(size[0],size[1],stretch,soft)),uInk:U(new T.Vector4(...lin(colour),alpha)),uHot:U(new T.Vector3(...(hot||[0,0,0]))),uSwirl:U(swirl)}
   this.place(from,to)
-  const m=fxMaterial(engine,{name,add:!!hot,uniforms:this.u,defines:hot?{HOT:''}:{},vertexShader:`
+  const m=fxMaterial(engine,{name,add:!!hot,veil:true,uniforms:this.u,defines:hot?{HOT:''}:{},vertexShader:`
 in vec4 aSeed;out vec2 q;out vec3 vP;out vec4 vK;out float vD;uniform vec3 uA,uB,uVel;uniform vec4 uLife,uSize;uniform float uSwirl;
 vec3 h3(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yxz+33.33);return fract((q.xxy+q.yzz)*q.zyx);}
 void main(){
@@ -62,7 +62,7 @@ void main(){
 export class Rain{
  constructor(engine,{count=5200,box=30,parent=engine.fx}={}){
   this.u={uRainBox:U(new T.Vector4(box,box*.7,1,0)),uSlant:U(new T.Vector3(.14,-1,.08))}
-  const m=fxMaterial(engine,{name:'rain',uniforms:this.u,vertexShader:`in vec4 aSeed;out vec2 q;out float vA,vD;out vec3 vP;uniform vec4 uRainBox;uniform vec3 uSlant;
+  const m=fxMaterial(engine,{name:'rain',veil:true,uniforms:this.u,vertexShader:`in vec4 aSeed;out vec2 q;out float vA,vD;out vec3 vP;uniform vec4 uRainBox;uniform vec3 uSlant;
 void main(){vec3 b=uRainBox.xyx,v=uSlant*(8.6+aSeed.w*2.6),c=cameraPosition;vec3 p=mod(aSeed.xwy*b*vec3(1.,3.7,1.)+vec3(0.,aSeed.y*b.y,0.)+v*uTime-c,b)+c-b*.5;
  vec4 a=viewMatrix*vec4(p,1.);vec3 d=mat3(viewMatrix)*v;vec2 e=normalize(d.xy+1e-5);float l=.17+.12*aSeed.x;a.xy+=e*position.y*l+vec2(-e.y,e.x)*position.x*(.0022+.0009*-a.z*.35);
  q=position.xy;vD=-a.z;vA=step(aSeed.z,uRainBox.z)*smoothstep(b.x*.5,b.x*.28,length(p.xz-c.xz));vP=p;gl_Position=projectionMatrix*a;}`,

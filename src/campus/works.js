@@ -24,14 +24,14 @@ const FRONT=[-35.1,-32.5],CA=cos(41*PI/180),SA=sin(41*PI/180),toXY=(u,v)=>[FRONT
 const SKIN=`void surface(inout Surf s){
  tableSurface(s,vM,vUv,vP,vTint.rgb*vTint.rgb);
  if(vM==${MAT.bamboo}){
-  float v=vUv.y*2.45,w=fwidth(v),i=floor(v),q=v-i,f=1.-smoothstep(.15,.62,w),h=hash12(vec2(i,vTint.g*91.7)),r=max(0.,1.-abs(q-.5)/max(.036,w));
+  float v=vUv.y*2.45,w=pxOf(v),i=floor(v),q=v-i,f=1.-smoothstep(.15,.62,w),h=hash12(vec2(i,vTint.g*91.7)),r=max(0.,1.-abs(q-.5)/max(.036,w));
   s.alb*=mix(1.,.80+.40*h,.35+.5*f);
   s.alb*=1.+.24*f*smoothstep(.52,.55,q)*(1.-smoothstep(.55,.82,q)); // pale bloom on one side of each node
   s.alb=mix(s.alb,s.alb*vec3(.44,.37,.29),r*.8*f);
-  s.alb*=1.+.26*(vnoise(vec2(vUv.x*230.,vUv.y*2.6))-.5)*(1.-smoothstep(.002,.014,fwidth(vUv.x)));
+  s.alb*=1.+.26*(vnoise(vec2(vUv.x*230.,vUv.y*2.6))-.5)*(1.-smoothstep(.002,.014,pxOf(vUv.x)));
   mat3 F=tangentFrame(s.ng,vP,vUv);s.n=normalize(s.n+F[1]*(step(.5,q)*2.-1.)*r*.6*f);s.rough=.46+.16*h;s.f0=.045;
  }else if(vM==${MAT.net}){
-  vec2 c=vUv/.062,i=floor(c),f=fract(c);float e=1.-smoothstep(.25,1.1,fwidth(c.x)+fwidth(c.y)),k=mod(i.x+i.y,2.),a=k<.5?f.x:f.y;
+  vec2 c=vUv/.062,i=floor(c),f=fract(c);float e=1.-smoothstep(.25,1.1,pxOf(c.x)+pxOf(c.y)),k=mod(i.x+i.y,2.),a=k<.5?f.x:f.y;
   s.alb*=mix(.90,.60+.50*sin(a*PI)+.30*(hash12(i)-.5),e);s.alb*=(.74+.5*vnoise(vec2(vUv.x*26.,vUv.y*1.7)))*(.80+.4*vnoise(vUv*vec2(1.1,.8)));
  }
 }`

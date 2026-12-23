@@ -9,11 +9,12 @@ import {surfaces,makeMaterial} from './surface.js'
 import {windowUniforms} from './facade.js'
 import {Signs} from './signs.js'
 import {Patches} from './patches.js'
+// pixels: how many are computed for one picture; out: how many the finished picture has at most, usually all of the screen's
 export const TIERS={
- ultra:{name:'ultra',signs:4096,shadow:2048,taps:8,ao:3,aoSteps:6,ssr:true,vol:26,volScale:2,clouds:true,cloudScale:2,dof:92,dofMax:34,tex:1024,probe:512,pixels:3.7e6,far:1500,chroma:true,density:1},
- high:{name:'high',signs:4096,shadow:2048,taps:8,ao:2,aoSteps:5,ssr:true,vol:18,volScale:2,clouds:true,cloudScale:3,dof:56,dofMax:26,tex:1024,probe:512,pixels:2.1e6,far:1300,chroma:true,density:.85},
- medium:{name:'medium',signs:2048,shadow:1536,taps:6,ao:1,aoSteps:5,ssr:false,vol:12,volScale:3,clouds:true,cloudScale:4,dof:36,dofMax:18,tex:512,probe:256,pixels:1.3e6,far:900,chroma:false,density:.6},
- low:{name:'low',signs:2048,shadow:1024,taps:4,ao:0,aoSteps:4,ssr:false,vol:8,volScale:4,clouds:false,cloudScale:4,dof:24,dofMax:12,tex:512,probe:128,pixels:.8e6,far:600,chroma:false,density:.35}
+ ultra:{name:'ultra',signs:4096,shadow:2048,taps:8,ao:3,aoSteps:6,ssr:true,vol:26,volScale:2,clouds:true,cloudScale:2,dof:92,dofMax:34,tex:1024,probe:512,pixels:3.7e6,out:8.3e6,far:1500,chroma:true,density:1},
+ high:{name:'high',signs:4096,shadow:2048,taps:8,ao:2,aoSteps:5,ssr:true,vol:18,volScale:2,clouds:true,cloudScale:3,dof:56,dofMax:26,tex:1024,probe:512,pixels:2.1e6,out:6e6,far:1300,chroma:true,density:.85},
+ medium:{name:'medium',signs:2048,shadow:1536,taps:6,ao:1,aoSteps:5,ssr:false,vol:12,volScale:3,clouds:true,cloudScale:4,dof:36,dofMax:18,tex:1024,probe:256,pixels:1.3e6,out:4e6,far:900,chroma:false,density:.6},
+ low:{name:'low',signs:2048,shadow:1024,taps:4,ao:0,aoSteps:4,ssr:false,vol:8,volScale:4,clouds:false,cloudScale:4,dof:24,dofMax:12,tex:512,probe:128,pixels:.8e6,out:2.4e6,far:600,chroma:false,density:.35}
 }
 // Sun and moon for Hong Kong, as three.js directions. day is 1-365, hour is local time (UTC+8).
 const LAT=22.2693*PI/180,LON=114.1829
@@ -42,7 +43,7 @@ export class Engine{
   if(!r.extensions.has('EXT_color_buffer_float')&&!r.extensions.has('EXT_color_buffer_half_float'))throw Error('float buffers unavailable')
   r.extensions.has('OES_texture_float_linear')
   this.scene=new T.Scene();this.fx=new T.Scene();this.scene.matrixWorldAutoUpdate=true
-  this.camera=new T.PerspectiveCamera(40,1.6,.5,16000);this.state=defaults();this.mats=[];this.hooks=[];this.doubles=[];this.dirty=2;this.stillFrames=0;this.going=0;this.scale=1;this.fine=false
+  this.camera=new T.PerspectiveCamera(40,1.6,.5,16000);this.state=defaults();this.mats=[];this.hooks=[];this.doubles=[];this.dirty=2;this.stillFrames=0;this.going=0;this.scale=1
  }
  async load(progress=()=>{}){
   const r=this.r,b=this.base+'textures/',aniso=min(8,r.capabilities.getMaxAnisotropy())
@@ -58,7 +59,7 @@ export class Engine{
   this.lampRT=target(512,512)
   this.shared={...surf.uniforms,...windowUniforms(),uGlow:U(new T.Vector3(1,1,1)),...this.shadows.uniforms,...this.clouds.field,...this.probe.uniforms,uCloudShadow:this.clouds.shadow,
    uSunDir:U(new T.Vector3(0,1,0)),uSunCol:U(new T.Vector3()),tBlue:U(blue),tLamp:U(this.lampRT.texture),uLampA:U(new T.Vector4(-300,-300,600,0)),uScene:U(new T.Vector4()),
-   tHeight:U(grey),uHeightA:U(new T.Vector4(0,0,1,0)),uRain:U(new T.Vector4()),uEmit:U(new T.Vector3(1,1,1)),uForge:U(new T.Vector4()),uTime:U(0),uWind:U(new T.Vector4(.8,.6,.3,0)),
+   tHeight:U(grey),uHeightA:U(new T.Vector4(0,0,1,0)),uRain:U(new T.Vector4()),uEmit:U(new T.Vector3(1,1,1)),uForge:U(new T.Vector4()),uTime:U(0),uBias:U(0),uPrevVP:U(new T.Matrix4()),uWind:U(new T.Vector4(.8,.6,.3,0)),
    uPt:U([0,1,2,3].map(()=>new T.Vector4())),uPc:U([0,1,2,3].map(()=>new T.Vector4()))}
   this.post=new Post(r,{atmo:this.atmo,clouds:this.clouds,shadows:this.shadows,probe:this.probe,blue,shared:this.shared,tier:this.tier});this.blue=blue
   this.fxU={tDepth:this.post.tDepth,uClip:this.post.aoBlur.u.uClip,uFog:this.post.fog,uFog2:this.post.fog2}
@@ -66,6 +67,9 @@ export class Engine{
  }
  // A lit material with its shadow twin. See surface.js for the hooks a module can supply.
  material(o){const m=makeMaterial(this.shared,{...o,defines:{SHTAPS:this.tier.taps,SHSIZE:this.tier.shadow,...o.defines}});m.main.userData.moves=!!o.vertex;this.mats.push(m);return m}
+ // Whoever moves things about notes by how much each has moved since the last picture, and with now() that this belongs to the next one.
+ // The material takes it as mover and sets movedBy in its vertex code.
+ mover(){const post=this.post,m={at:-1,u:U(0),now(){m.at=post.frame},fresh:at=>at===post.frame-1};post.movers.push(m);return m}
  add(mesh,mat,{cast=true,proxy,probe=false,parent=this.scene}={}){
   if(mat){mesh.material=mat.main;if(cast)this.shadows.add(mesh,mat.depth,proxy||mesh.geometry)}
   parent.add(mesh);if(!probe)return mesh
@@ -87,9 +91,10 @@ export class Engine{
   this.shared.uLampA.value.set(x,z,size,0)
  }
  resize(cssW,cssH,dpr=1){
-  this.css=[cssW,cssH,dpr];const full=cssW*cssH*dpr*dpr,k=min(1,Math.sqrt(this.tier.pixels/max(1,full))),f=k*(this.fine?1:this.scale)
-  const c=this.r.domElement,W=max(1,Math.round(cssW*dpr*min(1,k*1.35))),H=max(1,Math.round(cssH*dpr*min(1,k*1.35)));if(c.width!==W||c.height!==H)this.r.setSize(W,H,false) // or the picture just drawn would be wiped
-  this.post.resize(Math.round(cssW*dpr*f),Math.round(cssH*dpr*f));this.camera.aspect=cssW/max(1,cssH);this.camera.updateProjectionMatrix();this.stillFrames=0
+  // The canvas has every pixel of the screen. The scene is computed with fewer, at least half as many each way, and engine/post.js makes the full picture of them.
+  this.css=[cssW,cssH,dpr];const full=max(1,cssW*cssH*dpr*dpr),o=min(1,Math.sqrt(this.tier.out/full)),f=max(o*.5,min(o,Math.sqrt(this.tier.pixels/full))*this.scale)
+  const c=this.r.domElement,W=max(1,Math.round(cssW*dpr*o)),H=max(1,Math.round(cssH*dpr*o));if(c.width!==W||c.height!==H)this.r.setSize(W,H,false) // or the picture just drawn would be wiped
+  this.post.resize(Math.round(cssW*dpr*f),Math.round(cssH*dpr*f),W,H);this.camera.aspect=cssW/max(1,cssH);this.camera.updateProjectionMatrix();this.stillFrames=0
  }
  // A camera cut: nothing on the last frame may leak into the next. After a picture drawn only to prepare the light, same=true lets the mirrors use it.
  cut(same=false){this.fresh=true;this.post.valid=false;this.post.same=same;this.clouds.valid=0;this.stillFrames=0}
@@ -117,18 +122,17 @@ export class Engine{
  }
  // One picture. dt is film time in seconds; still asks for accumulation instead of motion.
  frame(dt=1/60,{still=false,screen=null}={}){
-  // A picture at rest gets every pixel, however few the moving one can afford
-  this.going=still?0:this.going+1;const fine=still?this.fine||this.scale<1&&this.stillFrames>=20:this.fine&&this.going<2
-  if(fine!==this.fine){this.fine=fine;this.resize(...this.css)}
+  this.going=still?0:this.going+1
   const cam=this.camera,s=this.state;this.r.info.reset();for(const f of this.hooks)f(s,cam,dt)
   const moved=this.light();this.scene.updateMatrixWorld();cam.updateMatrixWorld()
   if(this.tier.clouds){if(moved||this.dirty||(this.post.frame&7)===0&&!still)this.clouds.renderDome()}else if(this.dirty||this.fresh){this.clouds.renderDome();this.fresh=false}else if(!still)this.clouds.renderDome(8)
   if(this.dirty||this.visLeft>0){const n=this.dirty?this.probe.D:3;this.probe.updateVis(n);this.visLeft=max(0,(this.visLeft||0)-n)}
   if(!still||this.dirty||this.stillFrames<4)this.shadows.update(cam,this.shared.uSunDir.value,{near:cam.near,far:min(this.tier.far,cam.far),all:still||this.dirty>0})
-  const env=this.shared.tEnv,cube=env.value,mip=this.shared.uEnvA.value.w
+  const env=this.shared.tEnv,cube=env.value,mip=this.shared.uEnvA.value.w,bias=this.shared.uBias
   // The mirror stands still: with the light at rest and nothing being built only the traffic changes in it, and a third of the pace will do
   this.stir=moved||this.visLeft>0||this.dirty?this.weak?18:12:max(0,(this.stir??12)-1)
-  if((!still||this.dirty||this.stillFrames<20)&&(still||this.dirty||this.post.frame%(this.stir?this.weak?2:1:3)===0)){for(const [m,q] of this.doubles){q.count=m.count;q.visible=m.visible}env.value=this.dummy.texture;this.shared.uEnvA.value.w=-1;if(this.dirty>1)this.probe.dark();this.probe.update(this.scene,this.dirty>0);env.value=cube;this.shared.uEnvA.value.w=mip}
+  if((!still||this.dirty||this.stillFrames<20)&&(still||this.dirty||this.post.frame%(this.stir?this.weak?2:1:3)===0)){for(const [m,q] of this.doubles){q.count=m.count;q.visible=m.visible}env.value=this.dummy.texture;this.shared.uEnvA.value.w=-1;bias.value=0;if(this.dirty>1)this.probe.dark();this.probe.update(this.scene,this.dirty>0);env.value=cube;this.shared.uEnvA.value.w=mip}
+  bias.value=Math.log2(this.post.w/this.post.W)-.5 // patterns and pictures on surfaces are as fine as the finished picture can show them
   if(this.dirty)this.dirty--
   this.stillFrames=still?this.stillFrames+1:0
   this.post.render(this.scene,this.fx,cam,s,dt,still&&this.stillFrames>1,screen)

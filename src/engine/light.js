@@ -4,6 +4,9 @@ import {COMMON,SKYMAP} from './glsl.js'
 import {CLOUD_SHADOW} from './clouds.js'
 import {SHADOW} from './shadows.js'
 export const LIGHT=COMMON+SKYMAP+CLOUD_SHADOW+SHADOW+`
+uniform float uBias; // how much finer than its own pixels the picture is meant to become, in steps of two
+// The width of one pixel for lines and patterns drawn by a formula
+float pxOf(float x){return fwidth(x)*exp2(uBias);}vec2 pxOf(vec2 x){return fwidth(x)*exp2(uBias);}vec3 pxOf(vec3 x){return fwidth(x)*exp2(uBias);}
 uniform vec3 uSunDir,uSunCol;uniform sampler2D tIrr,tBlue,tLamp;uniform samplerCube tEnv;uniform highp sampler3D tVis;
 uniform vec4 uVisA,uLampA,uScene,uEnvA; // volume origin xz,size,height | lamp origin xz,size,strength | wetness,night,time,frame | probe position, max mip
 vec3 irradiance(vec3 n){return textureLod(tIrr,octEnc(n)*(22./24.)+1./24.,0.).rgb;}
@@ -36,7 +39,7 @@ vec3 shade(vec3 P,vec3 N,vec3 Ng,vec3 V,Mat m,out float amb,out float rw){
   c+=(dif/PI*(1.-F)+F*min(ggx(nh,a)*smithV(nv,nl,a),420.))*E*nl;}
  if(m.trans>0.)c+=dif/PI*E*m.trans*(sat(-nl)*.85+.22+pow(sat(dot(-V,L)),5.)*1.25);
  vec4 sv=skyVis(P,Ng);vec3 bent=normalize(N+vec3(sv.x,.0,sv.z)*.8*(1.-sv.w));
- vec3 sky=irradiance(bent),bounce=(uSunCol*max(uSunDir.y,.0)*.055+irradiance(vec3(0,1,0))*.16)*vec3(1.,.93,.84);
+ vec3 sky=irradiance(bent);sky=mix(vec3(lum(sky)),sky,.72);vec3 bounce=(uSunCol*max(uSunDir.y,.0)*.055+irradiance(vec3(0,1,0))*.16)*vec3(1.,.93,.84);
  vec3 ad=dif*(sky*sv.w+bounce*(1.-sv.w))*m.ao+dif*lamps(P,N)/PI*m.ao;
  vec3 R=reflect(-V,N);float so=sat(pow(nv+m.ao*sv.w,exp2(-16.*m.rough-1.))-1.+m.ao*sv.w);so=mix(so,1.,.25*(1.-m.rough));
  vec3 eb=envBRDF(F0,m.rough,nv)*so;rw=lum(eb);vec3 as=envSpec(P,R,m.rough)*eb;
@@ -44,7 +47,7 @@ vec3 shade(vec3 P,vec3 N,vec3 Ng,vec3 V,Mat m,out float amb,out float rw){
 }
 `
 export const GBUF=`
-layout(location=0) out highp vec4 oColor;layout(location=1) out highp vec4 oGbuf;
+layout(location=0) out highp vec4 oColor;layout(location=1) out highp vec4 oGbuf;layout(location=2) out highp vec4 oMove;
 // Colour alpha keeps the mirror weight, so screen-space reflections can replace the probe where they hit.
-void emitPixel(vec3 c,vec3 N,float rough,float amb,float rw){oColor=vec4(clamp(c,vec3(0.),vec3(6e4)),rw);oGbuf=vec4(octEnc(N),rough,amb);}
+void emitPixel(vec3 c,vec3 N,float rough,float amb,float rw){oColor=vec4(clamp(c,vec3(0.),vec3(6e4)),rw);oGbuf=vec4(octEnc(N),rough,amb);oMove=vec4(0.);}
 `

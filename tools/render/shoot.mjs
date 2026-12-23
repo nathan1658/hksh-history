@@ -23,7 +23,7 @@ const q=new URLSearchParams(location.search),only=(q.get('only')||'').split(',')
 const canvas=document.querySelector('canvas');canvas.width=W;canvas.height=H
 const log=(...a)=>console.log('[shoot]',...a)
 try{
- const t0=performance.now(),engine=new Engine(canvas,{tier:q.get('tier'),base:'/base/',preserve:true});engine.tier.pixels=1e9;Object.assign(engine.tier,JSON.parse(q.get('set')||'{}'))
+ const t0=performance.now(),engine=new Engine(canvas,{tier:q.get('tier'),base:'/base/',preserve:true});engine.tier.pixels=engine.tier.out=1e9;Object.assign(engine.tier,JSON.parse(q.get('set')||'{}'))
  await engine.load();engine.resize(W,H,1);window.engine=engine;log('engine ready',Math.round(performance.now()-t0)+' ms')
  const shots=await scene(engine,T,Object.fromEntries(q));log('scene ready',Math.round(performance.now()-t0)+' ms')
  for(const s of shots){if(only.length&&!only.includes(s.name))continue

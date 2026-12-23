@@ -8,6 +8,8 @@ import {MAT} from './surface.js'
 import {GL,glassMaterial} from './facade.js'
 const lin=v=>v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4)
 const cache=new Map()
+// What fifteen rainy seasons do to a coat of paint is most of what they ever do; a second coat never hides everything.
+const worn=(years,now)=>{if(!years||now===undefined)return .8;let last=years[0];for(const y of years)if(y<=now)last=y;const f=n=>1-Math.exp(-max(0,n)/15);return min(1,.06+.86*f(now-last)+.16*f(now-years[0]))}
 // Colours are given as sRGB hex and stored as the square root of linear light, which keeps 8 bits smooth in the darks.
 export function tone(c){
  if(Array.isArray(c))return c
@@ -28,9 +30,10 @@ class Batch{
 }
 export const STYLE={grow:0,drop:1,slide:2,pop:3,show:4}
 export class Kit{
- constructor({name='building',seed=1,detail=1,birth=null,style='drop',plain=false}={}){
-  Object.assign(this,{name,detail,style,plain});this.solid=new Batch();this.fineB=new Batch();this.glassB=new Batch(true);this.signB=new Batch();this.all=[this.solid,this.fineB,this.glassB,this.signB];this.rand=rng(seed)
-  this.m=[1,0,0,1,0,0,0];this.stack=[];this.mt=MAT.stucco;this.tn=[200,200,200];this.cur=null;this.isFine=false;this.auto=birth||(()=>0);this.lights=[]
+ // painted: the years in which the outside was finished or painted again. From each of them on the weather leaves its marks anew.
+ constructor({name='building',seed=1,detail=1,birth=null,style='drop',plain=false,painted=null}={}){
+  Object.assign(this,{name,detail,style,plain,painted});this.solid=new Batch();this.fineB=new Batch();this.glassB=new Batch(true);this.signB=new Batch();this.all=[this.solid,this.fineB,this.glassB,this.signB];this.rand=rng(seed)
+  this.m=[1,0,0,1,0,0,0];this.stack=[];this.mt=MAT.stucco;this.tn=[200,200,200];this.cur=null;this.isFine=false;this.soil=null;this.auto=birth||(()=>0);this.lights=[]
  }
  // ---- placement
  frame(x,y,z,deg,fn){
@@ -41,6 +44,9 @@ export class Kit{
  side(ax,ay,bx,by,z,fn){return this.frame(ax,ay,z,Math.atan2(by-ay,bx-ax)*180/PI,()=>fn(hypot(bx-ax,by-ay),this))}
  at(x,y,z){const m=this.m;return [m[4]+m[0]*x+m[2]*y,m[5]+m[1]*x+m[3]*y,m[6]+z]}
  mat(name,colour){if(name){if(!(name in MAT))throw Error('No material '+name);this.mt=MAT[name]}if(colour)this.tn=tone(colour);return this}
+ // Rain carries dirt down from ledges: every upright face drawn by fn is soiled at its upper edge (0-1) and, less, at its foot.
+ // For copings, slab edges, parapets and whatever hangs under them; walls made with wall() do this below their windows by themselves.
+ stained(top,fn,foot=0){const o=this.soil;this.soil=[top,foot];fn(this);this.soil=o;return this}
  // Run fn with a different material, then restore.
  use(name,colour,fn){const a=this.mt,b=this.tn;this.mat(name,colour);fn(this);this.mt=a;this.tn=b;return this}
  // Small trim that does not need to cast shadows; skipped on light-weight devices when level is above the detail setting.
@@ -59,21 +65,22 @@ export class Kit{
  }
  one(fn){return this.cur?(fn(),this):this.piece({},fn)}
  // ---- raw faces. Points are local, counter-clockwise from the outside. uv defaults to metres on the wall.
- face(pts,{uv,batch,normals,tint,mat,seed=0}={}){
+ face(pts,{uv,batch,normals,tint,mat,seed=0,soil}={}){
   const b=batch||(this.isFine?this.fineB:this.solid),n=pts.length,m=this.m;b.grow(n,(n-2)*3)
   const p=pts,ax=p[1][0]-p[0][0],ay=p[1][1]-p[0][1],az=p[1][2]-p[0][2],l=p[n-1],bx=l[0]-p[0][0],by=l[1]-p[0][1],bz=l[2]-p[0][2]
   let nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx;if(nx*nx+ny*ny+nz*nz<1e-14&&n>3){const q=p[2],cx=q[0]-p[0][0],cy=q[1]-p[0][1],cz=q[2]-p[0][2];nx=ay*cz-az*cy;ny=az*cx-ax*cz;nz=ax*cy-ay*cx}
-  const len=hypot(nx,ny,nz)||1;nx/=len;ny/=len;nz/=len;const X=abs(nx),Y=abs(ny),Z=abs(nz),s=b.n,t=tint?tone(tint):this.tn,id=mat??this.mt
+  const len=hypot(nx,ny,nz)||1;nx/=len;ny/=len;nz/=len;const X=abs(nx),Y=abs(ny),Z=abs(nz),s=b.n,t=tint?tone(tint):this.tn,id=mat??this.mt,wet=batch||Z>.6?null:soil||this.soil&&this.runs(p)
   for(let i=0;i<n;i++){
    const [x,y,z]=p[i],k=s+i;let a=nx,c=ny,d=nz;if(normals)[a,c,d]=normals[i]
    b.pos[k*3]=m[4]+m[0]*x+m[2]*y;b.pos[k*3+1]=m[6]+z;b.pos[k*3+2]=-(m[5]+m[1]*x+m[3]*y)
    b.nor[k*4]=Math.round((m[0]*a+m[2]*c)*127);b.nor[k*4+1]=Math.round(d*127);b.nor[k*4+2]=Math.round(-(m[1]*a+m[3]*c)*127)
    if(uv){b.uv[k*2]=uv[i][0];b.uv[k*2+1]=uv[i][1]}else if(Z>=X&&Z>=Y){b.uv[k*2]=x;b.uv[k*2+1]=y}else if(Y>=X){b.uv[k*2]=ny<0?x:-x;b.uv[k*2+1]=z}else{b.uv[k*2]=nx>0?y:-y;b.uv[k*2+1]=z}
-   b.tint[k*4]=t[0];b.tint[k*4+1]=t[1];b.tint[k*4+2]=t[2];b.tint[k*4+3]=id;if(b.seed)b.seed[k]=Math.round(seed*4096)/4096 // rounded as in the shader, so that a room is the same from pixel to pixel
+   b.tint[k*4]=t[0];b.tint[k*4+1]=t[1];b.tint[k*4+2]=t[2];b.tint[k*4+3]=wet?id+64*Math.round(3*min(1,wet[i])):id;if(b.seed)b.seed[k]=Math.round(seed*4096)/4096 // rounded as in the shader, so that a room is the same from pixel to pixel
   }
   for(let i=1;i<n-1;i++){b.idx[b.i++]=s;b.idx[b.i++]=s+i;b.idx[b.i++]=s+i+1}
   b.n+=n;return this
  }
+ runs(p){let a=1e9,b=-1e9;for(const q of p){if(q[2]<a)a=q[2];if(q[2]>b)b=q[2]}const [t,f]=this.soil;return b-a<.02?null:p.map(q=>f+(t-f)*(q[2]-a)/(b-a))}
  // ---- solids. skip: letters of faces to leave out: f front(-y) k back(+y) l left(-x) r right(+x) t top b bottom
  box(x0,y0,z0,x1,y1,z1,skip='b'){
   if(x1<x0)[x0,x1]=[x1,x0];if(y1<y0)[y0,y1]=[y1,y0];if(z1<z0)[z0,z1]=[z1,z0];const h=c=>!skip.includes(c)
@@ -123,11 +130,14 @@ export class Kit{
  }
  // ---- walls
  // A wall from (x0,z0) to (x1,z1) at depth y with real openings [{x,z,w,h,arch,depth}] (x,z = lower-left corner).
- wall(x0,z0,x1,z1,openings=[],{y=0,depth=.25,reveal=true}={}){
+ wall(x0,z0,x1,z1,openings=[],{y=0,depth=.25,reveal=true,runs=.8,under=0}={}){
   const O=openings.filter(o=>o.x<x1&&o.x+o.w>x0),e=1e-4,uq=a=>a.sort((p,q)=>p-q).filter((v,i,l)=>!i||v-l[i-1]>e)
-  const X=uq([x0,x1,...O.flatMap(o=>[o.x,o.x+o.w])].filter(v=>v>=x0-e&&v<=x1+e)),Z=uq([z0,z1,...O.flatMap(o=>[o.z,o.z+o.h])].filter(v=>v>=z0-e&&v<=z1+e))
+  // What runs off a sill marks the wall below it: a band as wide as the window that fades towards the ground. under: the same below the upper edge.
+  const W=.11,wet=runs&&this.detail>.5?O.filter(o=>o.z>z0+.4&&o.w<6).map(o=>{const h=abs(sin(o.x*12.9898+o.z*78.233)*43758.5453)%1,L=min(o.z-z0,.55+1.15*h);return {a:o.x-.04,b:o.x+o.w+.04,t:o.z,f:o.z-L,k:runs*(.55+.45*((h*7.3)%1))}}):[],top=under?min(1.4,(z1-z0)*.6):0
+  const at=(x,z)=>{let v=top?under*max(0,1-(z1-z)/top):0;for(const w of wet)if(z<=w.t+e&&z>=w.f-e&&x>w.a-W&&x<w.b+W)v=max(v,w.k*(z-w.f)/(w.t-w.f)*min(1,min(x-w.a+W,w.b+W-x)/W));return v}
+  const X=uq([x0,x1,...O.flatMap(o=>[o.x,o.x+o.w]),...wet.flatMap(w=>[w.a-W,w.a,w.b,w.b+W])].filter(v=>v>=x0-e&&v<=x1+e)),Z=uq([z0,z1,...O.flatMap(o=>[o.z,o.z+o.h]),...wet.map(w=>w.f),...(top?[z1-top]:[])].filter(v=>v>=z0-e&&v<=z1+e))
   return this.one(()=>{
-   for(let j=0;j<Z.length-1;j++)for(let i=0;i<X.length-1;i++){const cx=(X[i]+X[i+1])/2,cz=(Z[j]+Z[j+1])/2;if(O.some(o=>cx>o.x&&cx<o.x+o.w&&cz>o.z&&cz<o.z+o.h))continue;this.face([[X[i],y,Z[j]],[X[i+1],y,Z[j]],[X[i+1],y,Z[j+1]],[X[i],y,Z[j+1]]])}
+   for(let j=0;j<Z.length-1;j++)for(let i=0;i<X.length-1;i++){const cx=(X[i]+X[i+1])/2,cz=(Z[j]+Z[j+1])/2;if(O.some(o=>cx>o.x&&cx<o.x+o.w&&cz>o.z&&cz<o.z+o.h))continue;const p=[[X[i],y,Z[j]],[X[i+1],y,Z[j]],[X[i+1],y,Z[j+1]],[X[i],y,Z[j+1]]];this.face(p,wet.length||top?{soil:p.map(q=>at(q[0],q[2]))}:undefined)}
    if(reveal)for(const o of O){const d=y+(o.depth??depth),a=o.x,b=o.x+o.w,c=o.z,t=o.z+o.h
     if(o.arch){const s=o.arch===true?o.w/2:o.arch,n=10,r=(o.w*o.w/4+s*s)/(2*s),cz=t-r,A=Math.asin(min(1,o.w/2/r)),pt=[];for(let i=0;i<=n;i++){const q=-A+2*A*i/n;pt.push([o.x+o.w/2+r*sin(q),cz+r*cos(q)])}
      for(let i=0;i<n;i++){const p=pt[i],q=pt[i+1];this.face([[p[0],y,p[1]],[q[0],y,q[1]],[q[0],y,t],[p[0],y,t]]);const m=(p[0]+q[0])/2-o.x-o.w/2,mz=(p[1]+q[1])/2-cz,l=hypot(m,mz);this.face([[p[0],y,p[1]],[p[0],d,p[1]],[q[0],d,q[1]],[q[0],y,q[1]]],{normals:[0,1,2,3].map(()=>[-m/l,0,-mz/l])})}
@@ -188,12 +198,12 @@ export class Kit{
  // ---- finish
  build(engine,{probe=true,assembled=true,cast=true,parent}={}){
   const g=new T.Group();g.name=this.name;const box=new T.Box3(),geo=this.all.map(b=>b.n?b.geometry():null);for(const q of geo)if(q){q.computeBoundingBox();box.union(q.boundingBox)}
-  const c=box.getCenter(new T.Vector3()),uniforms={uBuild:{value:new T.Vector4(1,.16,7,0)},uCentre:{value:new T.Vector4(c.x,c.z,0,0)}},solid=engine.material({name:'solid',assembled,uniforms}),glass=glassMaterial(engine,{assembled,uniforms})
+  const c=box.getCenter(new T.Vector3()),uniforms={uBuild:{value:new T.Vector4(1,.16,7,1)},uCentre:{value:new T.Vector4(c.x,c.z,0,0)}},solid=engine.material({name:'solid',assembled,uniforms}),glass=glassMaterial(engine,{assembled,uniforms})
   const put=(q,m,o)=>{if(!q)return;const s=new T.Mesh(q,m.main);s.frustumCulled=true;q.boundingSphere.radius+=9;engine.add(s,m,{...o,parent:g})}
   put(geo[0],solid,{probe,cast});put(geo[1],solid,{cast:false,probe:false});put(geo[2],glass,{cast:false,probe});if(geo[3])put(geo[3],engine.signs.material({assembled,uniforms}),{cast:false,probe:false});(parent||engine.scene).add(g)
-  const tris=geo.reduce((n,q)=>n+(q?q.index.count/3:0),0)
+  const tris=geo.reduce((n,q)=>n+(q?q.index.count/3:0),0),coats=this.painted
   return {name:this.name,group:g,box,tris,lights:this.lights,uniforms,
-   // progress 0-1; spread is how long each piece takes, lift how far it travels (m)
-   set(progress,{spread=.16,lift=7}={}){uniforms.uBuild.value.set(progress,spread,lift,0);g.visible=progress>0}}
+   // progress 0-1; spread is how long each piece takes, lift how far it travels (m), age how weathered it looks: 0 fresh from the painter, 1 after some decades
+   set(progress,{spread=.16,lift=7,age=worn(coats,engine.year)}={}){uniforms.uBuild.value.set(progress,spread,lift,age);g.visible=progress>0}}
  }
 }

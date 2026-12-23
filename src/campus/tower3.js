@@ -68,7 +68,7 @@ export const coated=(engine,b,more={})=>{const {main}=glassMaterial(engine,{unif
 // (THIN) and the glass draws them instead, filtered to the size of a pixel (LINES). A pane tells its kind by its seed.
 const FINNED=.57,TUBED=.77,FAR=`float farBar(float t){return smoothstep(.04,.085,t);}
 float farFin(float t){return smoothstep(.1,.2,t);}
-float footprint(vec3 v){return distance(cameraPosition,vP)*max(length(dFdx(v)),length(dFdy(v)));}
+float footprint(vec3 v){return distance(cameraPosition,vP)*max(length(dFdx(v)),length(dFdy(v)))*exp2(uBias);}
 `
 const THIN=FAR+`void surface(inout Surf s){
  tableSurface(s,vM,vUv,vP,vTint.rgb*vTint.rgb);
@@ -95,7 +95,7 @@ void skinLines(inout vec3 c,inout vec3 e,vec3 n,vec3 V,float t,float fz,float x,
  c=mix(c,silver,max(v,m));e*=1.-max(v,m);c=mix(c,vec3(.05,.047,.043)*low,dark);e*=1.-dark;c=mix(c,(fin?vec3(.48,.46,.42):vec3(.52,.57,.57))*lit,pale);e*=1.-pale;
 }`
 const lined=(engine,b,F,fine)=>{
- coated(engine,b,{varyings:'in float vSeed;'+LINES(F),fmain:COAT+`{float w=vUv.x/${CELL.tower[0]},f=fract(w);skinLines(c,s.emit,normalize(vN),V,footprint(V),max(fwidth(vP.y),1e-4),min(f,1.-f)*1.5,max(fwidth(w)*1.5,1e-4));}`})
+ coated(engine,b,{varyings:'in float vSeed;'+LINES(F),fmain:COAT+`{float w=vUv.x/${CELL.tower[0]},f=fract(w);skinLines(c,s.emit,normalize(vN),V,footprint(V),max(pxOf(vP.y),1e-4),min(f,1.-f)*1.5,max(pxOf(w)*1.5,1e-4));}`})
  // the fine batch is the second of the two solid meshes of a kit
  const solids=b.group.children.filter(m=>m.material?.name==='solid');if(fine&&solids.length)solids[solids.length-1].material=engine.material({name:'solid',assembled:true,uniforms:b.uniforms,surface:THIN}).main
  return b

@@ -19,7 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.environ.get('TEX_OUT', os.path.join(os.path.dirname(os.path.dirname(HERE)), 'docs', 'textures'))
-SURFACES = ['lime', 'render', 'mosaic', 'granite', 'stoneclad', 'concrete', 'asphalt', 'paver', 'turf', 'ground', 'rooftile', 'gravelroof', 'timber', 'bark', 'metal']
+SURFACES = ['lime', 'render', 'mosaic', 'granite', 'stoneclad', 'concrete', 'asphalt', 'paver', 'turf', 'ground', 'rooftile', 'gravelroof', 'timber', 'bark', 'metal', 'weather']
 JOBS = {k: [k] for k in SURFACES}
 JOBS.update(leaves=None, foliage=['foliage'], noise=['noise shape detail', 'noise weather', 'noise blue'])
 LIMIT = 11e6

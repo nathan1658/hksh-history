@@ -6,7 +6,7 @@ import {SKYBACK} from './probe.js'
 import {CLOUD_SHADOW} from './clouds.js'
 import {SHADOW} from './shadows.js'
 import {LIGHT} from './light.js'
-const HALTON=[...Array(16)].map((_,i)=>{const h=(n,b)=>{let f=1,r=0;while(n>0){f/=b;r+=f*(n%b);n=floor(n/b)}return r};return [h(i+1,2)-.5,h(i+1,3)-.5]})
+const HALTON=[...Array(32)].map((_,i)=>{const h=(n,b)=>{let f=1,r=0;while(n>0){f/=b;r+=f*(n%b);n=floor(n/b)}return r};return [h(i+1,2)-.5,h(i+1,3)-.5]})
 const VIEW=`uniform sampler2D tDepth,tG;uniform mat4 uInvP,uV,uP;
 vec3 viewPos(vec2 uv){float d=textureLod(tDepth,uv,0.).r;vec4 q=uInvP*vec4(vec3(uv,d)*2.-1.,1.);return q.xyz/q.w;}
 `
@@ -33,11 +33,12 @@ vec3 toSRGB(vec3 c){return mix(c*12.92,1.055*pow(max(c,vec3(1e-6)),vec3(1./2.4))
 const AT=new T.Vector3(),FW=new T.Vector3(),ROT=new T.Matrix4()
 export class Post{
  constructor(r,{atmo,clouds,shadows,probe,blue,shared,tier}){
-  Object.assign(this,{r,atmo,clouds,shadows,probe,blue,shared,tier});this.frame=0;this.still=0;this.valid=false
+  Object.assign(this,{r,atmo,clouds,shadows,probe,blue,shared,tier});this.frame=0;this.still=0;this.valid=false;this.movers=[]
   this.invP=U(new T.Matrix4());this.P=U(new T.Matrix4());this.V=U(new T.Matrix4());this.invVP=U(new T.Matrix4());this.eye=U(new T.Vector3())
   this.prevVP=new T.Matrix4();this.prevRot=new T.Matrix4();this.curVP=new T.Matrix4();this.reproj=U(new T.Matrix4());this.jit=new T.Vector2()
-  this.gRT=new T.WebGLRenderTarget(4,4,{count:2,type:T.HalfFloatType,minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthTexture:depthTexture(4,4,T.FloatType),colorSpace:T.NoColorSpace})
-  this.gRT.textures[1].type=T.UnsignedByteType
+  // Light, then direction and roughness, then how far things have moved on the screen by themselves since the last picture
+  this.gRT=new T.WebGLRenderTarget(4,4,{count:3,type:T.HalfFloatType,minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthTexture:depthTexture(4,4,T.FloatType),colorSpace:T.NoColorSpace})
+  this.gRT.textures[1].type=T.UnsignedByteType;this.gRT.textures[2].format=T.RGFormat
   const tDepth=this.tDepth=U(this.gRT.depthTexture),tC=U(this.gRT.textures[0]),tG=U(this.gRT.textures[1]),tBlue=U(blue)
   const view={tDepth,tG,uInvP:this.invP,uV:this.V,uP:this.P},world={uInvVP:this.invVP,uEye:this.eye},near={minFilter:T.NearestFilter}
   this.aoA=target(4,4,{type:T.UnsignedByteType});this.aoB=target(4,4,{type:T.UnsignedByteType})
@@ -117,35 +118,63 @@ export class Post{
      vec4 k=uHasCloud>.5?textureLod(tCloud,vUv,0.):domeCloud(dir,true);c=c*k.a+k.rgb*(1.+uFlash*3.);
      if(dir.y<0.)c=mix(c,textureLod(tSky,skyUv(vec3(dir.x,.01,dir.z)),0.).rgb,smoothstep(0.,-.02,dir.y));
     }
-    oColor=vec4(c*v.a+v.rgb,1.);
+    oColor=vec4(c*v.a+v.rgb,0.); // the fourth value will be the share of rain, dust and smoke
    }`.replace('void main()','uniform vec3 uSunTint;\n   void main()'),{...world,tSky:U(atmo.skyRT.texture),tDome:U(clouds.domeRT.texture),uNightSky:probe.night,tC,tG,tDepth,tAO:U(this.aoB.texture),tVol:U(this.volB.texture),tSsr:U(this.ssrRT.texture),tCloud:U(null),uSunDisc:U(new T.Vector4(0,1,0,0)),uSunTint:U(new T.Vector3(1,1,1)),uMoon:U(new T.Vector4(0,1,0,0)),uMoonCol:U(new T.Vector3(1,1,1)),uHasCloud:U(0),uFlash:U(0)},{defines:tier.ssr?{HAS_SSR:''}:{}})
-  this.hA=target(4,4);this.hB=target(4,4)
-  this.taa=new Pass('temporal-aa',COMMON+`uniform sampler2D tCur,tHist,tDepth;uniform mat4 uReproj;uniform vec4 uTaa;uniform vec2 uPx,uJit; // blend, valid, clip width, exposure
-   vec3 ycc(vec3 c){return vec3(dot(c,vec3(.25,.5,.25)),dot(c,vec3(.5,0.,-.5)),dot(c,vec3(-.25,.5,-.25)));}vec3 rgb(vec3 c){float t=c.x-c.z;return vec3(t+c.y,c.x+c.z,t-c.y);}
-   vec3 tm(vec3 c){c*=uTaa.w;return c/(1.+max(c.r,max(c.g,c.b)));}vec3 un(vec3 c){c=max(c,vec3(0.));return c/max(1.-max(c.r,max(c.g,c.b)),1e-4)/uTaa.w;}
-   vec3 hist(vec2 uv){vec2 s=1./uPx,p=uv*s,c=floor(p-.5)+.5,f=p-c,w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f),w12=w1+w2,o=w2/w12;
-    vec2 a=(c-1.)*uPx,b=(c+o)*uPx,d=(c+2.)*uPx;vec4 r=vec4(tm(textureLod(tHist,vec2(b.x,a.y),0.).rgb),1.)*(w12.x*w0.y)+vec4(tm(textureLod(tHist,vec2(a.x,b.y),0.).rgb),1.)*(w0.x*w12.y)+vec4(tm(textureLod(tHist,b,0.).rgb),1.)*(w12.x*w12.y)+vec4(tm(textureLod(tHist,vec2(d.x,b.y),0.).rgb),1.)*(w3.x*w12.y)+vec4(tm(textureLod(tHist,vec2(b.x,d.y),0.).rgb),1.)*(w12.x*w3.y);return max(r.rgb/r.a,vec3(0.));}
+  // The scene is drawn with fewer pixels than the screen has, each time a fraction of a pixel to the side, and all these pictures are put together
+  // in one of full size. First the memory: what the last picture knew of every point, as its mean brightness, how much that wavers, how far
+  // away it was, and how far it can be trusted; beside it, by how much the point has moved across the screen.
+  this.mA=target(4,4,{count:2});this.mB=target(4,4,{count:2})
+  this.memo=new Pass('memory',COMMON+DEPTH+`uniform sampler2D tCur,tDepth,tMove,tOld;uniform mat4 uReproj;uniform vec2 uClip;uniform vec4 uKeep; // exposure, valid, gain of trust in one picture
    void main(){
-    vec3 m=vec3(0.),m2=vec3(0.),cc=vec3(0.),lo=vec3(1e3),hi=vec3(-1e3);float w=0.,best=2.;vec2 bo=vec2(0.);
-    for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 o=vec2(x,y);vec3 s=ycc(tm(textureLod(tCur,vUv+o*uPx,0.).rgb));m+=s;m2+=s*s;lo=min(lo,s);hi=max(hi,s);vec2 e=o-uJit;float k=exp(-2.29*dot(e,e));cc+=s*k;w+=k;float d=textureLod(tDepth,vUv+o*uPx,0.).r;if(d<best){best=d;bo=o*uPx;}}
-    cc/=w;m/=9.;m2/=9.;vec4 q=uReproj*vec4(vec3(vUv,uTaa.z>9.?textureLod(tDepth,vUv,0.).r:best)*2.-1.,1.);vec2 h=q.xy/q.w*.5+.5;
-    if(uTaa.y<.5||any(lessThan(h,vec2(0.)))||any(greaterThan(h,vec2(1.)))){oColor=vec4(un(rgb(cc)),1.);return;}
-    vec3 H=ycc(hist(h));
-    if(uTaa.z<9.){vec3 sg=sqrt(max(m2-m*m,vec3(0.)))*uTaa.z+.0015,c=clamp(m,lo,hi),e=max(sg,vec3(1e-4)),v=H-m;vec3 a=abs(v/e);float k=max(a.x,max(a.y,a.z));if(k>1.)H=m+v/k;}
-    vec2 vel=(vUv-h)/uPx;float bl=uTaa.x;if(uTaa.z<9.)bl=mix(bl,max(bl,.14),sat(length(vel)*.05));
-    oColor=vec4(un(rgb(mix(H,cc,bl))),1.);
-   }`,{tCur:U(this.hdr.texture),tHist:U(null),tDepth,uReproj:this.reproj,uTaa:U(new T.Vector4()),uPx:U(new T.Vector2()),uJit:U(new T.Vector2())})
+    ivec2 p=ivec2(gl_FragCoord.xy),top=textureSize(tDepth,0)-1,at=p;float best=2.,deep=0.,m=0.,m2=0.;
+    for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ivec2 q=clamp(p+ivec2(x,y),ivec2(0),top);float d=texelFetch(tDepth,q,0).r,l=lum(texelFetch(tCur,q,0).rgb)*uKeep.x;if(d<best){best=d;at=q;}deep=max(deep,d);l/=1.+l;m+=l;m2+=l*l;}
+    m/=9.;float wide=sqrt(max(m2/9.-m*m,0.)),z=linDepth(best,uClip),zf=linDepth(deep,uClip);
+    vec4 q=uReproj*vec4(vec3(vUv,best)*2.-1.,1.);vec2 own=texelFetch(tMove,at,0).xy;bool wild=own.x>30.; // moves, but nobody knows how
+    vec2 by=vUv-(q.xy/q.w*.5+.5)+(wild?vec2(0.):own),h=vUv-by;o1=vec4(by,wild?1.:0.,0.);oColor=vec4(m,0.,z,0.);
+    if(uKeep.y<.5||any(lessThan(h,vec2(0.)))||any(greaterThan(h,vec2(1.))))return;
+    // Something else stood there before: whatever was remembered belongs to that
+    float ze=q.w*z,off=1e9;ivec2 j=ivec2(floor(h*vec2(top+1)-.5));for(int k=0;k<4;k++)off=min(off,abs(texelFetch(tOld,clamp(j+ivec2(k&1,k>>1),ivec2(0),top),0).b-ze));
+    if(off>ze*(.02+abs(own.x)+abs(own.y))+(zf-z)*.7+.04)return;
+    // A brightness that leaves its usual range is news, such as a passing shadow
+    vec4 old=textureLod(tOld,h,0.);float d=m-old.r,jump=wild?1.:smoothstep(2.,4.5,abs(d)/(sqrt(max(old.g,0.))+.008+.03*old.r+.35*wide)),a=mix(.1,.7,jump);
+    oColor=vec4(mix(old.r,m,a),mix(old.g,d*d,a*.8),z,min(1.,old.a+uKeep.z)*(1.-jump));
+   }`,{tCur:U(this.hdr.texture),tDepth,tMove:U(this.gRT.textures[2]),tOld:U(null),uReproj:this.reproj,uClip:this.aoBlur.u.uClip,uKeep:U(new T.Vector4())},{outputs:2})
+  // Then the picture of full size. Its fourth value counts how much each point has been given so far.
+  this.hA=target(4,4);this.hB=target(4,4)
+  this.taa=new Pass('temporal-aa',COMMON+`uniform sampler2D tCur,tHist,tMemo,tBy;uniform vec4 uSize,uTaa,uTune;uniform vec3 uMost;uniform vec2 uJit; // sizes of the pictures and of the screen | exposure, valid, everything at rest | most to count when moving, calm, at rest
+   vec3 ycc(vec3 c){return vec3(dot(c,vec3(.25,.5,.25)),dot(c,vec3(.5,0.,-.5)),dot(c,vec3(-.25,.5,-.25)));}vec3 rgb(vec3 c){float t=c.x-c.z;return vec3(t+c.y,c.x+c.z,t-c.y);}
+   vec3 tm(vec3 c){c*=uTaa.x;return c/(1.+max(c.r,max(c.g,c.b)));}vec3 un(vec3 c){c=max(c,vec3(0.));return c/max(1.-max(c.r,max(c.g,c.b)),1e-4)/uTaa.x;}
+   vec3 hist(vec2 uv){vec2 s=uSize.zw,px=1./s,p=uv*s,c=floor(p-.5)+.5,f=p-c,w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f),w12=w1+w2,o=w2/w12;
+    vec2 a=(c-1.)*px,b=(c+o)*px,d=(c+2.)*px;vec4 r=vec4(tm(textureLod(tHist,vec2(b.x,a.y),0.).rgb),1.)*(w12.x*w0.y)+vec4(tm(textureLod(tHist,vec2(a.x,b.y),0.).rgb),1.)*(w0.x*w12.y)+vec4(tm(textureLod(tHist,b,0.).rgb),1.)*(w12.x*w12.y)+vec4(tm(textureLod(tHist,vec2(d.x,b.y),0.).rgb),1.)*(w3.x*w12.y)+vec4(tm(textureLod(tHist,vec2(b.x,d.y),0.).rgb),1.)*(w12.x*w3.y);return max(r.rgb/r.a,vec3(0.));}
+   void main(){
+    vec2 g=vUv*uSize.xy;ivec2 p=ivec2(floor(g)),top=ivec2(uSize.xy)-1;float fine=uSize.z*uSize.w/(uSize.x*uSize.y);
+    vec3 m=vec3(0.),m2=m,A=m,B=m;float a=0.,b=0.,veil=0.;
+    for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ivec2 q=p+ivec2(x,y);vec4 k=texelFetch(tCur,clamp(q,ivec2(0),top),0);vec3 s=ycc(tm(k.rgb));veil=max(veil,k.a);vec2 e=vec2(q)+.5-uJit-g;float d=dot(e,e),u=exp(-2.29*d),v=exp(-2.29*d*fine);
+     m+=s;m2+=s*s;A+=s*u;a+=u;B+=s*v;b+=v;}
+    A/=a;m/=9.;m2/=9.;vec2 by=texelFetch(tBy,clamp(p,ivec2(0),top),0).xy,h=vUv-by;
+    if(uTaa.y<.5||any(lessThan(h,vec2(0.)))||any(greaterThan(h,vec2(1.)))){oColor=vec4(un(rgb(A)),b);return;}
+    vec4 M=textureLod(tMemo,vUv,0.);float t=M.a*(1.-smoothstep(.01,.10,veil)),go=length(by*uSize.zw),calm=smoothstep(.3,1.,t)*(1.-smoothstep(.02,.3,go)),n=textureLod(tHist,h,0.).a;
+    vec3 H=ycc(go<.004?tm(texelFetch(tHist,ivec2(gl_FragCoord.xy),0).rgb):hist(h));
+    if(uTaa.z>.5)n=min(n,uMost.z);
+    else{ // what was seen before counts as far as it fits to what is seen around the point now
+     vec3 sg=sqrt(max(m2-m*m,vec3(0.)))*mix(uTune.x,mix(uTune.y,uTune.z,calm),t)+.0015+sqrt(max(M.g,0.))*t*3.,v=H-m,r=abs(v/sg);H=m+v/max(1.,max(r.x,max(r.y,r.z)));
+     n=min(n,mix(uMost.x,uMost.y,calm))*mix(uTune.w,1.,t);}
+    float full=smoothstep(0.,4.,n),w=mix(a,b,full);vec3 c=mix(A,B/max(b,1e-4),full*step(1e-3,b));
+    oColor=vec4(un(rgb((H*n+c*w)/(n+w))),n+w);
+   }`,{tCur:U(this.hdr.texture),tHist:U(null),tMemo:U(null),tBy:U(null),uSize:U(new T.Vector4()),uTaa:U(new T.Vector4()),uTune:U(new T.Vector4(1,2.5,4,.12)),uMost:U(new T.Vector3(14,26,110)),uJit:U(new T.Vector2())})
   this.dofRT=target(4,4);this.lensRT=target(4,4);this.mbRT=target(4,4)
-  const DOF=COMMON+DEPTH+`uniform vec4 uDof;uniform vec2 uClip,uPx;uniform sampler2D tDepth;
-   float coc(float d){return clamp(uDof.y*(d-uDof.x)/max(d,.01),-uDof.z,uDof.z);}float cocAt(vec2 u){float d=textureLod(tDepth,u,0.).r;return coc(d>=1.?1e5:linDepth(d,uClip));}`
+  const DOF=COMMON+DEPTH+`uniform vec4 uDof;uniform vec2 uClip,uPx,uOff;uniform sampler2D tDepth; // uOff: how far the depth picture is shifted this time
+   float coc(float d){return clamp(uDof.y*(d-uDof.x)/max(d,.01),-uDof.z,uDof.z);}`
   this.dof=new Pass('lens-gather',DOF+`uniform sampler2D tC;void main(){
-   float cd=linDepth(textureLod(tDepth,vUv,0.).r,uClip),cs=abs(coc(cd));vec3 c=min(textureLod(tC,vUv,0.).rgb,vec3(900.));float tot=1.,r=.55,a=ign(gl_FragCoord.xy)*6.2831853,near=0.;
-   for(int i=0;i<DTAPS;i++){a+=2.39996323;r+=DSCALE/r;if(r>uDof.z)break;vec2 u=vUv+vec2(cos(a),sin(a)*1.0)*uPx*r;float dz=textureLod(tDepth,u,0.).r,sd=dz>=1.?1e5:linDepth(dz,uClip),k=coc(sd),ss=abs(k);if(sd>cd)ss=min(ss,cs*2.);float m=smoothstep(r-.8,r+.8,ss);
+   float cd=linDepth(textureLod(tDepth,vUv-uOff,0.).r,uClip),cs=abs(coc(cd));vec3 c=min(textureLod(tC,vUv,0.).rgb,vec3(900.));float tot=1.,r=.55,a=ign(gl_FragCoord.xy)*6.2831853,near=0.;
+   for(int i=0;i<DTAPS;i++){a+=2.39996323;r+=DSCALE/r;if(r>uDof.z)break;vec2 u=vUv+vec2(cos(a),sin(a)*1.0)*uPx*r;float dz=textureLod(tDepth,u-uOff,0.).r,sd=dz>=1.?1e5:linDepth(dz,uClip),k=coc(sd),ss=abs(k);if(sd>cd)ss=min(ss,cs*2.);float m=smoothstep(r-.8,r+.8,ss);
     vec3 s=min(textureLod(tC,u,0.).rgb,vec3(900.));c+=mix(c/tot,s,m);tot+=1.;if(k<0.)near+=m;}
-   oColor=vec4(c/tot,sat(max(cs-.4,near/tot*3.)));}`,{tC:U(null),tDepth,uClip:this.aoBlur.u.uClip,uPx:U(new T.Vector2()),uDof:U(new T.Vector4(50,0,14,0))},{defines:{DTAPS:tier.dof||56,DSCALE:tier.dof>70?'.62':'1.0'}})
-  this.dofMix=new Pass('lens-mix',DOF+`uniform sampler2D tC,tB;void main(){vec4 b=textureLod(tB,vUv,0.);vec3 c=textureLod(tC,vUv,0.).rgb;oColor=vec4(mix(c,b.rgb,b.a),1.);}`,{tC:U(null),tB:U(this.dofRT.texture),tDepth,uClip:this.aoBlur.u.uClip,uPx:U(new T.Vector2()),uDof:this.dof.u.uDof})
-  this.mb=new Pass('shutter',COMMON+`uniform sampler2D tC,tDepth,tBlue;uniform mat4 uReproj;uniform vec4 uMb;void main(){float d=textureLod(tDepth,vUv,0.).r;vec4 q=uReproj*vec4(vec3(vUv,d)*2.-1.,1.);vec2 v=(vUv-(q.xy/q.w*.5+.5))*uMb.x;float l=length(v*uMb.yz);if(l<.75){oColor=vec4(textureLod(tC,vUv,0.).rgb,1.);return;}v*=min(1.,uMb.w/l);
-   float j=texelFetch(tBlue,ivec2(gl_FragCoord.xy)&127,0).g-.5;vec3 s=vec3(0.);float w=0.;for(int i=0;i<11;i++){float t=(float(i)+.5+j*.9)/11.-.5;vec2 u=vUv+v*t;float k=1.;s+=textureLod(tC,clamp(u,0.,1.),0.).rgb*k;w+=k;}oColor=vec4(s/w,1.);}`,{tC:U(null),tDepth,tBlue,uReproj:this.reproj,uMb:U(new T.Vector4())})
+   oColor=vec4(c/tot,sat(max(cs-.4,near/tot*3.)));}`,{tC:U(null),tDepth,uClip:this.aoBlur.u.uClip,uPx:U(new T.Vector2()),uOff:U(new T.Vector2()),uDof:U(new T.Vector4(50,0,14,0))},{defines:{DTAPS:tier.dof||56,DSCALE:tier.dof>70?'.62':'1.0'}})
+  this.dofMix=new Pass('lens-mix',DOF+`uniform sampler2D tC,tB;void main(){vec4 b=textureLod(tB,vUv,0.);vec3 c=textureLod(tC,vUv,0.).rgb;oColor=vec4(mix(c,b.rgb,b.a),1.);}`,{tC:U(null),tB:U(this.dofRT.texture),tDepth,uClip:this.aoBlur.u.uClip,uPx:U(new T.Vector2()),uOff:this.dof.u.uOff,uDof:this.dof.u.uDof})
+  this.mb=new Pass('shutter',COMMON+`uniform sampler2D tC,tBy,tBlue;uniform vec4 uMb; // share of the way between two pictures, size, longest trail
+   // A trail of two or three pixels does not read as movement, only as a soft picture: the shutter shows from there on.
+   void main(){vec2 v=textureLod(tBy,vUv,0.).xy*uMb.x;float l=length(v*uMb.yz),to=min(l,uMb.w)*smoothstep(2.,7.,l);if(to<.75){oColor=vec4(textureLod(tC,vUv,0.).rgb,1.);return;}v*=to/l;
+   float j=texelFetch(tBlue,ivec2(gl_FragCoord.xy)&127,0).g-.5;vec3 s=vec3(0.);float w=0.;for(int i=0;i<11;i++){float t=(float(i)+.5+j*.9)/11.-.5;vec2 u=vUv+v*t;float k=1.;s+=textureLod(tC,clamp(u,0.,1.),0.).rgb*k;w+=k;}oColor=vec4(s/w,1.);}`,{tC:U(null),tBy:U(null),tBlue,uMb:U(new T.Vector4())})
   this.bl=[...Array(7)].map(()=>target(4,4));this.bu=[...Array(6)].map(()=>target(4,4));this.stA=target(4,4);this.stB=target(4,4)
   this.down=new Pass('bloom-down',COMMON+`uniform sampler2D tC;uniform vec2 uPx;uniform float uFirst;vec3 s(vec2 o){return textureLod(tC,vUv+o*uPx,0.).rgb;}vec3 k(vec3 c){return uFirst>0.?c/(1.+lum(c)*uFirst):c;}
    void main(){vec3 a=s(vec2(-2,2)),b=s(vec2(0,2)),c=s(vec2(2,2)),d=s(vec2(-2,0)),e=s(vec2(0)),f=s(vec2(2,0)),g=s(vec2(-2,-2)),h=s(vec2(0,-2)),i=s(vec2(2,-2)),j=s(vec2(-1,1)),l=s(vec2(1,1)),m=s(vec2(-1,-1)),n=s(vec2(1,-1));
@@ -159,7 +188,7 @@ export class Post{
   this.eyeA=target(1,1,{type:T.HalfFloatType,filter:T.NearestFilter});this.eyeB=target(1,1,{type:T.HalfFloatType,filter:T.NearestFilter})
   this.meter=new Pass('eye',COMMON+`uniform sampler2D tC,tDepth,tOld;uniform vec4 uEye; // exposure, wanted mean, speed
    void main(){float a=0.,w=0.;for(int j=0;j<8;j++)for(int i=0;i<12;i++){vec2 u=(vec2(i,j)+.5)/vec2(12.,8.);float k=mix(1.,.3,smoothstep(.15,.7,length((u-vec2(.5,.45))*vec2(1.3,1.))));if(textureLod(tDepth,u,0.).r>=1.)k*=.1;a+=k*log2(max(lum(textureLod(tC,u,0.).rgb)*uEye.x,1e-4));w+=k;}
-    a/=w;float v=clamp((uEye.y-a)*.62,-.9,1.35),o=texelFetch(tOld,ivec2(0),0).r;oColor=vec4(uEye.z>=1.?v:mix(o,v,uEye.z),a,0.,1.);}`,{tC:U(null),tDepth,tOld:U(null),uEye:U(new T.Vector4())})
+    a/=w;float v=clamp((uEye.y-a)*.62,-.3,1.35),o=texelFetch(tOld,ivec2(0),0).r;oColor=vec4(uEye.z>=1.?v:mix(o,v,uEye.z),a,0.,1.);}`,{tC:U(null),tDepth,tOld:U(null),uEye:U(new T.Vector4())})
   this.ldr=target(4,4,{type:T.UnsignedByteType})
   this.finish=new Pass('film',COMMON+LDR+`uniform sampler2D tC,tBloom,tStreak,tHal,tFlare,tDepth;uniform vec4 uLook,uLook2,uFl;uniform vec3 uBal,uLift,uGamma,uGain,uSunC;uniform vec2 uAspect;uniform float uFade,uMono,uAdapt;uniform sampler2D tEye;
    // exposure, contrast, saturation, black fade | bloom, streak, halation, vignette | sun uv, flare, aspect
@@ -183,42 +212,50 @@ export class Post{
     c=c*(1.-uLook.w)+uLook.w*vec3(.035,.032,.03);c*=uFade;
     oColor=vec4(toSRGB(sat(c)),1.);
    }`,{tC:U(null),tBloom:U(null),tStreak:U(this.stB.texture),tHal:U(this.bu[2].texture),tFlare:U(this.flareRT.texture),tDepth,uLook:U(new T.Vector4(1,1,1,0)),uLook2:U(new T.Vector4()),uFl:U(new T.Vector4()),uBal:U(new T.Vector3(1,1,1)),uLift:U(new T.Vector3()),uGamma:U(new T.Vector3(1,1,1)),uGain:U(new T.Vector3(1,1,1)),uSunC:U(new T.Vector3()),uAspect:U(new T.Vector2()),uFade:U(1),uMono:U(0),uAdapt:U(0),tEye:U(null)},{defines:tier.chroma?{CHROMA:''}:{}})
-  this.heldRT=target(4,4,{type:T.UnsignedByteType});this.held=false;this.copy=new Pass('copy',COMMON+`uniform sampler2D tC;void main(){oColor=textureLod(tC,vUv,0.);}`,{tC:U(null)})
-  this.out=new Pass('present',COMMON+`uniform sampler2D tC,tHeld,tBlue;uniform vec2 uPx;uniform vec4 uOut; // sharpen, grain, frame, share of the held picture
-   void main(){vec3 a=textureLod(tC,vUv+vec2(0,-uPx.y),0.).rgb,b=textureLod(tC,vUv+vec2(-uPx.x,0),0.).rgb,c=textureLod(tC,vUv,0.).rgb,d=textureLod(tC,vUv+vec2(uPx.x,0),0.).rgb,e=textureLod(tC,vUv+vec2(0,uPx.y),0.).rgb;
-    float mn=min(a.g,min(b.g,min(c.g,min(d.g,e.g)))),mx=max(a.g,max(b.g,max(c.g,max(d.g,e.g))));float k=sqrt(sat(min(mn,1.-mx)/max(mx,1e-3)))*-mix(.0,.2,uOut.x);c=sat((c+(a+b+d+e)*k)/(1.+4.*k));if(uOut.w>0.)c=mix(c,textureLod(tHeld,vUv,0.).rgb,uOut.w);
+  this.heldRT=target(4,4,{type:T.UnsignedByteType});this.held=false;this.copy=new Pass('copy',COMMON+`uniform sampler2D tC;void main(){oColor=textureLod(tC,vUv,0.);}`,{tC:U(null)});this.copy2=new Pass('copy-memory',COMMON+`uniform sampler2D tC;void main(){oColor=textureLod(tC,vUv,0.);o1=vec4(0.);}`,{tC:U(null)},{outputs:2})
+  this.out=new Pass('present',COMMON+`uniform sampler2D tC,tHeld,tBlue;uniform vec4 uOut; // sharpen, grain, frame, share of the held picture
+   void main(){ivec2 p=ivec2(gl_FragCoord.xy),top=textureSize(tC,0)-1;
+    #define AT(x,y) texelFetch(tC,clamp(p+ivec2(x,y),ivec2(0),top),0).rgb
+    vec3 a=AT(0,-1),b=AT(-1,0),c=AT(0,0),d=AT(1,0),e=AT(0,1);
+    // As much as fits between the darkest and the brightest neighbour, so that edges gain bite but no bright seam (after RCAS, part of FidelityFX
+    // Super Resolution 1 by AMD, MIT, https://github.com/GPUOpen-Effects/FidelityFX-FSR)
+    vec3 mn=min(min(a,b),min(d,e)),mx=max(max(a,b),max(d,e)),lo=min(mn,c)/max(4.*mx,vec3(1e-4)),hi=(1.-max(mx,c))/min(4.*mn-4.,vec3(-1e-4)),q=max(-lo,hi);float k=max(-.1875,min(max(q.r,max(q.g,q.b)),0.))*uOut.x;
+    c=sat((c+(a+b+d+e)*k)/(1.+4.*k));if(uOut.w>0.)c=mix(c,texelFetch(tHeld,p,0).rgb,uOut.w);
     vec2 gp=gl_FragCoord.xy+vec2(hash11(uOut.z)*813.,hash11(uOut.z+7.)*517.);float g=(hash12(gp)+hash12(gp*.5+31.)+hash12(gp+vec2(1.,0.))*.5-1.25);float l=lum(c);c+=g*uOut.y*(.25+sqrt(l)*(1.-l)*1.6);
-    c+=(texelFetch(tBlue,ivec2(gl_FragCoord.xy)&127,0).rgb-.5)/255.;oColor=vec4(c,1.);}`,{tC:U(this.ldr.texture),tHeld:U(this.heldRT.texture),tBlue,uPx:U(new T.Vector2()),uOut:U(new T.Vector4(.6,0,0,0))})
+    c+=(texelFetch(tBlue,p&127,0).rgb-.5)/255.;oColor=vec4(c,1.);}`,{tC:U(this.ldr.texture),tHeld:U(this.heldRT.texture),tBlue,uOut:U(new T.Vector4(.6,0,0,0))})
  }
- // What was drawn last goes along to the new size: the smoothing from picture to picture, the mirrors and a dissolve run on. Whoever
- // jumps to another place at the same time says so with engine.cut().
- resize(w,h){
-  w=max(8,w|0);h=max(8,h|0);if(this.w===w&&this.h===h)return;this.w=w;this.h=h;this.still=0
-  const carry=(a,b)=>{this[b].setSize(w,h);this.copy.u.tC.value=this[a].texture;this.copy.render(this.r,this[b]);[this[a],this[b]]=[this[b],this[a]]}
-  if(this.valid||this.same)carry('hA','hB');if(this.held)carry('heldRT','ldr')
-  const hw=Math.ceil(w/2),hh=Math.ceil(h/2),vs=this.tier.volScale||2,vw=Math.ceil(w/vs),vh=Math.ceil(h/vs)
-  this.gRT.setSize(w,h);this.hdr.setSize(w,h)
-  for(const t of [this.hA,this.hB,this.lensRT,this.mbRT,this.ldr,this.heldRT])t.setSize(w,h)
-  for(const t of [this.aoA,this.aoB,this.ssrRT,this.dofRT])t.setSize(hw,hh)
-  for(const t of [this.volA,this.volB])t.setSize(vw,vh)
-  this.bl.forEach((t,i)=>t.setSize(max(2,w>>(i+1)),max(2,h>>(i+1))));this.bu.forEach((t,i)=>t.setSize(max(2,w>>(i+1)),max(2,h>>(i+1))))
-  for(const t of [this.stA,this.stB])t.setSize(max(4,w>>3),max(4,h>>3))
-  const cs=this.tier.cloudScale||2;if(this.tier.clouds)this.clouds.resize(Math.ceil(w/cs),Math.ceil(h/cs),this.copy);this.r.setRenderTarget(null)
-  const px=(p,W,H)=>p.u.uPx.value.set(1/W,1/H);px(this.ao,hw,hh);px(this.aoBlur,hw,hh);px(this.volBlur,vw,vh);px(this.taa,w,h);px(this.dof,w,h);px(this.dofMix,w,h);px(this.out,w,h)
+ // w, h: the picture as it is computed; W, H: the picture as it is shown. What was drawn last goes along to a new size: the smoothing from
+ // picture to picture, the mirrors and a dissolve run on. Whoever jumps to another place at the same time says so with engine.cut().
+ resize(w,h,W=w,H=h){
+  w=max(8,w|0);h=max(8,h|0);W=max(w,W|0);H=max(h,H|0);const inner=this.w!==w||this.h!==h,outer=this.W!==W||this.H!==H;if(!inner&&!outer)return
+  const carry=(a,b,x,y,copy=this.copy)=>{this[b].setSize(x,y);copy.u.tC.value=this[a].texture;copy.render(this.r,this[b]);[this[a],this[b]]=[this[b],this[a]]},px=(p,x,y)=>p.u.uPx.value.set(1/x,1/y);this.still=0
+  if(outer){
+   this.W=W;this.H=H;if(this.valid||this.same)carry('hA','hB',W,H);if(this.held)carry('heldRT','ldr',W,H)
+   for(const t of [this.hA,this.hB,this.lensRT,this.mbRT,this.ldr,this.heldRT])t.setSize(W,H);this.dofRT.setSize(Math.ceil(W/2),Math.ceil(H/2))
+   this.bl.forEach((t,i)=>t.setSize(max(2,W>>(i+1)),max(2,H>>(i+1))));this.bu.forEach((t,i)=>t.setSize(max(2,W>>(i+1)),max(2,H>>(i+1))));for(const t of [this.stA,this.stB])t.setSize(max(4,W>>3),max(4,H>>3))
+   px(this.dof,W,H);px(this.dofMix,W,H)
+  }
+  if(inner){
+   this.w=w;this.h=h;if(this.valid||this.same)carry('mA','mB',w,h,this.copy2);const hw=Math.ceil(w/2),hh=Math.ceil(h/2),vs=this.tier.volScale||2,vw=Math.ceil(w/vs),vh=Math.ceil(h/vs)
+   for(const t of [this.gRT,this.hdr,this.mA,this.mB])t.setSize(w,h);for(const t of [this.aoA,this.aoB,this.ssrRT])t.setSize(hw,hh);for(const t of [this.volA,this.volB])t.setSize(vw,vh)
+   const cs=this.tier.cloudScale||2;if(this.tier.clouds)this.clouds.resize(Math.ceil(w/cs),Math.ceil(h/cs),this.copy);px(this.ao,hw,hh);px(this.aoBlur,hw,hh);px(this.volBlur,vw,vh)
+  }
+  this.taa.u.uSize.value.set(this.w,this.h,this.W,this.H);this.r.setRenderTarget(null)
  }
  // Keep the picture just shown, to dissolve from it into the next one.
  hold(){[this.ldr,this.heldRT]=[this.heldRT,this.ldr];this.held=true}
  release(){this.held=false}
  // still>0 means the camera has not moved: accumulate towards a super-sampled frame.
  render(scene,fx,cam,s,dt,still,screen=null){
-  const r=this.r,{w,h}=this,f=this.frame++,t=this.tier
+  const r=this.r,{w,h,W,H}=this,f=this.frame++,t=this.tier
   cam.updateMatrixWorld();const VP=this.curVP.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
-  this.reproj.value.copy(VP).invert();this.reproj.value.premultiply(this.valid?this.prevVP:VP)
+  // A camera at rest keeps every point exactly where it was; rounding would let the picture creep.
+  if(this.valid&&!VP.equals(this.prevVP))this.reproj.value.copy(VP).invert().premultiply(this.prevVP);else this.reproj.value.identity()
   this.still=still?this.still+1:0
-  const [jx,jy]=HALTON[f%16],pj=cam.projectionMatrix,e8=pj.elements[8],e9=pj.elements[9]
+  const [jx,jy]=HALTON[f%(W>w*1.1?32:16)],pj=cam.projectionMatrix,e8=pj.elements[8],e9=pj.elements[9]
   pj.elements[8]+=jx*2/w;pj.elements[9]+=jy*2/h;cam.projectionMatrixInverse.copy(pj).invert()
-  this.P.value.copy(pj);this.invP.value.copy(cam.projectionMatrixInverse);this.V.value.copy(cam.matrixWorldInverse);this.invVP.value.multiplyMatrices(cam.matrixWorld,cam.projectionMatrixInverse);this.eye.value.setFromMatrixPosition(cam.matrixWorld);cam.userData.lines=h
-  this.aoBlur.u.uClip.value.set(cam.near,cam.far)
+  this.P.value.copy(pj);this.invP.value.copy(cam.projectionMatrixInverse);this.V.value.copy(cam.matrixWorldInverse);this.invVP.value.multiplyMatrices(cam.matrixWorld,cam.projectionMatrixInverse);this.eye.value.setFromMatrixPosition(cam.matrixWorld);cam.userData.lines=H
+  this.aoBlur.u.uClip.value.set(cam.near,cam.far);this.shared.uPrevVP.value.copy(this.valid?this.prevVP:VP);for(const m of this.movers)m.u.value=m.at===f?1:0
   const ac=r.autoClear;r.autoClear=false
   r.setRenderTarget(this.gRT);r.setClearColor(0,0);r.clear(true,true,false);r.render(scene,cam)
   const half=.5*h/Math.tan(cam.fov*Math.PI/360)
@@ -234,12 +271,13 @@ export class Post{
   this.comp.render(r,this.hdr)
   if(fx&&fx.children.length){r.setRenderTarget(this.hdr);r.render(fx,cam)}
   pj.elements[8]=e8;pj.elements[9]=e9;cam.projectionMatrixInverse.copy(pj).invert()
-  const u=this.taa.u;u.tHist.value=this.hA.texture;u.uJit.value.set(-jx,-jy);u.uTaa.value.set(this.still?1/min(this.still+1,80):.085,this.valid?1:0,this.still>1?10:1.15,s.exposure)
+  const k=this.memo.u,u=this.taa.u;k.tOld.value=this.mA.textures[0];k.uKeep.value.set(s.exposure,this.valid?1:0,.09);this.memo.render(r,this.mB);[this.mA,this.mB]=[this.mB,this.mA]
+  u.tHist.value=this.hA.texture;u.tMemo.value=this.mA.textures[0];u.tBy.value=this.mA.textures[1];u.uJit.value.set(-jx,-jy);u.uTaa.value.set(s.exposure,this.valid?1:0,this.still>1?1:0,0)
   this.taa.render(r,this.hB);[this.hA,this.hB]=[this.hB,this.hA]
   let cur=this.hA.texture
-  if(s.dof.amount>0){const k=s.dof.amount*h*.5,m=min(t.dofMax||26,h*.024);this.dof.u.uDof.value.set(s.dof.focus,k,m,0);this.dof.u.tC.value=cur;this.dofMix.u.tC.value=cur;this.dof.render(r,this.dofRT);this.dofMix.render(r,this.lensRT);cur=this.lensRT.texture}
-  if(s.shutter>0&&this.valid&&!this.still){this.mb.u.tC.value=cur;this.mb.u.uMb.value.set(min(1.6,s.shutter/24/max(dt,1/240)),w,h,h*.035);this.mb.render(r,this.mbRT);cur=this.mbRT.texture}
-  let src=cur,sw=w,sh=h;const n=min(7,max(3,floor(Math.log2(h))-2))
+  if(s.dof.amount>0){this.dof.u.uOff.value.set(jx/w,jy/h);const k=s.dof.amount*H*.5,m=min(t.dofMax||26,H*.024);this.dof.u.uDof.value.set(s.dof.focus,k,m,0);this.dof.u.tC.value=cur;this.dofMix.u.tC.value=cur;this.dof.render(r,this.dofRT);this.dofMix.render(r,this.lensRT);cur=this.lensRT.texture}
+  if(s.shutter>0&&this.valid&&!this.still){this.mb.u.tC.value=cur;this.mb.u.tBy.value=this.mA.textures[1];this.mb.u.uMb.value.set(min(1,s.shutter/30/max(dt,1/240)),W,H,H*.016);this.mb.render(r,this.mbRT);cur=this.mbRT.texture}
+  let src=cur,sw=W,sh=H;const n=min(7,max(3,floor(Math.log2(H))-2))
   for(let i=0;i<n;i++){this.down.u.tC.value=src;this.down.u.uPx.value.set(1/sw,1/sh);this.down.u.uFirst.value=i?0:s.exposure;this.down.render(r,this.bl[i]);src=this.bl[i].texture;sw=this.bl[i].width;sh=this.bl[i].height}
   for(let i=n-2;i>=0;i--){const q=i===n-2?this.bl[n-1]:this.bu[i+1];this.up.u.tC.value=q.texture;this.up.u.tL.value=this.bl[i].texture;this.up.u.uPx.value.set(1/q.width,1/q.height);this.up.u.uK.value=s.look.spread??.62;this.up.render(r,this.bu[i])}
   if(s.look.streak>0){const k=this.streak.u;k.tC.value=this.bl[2].texture;k.uS.value.set(2.2/this.stA.width,5/s.exposure,0);this.streak.render(r,this.stA);k.tC.value=this.stA.texture;k.uS.value.set(9/this.stA.width,0,0);this.streak.render(r,this.stB)}
@@ -252,7 +290,7 @@ export class Post{
   v.uFl.value.set(at.x*.5+.5,at.y*.5+.5,front?(L.flare??.6):0,w/h);v.uSunC.value.copy(s.sunTint).multiplyScalar(1/max(s.exposure,1e-4)*1.2*min(1,(s.disc??1)))
   const wb=L.temperature||0,ti=L.tint||0;const wh=L.wb||[1,1,1];v.uBal.value.set((1+wb*.16)*wh[0],(1-ti*.06)*wh[1],(1-wb*.2)*wh[2]);v.uLift.value.set(...(L.lift||[0,0,0]));v.uGamma.value.set(...(L.gamma||[1,1,1]));v.uGain.value.set(...(L.colour||[1,1,1]));v.uFade.value=s.fade??1;v.uMono.value=L.mono||0
   this.finish.render(r,this.ldr)
-  const o=this.out.u;o.tC.value=this.ldr.texture;o.tHeld.value=this.heldRT.texture;o.uOut.value.set(L.sharpen??.55,L.grain??.012,f%97,this.held?s.dissolve||0:0);this.out.render(r,screen)
+  const o=this.out.u;o.tC.value=this.ldr.texture;o.tHeld.value=this.heldRT.texture;o.uOut.value.set(min(1,(L.sharpen??.55)+.5*(1-w/W)),L.grain??.012,f%97,this.held?s.dissolve||0:0);this.out.render(r,screen)
   r.autoClear=ac;this.prevVP.copy(VP);(this.prevRotVP||(this.prevRotVP=new T.Matrix4())).multiplyMatrices(cam.projectionMatrix,ROT.copy(cam.matrixWorldInverse).setPosition(0,0,0));this.valid=true;this.same=false
  }
 }

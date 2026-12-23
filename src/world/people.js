@@ -401,7 +401,11 @@ void displace(inout vec3 p,inout vec3 n){
   float z=mix(b.w,a.z,q.y);vec2 rr=mix(c.xy,b.xy,q.y);vR=vec4(cos(q.x)*rr.x,sin(q.x)*rr.y,z,1.);vS=vec4(q.y,q.x,mix(1.,.86,q.y),0.);}
  else{float l=clamp((.86-q.z)/.86,0.,1.),sd2=q.y>0.?1.:-1.;o=q;o.x+=sd2*.30*l*cos(TAU*uL)*gG+gLean*max(0.,q.z-.9);o.y+=.0;if(mL==2){o.z-=.86-gH-.09;if(q.z<.3)o=vec3(.40+q.x*.6,q.y,.02);}n=m;}
  vS.w=bent;if(on==7||on==8)vS.z*=mix(.62,1.,smoothstep(-.07,.03,a.y*sd-.10*smoothstep(-.10,-.45,a.z)*-1.));if(on==3||on==4)vS.z*=mix(.60,1.,smoothstep(-.10,.05,a.y*sd-.25*(a.z+.35)));
- vec3 F=vec3(cos(f0.w),0.,-sin(f0.w)),L=vec3(-sin(f0.w),0.,-cos(f0.w));p=f0.xyz+(F*o.x+L*o.y+vec3(0.,1.,0.)*o.z)*gS;n=normalize(F*n.x+L*n.y+vec3(0.,1.,0.)*n.z);
+ vec3 F=vec3(cos(f0.w),0.,-sin(f0.w)),L=vec3(-sin(f0.w),0.,-cos(f0.w));p=f0.xyz+(F*o.x+L*o.y+vec3(0.,1.,0.)*o.z)*gS;
+ #ifdef MOVES
+ movedBy=fig(8).xyz;
+ #endif
+ n=normalize(F*n.x+L*n.y+vec3(0.,1.,0.)*n.z);
  // colours: c1 upper, c2 lower, c3 shoes, c4 accent, c5 hat or bag, skin, hair
  int st=int(f6.w+.5),face=int(f7.y+.5);vec3 c1=unp(f5.x),c2=unp(f5.y),c3=unp(f5.z),c4=unp(f5.w),sk=unp(f6.x),hr=unp(f6.y),c5=unp(f6.z);
  float up=float(st&31),pat=float((st>>5)&15),low=float((st>>9)&31);
@@ -531,7 +535,7 @@ void trunk(inout Surf s){
 }
 void surface(inout Surf s){
  float fade=vE.w;if(fade<1.&&ign(gl_FragCoord.xy+fract(uScene.w*.618)*61.)>fade)discard;
- int slot=int(vA.w+.5),kind=int(vB.w+.5);float nr=vD.w,sd=vE.x;PX=clamp(length(fwidth(vR.xyz))*.55,1.5e-4,.05);HH=0.;vec3 p=vR.xyz;s.ao=vS.z;s.rough=.87;s.alb=vA.rgb;
+ int slot=int(vA.w+.5),kind=int(vB.w+.5);float nr=vD.w,sd=vE.x;PX=clamp(length(pxOf(vR.xyz))*.55,1.5e-4,.05);HH=0.;vec3 p=vR.xyz;s.ao=vS.z;s.rough=.87;s.alb=vA.rgb;
  if(slot==0)face(s);
  else if(slot==2)trunk(s);
  else if(slot==1){float n=vnoise(vec2(vS.y*170.+sd*40.,vS.x*5.)),n2=vnoise(vec2(vS.y*60.,vS.x*9.));if(vR.w<.46&&vR.w<.70*vnoise(vec2(vS.y*300.,vS.x*14.)))discard;s.alb=vA.rgb*(.60+.55*n+.25*n2);HH+=.0011*n+.0016*n2;s.rough=.40;s.f0=.046;s.ao*=mix(.75,1.,n2);}
@@ -901,14 +905,14 @@ export function build(ctx){
  for(const k in KINDS)for(let i=0;i<KINDS[k][1];i++){const e=/2020/.test(k)?5:/2000|patient2|police3/.test(k)?4:/1950|patient1|police/.test(k)?2:/1930/.test(k)?1:0,o=civilian(r,e,KINDS[k][0],false);join(k,o)}
  pool.police2=pool.police
  // ---- one table of figures and one list of patches per grid
- const ROWS=1024,fig=new Float32Array(ROWS*32),figT=new T.DataTexture(fig,8,ROWS,T.RGBAFormat,T.FloatType);figT.needsUpdate=true
- const races=U(0),mat=engine.material({name:'people',tinted:false,side:T.DoubleSide,uniforms:{tShape:U(shape.texture()),tFig:U(figT),uRaces:races},vertex:MOVE,surface:PAINT}),lists={}
+ const ROWS=1024,WIDE=36,fig=new Float32Array(ROWS*WIDE),figT=new T.DataTexture(fig,WIDE/4,ROWS,T.RGBAFormat,T.FloatType);figT.needsUpdate=true
+ const races=U(0),mover=engine.mover(),mat=engine.material({name:'people',mover,tinted:false,side:T.DoubleSide,uniforms:{tShape:U(shape.texture()),tFig:U(figT),uRaces:races},vertex:MOVE,surface:PAINT}),lists={}
  const list=(key,g,size,cast=true)=>{const [nu,nv]=GRID[g],c=nu+1,geo=new T.InstancedBufferGeometry(),id=new Float32Array(c*(nv+1)*3),ix=[];for(let i=0;i<c*(nv+1);i++)id[i*3]=i;for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){const a=j*c+i;ix.push(a,a+1,a+c+1,a,a+c+1,a+c)}
   geo.setAttribute('position',new T.BufferAttribute(id,3));geo.setIndex(ix);const a=new T.InstancedBufferAttribute(new Float32Array(size*2),2);a.setUsage(T.DynamicDrawUsage);geo.setAttribute('aPart',a);geo.instanceCount=0
   const m=new T.Mesh(geo);m.frustumCulled=false;m.visible=false;m.name='people '+key;m.userData.size=1.8;engine.add(m,mat,{cast,probe:false});return lists[key]={a:a.array,at:a,geo,m,n:0,max:size,tris:nu*nv*2}}
  const L5=KEYS.map((g,i)=>list(g,g,[96,640,1536,6144,8192][i])),LD=list('far','D',700,false),LE=list('dots','E',1400,false),CD=shape.at.crowd.D,CE=shape.at.crowd.E,SE=shape.at.seated.E
  // ---- candidates of this frame: x y z yaw phase gait stride slope side seed fade seat look time | cast, act, distance share, inside the picture
- const MAX=1400,V=new Float32Array(MAX*16),I=new Int32Array(MAX*3);let n=0,ex=0,ey=0,ez=0,lens=1,page=false
+ const MAX=1400,spot=new Float32Array(MAX*6),V=new Float32Array(MAX*16),I=new Int32Array(MAX*3);let n=0,ex=0,ey=0,ez=0,lens=1,page=false,was=new Map(),is=new Map(),half=0 // where in spot everybody's place in the last picture and in this one is kept
  const cam={f:new T.Frustum(),m:new T.Matrix4(),s:new T.Sphere()}
  const put=(t,a,x,y,z,yaw,ph,g,str,sl,side,seed,fade,h=0,look=0,time=0)=>{
   if(n>=MAX||fade<=.004)return false;const c=cast[t],dx=x-ex,dy=y-ey,dz=z+.9-ez,d=sqrt(dx*dx+dy*dy+dz*dz)+.05,k=1.7*c.tall/d*lens;if(k<.0024)return false
@@ -1045,11 +1049,14 @@ export function build(ctx){
   // spend the triangle budget where people are large in the picture
   const budget=(s.film?170000:90000)*mix(.45,1,sat(detail))*(opts.budget??1);let q=1/sqrt(max(.35,detail)),sum=0
   for(let pass=0;pass<9;pass++){sum=0;for(let i=0;i<n;i++){const l=level(V[i*16+14],q);sum+=l>2?(l>3?36:96):cast[I[i*3]].tris[l]+move[I[i*3+1]].tris[l]}if(sum<=budget)break;q*=1.17}
-  for(const g of L5)g.n=0;LD.n=LE.n=0;let row=0;scale=q
+  for(const g of L5)g.n=0;LD.n=LE.n=0;let row=0;scale=q;[was,is]=[is,was];is.clear();if(!mover.fresh(mover.at))was.clear();half=half?0:MAX*3;mover.now()
   for(let i=0;i<n&&row<ROWS;i++){
-   const o=i*16,t=cast[I[i*3]],a=move[I[i*3+1]],l=level(V[o+14],q),f=row*32
+   const o=i*16,t=cast[I[i*3]],a=move[I[i*3+1]],l=level(V[o+14],q),f=row*WIDE
    fig[f]=V[o];fig[f+1]=V[o+2];fig[f+2]=-V[o+1];fig[f+3]=V[o+3];fig[f+4]=a.mode;fig[f+5]=V[o+4]%64;fig[f+6]=V[o+13]%997;fig[f+7]=V[o+6]
    fig[f+8]=V[o+7];fig[f+9]=V[o+8];fig[f+10]=V[o+11];fig[f+11]=V[o+5];fig[f+12]=V[o+12]*(a.calm?.3:1);fig[f+13]=a.lean;fig[f+14]=a.nod;fig[f+15]=V[o+9]
+   // How far they have walked since the last picture, if they were there
+   const who=I[i*3]+V[o+9],b=was.get(who),k=half+i*3;let dx=0,dy=0,dz=0;if(b!==undefined){dx=V[o]-spot[b];dy=V[o+1]-spot[b+1];dz=V[o+2]-spot[b+2];if(dx*dx+dy*dy+dz*dz>.6)dx=dy=dz=0}
+   fig[f+32]=dx;fig[f+33]=dz;fig[f+34]=-dy;is.set(who,k);spot[k]=V[o];spot[k+1]=V[o+1];spot[k+2]=V[o+2]
    for(let j=0;j<16;j++)fig[f+16+j]=t.d[j];fig[f+31]=(l===0?2:l===1?1:0)+min(.998,V[o+10])
    if(l<3){for(let h=0;h<2;h++){const P=(h?a:t).L[l];for(let j=0;j<P.length;j+=2){const G=L5[P[j]];if(G.n<G.max){G.a[G.n*2]=row;G.a[G.n*2+1]=P[j+1];G.n++}}}}
    else{const G=l===3?LD:LE;if(G.n<G.max){G.a[G.n*2]=row;G.a[G.n*2+1]=l===3?CD:(a.legs===2?SE:CE);G.n++}}

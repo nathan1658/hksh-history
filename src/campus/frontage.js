@@ -75,7 +75,7 @@ const lengths=(k,a,b,len,fn)=>{const n=max(1,round((b-a)/len));for(let i=0;i<n;i
 // Façade frame on the line between a and b: x runs along the wall, y goes into it, z is the site level.
 const on=(k,line,a,b,fn,o=0)=>{const A=line.at(a),B=line.at(b),dx=B.x-A.x,dy=B.y-A.y,L=hypot(dx,dy)||1;k.frame(A.x+dy/L*o,A.y-dx/L*o,0,atan2(dy,dx)*DEG,()=>k.one(()=>fn(L)))}
 // Kit primitives lay textures in metres; this turns the 50 mm mosaic drawn inside fn into the tile of this wall.
-const tiled=(k,fn,zb=0)=>{const B=[k.solid,k.fineB],n=B.map(b=>b.n);fn();B.forEach((b,j)=>{for(let i=n[j];i<b.n;i++)if(b.tint[i*4+3]===MAT.walltile){b.uv[i*2]*=TU;b.uv[i*2+1]=(b.uv[i*2+1]-zb)*TV}})}
+const tiled=(k,fn,zb=0)=>{const B=[k.solid,k.fineB],n=B.map(b=>b.n);fn();B.forEach((b,j)=>{for(let i=n[j];i<b.n;i++)if((b.tint[i*4+3]&63)===MAT.walltile){b.uv[i*2]*=TU;b.uv[i*2+1]=(b.uv[i*2+1]-zb)*TV}})}
 // Section of a tiled band: soffit lip, course on end, field, course on end, top and back.
 const bandTop=(z0,rows)=>z0+EDGE*2+rows*ROW
 const bandProf=(z0,rows,th=.24,back=.9)=>{const z1=z0+EDGE,z2=z1+rows*ROW,z3=z2+EDGE;return [[-.1,z0],[0,z0,'u'],[0,z1,'e'],[0,z2,'f'],[0,z3,'e'],[-th,z3,'e'],[-th,z3-back,'f']]}

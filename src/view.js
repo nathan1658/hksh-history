@@ -9,7 +9,7 @@ import {PARTS} from './parts.js'
 const FRESH={halation:.03,lift:[-.006,.006,.03],gamma:[1.035,1,.955],key:-2.7}
 export const LIGHTS={
  dawn:['清晨',look({hour:6.75,day:172,cover:.34,cirrus:.7,haze:1.45,fog:.0009,fall:.03,shaft:1.25,temperature:.12,contrast:1.2,ev:.5,wind:.2,adapt:.8,late:1,...FRESH})],
- day:['日間',look({hour:9.4,day:150,cover:.42,haze:1.15,fog:.00014,fall:.02,adapt:.8,...FRESH})],
+ day:['日間',look({hour:9.4,day:150,cover:.42,haze:1.15,fog:.00014,fall:.02,adapt:.8,halation:.03,key:-2,ev:.22,contrast:1.34,saturation:1.04,lift:[-.001,.001,.010],gamma:[1.004,1,.988]})], // white walls are white in the sun
  dusk:['黃昏',look({hour:18.55,day:172,cover:.42,cirrus:.95,haze:1.5,fog:.0004,fall:.02,shaft:1.2,temperature:.13,ev:.5,streak:.03,adapt:.8,key:-2.7,lit:.6,lamps:.8,lift:[-.004,.002,.018]})],
  night:['入夜',look({hour:20,day:300,cover:.36,cirrus:.4,haze:1.6,fog:.0005,fall:.02,moon:.8,moonAz:.1,moonEl:.6,sky:.4,glow:1.3,stars:.4,ev:-.3,bloom:.07,streak:.04,wind:.2,adapt:.8,key:-3.7})],
  rain:['雨天',look({hour:10.6,day:166,cover:1,cloudBase:.75,cloudThick:2.3,cirrus:0,haze:2.7,fog:.0011,fall:.012,ambient:.42,shaft:0,wet:1,rain:.8,puddles:.8,wind:1,saturation:.96,temperature:-.5,ev:.1,lit:.45,adapt:.8,key:-2.45,lift:[-.004,.002,.014]})]
@@ -19,7 +19,7 @@ export const lightAt=(l,p,out={})=>{Object.assign(out,l);out.hour+=l.late*(.55*s
 // On the page 1922 begins when the nursing home has put up its own name; the change of signboards belongs to the film.
 const since=p=>max(p,.05)
 export class View{
- constructor(canvas,changed){this.canvas=canvas;this.changed=changed;this.governor=new Governor();this.light='dawn';this.from=this.to=LIGHTS.dawn[1];this.now={...this.to};this.k=1;this.race=0;this.listeners=new Set();this.camera=new T.PerspectiveCamera()
+ constructor(canvas,changed){this.canvas=canvas;this.changed=changed;this.governor=new Governor({floor:.6,goal:1/40});this.light='dawn';this.from=this.to=LIGHTS.dawn[1];this.now={...this.to};this.k=1;this.race=0;this.listeners=new Set();this.camera=new T.PerspectiveCamera()
   // A phone may take the graphics card away. Everything on it is gone then, so the page has to start again.
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();if(this.live){this.live=false;this.onlost?.()}})}
  // Opens the set once; whoever asks later hears the same progress.
@@ -57,7 +57,7 @@ export class View{
  // Where a site point falls on the page: [x px, y px, depth -1 to 1].
  project([x,y,z]){const v=S(x,y,z).project(this.engine.camera);return [(v.x*.5+.5)*this.canvas.clientWidth,(.5-v.y*.5)*this.canvas.clientHeight,v.z]}
  heading(){return this.rig.heading()}
- smoothMode(on){const g=this.governor;g.auto=true;g.floor=on?.4:.6;g.goal=on?1/55:1/42;g.fell=0;g.scale=on?.7:1;this.engine.scale=g.scale;this.resize()}
+ smoothMode(on){const g=this.governor;g.auto=true;g.floor=on?.5:.6;g.goal=on?1/55:1/40;g.start(on?.75:1);this.engine.scale=g.scale;this.resize()}
  apply(scale){this.engine.scale=scale;this.resize()}
  // Develop finished stills at phase p from one viewpoint and hand them to 2D canvases (for comparisons and saved pictures).
  // A weak machine gets them a little smaller: they fill the same frame, only less finely.

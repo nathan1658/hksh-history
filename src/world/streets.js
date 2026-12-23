@@ -177,7 +177,7 @@ void rain(inout Surf s,float F){
 }
 // Carriageway at site position q. F: distance to the kerb, S: metres along the street, conc: share of concrete, px: metres in a pixel.
 void road(inout Surf s,vec2 q,float F,float S,float conc,float px){
- vec2 u=(q-uMapA.xy)*uMapA.zw;float on=step(max(abs(u.x-.5),abs(u.y-.5)),.5);vec3 m=texture(tMap,u).rgb*on,c=vec3(0.),g;
+ vec2 u=(q-uMapA.xy)*uMapA.zw;float on=step(max(abs(u.x-.5),abs(u.y-.5)),.5);vec3 m=texture(tMap,u,uBias).rgb*on,c=vec3(0.),g;
  float lane=fract((-F-.2)/3.3),w=(smoothstep(.16,.04,abs(lane-.26))+smoothstep(.16,.04,abs(lane-.76)))*step(F,-.2)*(1.-on),n=fbm2(q*.13),n2=vnoise(q*1.1),n3=vnoise(q*5.3);
  if(q.y<-61.)conc*=swept(4.05,.14,q); // the road past the tram terminus was still asphalt in 1980
  float early=on>.5&&q.x>40.&&q.x<93.?0.:conc,tar=swept(1.24,.16,q),asp=swept(3.1,.14,q),neu=swept(7.33,.14,q),old=max(m.g,w),now=max(m.r,w),near=1.-smoothstep(.02,.12,px);
@@ -207,7 +207,7 @@ void road(inout Surf s,vec2 q,float F,float S,float conc,float px){
   if(conc>0.){
    vec3 h=grain(s,${MAT.concrete},vec2(S,F)*.42,.75,.7);float slab=hash12(floor(vec2(S/5.714+.5,(F+2.2)/4.4+.5))+7.);h*=${C('#948e84')}*(.80+.28*n)*(.90+.2*slab);h*=1.-.16*now-.12*smoothstep(.45,.8,n2)*now;
    h=mix(h,${C('#5a5955')}*(.9+.2*n3),step(.93,slab)*.9);h*=1.-.62*max(seam(every(S,5.714),.022,px),seam(every(F+2.2,4.4),.02,px));
-   float k=sat((conc-.5)/max(fwidth(conc),1e-4)+.5);t=conc<1.?mix(t,h,k):h;s.rough=conc<1.?mix(r,s.rough,k):s.rough;
+   float k=sat((conc-.5)/max(pxOf(conc),1e-4)+.5);t=conc<1.?mix(t,h,k):h;s.rough=conc<1.?mix(r,s.rough,k):s.rough;
   }else s.rough=r;
   c=mix(c,t,asp);
  }
@@ -242,7 +242,7 @@ void foot(inout Surf s,vec2 q,float F,int way,float px,bool fine){
  c*=1.-.18*smoothstep(.5,.8,n2);s.alb=c;rain(s,3.);
 }
 void kerbstone(inout Surf s,vec2 q,float S,float v,int st,float px){
- float L=st==1?.6:.915,id=floor(S/L+.5),h=hash12(vec2(id,3.)),f=fwidth(S)+1e-4;vec3 g=grain(s,${MAT.asphalt},vec2(S,v)*1.3,.42,.7),c=mix(mix(${C('#8f897d')},${C('#a09788')},h),${C('#949088')},st==1?1.:swept(4.3,.3,q)*.8);
+ float L=st==1?.6:.915,id=floor(S/L+.5),h=hash12(vec2(id,3.)),f=pxOf(S)+1e-4;vec3 g=grain(s,${MAT.asphalt},vec2(S,v)*1.3,.42,.7),c=mix(mix(${C('#8f897d')},${C('#a09788')},h),${C('#949088')},st==1?1.:swept(4.3,.3,q)*.8);
  c*=g*(.84+.22*vnoise(vec2(S*3.,v*20.)))*(1.-.10*step(.5,h));c*=1.-.6*seam(every(S+.5*L,L),.012,f);
  if(v<.115)c*=mix(.70,.92,smoothstep(.0,.1,v))*(1.-.3*smoothstep(.55,.8,vnoise(vec2(S*.7,1.)))); // splash and tyre marks on the face
  s.alb=c;rain(s,3.);
@@ -265,7 +265,7 @@ void iron(inout Surf s,vec2 u,int st,float px){
 }
 vec3 lampColour(){return mix(mix(vec3(1.,.62,.28)*.35,vec3(1.,.50,.14),smoothstep(3.1,3.2,uP)),vec3(1.,.93,.84),smoothstep(7.6,7.72,uP));}
 void surface(inout Surf s){
- vec2 q=vec2(vP.x,-vP.z);int k=int(vK.x+.5),st=int(vK.y+.5);vec2 dx=dFdx(q),dy=dFdy(q);float px=max(sqrt(length(dx)*length(dy)),.0015)*1.2;
+ vec2 q=vec2(vP.x,-vP.z);int k=int(vK.x+.5),st=int(vK.y+.5);vec2 dx=dFdx(q),dy=dFdy(q);float px=max(sqrt(length(dx)*length(dy))*exp2(uBias),.0015)*1.2;
  if(k==${ROAD})road(s,q,vUv.x,vUv.y,vL.z,px);
  else if(k==${FOOT}){int z=st%10;if(vUv.x<.2&&st<10)kerbstone(s,q,vUv.y,.2+vUv.x,0,px);else foot(s,q,vUv.x,st>19?z:z==0?0:paved(z-1,q),px,st>9);}
  else if(k==${KERB})kerbstone(s,q,vUv.x,vUv.y,st,px);
@@ -277,7 +277,7 @@ void surface(inout Surf s){
  else{
   // Paint: white, yellow, bitumen, new asphalt, red. Worn where tyres run; the road shows through.
   int c=st%8;float wear=float(st/8)/31.,a=1.,d=9.,S=vUv.y;
-  if(k==${LETTER}){a=texture(tSign,vUv).a;c=0;S=q.x+uS0;}else d=vUv.x;
+  if(k==${LETTER}){a=texture(tSign,vUv,uBias).a;c=0;S=q.x+uS0;}else d=vUv.x;
   if(vL.w>0.)d=(vL.w-.5)*6.;if(abs(abs(d)-.5345)<.058)discard; // no paint on the rails
   if(abs(d)<1.1)track(s,q,d,S,0,px);else road(s,q,-3.,S,vL.z,px);
   vec3 p=c==0?${C('#d6d4cc')}:c==1?${C('#d3b061')}:c==2?vec3(.018):c==3?${C('#444547')}:${C('#8e4438')};
@@ -620,8 +620,8 @@ const LIVE=`void displace(inout vec3 p,inout vec3 n){float a=aLife.x,b=aLife.y,k
 const LOOK=`in vec4 vG;uniform float uP;
 void surface(inout Surf s){
  vec3 t=vTint.rgb*vTint.rgb;float night=uScene.y;
- if(vM==${MAT.glow}){float d=length(dFdx(vP)+dFdy(vP));s.alb=t*.55;s.rough=.3;if(vG.y<2.5)t*=vec3(1.,.74,.46);if(vG.y>5.5)t=uP<3.2?vec3(1.,.72,.42):uP<7.66?vec3(1.,.48,.13):vec3(.92,.93,1.);s.emit=t*night*(5.+min(d*60.,9.))*uEmit;return;}
- if(vM==${MAT.sign}){vec2 u=vec2(fract(vUv.x*.5)*2.-.5,mod(vUv.y,2.)-.5);float d=length(u),m=1.-.55*smoothstep(.1,.5,d),f=max(length(fwidth(u)),.02);
+ if(vM==${MAT.glow}){float d=length(dFdx(vP)+dFdy(vP))*exp2(uBias);s.alb=t*.55;s.rough=.3;if(vG.y<2.5)t*=vec3(1.,.74,.46);if(vG.y>5.5)t=uP<3.2?vec3(1.,.72,.42):uP<7.66?vec3(1.,.48,.13):vec3(.92,.93,1.);s.emit=t*night*(5.+min(d*60.,9.))*uEmit;return;}
+ if(vM==${MAT.sign}){vec2 u=vec2(fract(vUv.x*.5)*2.-.5,mod(vUv.y,2.)-.5);float d=length(u),m=1.-.55*smoothstep(.1,.5,d),f=max(length(pxOf(u)),.02);
   if(vUv.y>1.5){vec2 q=vec2(abs(u.x),u.y);float a=length(u-vec2(0.,.31))-.075,b=max(abs(u.x)-.085,abs(u.y-.08)-.14),l=max(abs(q.x-.045-.10*sat(-u.y*2.2)*step(3.,vUv.x))-.04,abs(u.y+.21)-.17);m=1.15*smoothstep(f,-f,min(a,min(b,l)));}
   s.alb=t*.055+.006;s.rough=.25;s.emit=t*vG.x*m*mix(6.,1.6,night);return;}
  if(vG.z>.5&&uP<3.96)t=mix(${C('#2f6b4c')},${C('#d9d8cc')},step(1.5,vG.z)); // green and white panels in turn, as in the seventies
@@ -653,7 +653,7 @@ class Pieces{
  build(engine,things,uniforms,signs){
   let tris=0;[this.k.solid,this.k.signB].forEach((b,i)=>{if(!b.n)return;const g=b.geometry(),L=new Float32Array(b.n*4);g.deleteAttribute('aPiece');for(const [a,e,...v] of this.runs[i])for(let j=a;j<e;j++)L.set(v,j*4);g.setAttribute('aLife',new T.BufferAttribute(L,4))
    const mat=i?engine.material({name:'street lettering',uniforms:{...uniforms,tSign:U(signs.tex)},attributes:LIFE,vertex:LIVE.replace('GROW','if(k<=0.)p.y=-90.;else p.y-=(1.-k)*4.;'),cut:'uniform sampler2D tSign;void cut(){if(texture(tSign,vUv).a<.5)discard;}',
-    surface:`uniform sampler2D tSign;in vec4 vG;void surface(inout Surf s){vec4 t=texture(tSign,vUv);if(t.a<.5)discard;t.rgb/=t.a;s.alb=clamp(t.rgb*vTint.rgb*vTint.rgb,vec3(.01),vec3(.85));s.rough=.42;s.f0=.045;s.emit=s.alb*uScene.y*float(vM)/255.*2.;}`}):things.single
+    surface:`uniform sampler2D tSign;in vec4 vG;void surface(inout Surf s){vec4 t=texture(tSign,vUv,uBias);if(t.a<.5)discard;t.rgb/=t.a;s.alb=clamp(t.rgb*vTint.rgb*vTint.rgb,vec3(.01),vec3(.85));s.rough=.42;s.f0=.045;s.emit=s.alb*uScene.y*float(vM)/255.*2.;}`}):things.single
    // One mesh for what is gone today, one for what stays, one for what came later: the hidden ones cost nothing
    const X=g.index.array,eras=i?[X]:[[],[],[]];if(!i)for(let j=0;j<X.length;j+=3){const v=X[j]*4;eras[L[v+1]<4?0:L[v]<3?1:2].push(X[j],X[j+1],X[j+2])}
    for(const x of eras){if(!x.length)continue;let h=g,from=99,to=-99;for(const v of x){from=min(from,L[v*4]);to=max(to,L[v*4+1])}if(!i){h=new T.BufferGeometry();for(const a in g.attributes)h.setAttribute(a,g.attributes[a]);h.setIndex(x);h.boundingSphere=g.boundingSphere;h.boundingBox=g.boundingBox}

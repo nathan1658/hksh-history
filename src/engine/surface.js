@@ -2,7 +2,7 @@
 // differ (vertex motion, surface pattern, cut-out alpha). A matching depth twin is made for the shadow maps.
 import {T,Pass,target,U,ask,picture,max} from './util.js'
 import {LIGHT,GBUF} from './light.js'
-export const LAYERS=['lime','render','mosaic','granite','stoneclad','concrete','asphalt','paver','turf','ground','rooftile','gravelroof','timber','bark','metal']
+export const LAYERS=['lime','render','mosaic','granite','stoneclad','concrete','asphalt','paver','turf','ground','rooftile','gravelroof','timber','bark','metal','weather']
 // name: [texture, roughness, metal, normal strength, mottling, streaking, wet response, texture contrast, emissive]
 export const MATS={
  limewash:['lime',1,0,1,.55,.5,.8,1,0],stucco:['render',1,0,.8,.4,.42,.8,.9,0],paintwall:['render',.86,0,.35,.22,.3,.55,.5,0],
@@ -49,32 +49,38 @@ export const SURF=`
 uniform sampler2DArray tAlb,tNrm;uniform vec4 uMatA[${NM}],uMatB[${NM}],uMatC[${NM}];
 uniform highp sampler2D tHeight;uniform vec4 uHeightA; // ground height map: origin xz, size, valid
 uniform vec4 uRain; // rain amount, puddles, ripple time, snow-free
+float gSoil=0.,gAge=1.; // run-off below a ledge, as the kit marks it | how long this building has stood in the rain: 0 new, 1 old
 struct Surf{vec3 alb;vec3 n;vec3 ng;float rough;float metal;float ao;float f0;float trans;vec3 emit;float sun;};
 float groundY(vec2 xz){vec2 u=(xz-uHeightA.xy)/uHeightA.z;return textureLod(tHeight,u,0.).r;}
 mat3 tangentFrame(vec3 N,vec3 p,vec2 uv){
  vec3 a=dFdx(p),b=dFdy(p);vec2 c=dFdx(uv),d=dFdy(uv);vec3 q=cross(b,N),r=cross(N,a);vec3 t=q*c.x+r*d.x,o=q*c.y+r*d.y;
  float k=inversesqrt(max(max(dot(t,t),dot(o,o)),1e-20));return mat3(t*k,o*k,N);
 }
-vec3 texA(int layer,vec2 uv){return texture(tAlb,vec3(uv,float(layer))).rgb;}
-vec3 texN(int layer,vec2 uv){vec3 q=texture(tNrm,vec3(uv,float(layer))).rgb;return vec3(q.xy*2.-1.,q.z);}
+vec3 texA(int layer,vec2 uv){return texture(tAlb,vec3(uv,float(layer)),uBias).rgb;}
+vec3 texN(int layer,vec2 uv){vec3 q=texture(tNrm,vec3(uv,float(layer)),uBias).rgb;return vec3(q.xy*2.-1.,q.z);}
 vec3 bump(mat3 F,vec2 n,float k){n*=k;return normalize(F*vec3(n,sqrt(max(.05,1.-dot(n,n)))));}
 // Wall and roof surfaces from the material table, with weather, dirt and damp.
-const int WALLTILE=${MAT.walltile};
+const int WALLTILE=${MAT.walltile},WEATHER=${LAYERS.indexOf('weather')};
 void tableSurface(inout Surf s,int id,vec2 uv,vec3 P,vec3 tint){
  vec4 a=uMatA[id],b=uMatB[id],c=uMatC[id];float e=floor(c.w*.25+.001),con=c.w-floor(c.w*.25+.0001)*4.;
  int layer=int(a.x);vec3 col=tint;float rough=a.z;mat3 F=tangentFrame(s.ng,P,uv);
- float up=s.ng.y,gy=uHeightA.w>0.?max(0.,P.y-groundY(P.xz)):8.;
+ vec2 w;float up=s.ng.y,gy=uHeightA.w>0.?max(0.,P.y-groundY(P.xz)):8.;
  if(layer>=0){
   vec2 t=uv*a.y;vec3 q=texA(layer,t)/max(c.rgb,vec3(.02));vec3 n=texN(layer,t);
-  col*=mix(vec3(1.),q,con);
-  if(id==WALLTILE){vec2 u=uv*20.,w=fwidth(u)+1e-4,j=vec2(.07,.13),l=mix(clamp((j*.5-abs(fract(u+.5)-.5))/w+.5,0.,1.)*min(vec2(1.),j/w),j,smoothstep(vec2(.35),vec2(1.),w));col*=1.18*(1.-.9*max(l.x,l.y));} // tiles of 100 x 50 mm, thin joints that turn into an even grey from afar
-  rough=clamp(n.z*a.z,.04,1.);s.n=bump(F,n.xy,b.x);
+  col*=mix(vec3(1.),q,con*mix(.55,1.,gAge));
+  if(id==WALLTILE){vec2 u=uv*20.,w=pxOf(u)+1e-4,j=vec2(.07,.13),l=mix(clamp((j*.5-abs(fract(u+.5)-.5))/w+.5,0.,1.)*min(vec2(1.),j/w),j,smoothstep(vec2(.35),vec2(1.),w));col*=1.18*(1.-.9*max(l.x,l.y));} // tiles of 100 x 50 mm, thin joints that turn into an even grey from afar
+  // Weather is read from one picture of an old wall twelve metres wide, twice at different sizes so that it does not repeat:
+  // clouds and touched-up patches, rain tracks, hairline cracks and mould, and the waves a float leaves in plaster.
+  w=abs(up)>.7?P.xz:uv;vec3 A=texA(WEATHER,w*(1./12.)),B=texA(WEATHER,w*vec2(1./31.,1./37.)+.37),D=texN(WEATHER,w*(1./12.));
+  float tone=(A.r-.5)*.9+(B.r-.5)*1.1,dirt;col*=(1.+b.y*tone*.62)*(1.-min(.8,A.b*b.y*1.2*gAge));
+  if(abs(up)<.5){
+   float run=D.z*smoothstep(.50,.76,B.r)*.7+A.g*.8*smoothstep(.54,.32,B.r),q=.62*D.z+.5*A.g;
+   dirt=b.z*(.34*run+1.25*smoothstep(1.02-gSoil,1.45-gSoil,q+.22)*step(.01,gSoil));
+   col=mix(col,col*vec3(.60,.56,.48),b.z*exp(-max(0.,gy+(A.r-.5)*1.3)*1.5)*.55*mix(.35,1.,gAge));
+  }else dirt=up>.5?b.z*(.10+.75*smoothstep(.42,.60,A.r*.55+B.r*.45)):b.z*.22*A.g;
+  col*=mix(vec3(1.),vec3(.45,.43,.375),min(.82,dirt*gAge));n.xy=n.xy*b.x+D.xy*b.y*.5;
+  rough=clamp(n.z*a.z+dirt*.12,.04,1.);s.n=bump(F,n.xy,1.);
  }else rough=clamp(a.z,.04,1.);
- // Broad mottling, rain streaks down walls and splash dirt at the foot.
- vec2 w=abs(s.ng.y)>.7?P.xz:vec2(dot(P.xz,normalize(vec2(-s.ng.z,s.ng.x)+1e-5)),P.y);
- float m=fbm2(w*.21)-.5,m2=vnoise(w*1.7)-.5;col*=1.+b.y*(m*.62+m2*.16);
- if(abs(up)<.5){float st=vnoise(vec2(w.x*3.4,w.y*.11))*vnoise(vec2(w.x*.9+9.,w.y*.06));col*=1.-b.z*smoothstep(.24,.70,st)*.26;col=mix(col,col*vec3(.60,.56,.48),b.z*exp(-gy*1.5)*.55);}
- else if(up>.5)col*=1.-b.y*.24*smoothstep(.45,.75,vnoise(w*.55));
  s.ao*=mix(.72,1.,smoothstep(0.,.5,gy+step(.5,up)));
  float wet=uScene.x*b.w;if(wet>0.){float sh=smoothstep(-.35,.45,up);wet*=mix(.62,1.,sh);col*=mix(1.,.56,wet);rough=mix(rough,.24,wet*.85);
   if(up>.92){float pd=smoothstep(.52,.62,fbm2(P.xz*.33)+uRain.y*.22-.08)*uRain.y*b.w;rough=mix(rough,.045,pd);s.n=normalize(mix(s.n,s.ng,pd*.95));col*=mix(1.,.72,pd);s.f0=mix(s.f0,.022,pd);}}
@@ -85,7 +91,7 @@ void tableSurface(inout Surf s,int id,vec2 uv,vec3 P,vec3 tint){
 // Pieces arrive one by one: grown from their base, lowered in, slid home or simply shown.
 export const ASSEMBLE=`
 #ifdef ASSEMBLED
-in vec4 aPiece;uniform vec4 uBuild,uCentre; // progress, spread, lift, _ | building centre xz, time, _
+in vec4 aPiece;uniform vec4 uBuild,uCentre; // progress, spread, lift, age | building centre xz, time, _
 float ease(float t){return 1.-pow(1.-t,3.);}
 float settle(float t){float u=1.-t;return 1.-u*u*u*cos(t*5.2);}
 vec3 assemble(vec3 p,out float t){
@@ -106,6 +112,9 @@ export function vertexShader({attributes='',vertex='',vmain=''},depth){return HE
 in vec4 aTint;
 #endif
 ${depth?'':'out vec3 vP,vN;out vec4 vTint;flat out int vM;out float vBorn;'}out vec2 vUv;uniform float uTime;
+#ifdef MOVES
+out vec3 vBy;vec3 movedBy=vec3(0.);uniform float uBy; // by how much this point has moved through the world since the last picture
+#endif
 ${ASSEMBLE}${attributes}
 ${vertex||'void displace(inout vec3 p,inout vec3 n){}'}
 void main(){
@@ -121,16 +130,28 @@ void main(){
  w=modelMatrix*w;n=mat3(modelMatrix)*n;
  ${depth?'':`vP=w.xyz;vN=normalize(n);vBorn=born;
  #ifdef TINTED
- vTint=vec4(aTint.rgb,1.);vM=int(aTint.a*255.+.5);
+ vTint=aTint;vM=int(aTint.a*255.+.5);
+ #ifdef SOILED
+ vTint.a=float(vM>>6)/3.;vM&=63; // the two upper bits: dirt washed down from a ledge
+ #endif
  #else
  vTint=vec4(1.);vM=0;
  #endif`}
  ${vmain}
+ #ifdef MOVES
+ vBy=movedBy*uBy;
+ #endif
  gl_Position=projectionMatrix*viewMatrix*w;
 }`}
 export function fragmentShader({varyings='',surface,fmain=''}){return HEAD+`
 in vec3 vP,vN;in vec4 vTint;flat in int vM;in vec2 vUv;in float vBorn;uniform float uTime;uniform vec3 uEmit;uniform vec4 uForge;
+#ifdef MOVES
+in vec3 vBy;uniform mat4 uPrevVP;
+#endif
 ${LIGHT}${GBUF}${SURF}
+#ifdef ASSEMBLED
+uniform vec4 uBuild;
+#endif
 uniform vec4 uPt[4],uPc[4];
 ${varyings}
 ${surface||'void surface(inout Surf s){tableSurface(s,vM,vUv,vP,vTint.rgb*vTint.rgb);}'}
@@ -140,6 +161,12 @@ void main(){
  if(!gl_FrontFacing)Ng=-Ng;
  #endif
  Surf s=Surf(vec3(.5),Ng,Ng,.8,0.,1.,.04,0.,vec3(0.),1.);
+ #if defined(SOILED)&&defined(TINTED)
+ gSoil=vTint.a;
+ #endif
+ #ifdef ASSEMBLED
+ gAge=uBuild.w;
+ #endif
  surface(s);
  vec3 N=normalize(s.n);float nv=dot(N,V);if(nv<.02)N=normalize(N+V*(.02-nv));
  vec3 dn=fwidth(N);float rough=sqrt(sat(s.rough*s.rough+min(.35*dot(dn,dn),.2)));
@@ -150,12 +177,18 @@ void main(){
  #endif
  ${fmain}
  emitPixel(c+s.emit,N,rough,amb,rw);
+ #ifdef MOVES
+ vec4 a=uPrevVP*vec4(vP,1.),b=uPrevVP*vec4(vP-vBy,1.);oMove.xy=clamp((a.xy/a.w-b.xy/max(b.w,.001))*.5,-2.,2.);
+ #endif
+ #ifdef ASSEMBLED
+ if(vBorn<1.)oMove.xy=vec2(32.); // a piece on its way: nothing seen before belongs to it
+ #endif
 }`}
 const DEPTH_FRAG=(alpha='')=>HEAD+`in vec2 vUv;layout(location=0) out highp vec4 oColor;${alpha?alpha:'void cut(){}'}\nvoid main(){cut();oColor=vec4(1.);}`
 export function makeMaterial(shared,o){
- const {name='surface',defines={},uniforms={},side=T.FrontSide,tinted=true,assembled=false,cut='',shadowSide,extra={}}=o
- const d={SHTAPS:8,SHSIZE:2048,...defines};if(tinted)d.TINTED='';if(assembled)d.ASSEMBLED='';if(side===T.DoubleSide)d.DOUBLE_SIDED=''
- const u={...shared,...uniforms}
+ const {name='surface',defines={},uniforms={},side=T.FrontSide,tinted=true,assembled=false,cut='',shadowSide,mover,extra={}}=o
+ const d={SHTAPS:8,SHSIZE:2048,...defines};if(tinted)d.TINTED='';if(assembled)d.ASSEMBLED='';if(side===T.DoubleSide)d.DOUBLE_SIDED='';if(mover)d.MOVES='';if(!o.surface||/tableSurface\(\w+,vM/.test(o.surface))d.SOILED='' // only the material table knows about dirt; other surfaces read the whole byte
+ const u={...shared,...uniforms,...(mover?{uBy:mover.u}:{})}
  const main=new T.ShaderMaterial({name,glslVersion:T.GLSL3,vertexShader:vertexShader(o,false),fragmentShader:fragmentShader(o),uniforms:u,defines:d,side,toneMapped:false,blending:T.NoBlending,...extra})
  const dd={...defines};if(tinted)dd.TINTED='';if(assembled)dd.ASSEMBLED=''
  const depth=new T.ShaderMaterial({name:name+'-shadow',glslVersion:T.GLSL3,vertexShader:vertexShader(o,true),fragmentShader:DEPTH_FRAG(cut),uniforms:u,defines:dd,side:shadowSide??T.DoubleSide,toneMapped:false,blending:T.NoBlending})

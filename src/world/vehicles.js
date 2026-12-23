@@ -847,7 +847,7 @@ function slogans(m,s,z0,z1){if(m.q>1)return;[['big1','big4',14],['big2','big5',1
 // ---- Shaders
 const CODES=Object.entries(K).map(([k,v])=>`#define K_${k.toUpperCase()} ${v}\n`).join(''),px=(a,n)=>(a/SHEET).toFixed(n||6)
 // Wheels turn and steer, walkers step, options and passengers come and go: all in the vertex shader, so shadows follow.
-const ATTR=`in vec4 aPart,iA,iB,iC,iD,iE;out vec3 vL;flat out vec4 vA,vB,vC,vD,vE;
+const ATTR=`in vec4 aPart,iA,iB,iC,iD,iE,iM;out vec3 vL;flat out vec4 vA,vB,vC,vD,vE;
 float seat(float f){return fract(sin(f*12.9898+iB.w*78.233)*43758.5453);}
 void motion(inout vec3 p,inout vec3 n){
  float f=floor(aPart.w+.5);vL=p;vA=iA;vB=iB;vC=iC;vD=iD;vE=iE;if(f<.5)return;vec3 o=vec3(aPart.x,aPart.z,aPart.y);
@@ -859,13 +859,13 @@ void motion(inout vec3 p,inout vec3 n){
 }
 `
 const SURFACE=CODES+`uniform sampler2D tArt;in vec3 vL;flat in vec4 vA,vB,vC,vD,vE;
-vec4 art(vec2 u){vec4 t=texture(tArt,u);t.rgb/=max(t.a,.001);return t;}
+vec4 art(vec2 u){vec4 t=texture(tArt,u,uBias);t.rgb/=max(t.a,.001);return t;}
 vec4 cell(vec2 o,vec2 d,float cols,float i,vec2 u){i=floor(i+.5);vec2 c=vec2(mod(i,cols),floor(i/cols));return art(o+(c+clamp(u,.01,.99))*d);}
 // Lettering keeps its shape close by; far away thin strokes are dithered, which the temporal filter turns into smooth print.
-void cut(float a,vec2 u){float k=sat(length(fwidth(u))*float(textureSize(tArt,0).x)-.9),h=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588238*mod(uScene.w,64.),vec2(.06711056,.00583715))));if(a<mix(.5,.12+.76*h,min(k,1.)))discard;}
+void cut(float a,vec2 u){float k=sat(length(pxOf(u))*float(textureSize(tArt,0).x)-.9),h=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588238*mod(uScene.w,64.),vec2(.06711056,.00583715))));if(a<mix(.5,.12+.76*h,min(k,1.)))discard;}
 // Cabin light: yellow bulbs in the old cars, whiter tubes and diodes later.
 vec3 cabin(){return mix(vec3(1.,.70,.38),vec3(1.,.90,.74),sat(vE.w*2.-1.))*vE.z;}
-float edge(float d){float w=fwidth(d)*.7+1e-5;return smoothstep(-w,w,d);}
+float edge(float d){float w=pxOf(d)*.7+1e-5;return smoothstep(-w,w,d);}
 // Clear lacquer over colour. flake 0 is plain enamel, 1 is metallic.
 void lacquer(inout Surf s,vec3 c,float flake,vec3 V,float gloss){
  float nv=sat(dot(V,s.ng));vec2 q=vec2(vL.x+vL.y*.7,vL.z+vL.y);vec2 e=vec2(vnoise(q*31.),vnoise(q*31.+19.))-.5;s.n=normalize(s.ng+vec3(e.x,e.y,-e.x)*.010*(2.-gloss));
@@ -962,10 +962,10 @@ void main(){
 }`
 // ---- The fleet: every model in four levels of detail, one instanced mesh each, plus see-through glass for the nearest ones.
 // The last level is made by the machine from the third and throws no shadow; it serves the far end of the street.
-const VEC=['iA','iB','iC','iD','iE']
+const VEC=['iA','iB','iC','iD','iE','iM'] // the last: by how much it has moved and turned since the last picture
 class Kind{
  constructor(engine,look,name,def,cap){
-  const [make,L,W,H,wb,near,mid]=def;Object.assign(this,{name,L,W,H,wb,near,mid,far:mid*3.2,cap,n:[0,0,0,0],mesh:[],buf:[],tri:[],ball:[],box:[],clear:null})
+  const [make,L,W,H,wb,near,mid]=def;Object.assign(this,{engine,name,L,W,H,wb,near,mid,far:mid*3.2,cap,n:[0,0,0,0],mesh:[],buf:[],tri:[],ball:[],box:[],clear:null})
   let low;const g=[0,1,2].map(q=>{const m=low=new Model(q);make(m);return {solid:m.geometry(),glass:m.clear.n?m.geometry(m.clear):null}});g.push({solid:low.coarse(H<2.1&&L<4?.3:L>9?.75:L>5?.6:.5),glass:null})
   g.forEach((x,q)=>{
    const buf={};for(const k of VEC){const a=buf[k]=new T.InstancedBufferAttribute(new Float32Array(cap*4),4);a.setUsage(T.DynamicDrawUsage);for(const e of [x.solid,x.glass])e?.setAttribute(k,a)}
@@ -982,6 +982,9 @@ class Kind{
   m[o]=cy*cp;m[o+1]=sp;m[o+2]=-sy*cp;m[o+3]=0;m[o+4]=-cy*sp;m[o+5]=cp;m[o+6]=sy*sp;m[o+7]=0;m[o+8]=sy;m[o+9]=0;m[o+10]=cy;m[o+11]=0;m[o+12]=X;m[o+13]=Y;m[o+14]=Z;m[o+15]=1
   let a=b.iA.array;a[k]=v.a[0];a[k+1]=v.a[1];a[k+2]=v.a[2];a[k+3]=v.flake;a=b.iB.array;a[k]=v.b[0];a[k+1]=v.b[1];a[k+2]=v.b[2];a[k+3]=v.seed
   a=b.iC.array;a[k]=s.run;a[k+1]=s.steer;a[k+2]=s.brake;a[k+3]=s.turn;a=b.iD.array;a[k]=v.plate;a[k+1]=v.number;a[k+2]=s.lamps;a[k+3]=v.opt;a=b.iE.array;a[k]=v.livery;a[k+1]=v.load;a[k+2]=s.cabin;a[k+3]=v.age
+  // where it stood in the last picture, if it was there
+  const w=v.at||(v.at=[-9,0,0,0,0,0,0,0,0]),f=this.engine.post.frame;if(w[0]!==f){if(w[0]===f-1)for(let j=1;j<5;j++)w[j+4]=w[j];else{w[5]=X;w[6]=Y;w[7]=Z;w[8]=s.yaw}w[0]=f}
+  w[1]=X;w[2]=Y;w[3]=Z;w[4]=s.yaw;let dx=X-w[5],dy=Y-w[6],dz=Z-w[7],da=s.yaw-w[8];if(da>PI)da-=TAU;if(da<-PI)da+=TAU;if(dx*dx+dy*dy+dz*dz>25||abs(da)>.6)dx=dy=dz=da=0;a=b.iM.array;a[k]=dx;a[k+1]=dy;a[k+2]=dz;a[k+3]=da
   e[0]=min(e[0],X);e[1]=min(e[1],Y);e[2]=min(e[2],Z);e[3]=max(e[3],X);e[4]=max(e[4],Y);e[5]=max(e[5],Z)
  }
  // The sphere round all vehicles of a mesh lets shadow passes and the picture skip what they cannot show.
@@ -1170,7 +1173,7 @@ let TRAMP,GREENS
 export function build(ctx){
  const {engine,city,height}=ctx,opts=ctx.opts||{},t0=performance.now(),tex=artwork(engine),detail=ctx.detail||1
  TRAMP={brown:lin('#4a2014'),canary:lin('#d9a92e'),green:lin('#1f4434'),white:lin('#e6e0cc'),jade:lin('#205444')};GREENS=[lin('#203f30'),0,lin('#ffffff'),lin('#e6e0cc')]
- const look={solid:engine.material({name:'vehicles',uniforms:{tArt:U(tex)},attributes:ATTR,vertex:'void displace(inout vec3 p,inout vec3 n){motion(p,n);}',surface:SURFACE}),glass:fxMaterial(engine,{name:'vehicle glass',vertexShader:GLASS_VERT,fragmentShader:GLASS_FRAG})}
+ const mover=engine.mover(),look={solid:engine.material({name:'vehicles',uniforms:{tArt:U(tex)},attributes:ATTR,vertex:'void displace(inout vec3 p,inout vec3 n){motion(p,n);}',vmain:'\n#ifdef MOVES\n{vec3 r=w.xyz-instanceMatrix[3].xyz;float c=cos(iM.w),s=sin(iM.w);movedBy=iM.xyz+r-vec3(r.x*c-r.z*s,r.y,r.x*s+r.z*c);}\n#endif\n',mover,surface:SURFACE}),glass:fxMaterial(engine,{name:'vehicle glass',vertexShader:GLASS_VERT,fragmentShader:GLASS_FRAG})}
  // The road as the streets part has laid it; without that part, the terrain with its thin layer of asphalt.
  const road=p=>(x,y)=>ctx.level?.(x,y,p)??height(x,y)+.05
  const kinds={},pools=new Pools(engine,72),many={tram22:12,tram25:12,tram50:12,tram87:12,tram11:12,mixer:8,chair:6,handcart:6,ambulance:6,ambulance50:6}
@@ -1213,7 +1216,7 @@ export function build(ctx){
    s.sign=lanes.map(l=>{const at=(x,y)=>l.path.near(x,y)[0];return l.name==='south slip road'?[at(-38,-104)-6,at(-9,-54.5),1]:l.name.startsWith('old Shan Kwong Road up')?[at(-30,-90)-10,at(-9,-54),1]:l.name.startsWith('old Shan Kwong Road down')?[at(20,-53),at(58,-56),1]:l.name==='south kerb lane'?[at(84,-58.6),at(132,-56.4),1]:null});sims[i]=s},begun=[],simulate=i=>{if(!sims[i]){const g=begun[i]||=work(i);while(!g.next().done);}return sims[i]}
  // ---- one frame: gather, sort by distance, choose the level of detail, write
  const MAX=220,item=Array.from({length:MAX},()=>({d:0,k:null,v:null,seen:false,s:{...O}})),order=[];let count=0
- const trams=Array.from({length:16},()=>({id:0,s:0,speed:0,x:0,y:0,z:0,face:0,kind:'',number:0,v:{a:null,b:null,flake:0,seed:0,plate:0,number:0,opt:0,livery:0,load:0,age:0}}));let tramN=0
+ const trams=Array.from({length:16},()=>({id:0,s:0,speed:0,x:0,y:0,z:0,face:0,kind:'',number:0,v:{a:null,b:null,flake:0,seed:0,plate:0,number:0,opt:0,livery:0,load:0,age:0}})),places=Array.from({length:32},()=>[-9,0,0,0,0,0,0,0,0]);let tramN=0 // places: where each departure was in the last picture, as the list above is put in a new order every time
  const cam={x:0,y:0,z:0,f:[0,0,0],r:[0,0,0],u:[0,0,0],th:1,tv:1,k:1,clear:0} // clear: within so many metres of the eye nothing drives
  const add=(kd,v,p,far)=>{ // p is a pose
   if(count>=MAX)return;const dx=p.x-cam.x,dy=p.y-cam.y,dz=p.z+kd.H*.5-cam.z,d=sqrt(dx*dx+dy*dy+dz*dz);if(d>far)return
@@ -1241,14 +1244,14 @@ export function build(ctx){
    for(const c of still)if(p>=c.from&&p<c.to&&!(mud&&c.x>4&&c.x<34&&c.y<-46&&c.y>-94)){P0.x=c.x;P0.y=c.y;P0.z=c.z;P0.yaw=c.yaw;P0.pitch=c.pitch;P0.run=c.seed*3;P0.steer=0;P0.brake=c.brake||0;P0.turn=(c.turn||0)*blink;P0.lamps=c.lamps?lit(c.seed):0;P0.cabin=c.lamps?P0.lamps:0;add(kinds[c.kind],c.v,P0,far*.5)}
    // trams
    tramN=0;const n0=floor((clock-STARTS)/HEADWAY)
-   if(thin>0)for(let n=n0-8;n<n0+9;n++){const t=clock-STARTS-n*HEADWAY,x=tramAt(t,stop);if(x<6||x>track.len-6)continue;const o=trams[tramN];tramOf(n,p,o);const kd=kinds[o.kind];pose(track,x,kd.wb,T0);T0.steer=0;T0.brake=t<-DWELL&&t>-DWELL-TRAMV/BRAKE||t<=0&&t>-DWELL?1:0;T0.turn=0;T0.lamps=T0.cabin=dark?0:smooth(.18,.3,night);add(kd,o.v,T0,far);o.id=n;o.s=x;o.speed=tramV(t);o.x=T0.x;o.y=T0.y;o.z=T0.z;o.face=T0.yaw/R;o.pitch=T0.pitch;o.number=o.v.number;if(++tramN>=trams.length)break}
+   if(thin>0)for(let n=n0-8;n<n0+9;n++){const t=clock-STARTS-n*HEADWAY,x=tramAt(t,stop);if(x<6||x>track.len-6)continue;const o=trams[tramN];tramOf(n,p,o);o.v.at=places[n&31];const kd=kinds[o.kind];pose(track,x,kd.wb,T0);T0.steer=0;T0.brake=t<-DWELL&&t>-DWELL-TRAMV/BRAKE||t<=0&&t>-DWELL?1:0;T0.turn=0;T0.lamps=T0.cabin=dark?0:smooth(.18,.3,night);add(kd,o.v,T0,far);o.id=n;o.s=x;o.speed=tramV(t);o.x=T0.x;o.y=T0.y;o.z=T0.z;o.face=T0.yaw/R;o.pitch=T0.pitch;o.number=o.v.number;if(++tramN>=trams.length)break}
    // the one to ride beside comes first
    const key=o=>hold&&o.id===0?-1:abs(o.s-track.mark);for(let i=1;i<tramN;i++){const o=trams[i];let j=i;while(j&&key(trams[j-1])>key(o)){trams[j]=trams[j-1];j--}trams[j]=o}
    // levels of detail, nearest first, within the triangle budget
    for(const k in kinds)kinds[k].reset();const zoom=cam.tv/.364*.58/mix(.5,1,sat((detail-.35)/.65));let left=mix(26000,90000,sat((detail-.35)/.65)),rest=0,sum=0;const half=left*.5;for(let i=0;i<count;i++)if(order[i].seen)rest+=order[i].k.tri[3]
    for(let i=0;i<count;i++){const e=order[i],K=e.k,d=e.d*zoom,t=K.tri;let l=2;if(e.seen){rest-=t[3];if(d<K.near&&left-t[0]>rest||d<K.near*1.6&&left-t[0]>rest+half)l=0;else if(d<K.mid&&left-t[1]>rest)l=1;else if(d>K.far||left-t[2]<rest)l=3;left-=t[l];sum+=t[l]}else if(e.d<14)l=1
     K.put(l,e.v,e.s);if(e.seen&&l<3)pools.put(K,l)}
-   for(const k in kinds)kinds[k].flush();pools.flush();api.tris=sum
+   for(const k in kinds)kinds[k].flush();pools.flush();mover.now();api.tris=sum
   }}
  for(const k in kinds)kinds[k].big=/^(tram|bus|dd|minibus)/.test(k);kinds.mixer.drum=true;for(const k of ['rickshaw','chair','handcart','moto'])kinds[k].shade=.6;for(const k of ['tram22','tram25','rickshaw','tourer20','saloon20'])kinds[k].beam=.35
  // The first period is worked out now, the others a little at a time while the page is idle, nearest first, or at the latest when they are first shown.

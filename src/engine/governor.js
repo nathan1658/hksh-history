@@ -1,4 +1,5 @@
-// Picks a quality tier for the machine and keeps the picture moving by changing how many pixels are drawn.
+// Picks a quality tier for the machine and keeps the picture moving by changing how many pixels are computed. The finished picture always has all
+// of its pixels (engine/post.js), so a laptop can afford the full set of models.
 import {sat,max,min} from './util.js'
 const PROBE=`#version 300 es
 precision highp float;out vec4 o;uniform float k;void main(){vec4 v=vec4(gl_FragCoord.xy*.001,k,1.);for(int i=0;i<700;i++){v=fract(v*v.yzwx*1.3+v.wxyz*.7+.11);v+=v.zwxy*.5;}o=v;}`
@@ -12,12 +13,13 @@ export function measure(){
  let ms=run(128);if(ms<900)ms=run(ms<120?1024:384);g.getExtension('WEBGL_lose_context')?.loseContext();return ms
 }
 export function pick(ms,{mobile=false,memory=8}={}){
- if(ms===null)return null;let t=ms<2.2?3:ms<11?2:ms<45?1:0;if(mobile)t=min(t,1);if(memory<4)t=min(t,1);return ['low','medium','high','ultra'][t]
+ if(ms===null)return null;let t=ms<3.6?3:ms<18?2:ms<55?1:0;if(mobile)t=min(t,1);if(memory<4)t=min(t,1);return ['low','medium','high','ultra'][t]
 }
 // Follows the time between pictures. The scale changes in steps and seldom, because every change costs a hitch.
 export class Governor{
- constructor({floor=.5,goal=1/48}={}){this.floor=floor;this.goal=goal;this.scale=1;this.auto=true;this.reset()}
+ constructor({floor=.5,goal=1/48}={}){this.floor=floor;this.goal=goal;this.auto=true;this.start()}
  reset(){this.sum=0;this.n=0;this.good=0}
+ start(scale=1){this.scale=scale;this.wait=8;this.from=this.given=null;this.reset()}
  begin(){this.t=performance.now()}
  end(dt,apply){
   if(!this.auto||dt<=0||dt>.24)return;this.sum+=dt;this.n++;if(this.n<36)return;const mean=this.sum/this.n;this.sum=this.n=0
@@ -26,7 +28,8 @@ export class Governor{
   const f=this.from?.goal===this.goal?this.from:null,g=this.given;if(g&&(g.goal!==this.goal||mean<g.mean*.7))this.given=null
   const goal=this.given?this.given.mean:this.goal
   if(mean>goal*1.12&&f&&mean>f.mean*.94&&this.scale<=max(this.floor*1.001,f.scale*.72)){this.given={goal:this.goal,mean};this.from=null;this.good=0;if(this.scale!==f.scale){this.scale=f.scale;apply(this.scale)}}
-  else if(mean>goal*1.12&&this.scale>this.floor){if(!f||mean<=f.mean*.94)this.from={mean,scale:this.scale,goal:this.goal};this.scale=max(this.floor,this.scale*sat(Math.sqrt(this.goal/mean)*1.02));this.good=0;this.fell=(this.fell||0)+1;apply(this.scale)}
-  else if(mean<this.goal*.85&&this.scale<1&&(this.fell||0)<4){if(++this.good>=8){this.good=0;this.scale=min(1,this.scale*1.12);apply(this.scale)}}else this.good=0
+  else if(mean>goal*1.12&&this.scale>this.floor){if(!f||mean<=f.mean*.94)this.from={mean,scale:this.scale,goal:this.goal};this.scale=max(this.floor,this.scale*sat(Math.sqrt(this.goal/mean)*1.02));this.good=0;this.wait=min(96,this.wait*2);apply(this.scale)}
+  // With time to spare the pixels come back, after every fall a little later, so that it does not go up and down
+  else if(mean<this.goal*.85&&this.scale<1){if(++this.good>=this.wait){this.good=0;this.scale=min(1,this.scale*1.12);apply(this.scale)}}else this.good=0
  }
 }

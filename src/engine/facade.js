@@ -74,7 +74,7 @@ in vec4 vA;in vec4 vA2; // edge length, height, floor height, seed | ground floo
 vec3 wallTone(int id,vec2 uv,vec3 tint){return tint;}
 void surface(inout Surf s){
  vec3 tint=vTint.rgb*vTint.rgb;int id=vM*4;vec4 A=uSt[id],B=uSt[id+1],C=uSt[id+2],D=uSt[id+3];
- vec2 fw=fwidth(vUv);float px=max(fw.x,fw.y);
+ vec2 fw=pxOf(vUv);float px=max(fw.x,fw.y);
  if(s.ng.y>.5||A.x<=0.||vA.x<=0.){ // roofs
   vec2 q=vP.xz;vec3 t=texA(11,q*.28)/max(uMatC[${'${GR}'}].rgb,vec3(.02));vec3 n=texN(11,q*.28);s.alb=mix(vec3(.30,.29,.27),vec3(.42,.25,.18),step(.86,vA.w))*mix(vec3(1.),t,.7)*(.75+.5*fbm2(q*.11+vA.w*50.));s.n=normalize(s.ng+vec3(n.x,0.,n.y)*.5);s.rough=.92;
   float pd=smoothstep(.55,.66,fbm2(q*.21))*uScene.x;s.rough=mix(s.rough,.06,pd);s.alb*=mix(1.,.5,uScene.x);s.f0=.03;return;}

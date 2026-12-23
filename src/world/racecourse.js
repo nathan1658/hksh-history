@@ -87,12 +87,12 @@ const GROUND=FLOOD+`
 flat in vec4 vQ;uniform sampler2D tPath;uniform vec4 uPathA;
 const vec3 TURF=vec3(.0658,.118,.0314),SOIL=vec3(.151,.1131,.07);
 // Coverage of a painted line of half width h whose signed distance is d; thin lines fade instead of breaking up.
-float line(float d,float h){float f=max(length(vec2(dFdx(d),dFdy(d))),1e-4);return min(1.,2.*h/f)*sat((h-abs(d))/f+.5);}
+float line(float d,float h){float f=max(length(vec2(dFdx(d),dFdy(d)))*exp2(uBias),1e-4);return min(1.,2.*h/f)*sat((h-abs(d))/f+.5);}
 float boxd(vec2 p,vec2 b){vec2 q=abs(p)-b;return length(max(q,0.))+min(max(q.x,q.y),0.);}
 float within(float d){return step(d,0.);}
 vec3 soil(vec2 g){return texA(9,g*.25)/SOIL*mix(.75,1.2,fbm2(g*.09));}
 // Mowing lays the grass over one way and then the other, which reads as light and dark bands that swap with the view.
-float mown(float t,float w){float q=t/w,f=fwidth(q);return clamp((abs(fract(q*.5)-.5)*4.-1.)/max(f*2.,.14),-1.,1.)*(1.-smoothstep(.5,1.4,f));}
+float mown(float t,float w){float q=t/w,f=pxOf(q);return clamp((abs(fract(q*.5)-.5)*4.-1.)/max(f*2.,.14),-1.,1.)*(1.-smoothstep(.5,1.4,f));}
 void grass(inout Surf s,vec2 g,vec3 tint,float dry,float near){
  vec3 a=texA(8,g*.25)/TURF,f=texA(8,g*1.17+.31)/TURF;float nv=abs(normalize(cameraPosition-vP).y);
  vec3 c=tint*turfTone(g)*mix(vec3(1.),a,.8)*mix(vec3(1.),f,.45*near);
@@ -104,9 +104,9 @@ void over(inout Surf s,Surf t,float k){s.alb=mix(s.alb,t.alb,k);s.n=normalize(mi
 // ---- markings, in metres from the centre spot: x along the pitch, h = half length and half width to the lines
 float soccer(vec2 p,vec2 h){
  float k=clamp(h.x/50.,.55,1.),w=.055,a=abs(p.x),b=abs(p.y),m=line(boxd(p,h),w),in1=within(boxd(p,h+w));
- m=max(m,in1*line(p.x,w));m=max(m,line(length(p)-9.15*k,w));m=max(m,sat((.16-length(p))/fwidth(p.x)+.5));
+ m=max(m,in1*line(p.x,w));m=max(m,line(length(p)-9.15*k,w));m=max(m,sat((.16-length(p))/pxOf(p.x)+.5));
  vec2 q=vec2(h.x-a,p.y);m=max(m,in1*line(boxd(q,vec2(16.5,20.16)*k),w));m=max(m,in1*line(boxd(q,vec2(5.5,9.16)*k),w));
- float d=length(q-vec2(11.*k,0.));m=max(m,step(16.5*k,q.x)*line(d-9.15*k,w));m=max(m,sat((.14-d)/fwidth(p.x)+.5));
+ float d=length(q-vec2(11.*k,0.));m=max(m,step(16.5*k,q.x)*line(d-9.15*k,w));m=max(m,sat((.14-d)/pxOf(p.x)+.5));
  return max(m,in1*line(length(vec2(h.x-a,h.y-b))-1.,w));
 }
 float rugby(vec2 p,vec2 h){
@@ -125,7 +125,7 @@ float tennis(vec2 p,vec2 h){ // courts side by side, 18 m apart
  float m=line(boxd(q,vec2(11.89,5.49)),w);m=max(m,in1*line(b-4.115,w));m=max(m,within(boxd(q,vec2(6.4,4.115)))*max(line(a-6.4,w),line(q.y,w)));return max(m,step(a,6.4)*step(b,4.115)*line(a-6.4,w));
 }
 void pitch(inout Surf s,vec2 g,vec3 tint,float near){
- vec2 p=vUv,h=vQ.yz;int kind=int(vQ.w+.5);float px=max(fwidth(p.x),fwidth(p.y));
+ vec2 p=vUv,h=vQ.yz;int kind=int(vQ.w+.5);float px=max(pxOf(p.x),pxOf(p.y));
  bool plastic=vM==1&&uCo.z>=${PLASTIC}||(vM==2||vM==3)&&uCo.z>=${REBUILT}||vM==5;bool hard=vM==2&&!plastic;
  mat3 F=tangentFrame(s.ng,vP,vUv);float paint=.92;
  if(plastic){
@@ -172,7 +172,7 @@ void nullah(inout Surf s,vec3 tint,float near){
 }
 // Harrowed sand: fine ridges along the track, hoof marks and tyre lines.
 void harrowed(inout Surf s,vec2 g,vec3 tint,float near){
- mat3 F=tangentFrame(s.ng,vP,vUv);float r=near*(1.-smoothstep(.05,.14,fwidth(vUv.y)));vec3 t=soil(g*.8);float h=cos(vUv.y*39.+2.*vnoise(g*1.3));
+ mat3 F=tangentFrame(s.ng,vP,vUv);float r=near*(1.-smoothstep(.05,.14,pxOf(vUv.y)));vec3 t=soil(g*.8);float h=cos(vUv.y*39.+2.*vnoise(g*1.3));
  s.alb=tint*mix(vec3(1.),t,.4)*(.86+.28*fbm2(g*.11))*(1.+.05*h*r)*(1.-.18*smoothstep(.62,.75,vnoise(g*2.6))*near)*(1.+.05*mown(vUv.y,2.2));
  s.n=normalize(s.ng+F[1]*h*.16*r+vec3(vnoise(g*6.)-.5,0.,vnoise(g*6.+9.)-.5)*.3*near);s.rough=.95;s.f0=.03;
 }
@@ -189,7 +189,7 @@ void surface(inout Surf s){
  else if(z==3){
   grass(s,g,tint,vQ.y,near);
   if(uCo2.z>0.){
-   vec2 e=fwidth(g);float px=max(max(e.x,e.y),.02);vec4 m=(texture(tPath,(g-uPathA.xy)*uPathA.zw)*255.-128.)/20.;
+   vec2 e=pxOf(g);float px=max(max(e.x,e.y),.02);vec4 m=(texture(tPath,(g-uPathA.xy)*uPathA.zw,uBias)*255.-128.)/20.;
    float a=sat(m.r/px+.5),b=sat(m.g/px+.5),c=sat(m.b/px+.5);
    if(c>0.){Surf t=s0;t.alb=vec3(.085,.066,.045)*soil(g);t.rough=.96;over(s,t,c);}
    if(a>0.){Surf t=s0;tableSurface(t,${MAT.paver},g,vP,vec3(.33,.27,.225));t.alb=mix(t.alb,vec3(.42,.41,.38),sat((.16-m.r)/px+.5));over(s,t,a);}
@@ -200,7 +200,7 @@ void surface(inout Surf s){
  else if(z==6)harrowed(s,g,tint,near);
  else if(z==7){
   // Parade ring: a rubber walk round a lawn.
-  vec2 h=vQ.yz;float e=boxd(vUv,h-6.)-6.,f=max(fwidth(vUv.x),fwidth(vUv.y));grass(s,g,tint,0.,near);
+  vec2 h=vQ.yz;float e=boxd(vUv,h-6.)-6.,f=max(pxOf(vUv.x),pxOf(vUv.y));grass(s,g,tint,0.,near);
   Surf t=s0;t.alb=vec3(.30,.13,.085)*(.9+.2*vnoise(g*30.)*near);t.rough=.9;over(s,t,sat((e+4.2)/f+.5));t.alb=vec3(.62,.61,.57);over(s,t,max(line(e+4.2,.08),line(e+.06,.08)));
  }
  float raw=uCo.y>0.&&z!=2&&z!=5?smoothstep(-.07,.07,uCo.y*1.35-.17-fbm2(g*.045+3.)):0.;
@@ -252,7 +252,7 @@ void displace(inout vec3 p,inout vec3 n){
 const BLADE_F=FLOOD+`
 in vec4 vG;uniform sampler2D tBlade;
 void surface(inout Surf s){
- vec4 t=texture(tBlade,vec2(vUv.x+floor(vG.w*8.)*.125,vUv.y));if(t.a<.42)discard;
+ vec4 t=texture(tBlade,vec2(vUv.x+floor(vG.w*8.)*.125,vUv.y),uBias);if(t.a<.42)discard;
  vec3 c=vTint.rgb;float w=fract(vG.w*7.3),far=smoothstep(3.5,11.,distance(vP,cameraPosition)),dry=uCo2.w<.5?.42:uCo2.w<1.5?.3:0.;
  if(w<2.*dry*smoothstep(.44,.70,fbm2(vG.xy*.075+11.)+.34*(fbm2(vG.xy*.62+3.)-.5)))discard; // the same bare patches as on the ground
  s.alb=mix(vec3(1.),t.rgb/vec3(.0709,.1224,.0301),.75)*vec3(.100,.146,.043)*turfTone(vG.xy)*mix(mix(.74,1.22,vG.z),1.12,far)*(w>.94?vec3(1.5,1.2,1.05):vec3(1.));s.ao=mix(mix(.82,1.,vG.z),1.,far);
@@ -438,7 +438,7 @@ const LACE=FLOOD+`
 flat in vec4 vQ; // pattern, height, from, to
 float bars(float x,float pitch,float half0,float f){float d=abs(fract(x/pitch+.5)-.5)*pitch;return f>pitch*.5?min(1.,2.*half0/pitch):sat((half0-d)/f+.5);}
 void surface(inout Surf s){
- vec2 u=vUv,f=fwidth(u)+1e-5;float h=vQ.y,c;int k=int(vQ.x+.5);
+ vec2 u=vUv,f=pxOf(u)+1e-5;float h=vQ.y,c;int k=int(vQ.x+.5);
  float ends=max(sat((.035-abs(u.y-h+.035))/f.y+.5),sat((.03-abs(u.y-.14))/f.y+.5));
  if(k==0)c=max(ends,max(bars(u.x,.13,.011,f.x),bars(u.x,2.4,.035,f.x)));
  else if(k==1){float a=u.y*.62;c=max(ends,max(bars(u.x,2.2,.032,f.x),max(bars(u.x+a,.55,.018,f.x+f.y*.62),bars(u.x-a,.55,.018,f.x+f.y*.62))));}
@@ -930,7 +930,7 @@ function hoofDepth(i,f){ // how far the hoof hangs below the ground line when th
 // Body height through the stride: whichever hoof is lowest stands on the ground, smoothed, with a little flight after the fore legs
 function bobTable(){let b=Array.from({length:16},(_,k)=>-min(...[0,1,2,3].map(i=>hoofDepth(i,k/16))));for(let n=0;n<3;n++)b=b.map((v,k)=>(b[(k+15)&15]+2*v+b[(k+1)&15])/4);return b}
 const HORSE_V=COURSE+`
-in vec4 aBone;in vec3 aCoat,aSilk,aTrim;in vec2 aGait; // part, colour, place along the leg or stiffness, _ | place in the stride, number
+in vec4 aBone;in vec3 aCoat,aSilk,aTrim,aBy;in vec2 aGait; // part, colour, place along the leg or stiffness, _ | place in the stride, number
 uniform float uBob[16];flat out vec3 vCoat,vSilk,vTrim;flat out float vNo;out vec4 vPart;
 float cyc(float a[8],float f){float x=fract(f)*8.,i=floor(x),t=x-i;int k=int(i);float p=a[(k+7)&7],q=a[k&7],r=a[(k+1)&7],s=a[(k+2)&7];return q+.5*t*(r-p+t*(2.*p-5.*q+4.*r-s+t*(3.*(q-r)+s-p)));}
 ${Object.entries(GAIT).map(([k,v])=>`const float ${k.toUpperCase()}[8]=float[8](${v.map(x=>x.toFixed(1)).join(',')});`).join('\n')}
@@ -1005,18 +1005,18 @@ function horseGeometry(){
 const COATS=['#5a2f1a','#6b3a1f','#3a2115','#7a4a28','#2a1c16','#6e6a66','#5b3320','#472818','#80502c','#35231b','#643a22','#8a867f'],SILKS=[['#b3261e','#e6e0d2'],['#1f3f8a','#e8c43a'],['#e2ddd0','#1f6b3c'],['#e0b52c','#1c1b1a'],['#1d6b45','#e6e0d2'],['#5b2a7a','#e8c43a'],['#d9631e','#1f3f8a'],['#e3a3b4','#6b1f3a'],['#1c1b1a','#c9302a'],['#3f9ac4','#e6e0d2'],['#8a1f2f','#d9c06a'],['#6fae3d','#1f3f8a']]
 function field(C){
  const g=horseGeometry(),n=12,at=(k,s,f)=>{const a=new T.InstancedBufferAttribute(new Float32Array(n*s),s);for(let i=0;i<n;i++)a.array.set(f(i),i*s);g.setAttribute(k,a);return a},linear=c=>tone(c).map(v=>(v/255)**2)
- at('aCoat',3,i=>linear(COATS[i]));at('aSilk',3,i=>linear(SILKS[i][0]));at('aTrim',3,i=>linear(SILKS[i][1]));const gait=at('aGait',2,i=>[i*.37,i+1]);gait.setUsage(T.DynamicDrawUsage)
+ at('aCoat',3,i=>linear(COATS[i]));at('aSilk',3,i=>linear(SILKS[i][0]));at('aTrim',3,i=>linear(SILKS[i][1]));const gait=at('aGait',2,i=>[i*.37,i+1]),by=at('aBy',3,()=>[0,0,0]),mover=C.engine.mover();gait.setUsage(T.DynamicDrawUsage);by.setUsage(T.DynamicDrawUsage)
  const m=new T.InstancedMesh(g,undefined,n);m.name='race';m.frustumCulled=false;m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.visible=false
- C.engine.add(m,C.engine.material({name:'horses',tinted:false,uniforms:{...C.U,uBob:U(new Float32Array(bobTable()))},attributes:HORSE_V.slice(0,HORSE_V.indexOf('float cyc(')),vertex:HORSE_V.slice(HORSE_V.indexOf('float cyc(')),varyings:'',surface:HORSE_F}),{cast:true})
+ C.engine.add(m,C.engine.material({name:'horses',mover,vmain:'\n#ifdef MOVES\nmovedBy=aBy;\n#endif\n',tinted:false,uniforms:{...C.U,uBob:U(new Float32Array(bobTable()))},attributes:HORSE_V.slice(0,HORSE_V.indexOf('float cyc(')),vertex:HORSE_V.slice(HORSE_V.indexOf('float cyc(')),varyings:'',surface:HORSE_F}),{cast:true})
  // Each horse keeps its own lane and drifts through the field; the bunch is some thirty metres long
  const R=rng(12),form=Array.from({length:n},(_,i)=>({gap:i*2.35+R()*1.2,lane:1.5+[0,2.1,.4,3.5,1.2,2.8,4.6,.2,1.9,3.3,.8,5.4][i]*1.05,a:R()*6.28,b:R()*6.28})),q=[0,0,0]
  return {mesh:m,tris:g.index.count/3*n,
   // k = share of one circuit from the winning post round to it again, clockwise
   place(k,era){
    if(k===null||k===undefined){m.visible=false;return}m.visible=true;const l=era===2?C.loops.now:C.loops.old,w0=era===2?0:SAND,M=m.instanceMatrix.array,D=k*l.L
-   for(let i=0;i<n;i++){const f=form[i],gap=f.gap*(.7+.5*sin(k*5+1))+2.2*sin(k*9+f.a),lane=w0+max(1.3,f.lane+.7*sin(k*7+f.b)),d=D-gap;l.at(-d,lane,q);const a=q[2],c=cos(a),s=sin(a),e=C.field.level(q[0],q[1])??FLOOR,j=i*16
+   for(let i=0;i<n;i++){const f=form[i],gap=f.gap*(.7+.5*sin(k*5+1))+2.2*sin(k*9+f.a),lane=w0+max(1.3,f.lane+.7*sin(k*7+f.b)),d=D-gap;l.at(-d,lane,q);const a=q[2],c=cos(a),s=sin(a),e=C.field.level(q[0],q[1])??FLOOR,j=i*16,x=q[0]-M[j+12],y=e-M[j+13],z=-q[1]-M[j+14],ok=mover.fresh(mover.at)&&x*x+y*y+z*z<9;if(mover.at!==C.engine.post.frame)by.array.set(ok?[x,y,z]:[0,0,0],i*3)
     M[j]=c;M[j+1]=0;M[j+2]=-s;M[j+3]=0;M[j+4]=0;M[j+5]=1;M[j+6]=0;M[j+7]=0;M[j+8]=s;M[j+9]=0;M[j+10]=c;M[j+11]=0;M[j+12]=q[0];M[j+13]=e;M[j+14]=-q[1];M[j+15]=1;gait.array[i*2]=d/STRIDE+i*.37}
-   m.instanceMatrix.needsUpdate=true;gait.needsUpdate=true
+   m.instanceMatrix.needsUpdate=true;gait.needsUpdate=by.needsUpdate=true;mover.now()
   },
   leader(k,era,o){const l=era===2?C.loops.now:C.loops.old;l.at(-k*l.L,(era===2?0:SAND)+3.5,q);o[0]=q[0];o[1]=q[1];o[2]=C.field.level(q[0],q[1])??FLOOR;o[3]=q[2]*180/PI;return o}}
 }
