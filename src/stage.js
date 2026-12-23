@@ -95,10 +95,10 @@ export class Stage{
   g.bloom=l.bloom;g.spread=l.spread;g.streak=l.streak;g.halation=l.halation;g.vignette=l.vignette;g.flare=l.flare;g.grain=l.grain;g.sharpen=l.sharpen;g.adapt=l.adapt;g.key=l.key
  }
  // Height of the finished floor, undefined where no part has one of its own
- level(x,y,p){const lot=site.inside(site.LOT,x,y);for(const [name,f] of this.floors){if(name==='estate'&&!lot)continue;const z=f(x,y,p);if(z!==undefined&&z!==null)return z}}
+ level(x,y,p){const lot=site.inside(site.lotAt(p),x,y),strip=lot&&!site.inside(site.LOT,x,y);for(const [name,f] of this.floors){if(name==='estate'?!lot:strip)continue;const z=f(x,y,p);if(z!==undefined&&z!==null)return z}}
  // Roofs of the town, -99 where none stands
  top(x,y,p){return this.by.city?.top?.(x,y,yearOf(p))??-99}
  // Highest thing under a point, so that no camera ends up inside a wall
- roof(x,y,p){return max(this.level(x,y,p)??(site.inside(site.LOT,x,y)?site.ground(x,y,p):this.ground.height(x,y)),this.top(x,y,p))}
+ roof(x,y,p){return max(this.level(x,y,p)??(site.inside(site.lotAt(p),x,y)?site.ground(x,y,p):this.ground.height(x,y)),this.top(x,y,p))}
 }
 export {defaults}

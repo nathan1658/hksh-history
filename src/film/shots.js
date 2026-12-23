@@ -57,10 +57,10 @@ export const FILM={
    look:{hour:5.2,day:166,cover:1,cloudBase:.55,cloudThick:2.4,cirrus:0,haze:2.4,fog:.0022,fall:.012,ambient:.4,shaft:.5,night:.8,moon:3,moonAz:5.2,moonEl:.9,lit:.1,lamps:0,emit:0,wet:1,rain:1,puddles:.9,wind:1.7,ev:-.2,saturation:.95,temperature:-.5,contrast:1.3,lift:[0,.003,.012],halation:.08},
    grade(L,u,x){L.flash=.025+.02*smooth(3.4,4.2,x)+.03*(stroke(x-3)+stroke(x-7.9)); // a trace of it always, or the rain would not show
     L.ev+=.35*smooth(3.4,4.2,x)*(1-smooth(7.3,7.8,x))},
-   fx(stage,u,x){stage.part('estate').slide?.(smooth(2.7,7.5,x));bolt(stage,x,STORM);lamp(stage,1,x)},leave(stage){stage.part('estate').slide?.(1);dark(stage)}},
+   fx(stage,u,x){stage.part('oldfront').slide?.(smooth(2.7,7.5,x));bolt(stage,x,STORM);lamp(stage,1,x)},leave(stage){stage.part('oldfront').slide?.(1);dark(stage)}},
   {name:'last lamp',near:1,t:[60,64],p:.68,grip:'hand',unrest:1.1,stop:1.8,cam:fly([[0,...at(15.4,14.4,10.8), ...at(9.9,-1,16.7), 50],[1,...at(15,13.2,10.8), ...at(9.9,-1,16.8), 54]]),
    look:{hour:5.2,day:166,cover:1,cloudBase:.55,cloudThick:2.4,cirrus:0,haze:2.2,fog:.0024,fall:.012,ambient:.4,shaft:.4,night:.9,moon:3,moonAz:5.2,moonEl:.9,lit:0,lamps:0,emit:0,wet:1,rain:1,puddles:1,wind:1.7,ev:.1,saturation:.95,temperature:-.4,contrast:1.24,lift:[0,.003,.012]},
-   grade(L,u,x){L.flash=.02+.03*sheet(x);L.ev=mix(.1,-1.3,smooth(3.3,3.5,x))},fx(stage,u,x){stage.part('estate').slide?.(1);bolt(stage,x,[[0,.95,-.62,.62,.55,1]]); // the last stroke of the storm dies away over the lamp
+   grade(L,u,x){L.flash=.02+.03*sheet(x);L.ev=mix(.1,-1.3,smooth(3.3,3.5,x))},fx(stage,u,x){stage.part('oldfront').slide?.(1);bolt(stage,x,[[0,.95,-.62,.62,.55,1]]); // the last stroke of the storm dies away over the lamp
     lamp(stage,x<3.3?1:x<3.42?.3:0,x)},leave:dark},
   // The same picture again, sixteen months later: the lamp comes on, and the camera draws back to the whole house.
   {name:'reopening',near:1,t:[64,72],p:.965,grip:'crane',stop:2.6,cam:fly([[0,...at(15,13.2,10.8), ...at(9.9,-1,16.8), 54],[.4,...at(15.2,16,11), ...at(9.7,-1,16), 46],[1,...at(14.4,25.5,11.8), ...at(8.7,0,13.9), 28]]),

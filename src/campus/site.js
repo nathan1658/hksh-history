@@ -12,12 +12,36 @@ export const LOT=[[-59.6,-22.6],[-25,-39],[-10.7,-44],[-3.7,-45.6],[11.5,-47.4],
 export const ROADS=[[8,-74,.7],[-8,-49,2.3],[3,-52,1.8],[14,-53,1.4],[24,-53.5,1.1],[45,-55,.6],[65,-56,.35],[96,-56,.1],[130,-56,0],[-33,-45.5,3.3],[-52,-44,4.1],[-48,-35,4],[-72,-42,4.8],[-102,-39,5.8],[-122,-35,6.7],
  [-140,-12,8.3],[-146,-4,8.8],[-161,-25,8.6],[-82,-41,5.1],[-77,-63,3],[-113,-86,4],[-59,-72,0],[-51,-138,.3],[24,-65,.6],[-39,-108,.2],[-59,-186,.5]]
 export function street(x,y){let s=0,w=0;for(const [a,b,z] of ROADS){const d=(a-x)**2+(b-y)**2,k=1/(d*d+4);s+=z*k;w+=k}return s/w}
-// ---- 1922 garden house: its front looks 354 degrees by compass, not square to the road.
-export const OLD={x:-7,y:-25,z:8.9,deg:47.5,w:17.4,d:14} // front-left corner seen from the garden; use kit.frame(x,y,z,deg)
+// ---- 1922 garden house: its front looks 355 degrees by compass, not square to the road. Place and direction come from the view
+// over the whole hospital of about 1960; the skyline behind the house in 1922 and the view over the racecourse of 1932-33 agree.
+export const OLD={x:-24.9,y:-27.8,z:8.9,deg:46.6,w:17.4,d:14} // front-left corner seen from the garden; use kit.frame(x,y,z,deg)
 const A=OLD.deg*PI/180
 // Plan position of a point u metres along the front and v metres out into the garden.
 export const garden=(u,v)=>[OLD.x+u*Math.cos(A)+v*Math.sin(A),OLD.y+u*Math.sin(A)-v*Math.cos(A)]
-export const FOUNTAIN=garden(8.7,14.9),GATE=garden(8.7,41.3)
+// Until about 1951 the garden reached up to 6 m farther into the road than today, between x -33 and 31.5. The line of its wall
+// was read from the view of 1932-33; left of x -15 trees hide it and it is an estimate.
+export const OLDFRONT=[[-33,-35.2],[-28,-39.3],[-22,-43.6],[-15,-48],[-8,-50.8],[0,-52.3],[7,-53.1],[14,-53.6],[21.5,-54.2],[31.5,-54.2],[31.5,-47.79]]
+export const STRIP=[...OLDFRONT,[11.5,-47.4],[-3.7,-45.6],[-10.7,-44],[-25,-39]] // given up to the road when the wall was moved
+export const OLDLOT=[LOT[0],...OLDFRONT,...LOT.slice(5)]
+export const GATE=[27.5,-54.2] // middle of the street gate in that wall, 1922 to about 1951
+// ---- The way in of 1922: from the street gate through a lower garden with palms, up a stair along the outside of the terrace wall to
+// a landing between two piers with lanterns. Read from two postcards of the pleasure garden of about 1910, one looking down from the
+// terrace, one up from below; that the stair still stood in 1922 is an assumption. The landslide of 1925 went over it.
+export const STAIR22={top:[9.4,-30.5],along:[.395,.9187],out:[.9187,-.395],landing:2.3,width:2.1,z:9.06,n:29,rise:.16,run:.29} // landing and stair lie outside the wall line, on the side of `out`
+export const LOWER22=[[13.5,-31.5],[16.5,-37],[24,-38],[32,-34.5],[34,-27],[30,-20],[23,-17.5],[17.3,-17.5],[14.6,-21.1],[12.3,-28.8]] // level sandy court with benches and tea tables
+export const lower22=(x,y)=>4.4+.04*(y+25)
+export const WALK22=[[27.5,-54.2,1.25],[27.4,-46,1.55],[26.9,-44.3,2.35],[25.8,-40.6,2.45],[24.8,-37.7,3.9],[22,-30,4.2],[17.5,-22.5,4.5]] // x, y, level; the two steep pieces are steps
+// When the right side was filled up after the slide, the same gate got a straight stair through the filling, open to the sky behind
+// the gatehouse. Portal and gatehouse are in the view of 1932-33, the stair itself is inferred.
+export const WELL32={x0:25.7,x1:29.3,y0:-54,y1:-43.3,z0:1.2,z1:7.1,n:37,cover:-50.5} // roofed from y0 to cover
+// ---- Houses beside the main house: front-left corner, direction, width, depth, floor. The second house of 1922 is in the photograph of the
+// governor's visit in 1932, the narrow annexe and the white block of after the war in the view of about 1960.
+export const VILLA={x:-6.7,y:-2.9,deg:46.6,w:6.5,d:16,z:9}
+export const WHITE={x:.7,y:3.7,deg:53,w:7.4,d:12.8,z:9}
+export const ANNEXE={u0:-4,u1:-.5,v0:-22,v1:-14,z:8.9} // in garden(u,v)
+// ---- The landslide of 15 June 1925: x, y, half width, depth of mud. A wall at Stubbs Road gave way; the mud passed the house on its
+// right, broke the street wall, crossed the road and ran out on the racecourse.
+export const SLIDE=[[-9,132,6,.5],[-6.5,100,6,.5],[-4.5,67,5.4,.45],[-3.4,30.3,4.6,.4],[-.3,25,4.4,.45],[3.2,19,4.4,.55],[6.6,12.6,4.6,.7],[9,6.6,4.9,1],[10,1.6,5.1,1.1],[9.9,-3.6,5.3,1.05],[9.4,-9,5.4,.95],[9.2,-16,5.4,.85],[9.6,-23,5.4,.8],[10.6,-29,5.5,.85],[13,-36,5.6,.9],[15.6,-43,5.7,.95],[17,-49,5.8,.95],[17.8,-56,6.6,.75],[18.8,-65,8,.5],[19.8,-76,10,.35],[20,-87,12.5,.26],[19.5,-97,13.5,.18]]
 // ---- Central Block 1932 (survey 336922), South Wing 1956 and North Wing 1967 (survey 336916). Solved together from the 1956
 // and 1957 photographs and nine Street View frames that show the same corners. The survey line at y -35.5 is the wall; balconies stand 3.4 m before it.
 export const CENTRAL={base:7.1,top:30.3,gable:[15.5,25,-35.7]}
@@ -29,33 +53,52 @@ export const TOWER={soffit:16.1,floors:[...base,...Array.from({length:20},(_,i)=
  face:[[-36.7,-33.1],[-16.6,-16.4]],phase1Face:[[-36.7,-33.1],[3.4,2]]}
 // ---- When things stand, on the page's phase axis (0-8; see yearAt in history.js)
 export const WHEN={
- house:{in:[-2,-1],out:[3.5,3.64]},lodge:{in:[-2,-1],out:[3.36,3.5]},wards:{in:[1.03,1.26],out:[3.4,3.52]},garden:{in:[-2,-1],out:[3.54,3.68]},
- central:{in:[1.42,1.97]},centralGlazed:{in:[3.3,3.6]},rightWing:{in:[2.5,2.62]},
+ house:{in:[-2,-1],out:[3.5,3.64]},lodge:{in:[-2,-1],out:[3.36,3.5]},wards:{in:[1.03,1.26],out:[3.4,3.52]},white:{in:[2.31,2.43],out:[3.42,3.56]},garden:{in:[-2,-1],out:[3.54,3.68]},
+ oldFront:{in:[-2,-1],out:[2.52,2.62]}, // the old street wall: moved back with the ground works after the land purchase of 1952, an estimate
+ central:{in:[1.4,1.97]},centralGlazed:{in:[3.3,3.6]},rightWing:{in:[2.5,2.62]},
  south:{in:[2.7,2.98]},north:{in:[3.08,3.17]},southGlazed:{in:[3.2,3.5]},front1950:{in:[2.68,2.97],out:[3.64,3.76]},
- phase1:{in:[3.64,3.94]},phase1Skin:{in:[3.74,3.94],out:[5.46,6.1]},frontage:{in:[3.7,3.97]},
+ phase1:{in:[3.64,3.94]},phase1Skin:{in:[3.74,3.94],out:[6.45,6.9]},frontage:{in:[3.7,3.97]},
  lungTsim:{in:[.9,1.3],out:[4.6,4.72]},phase2:{in:[4.72,5]},
- steel:{in:[5.5,6.25]},curtain:{in:[5.8,6.88]},crown:{in:[6.3,6.95]},temple:{in:[2.6,2.65]}
+ steel:{in:[5.83,6.25]},curtain:{in:[6.26,6.92]},crown:{in:[6.78,6.95]},temple:{in:[2.6,2.65]}
 }
 export const span=(p,[a,b])=>b<=a?(p>=a?1:0):sat((p-a)/(b-a))
 // How much of something stands at phase p: rises through its first window, comes down through the second.
 export const stands=(p,w)=>{const k=typeof w==='string'?WHEN[w]:w;return span(p,k.in)*(k.out?1-span(p,k.out):1)}
+// The ground has five plans: 1922, about 1930, 1932, 1956 and today. It changes from one to the next within these windows.
+export const TURN=[[1.03,1.2],[1.36,1.43],[2.54,2.63],[3.6,3.7]]
+export const stageAt=p=>{let s=0;while(s<4&&p>=(TURN[s][0]+TURN[s][1])/2)s++;return s}
+// The lot as it was at phase p.
+export const lotAt=p=>stageAt(p)<3?OLDLOT:LOT
 export function inside(r,x,y){let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const a=r[i],b=r[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
 export function edge(r,x,y){let m=1e9;for(let i=0;i<r.length;i++){const a=r[i],b=r[(i+1)%r.length],dx=b[0]-a[0],dy=b[1]-a[1],t=sat(((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy||1));m=min(m,hypot(x-a[0]-dx*t,y-a[1]-dy*t))}return m}
 // ---- Ground inside the lot. The natural hillside is handed over by the terrain; terraces are cut into it stage by stage.
 let hill=(x,y)=>mix(.8,30,sat((y+48)/95));export const setHill=f=>{hill=f}
 export const hillside=(x,y)=>hill(x,y)
-const GARDEN=[[-44,-29.6],[-25,-39],[-10.7,-44],[-3.7,-45.6],[11.5,-47.3],[36,-47.6],[34,-36],[24,-16],[12,-2],[-3,8],[-16,6],[-32,-6],[-42.7,-8.1],[-50,-18]]
-const YARD=[[13,-46],[27.5,-46.5],[42.5,-20],[42.5,3],[27,16],[14,23],[1,4],[1,-7],[6,-12],[13,-26]]
-const DECK=[[12,-47.3],[78.3,-48.6],[78.6,-12],[62.6,-9.6],[45,-9],[42,-14],[12,-34]]
-const MODERN=[[-59.6,-22.6],[-25,-39],[-10.7,-44],[-3.7,-45.6],[11.5,-47.4],[78.3,-48.6],[78.6,-12],[45,-9],[42.5,3],[27,16],[14,23],[-25,9],[-42.7,-8.1]]
-// The 1922 garden fell gently from the house to the gate: level v metres out from the front, read from the 1922 photograph.
-export function lawn(v){const k=[[0,8.95],[14.9,7.7],[19,7.55],[34,6.7],[41.3,6.2]];if(v<=0)return 8.95;let i=0;while(i<3&&v>k[i+1][0])i++;return mix(k[i][1],k[i+1][1],sat((v-k[i][0])/(k[i+1][0]-k[i][0])))}
+// The garden terrace of 1922 with its high right-hand edge, the same terrace after the slide, filled up to the right (the photograph
+// of about 1930 shows lawns there), the yard round the Central Block, the forecourt of 1956 and the plateau of Phase One.
+export const TERR22=[[-43.8,-29.55],[-32.8,-34.75],[-27.7,-38.9],[-21.7,-43.2],[-14.8,-47.5],[-7.9,-50.3],[0,-51.8],[7,-52.6],[14,-53.1],[21.2,-53.65],[11.5,-31.5],[9.4,-30.5],[10.4,-28.4],[18.8,-8.9],[22,-2.5],[12,1.5],[-.3,3.9],[-12.3,15],[-20.8,9.4],[-27,5.2],[-36.5,3.2],[-42.3,-7.4],[-50,-17.6]]
+export const TERR31=[...TERR22.slice(0,10),[31,-53.65],[31,-47.3],[41,-47.5],[41.3,-27],[37,-17.5],[30,-12.6],[21,-9.6],[16,-5.5],...TERR22.slice(15)]
+export const YARD=[[12.5,-39.3],[31.5,-39.3],[41.5,-36],[42.5,-20],[42.51,1.2],[4.2,1.21],[-1,-4],[1.2,-12],[4.3,-20],[8.5,-28]]
+export const DECK=[[12,-46.95],[77.9,-48.2],[77.91,-12],[62.6,-9.6],[45,-9],[42.5,1.2],[4.2,1.21],[-1,-4],[1.2,-12],[4.3,-20],[8.5,-28],[12,-38.6]]
+export const MODERN=[[-59.6,-22.6],[-25,-39],[-10.7,-44],[-3.7,-45.6],[11.5,-47.4],[78.3,-48.6],[78.6,-12],[45,-9],[42.5,3],[27,16],[14,23],[-25,9],[-42.7,-8.1]]
+const line=(k,v)=>{let i=0;while(i<k.length-2&&v>k[i+1][0])i++;return mix(k[i][1],k[i+1][1],sat((v-k[i][0])/(k[i+1][0]-k[i][0])))}
+// Level of the lawn v metres out from the front: in 1922 it fell to the street wall (read from the photograph of 1922), later it
+// was filled up to the level of the yard.
+const LAWN22=[[0,8.95],[14.9,7.7],[19,7.55],[34,6.7],[41.3,6.2]],LAWN31=[[0,8.95],[14.9,7.7],[19,7.5],[28,7.1]]
+export const lawn=(v,p=0)=>line(stageAt(p)?LAWN31:LAWN22,v)
+// u along the front of the house and v out from it, for a place on the site
+export const house=(x,y)=>{const a=x-OLD.x,b=y-OLD.y,c=Math.cos(A),s=Math.sin(A);return [a*c+b*s,a*s-b*c]}
+// The tables of the pleasure garden stood on a level about as high as the house, right of the falling lawn.
+export function terrace(x,y,p){const [u,v]=house(x,y),z=lawn(v,p);return stageAt(p)?z:mix(z,max(z,9.1),smooth(16,23,u)*(1-smooth(27,36,v)))}
 const cut=(r,x,y,soft=1)=>inside(r,x,y)?1:1-smooth(0,soft,edge(r,x,y))
+// Level of a line of points [x, y, z] at the place nearest to x, y, and how far away that is.
+export const follow=(L,x,y)=>{let m=1e9,z=0;for(let i=1;i<L.length;i++){const a=L[i-1],b=L[i],ex=b[0]-a[0],ey=b[1]-a[1],t=sat(((x-a[0])*ex+(y-a[1])*ey)/(ex*ex+ey*ey||1)),d=hypot(x-a[0]-ex*t,y-a[1]-ey*t);if(d<m){m=d;z=mix(a[2],b[2],t)}}return [z,m]}
 export function ground(x,y,p){
- let z=hill(x,y)
- if(p<3.7){const v=(x-OLD.x)*Math.sin(A)-(y-OLD.y)*Math.cos(A);z=mix(z,lawn(v),cut(GARDEN,x,y,2.5))}
- if(p>1.4)z=mix(z,7.1,cut(YARD,x,y))
- if(p>2.66)z=mix(z,7.1,cut(DECK,x,y))
- if(p>3.66)z=mix(z,7.1,cut(MODERN,x,y)*smooth(-58,-14,x+Math.max(0,y+20)*.4)*(p>3.66?1:0))
+ let z=hill(x,y);const s=stageAt(p)
+ if(s===0){z=mix(z,lower22(x,y),cut(LOWER22,x,y,3));const [w,d]=follow(WALK22,x,y);z=mix(w,z,smooth(1.1,2.2,d))}
+ if(s<4)z=mix(z,terrace(x,y,p),cut(s?TERR31:TERR22,x,y,s?2.5:.4)*(inside(lotAt(p),x,y)?1:0))
+ if(s>1)z=mix(z,7.1,cut(YARD,x,y))
+ if(s>2)z=mix(z,7.1,cut(DECK,x,y))
+ if(s>3)z=mix(z,7.1,cut(MODERN,x,y)*smooth(-58,-14,x+Math.max(0,y+20)*.4))
  return z
 }
