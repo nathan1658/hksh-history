@@ -47,7 +47,7 @@ void main(){float h=(vP.y-uGhost.x)/(uGhost.y-uGhost.x),f=uGhost.z*1.5-h*1.05-vS
  float edge=exp(-f*f*160.)*4.,tw=.8+.2*sin(uTime*1.3+vS*50.)*sin(uTime*.7+vS*23.),c=exp(-q.y*q.y*9.)+.22*exp(-abs(q.y)*2.6);
  a*=mix(.16,1.,ahead(vD*.997,.06))*uGhost.w*tw*c*vW;oColor=vec4(uGold*(1.+edge)*a*.85*hazeLeft(vP),0.);}`}))
   this.mesh.name='house of light';this.mesh.frustumCulled=false;this.mesh.visible=false;e.fx.add(this.mesh)
-  // The opal lamp in the fourth upper arch, on its chain. Its place is behind the glass of the entrance hall today, so it shines through the first three metres of anything.
+  // The opal lamp in the fourth upper arch, on its chain. Its place is close to the wall over today's entrance, so it shines through the first three metres of anything.
   const [lx,ly]=garden(10.1,-1.45);this.v={uLamp:U(new T.Vector4().copy({...S(lx,ly,OLD.z+8.2),w:0}))}
   this.lamp=new T.Mesh(new T.PlaneGeometry(2,2),fxMaterial(e,{name:'lamp of light',add:true,uniforms:this.v,vertexShader:`uniform vec4 uLamp;out vec2 q;out vec3 vP;out float vD,vX;uniform highp sampler2D tDepth;
 void main(){vec4 c=viewMatrix*vec4(uLamp.xyz,1.);q=position.xy*3.2;vD=-c.z;vX=vD*2./projectionMatrix[1][1]/float(textureSize(tDepth,0).y);vec3 u=mat3(viewMatrix)*vec3(0.,1.,0.);vec2 y=normalize(u.xy+vec2(0.,1e-5));c.xy+=vec2(y.y,-y.x)*q.x+y*q.y;vP=uLamp.xyz;gl_Position=vD<.3?vec4(2.,2.,2.,1.):projectionMatrix*c;}`,

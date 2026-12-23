@@ -169,7 +169,7 @@ export class Post{
    void main(){
     vec2 q=vUv-.5;float r2=dot(q*vec2(uFl.w,1.),q*vec2(uFl.w,1.));vec3 c;
     #ifdef CHROMA
-    vec2 ca=q*r2*.0016;c=vec3(textureLod(tC,vUv+ca,0.).r,textureLod(tC,vUv,0.).g,textureLod(tC,vUv-ca,0.).b);
+    vec2 ca=q*r2*.0005;c=vec3(textureLod(tC,vUv+ca,0.).r,textureLod(tC,vUv,0.).g,textureLod(tC,vUv-ca,0.).b);
     #else
     c=textureLod(tC,vUv,0.).rgb;
     #endif
@@ -178,7 +178,7 @@ export class Post{
     c*=uLook.x*uBal;if(uAdapt>0.)c*=exp2(texelFetch(tEye,ivec2(0),0).r*uAdapt);c*=mix(1.,pow(max(0.,1.-r2*.42),2.),uLook2.w);
     float l=grey(c);c=max(mix(vec3(l),c,uLook.z),vec3(0.));
     vec3 v=clamp(agx(c,1.+(uLook.y-1.)*1.5),0.,1.);v=pow(v,uGamma)*uGain+uLift*(1.-v)*(1.-v);
-    c=agxOut(clamp(v,0.,1.2));l=grey(c);c=mix(c,vec3(l)*vec3(1.07,1.,.87),uMono);
+    c=agxOut(clamp(v,0.,1.2));l=mix(grey(c),dot(c,vec3(.10,.53,.37)),uMono);c=mix(c,vec3(l)*vec3(1.07,1.,.87),uMono); // plates of that time saw little red: darker skin, paler sky
     c=c*(1.-uLook.w)+uLook.w*vec3(.035,.032,.03);c*=uFade;
     oColor=vec4(toSRGB(sat(c)),1.);
    }`,{tC:U(null),tBloom:U(null),tStreak:U(this.stB.texture),tHal:U(this.bl[2].texture),tFlare:U(this.flareRT.texture),tDepth,uLook:U(new T.Vector4(1,1,1,0)),uLook2:U(new T.Vector4()),uFl:U(new T.Vector4()),uBal:U(new T.Vector3(1,1,1)),uLift:U(new T.Vector3()),uGamma:U(new T.Vector3(1,1,1)),uGain:U(new T.Vector3(1,1,1)),uSunC:U(new T.Vector3()),uAspect:U(new T.Vector2()),uFade:U(1),uMono:U(0),uAdapt:U(0),tEye:U(null)},{defines:tier.chroma?{CHROMA:''}:{}})

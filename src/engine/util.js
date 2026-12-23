@@ -24,6 +24,7 @@ tri.setAttribute('uv',new T.BufferAttribute(new Float32Array([0,0,2,0,0,2]),2))
 const flatCam=new T.OrthographicCamera(-1,1,1,-1,0,1)
 export const VERT=`out vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`
 export class Pass{
+ static fresh=[] // passes nobody has compiled yet; the engine does it for all of them before the first picture
  constructor(name,fragmentShader,uniforms={},{defines={},outputs=1,blending=T.NoBlending}={}){
   let out=''
   if(outputs)for(let i=0;i<outputs;i++)out+=`layout(location=${i}) out highp vec4 o${i||'Color'};\n`
@@ -31,14 +32,14 @@ export class Pass{
    fragmentShader:'precision highp float;precision highp int;precision highp sampler3D;precision highp sampler2DArray;in vec2 vUv;\n'+out+fragmentShader,
    uniforms,defines,depthTest:false,depthWrite:false,blending,toneMapped:false})
   this.mesh=new T.Mesh(tri,this.material);this.mesh.frustumCulled=false
-  this.scene=new T.Scene();this.scene.add(this.mesh);this.scene.matrixWorldAutoUpdate=false
+  this.scene=new T.Scene();this.scene.add(this.mesh);this.scene.matrixWorldAutoUpdate=false;Pass.fresh.push(this)
  }
  get u(){return this.material.uniforms}
  define(k,v){if(this.material.defines[k]!==v){if(v===undefined)delete this.material.defines[k];else this.material.defines[k]=v;this.material.needsUpdate=true}}
  render(renderer,target=null,layer=0,mip=0){
   renderer.setRenderTarget(target,layer,mip);renderer.render(this.scene,flatCam)
  }
- dispose(){this.material.dispose()}
+ dispose(){const i=Pass.fresh.indexOf(this);if(i>=0)Pass.fresh.splice(i,1);this.material.dispose()}
 }
 export function target(w,h,o={}){
  const {type=T.HalfFloatType,format=T.RGBAFormat,filter=T.LinearFilter,min:mn,wrap=T.ClampToEdgeWrapping,mips=false,depth=null,count=1}=o

@@ -10,7 +10,14 @@ const BEDS={
  night:[[99,0],[102,.34],[114,.2],[116,0],[184,.3],[192,0],[224,.22],[238,.55],[262,.6],[273,.3],[279,0]]
 }
 // The two rushes of air swell for 1.65 seconds, so they start early and break on the cut.
-const HITS=[[55,'sfx_thunder1',.9],[60,'sfx_thunder2',1],[117.6,'sfx_tram_bell',.42],[142.35,'sfx_whoosh_low',1.5],[190.35,'sfx_whoosh_low',1.6],[204,'sfx_impact_soft',.85],[226.2,'sfx_tram_bell',.28]]
+const HITS=[[55,'sfx_thunder1',.9],[60,'sfx_thunder2',1],[93,'shutter',.42],[117.6,'sfx_tram_bell',.42],[142.35,'sfx_whoosh_low',1.5],[190.35,'sfx_whoosh_low',1.6],[204,'sfx_impact_soft',.85],[226.2,'sfx_tram_bell',.28]]
+// The shutter of a plate camera: the blades open, the spring runs for a fifth of a second, the blades close. Too small a sound for a file of its own.
+function shutter(c){
+ const r=c.sampleRate,n=Math.ceil(r*.45),b=c.createBuffer(1,n,r),d=b.getChannelData(0),TAU=2*Math.PI;let s=7;const noise=()=>(s=s*16807%2147483647)/1073741823.5-1
+ for(let i=0;i<.2*r;i++)d[i]=noise()*.02*(.6+.4*Math.sin(TAU*46*i/r))
+ for(const [at,k,...tones] of [[0,.7,1900,3150,4700],[.2,1,1650,2800,5200],[.228,.3,2300,3900,6100]])for(let i=0,a=Math.round(at*r);i<.12*r;i++){const x=i/r;d[a+i]+=k*(.4*noise()*Math.exp(-x*420)+.2*Math.sin(TAU*170*x)*Math.exp(-x*55)+tones.reduce((v,f,j)=>v+.2/(j+1)*Math.sin(TAU*f*x)*Math.exp(-x*(150+j*90)),0))}
+ return b
+}
 export class Sound{
  constructor(base='audio/'){
   this.base=base;this.on=true;this.level=.78; // the loudest moments of score and storm together stay below full scale
@@ -34,7 +41,8 @@ export class Sound{
   const m=c.createMediaElementSource(s);this.music=c.createGain();m.connect(this.music).connect(this.master)
   const get=async n=>{const r=await fetch(this.base+n+x);if(!r.ok)throw Error(n);return c.decodeAudioData(await r.arrayBuffer())}
   for(const [k,b] of Object.entries(this.beds))get('amb_'+k).then(buf=>{b.buffer=buf;b.gain=c.createGain();b.gain.gain.value=0;b.gain.connect(this.master);if(this.playing)this.bed(b)}).catch(()=>{})
-  for(const n of new Set(HITS.map(h=>h[1])))get(n).then(buf=>{this.shots[n]=buf}).catch(()=>{})
+  this.shots.shutter=shutter(c)
+  for(const n of new Set(HITS.map(h=>h[1])))if(n!=='shutter')get(n).then(buf=>{this.shots[n]=buf}).catch(()=>{})
   return c.resume().catch(()=>{})
  }
  bed(b){if(b.node||!b.buffer)return;const n=b.node=this.ctx.createBufferSource();n.buffer=b.buffer;n.loop=true;n.connect(b.gain);n.start()}
