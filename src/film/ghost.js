@@ -5,7 +5,7 @@ import {garden,OLD} from '../campus/site.js'
 // House frame: x along the front, y into the house, z above the old garden. Sizes from the 1922 and 1931 photographs.
 const W=OLD.w,D=OLD.d,BAYS=[1.75,4.63,7.38,10,12.76,15.67]
 function lines(){
- const L=[],at=(x,y,z)=>{const [a,b]=garden(x,-y);return S(a,b,OLD.z+z)},r=rng(22)
+ const L=[],at=(x,y,z)=>{const [a,b]=garden(x,-y);return S(a,b,OLD.z+z)}
  const seg=(a,b,k=1)=>L.push([at(...a),at(...b),k]),poly=(p,k,closed)=>{for(let i=0;i<p.length-(closed?0:1);i++)seg(p[i],p[(i+1)%p.length],k)}
  const ringAt=(z,o=0,k=1)=>poly([[-o,-o,z],[W+o,-o,z],[W+o,D+o,z],[-o,D+o,z]],k,true)
  for(const [z,o,k] of [[0,.1,.9],[2.29,.05,.8],[6.2,.12,.8],[6.54,0,.5],[10.1,.35,1],[10.35,.45,1],[11,.08,.8]])ringAt(z,o,k)

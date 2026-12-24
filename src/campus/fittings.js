@@ -1,5 +1,5 @@
 // Things on walls, from the cast iron of the 1920s to the cameras of today: pipes, gutters, cables, air conditioners, vents, lamps, sills and hoods, window bars,
-// boxes and bells, ladders and blinds. Everything is drawn in the current local frame of the kit k.
+// boxes and bells, and ladders. Everything is drawn in the current local frame of the kit k.
 //  x runs right, z up, the wall face is y=0 and the outside is negative y. What takes w as an argument has (x,z) at its lower left corner, as kit.window has;
 //  for all others the comment says where (x,z) lies.
 //  Every function also takes birth and style, its turn and way of arriving (left out: the kit decides), and y: how deep the wall face lies that it stands on (0),
@@ -420,7 +420,7 @@ export function plaque(k,x,z,w,h,{colour='#5a4733',mat='panel',lines=max(2,round
   if(studs)k.fine(()=>{const e=min(.03,h*.12),r=min(.008,h*.05);for(const [u,v] of [[x+e,z+e],[x+w-e,z+e],[x+w-e,z+h-e],[x+e,z+h-e]])spin(k,[[r,.019],[r*.7,.026],[0,.028]],[u,0,v],OUT,5)},.8)})
 }
 
-// ================================================================ ladders and blinds
+// ================================================================ ladders
 // Cat ladder from z0 to z1; x its middle, w between the stringers, off: its distance from the wall. cage: safety hoops from 2.3 m up; over: the stringers rise a metre above z1
 // and come down behind the parapet. 1950s on (without a cage earlier). 5 m with a cage 864 triangles, 2.5 m without 212.
 export function catLadder(k,x,z0,z1,{w=.42,off=.2,cage=true,over=true,rise=.3,colour='#8b8e8a',mat='iron',...o}={}){
@@ -429,14 +429,4 @@ export function catLadder(k,x,z0,z1,{w=.42,off=.2,cage=true,over=true,rise=.3,co
   for(let z=z0+rise*.8;z<z1+.02;z+=rise)rod(k,[[S[0],-off,z],[S[1],-off,z]],.0105,low(k)?4:5,0)
   if(cage&&z1-z0>3){const R=.35,cy=-off-.34,n=low(k)?6:8,P=[[S[0],-off],...Array.from({length:n+1},(_,i)=>{const t=PI+PI*i/n;return [x+R*cos(t),cy+(R+.02)*sin(t)]}),[S[1],-off]],lo=z0+2.3,m=max(1,round((top-.05-lo)/.85)),band=(p,q,c,e)=>{const d=unit([q[1]-p[1],p[0]-q[0],0]),t=.006;k.face([[p[0]+d[0]*t,p[1]+d[1]*t,c-e],[q[0]+d[0]*t,q[1]+d[1]*t,c-e],[q[0]+d[0]*t,q[1]+d[1]*t,c+e],[p[0]+d[0]*t,p[1]+d[1]*t,c+e]]);k.face([[q[0],q[1],c-e],[p[0],p[1],c-e],[p[0],p[1],c+e],[q[0],q[1],c+e]]);k.fine(()=>k.face([[p[0]+d[0]*t,p[1]+d[1]*t,c+e],[q[0]+d[0]*t,q[1]+d[1]*t,c+e],[q[0],q[1],c+e],[p[0],p[1],c+e]]),.8)}
    for(let i=0;i<=m;i++){const c=lo+(top-.05-lo)*i/m;for(let j=0;j<P.length-1;j++)band(P[j],P[j+1],c,.022)}for(const j of n===8?[1,3,5,7,9]:[1,2,4,6,7]){const p=P[j],t=unit([P[min(j+1,n+1)][0]-P[j-1||1][0],P[min(j+1,n+1)][1]-P[j-1||1][1],0]),d=[t[1],-t[0]],e=.018,A=[p[0]-t[0]*e-d[0]*.008,p[1]-t[1]*e-d[1]*.008],B=[p[0]+t[0]*e-d[0]*.008,p[1]+t[1]*e-d[1]*.008];k.face([[...A,lo],[...B,lo],[...B,top-.05],[...A,top-.05]]);k.face([[...B,lo],[...A,lo],[...A,top-.05],[...B,top-.05]].map(q=>[q[0]-d[0]*.005,q[1]-d[1]*.005,q[2]]))}}})
-}
-// Split-bamboo blind under a lintel; (x,z) its upper left corner, l: its full length, drop: 0 rolled up … 1 right down. It is rolled from below by cords, so the roll hangs at its
-// foot. Set y to hang it between posts or in a reveal; back: draw the inside too. 1900s-60s. 2 m: 150-218 triangles (40-60 on weak devices).
-export function bambooBlind(k,x,z,w,{drop=.35,l=2.1,colour='#8c7a55',back=true,cords=true,...o}={}){
- const q=own(k),a=q(),R=.022+.055*Math.sqrt(1-drop),D=max(R,l*drop),n=low(k)?max(1,round(D/.2)):max(1,round(D/.06)),T=Array.from({length:60},()=>q()),y=v=>-.03-.02*sin(v*3+a*3)*drop,s=(a-.5)*.012*w,N=low(k)?7:10
- put(k,o,()=>{k.mat('bamboo',colour);k.box(x-.02,-.05,z-.045,x+w+.02,-.02,z,'');const zt=z-.045,p=(u,v,o=0)=>[x+w*u,y(v)-o,zt-D*v+s*(u-.5)*2*v]
-  for(let i=0;i<n;i++){const v=i?i/n-.007/D:0,g=(i+1)/n,t=T[i%60];k.mat('bamboo',dye(colour,.9+.16*t));const e=-D*g*6,f=-D*v*6;k.face([p(0,g,.003),p(1,g,.003),p(1,v),p(0,v)],{uv:[[e,0],[e,w*2],[f,w*2],[f,0]]})}if(back){k.mat('bamboo',dye(colour,.72));k.face([p(1,1,-.006),p(0,1,-.006),p(0,0,-.006),p(1,0,-.006)],{uv:[[-D*6,w*2],[-D*6,0],[0,0],[0,w*2]]})}
-  k.mat('bamboo',dye(colour,.94));const c=go(p(0,1),[0,1,.1],-R),d=go(p(1,1),[0,1,.1],-R);rod(k,[[c[0]-.012,c[1],c[2]],[d[0]+.012,d[1],d[2]]],R,N,3);k.fine(()=>{k.mat('bamboo',dye(colour,.62));for(const [e,g] of [[c,-1],[d,1]])disc(k,[e[0]+g*.0155,e[1],e[2]],[g,0,0],R*.45,6)},.5)
-  if(cords)k.fine(()=>{k.mat('cloth','#b8ad92');for(const u of w>1.8?[.14,.5,.86]:[.18,.82]){const X=x+w*u,b=go(c,sub(d,c),u),f=b[1]-R-.004;k.face([[X-.006,f,b[2]],[X+.006,f,b[2]],[X+.006,-.053,z-.01],[X-.006,-.053,z-.01]]);spin(k,[[R+.004,-.007],[R+.004,.007]],b,[1,0,0],N)}
-   const e=p(.965,0),L=.35+.4*a+D*.5;rod(k,[[e[0],-.06,zt+.02],[e[0]+.01,-.06,zt-L]],.0035,3,0);k.use('varnish','#6b4d34',()=>k.lathe([[0,-.05],[.011,-.04],[.008,0]],e[0]+.01,-.06,zt-L,6))},.5)})
 }

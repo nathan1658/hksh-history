@@ -6,12 +6,13 @@
 import {T,Pass,U,target,bitmap,rng,sat,mix,smooth,max,min,abs,floor,sin,cos,sqrt,PI} from '../engine/util.js'
 import {MAT} from '../engine/surface.js'
 import {TRACK,KERB_COURSE} from './lanes.js'
-import {LOT,OLDLOT,RING,PANELS,CLEARED,TURN as CHANGE,lotAt,inside as within} from '../campus/site.js'
+import {LOT,OLDLOT,RING,PANELS,CLEARED,TURN as CHANGE,SLIDE,TRACK as PATH,FLIGHTS,follow,lotAt,inside as within,edge as rim} from '../campus/site.js'
 import {ways as filmWays} from '../film/shots.js'
 import {matted,SPRAYED,PLASTERED,MOSS,PLOTS,SCAR} from './terrain.js'
 import blocks from '../blocks.json'
 
 const GOLD=2.399963,TAU=PI*2,hypot=(x,y,z=0)=>sqrt(x*x+y*y+z*z) // Math.hypot guards against overflow and takes ten times as long
+const octant=(x,z)=>floor(Math.atan2(z,x)/PI*4+8)&7 // the eighth of the compass towards a place
 // 0…n-1 in rising order of f(i), which must not be negative. Sorting plain numbers takes a fraction of the time a comparing function does.
 const ranked=(n,f)=>{const K=new Float64Array(n),o=new Int32Array(n);for(let i=0;i<n;i++)K[i]=floor(f(i)*1e6)*65536+i;K.sort();for(let i=0;i<n;i++)o[i]=K[i]%65536;return o}
 // Moves the entries of I between a and b so that those before k have the smaller q
@@ -29,11 +30,12 @@ export const yearAt=p=>{let i=0;while(i<KNOTS.length-2&&p>KNOTS[i+1][0])i++;cons
 const CELLS={
  broad:[0,0,0,.5,.5,1,4,'broadmid','broadfar'],fine:[1,0,0,.5,.5,1,4,'finemid','finefar'],bauhinia:[2,0,0,.5,.5,1,4,'pinkmid','pinkfar'],hedge:[3,0,0,.5,.5,1,4,'finemid','finefar'],palm:[4,0,0,1,1,1],
  grass:[5,0,0,.75,.5,.5],blossom:[5,.75,0,.25,.25,1],litter:[5,.75,.25,.25,.25,1],roots:[5,0,.5,.5,.5,2],fan:[5,.5,.5,.5,.5,1],
- pine:[6,0,0,.5,.5,1],cypress:[6,.5,0,.5,.5,1],acacia:[6,0,.5,.5,.5,1,1,'acaciamid','acaciafar'],bamboo:[6,.5,.5,.5,.5,1],
+ pine:[6,0,0,.5,.5,1,1,'pinemid','pinefar'],cypress:[6,.5,0,.5,.5,1],acacia:[6,0,.5,.5,.5,1,1,'acaciamid','acaciafar'],bamboo:[6,.5,.5,.5,.5,1,1,'finemid','finefar'],
  plumeria:[7,0,0,.5,.5,1],fern:[7,.5,0,.5,.5,1],ivy:[7,0,.5,.5,.5,1],
  red:[7,.5,.5,.25,.25,1],yellow:[7,.75,.5,.25,.25,1],white:[7,.5,.75,.25,.25,1],sprig:[7,.75,.75,.25,.25,1],flame:[7,.5,0,.5,.5,1,1,'acaciamid','acaciafar'],
- broadmid:[8,0,0,.25,.25,1,4],finemid:[8,.5,0,.25,.25,1,4],pinkmid:[8,0,.5,.25,.25,1,4],acaciamid:[8,.5,.5,.25,.25,1,4],
- broadfar:[9,0,0,.25,.25,1,4],finefar:[9,.5,0,.25,.25,1,4],pinkfar:[9,0,.5,.25,.25,1,4],acaciafar:[9,.5,.5,.25,.25,1,4]
+ broadmid:[8,0,0,.25,.25,1,4],finemid:[8,.5,0,.25,.25,1,4],pinkmid:[8,0,.5,.25,.25,1,2],acaciamid:[8,.5,.5,.25,.25,1,4],
+ broadfar:[9,0,0,.25,.25,1,4],finefar:[9,.5,0,.25,.25,1,4],pinkfar:[9,0,.5,.25,.25,1,2],acaciafar:[9,.5,.5,.25,.25,1,4],
+ pinemid:[8,0,.75,.25,.25,1,2],pinefar:[9,0,.75,.25,.25,1,2]
 }
 const NAMES=Object.keys(CELLS),CELL=Object.fromEntries(NAMES.map((k,i)=>[k,i])),LAYERS=10,RELIEF=.6 // height of the relief in the pictures, in half widths of a card
 class Sheet{
@@ -121,7 +123,7 @@ const BLADE=`const vec3 OLD[6]=vec3[6](vec3(.031,.059,.026),vec3(.040,.068,.028)
 vec3 blade(int k,float age,float q){return age<-.5?mix(vec3(.22,.15,.03),vec3(.11,.065,.03),step(.25,q)):mix(OLD[k],NEW[k],age);}
 `
 // shape, length and width of a leaf in half widths of the card, leaves on a twig, distance of two leaves, how far they stand off the twig, how thickly they grow
-const GROW={broad:[0,.235,.122,8,.36,.95,1.05],fine:[1,.2,.094,9,.34,.9,1.05],bauhinia:[2,.205,.215,7,.44,.9,1.1],hedge:[3,.165,.1,8,.36,.95,1.25],acacia:[4,.3,.044,12,.2,.7,1],sprig:[3,.2,.13,7,.36,1,1.3]}
+const GROW={broad:[0,.235,.122,8,.36,.95,1.05],fine:[1,.2,.094,9,.34,.9,1.05],bauhinia:[2,.205,.215,7,.44,.9,1.1],hedge:[3,.165,.1,8,.36,.95,1.25],acacia:[4,.3,.044,12,.2,.7,1],sprig:[3,.2,.13,7,.36,1,1.3],pine:[4,.30,.020,15,.085,.62,.58]}
 // One picture: size = that of its leaves (1 one spray, .56 a branch, .36 a bough). Returns rows of 16 numbers, lowest leaves first. The twigs grow over
 // lumps of unequal size, each a little higher or lower than the one it hangs on to: that makes ragged outlines and shade between the lumps.
 function grow(name,cell,pic,size,seed,out){
@@ -215,7 +217,7 @@ async function leafTextures(engine){
   if(i<4)for(let v=0;v<4;v++)grow(NAMES[i],NAMES[i],v,1,11+i*7+v,rows)
   if(i===4)put([palm,palm],0,all,all);if(i===5){put(sheets[2],1,all,all);put([grass,grass],0,all,[0,0,.75,.5])}if(i===6)put(sheets[0],1,all,all);if(i===7)put(sheets[1],1,all,all)
   if(i===6)grow('acacia','acacia',0,1,61,rows);if(i===7){grow('sprig','sprig',0,1,71,rows);shingle('ivy',72,rows)}if(i===5)litter('litter',51,rows)
-  if(i>7)['broad','fine','bauhinia','acacia'].forEach((k,j)=>{for(let v=0;v<4;v++)grow(k,(j===2?'pink':k)+(i===8?'mid':'far'),v,i===8?.56:.36,101+i*50+j*9+v,rows)})
+  if(i>7)['broad','fine','bauhinia','acacia','pine'].forEach((k,j)=>{for(let v=0;v<(j===2||j===4?2:4);v++)grow(k,(j===2?'pink':k)+(i===8?'mid':'far'),v,i===8?.56:.36,101+i*50+j*9+v,rows)})
   if(rows.length)press(rows);finish(i)
  }
  r.autoClear=auto;r.setRenderTarget(null);for(const t of [palm,grass,...sheets.flat()]){t.image.close?.();t.dispose()};lay.dispose();level.dispose();mat.dispose();quad.dispose();tray.dispose()
@@ -282,6 +284,9 @@ function leafy(M,o){
   const m=j===boughs-1?max(3,left):max(3,Math.round(n/boughs*r.range(.55,1.5))),e0=1-(1+sag)*(j+.35)/boughs,a0=j*GOLD+ph+r.range(-.3,.3),k0=1+r.range(-1.1,.5)*rough,wide=r.range(.9,1.2)*2.6/sqrt(boughs);left-=m
   for(let i=0;i<m;i++){const u=sqrt((i+.15)/m)*wide,b=i*GOLD+a0*3,e=max(-sag,min(.995,e0+u*cos(b)*.62));clump(e,a0+u*sin(b)*.85/max(.4,sqrt(1-e*e)),k0*(1-.10*u*u)*r.range(.8,1.08),ball*r.range(.6,1.35)*(1.1-.2*u))}
  }else for(let i=0;i<n;i++){const a=i*GOLD+ph+r.range(-.25,.25);clump(1-(1+sag)*(i+.4)/n,a,r.range(.84,1.06)*(1+(o.lob??.16)*sin(a*2+ph)+(o.lob??.16)*.6*sin(a*3-ph*2)),ball*r.range(.78,1.22))}
+ // The clumps of a low bush hang together: one that lies apart moves up to its neighbour, for the twig between them is too thin to be seen and it would float in the air
+ if(o.knit){const L=[...B].sort((a,b)=>hypot(a[0],a[1]-cy,a[2])-hypot(b[0],b[1]-cy,b[2]));for(let i=1;i<L.length;i++){const b=L[i];let gap=1e9,g=null;for(let j=0;j<i;j++){const a=L[j],d=hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2])-a[3]-b[3];if(d<gap){gap=d;g=a}}
+  if(gap>0){const t=gap/hypot(b[0]-g[0],b[1]-g[1],b[2]-g[2]);for(let k=0;k<3;k++)b[k]+=(g[k]-b[k])*t}}}
  // Wood: a tree of nodes; the load each one carries decides its thickness
  const N=[],add=(x,y,z,p)=>{const g=p<0?null:N[p],a=g?x-g.x:0,b=g?y-g.y:0,c=g?z-g.z:0,d=g?1/(hypot(a,b,c)+.01):0;return N.push({x,y,z,p,l:0,m:-1,a:a*d,b:b*d,c:c*d})-1},fy=fork*H
  for(let s=0;s<stems;s++){const a=ph+s*TAU/stems,o=stems>1?.16:0,sp=stems>1?.16*fy+.1:0,lx=r.range(-lean,lean)*H,lz=r.range(-lean,lean)*H;let p=-1;for(let k=0;k<=4;k++){const t=k/4;p=add(cos(a)*(o+sp*t)+lx*t*t+r.range(-.03,.03)*fy*t,mix(-.5,fy*r.range(.9,1.05),t),sin(a)*(o+sp*t)+lz*t*t+r.range(-.03,.03)*fy*t,p)}}
@@ -349,7 +354,7 @@ const KINDS={
   leafy(M,{H:[9,7.6,10][v],W:[7.4,7.4,6.6][v],low:[2.4,1.7,3][v],boughs:[7,8,7][v],rough:[.3,.36,.3][v],n:[16,16,17][v],ball:[1.36,1.3,1.26][v],per:46,cell:'acacia',h:.42,fork:[.2,.12,.26][v],stems:[2,3,1][v],tip:.044,flat:.66,lob:.24,sag:.35})}],
  flame:[1,M=>{M.tint=[.95,1,.85];M.air=.4;leafy(M,{H:6.6,W:10.5,low:2.6,n:24,ball:1.5,per:22,cell:'flame',h:.52,fork:.24,tip:.05,flat:.34,up:.8,sag:.1,lob:.15,style:STYLE.pale})}],
  pine:[3,(M,v)=>{ // red pine of the bare hills: open whorls, needles in pads at the ends
-  const r=M.r,H=[8,6.6,9.4][v],lx=r.range(-.09,.09)*H,lz=r.range(-.09,.09)*H,at=t=>[lx*t*t+.12*sin(t*5+v)*t,H*t,lz*t*t],R=t=>mix(.16,.025,t);M.tint=[1,1,.95];M.flex=1.1;M.air=.5
+  const r=M.r,H=[8,6.6,9.4][v],lx=r.range(-.09,.09)*H,lz=r.range(-.09,.09)*H,at=t=>[lx*t*t+.12*sin(t*5+v)*t,H*t,lz*t*t],R=t=>mix(.16,.025,t);M.tint=[1,1,.95];M.flex=1.1;M.air=.5;M.bare=true // open enough to show its stem from far away
   const T=[];for(let k=0;k<=8;k++)T.push([...at(k/8).map((q,i)=>i===1&&!k?-.4:q),R(k/8)]);M.run(T,STYLE.pinebark)
   for(let w=0;w<9;w++){const t=mix([.36,.28,.42][v],.97,w/8),m=w>7?3:4+(w&1),L=mix(2.5,.5,Math.pow(w/8,1.3))*(v===2?.8:1);for(let i=0;i<m;i++){
    if(r()<.12)continue;const a=i*TAU/m+w*1.3+r.range(-.35,.35),l=L*r.range(.7,1.15),[x,y,z]=at(t),c=cos(a),s=sin(a),y1=y+l*r.range(-.02,.2),e=[x+c*l,y1+l*.14,z+s*l];M.run([[x,y,z,R(t)*.42],[x+c*l*.55,y1,z+s*l*.55,R(t)*.28],[...e,.012]],STYLE.pinebark)
@@ -393,7 +398,7 @@ const KINDS={
  }],
  shrub:[6,(M,v)=>{ // garden shrubs, no two alike: clumps of unequal height with long shoots standing out of them
   const r=M.r;M.tint=[[.96,1,.86],[.86,.92,.86],[1.06,1.04,.84],[.98,.96,.9],[.92,1,.84],[1.1,1.06,.86]][v];M.flex=2;M.air=1.1;M.least=10
-  leafy(M,{H:[1.2,1.05,1.65,1.3,.9,1.5][v],W:[1.4,1.5,1.35,1.7,1.6,1.2][v],low:.08,boughs:[4,3,4,4,5,3][v],rough:[.4,.55,.45,.5,.45,.6][v],n:[8,7,9,9,8,7][v],ball:[.38,.38,.4,.42,.36,.38][v],per:14,cell:['hedge','broad','fine','bauhinia','hedge','fine'][v],cell2:v===0||v===5?'fine':0,h:[.22,.27,.24,.26,.2,.25][v],fork:.12,stems:4,tip:.008,twigs:2,sag:.7,flat:.85,lob:.2})
+  leafy(M,{H:[1.2,1.05,1.65,1.3,.9,1.5][v],W:[1.4,1.5,1.35,1.7,1.6,1.2][v],low:.08,boughs:[4,3,4,4,5,3][v],rough:[.4,.55,.45,.5,.45,.6][v],n:[8,7,9,9,8,7][v],ball:[.38,.38,.4,.42,.36,.38][v],per:14,cell:['hedge','broad','fine','bauhinia','hedge','fine'][v],cell2:v===0||v===5?'fine':0,h:[.22,.27,.24,.26,.2,.25][v],fork:.12,stems:4,tip:.008,twigs:2,sag:.7,flat:.85,lob:.2,knit:1})
   for(let i=0,n=[7,9,10,6,5,12][v];i<n;i++){const b=r.pick(M.balls),a=r()*TAU,l=r.range(.3,.62),d=unit(cos(a)*.55+b[0]*.5,r.range(.7,1.2),sin(a)*.55+b[2]*.5),e=[b[0]+d[0]*l,b[1]+d[1]*l,b[2]+d[2]*l];M.run([[b[0],b[1],b[2],.007],[b[0]+d[0]*l*.5+.02,b[1]+d[1]*l*.5,b[2]+d[2]*l*.5,.005],[...e,.002]]);for(let k=0;k<3;k++){const t=1-k*.3;M.card(['hedge','broad','fine','bauhinia','hedge','fine'][v],[mix(b[0],e[0],t),mix(b[1],e[1],t),mix(b[2],e[2],t)],r.range(.13,.19),[d[0]+r.range(-.7,.7),r.range(.1,.9),d[2]+r.range(-.7,.7)],{c:[d[0]*.6,.9,d[2]*.6]})}}}],
  topiary:[3,(M,v)=>{ // sheared egg, ball and low cushion
   const [H,W]=[[1.55,1.3],[1.05,1.1],[.6,.95]][v],r=M.r,cy=H*.5,n=[250,190,150][v],e=2.5;M.tint=[.88,.94,.86];M.flex=.6;M.reach=9;M.least=30;const P=[];for(let k=0;k<=8;k++){const t=k/8,u=t*2-1;P.push([0,.02+t*(H-.1),0,max(.01,W/2*.84*Math.pow(max(0,1-abs(u)**(u<0?4.5:e)),1/(u<0?4.5:e)))])}M.run(P,STYLE.core)
@@ -420,7 +425,7 @@ const KINDS={
  }],
  creeper:[3,(M,v)=>{ // 1.5 x 1.5 m on a wall, foot at the origin, long shoots hanging from it; at rot 0 the wall faces the street (-y)
   const r=M.r,n=24,put=(x,y,z,h)=>M.card('ivy',[x,y,z],h,[r.range(-.35,.35),r.range(-.05,.4),1],{roll:r.range(-.35,.35),bend:.05,up:1,c:[r.range(-.35,.35),.35,1],ao:r.range(.66,1)})
-  M.tint=[[1.02,.88,.84],[.90,.82,.86],[1.16,.93,.80]][v];M.flex=0;M.reach=30;M.least=14;for(let i=0;i<n;i++){const a=i*GOLD,q=.72*sqrt((i+.5)/n)*(.70+.22*sin(a*3+v*2)+.12*sin(a*5+v));put(cos(a)*q,.82+sin(a)*q*1.02,.03+((i*.37)%1)*.17,r.range(.19,.42))}
+  M.tint=[[1.02,.88,.84],[.90,.82,.86],[1.16,.93,.80]][v];M.flex=0;M.reach=30;M.least=8;for(let i=0;i<n;i++){const a=i*GOLD,q=.72*sqrt((i+.5)/n)*(.70+.22*sin(a*3+v*2)+.12*sin(a*5+v));put(cos(a)*q,.82+sin(a)*q*1.02,.03+((i*.37)%1)*.17,r.range(.19,.42))}
   for(let k=0;k<5;k++){let x=(k-2)*.27+r.range(-.12,.12),y=.42+.16*abs(k-2);const l=r.range(.12,.27);for(let j=0;j<3;j++){x+=r.range(-.05,.05);y-=l*.8;put(x,y,.03+.02*j,mix(.2,.1,j/2)*r.range(.85,1.15))}}
  }],
  grass:[3,(M,v)=>{ // a tuft, a tall clump and a low patch
@@ -448,10 +453,10 @@ const rollFor=(n,t)=>{const u=abs(n[1])>.98?[1,0,0]:[0,1,0],x=unit(u[1]*n[2]-u[2
 // ---------------------------------------------------------------------------------------------------------------------
 // Shaders
 const vec=(a,n=4)=>`vec${n}(${a.map(v=>(+v).toFixed(5)).join(',')})`
-const PRESSED=/^(broad|fine|pink|bauhinia|hedge|acacia|sprig|ivy|litter)/
+const PRESSED=/^(broad|fine|pink|bauhinia|hedge|acacia|sprig|ivy|litter|pine(mid|far))/
 const TABLE=`const vec4 RECT[${NAMES.length}]=vec4[${NAMES.length}](${NAMES.map(k=>vec(CELLS[k].slice(1,5))).join(',')});
 const ivec4 LAY[${NAMES.length}]=ivec4[${NAMES.length}](${NAMES.map(k=>{const [l,,,,,,n=1,mid=k,far=mid]=CELLS[k];return `ivec4(${l},${PRESSED.test(k)?n:-n},${CELL[mid]},${CELL[far]})`}).join(',')}); // layer, pictures side by side (negative: flat, painted), stand-ins
-const int LOOSE_A=${CELL.acacia},GRASS=${CELL.grass},BLOSSOM=${CELL.blossom},BAMBOO=${CELL.bamboo},FERN=${CELL.fern},FLAME=${CELL.flame};
+const int LOOSE_A=${CELL.acacia},GRASS=${CELL.grass},BLOSSOM=${CELL.blossom},BAMBOO=${CELL.bamboo},PINE=${CELL.pine},FERN=${CELL.fern},FLAME=${CELL.flame};
 const float ASP[${NAMES.length}]=float[${NAMES.length}](${NAMES.map(k=>CELLS[k][5].toFixed(2)).join(',')});`
 // Shared by leaves and wood. Gusts travel along the wind; stems bend like rods held at the foot, limbs swing on their own.
 const COMMON=`
@@ -516,8 +521,8 @@ void displace(inout vec3 p,inout vec3 n){
  vec3 L=(X*g.x+Y*g.y*as-N*dot(g,g)*bd)*half0+N*fl;
  p=C+L;n=normalize(N+(X*g.x+Y*g.y)*bd*1.7);if(prox)p-=normalize(uSunDir*M)*(stand?.04:min(.5,aI2.y*.12)); // moved a little along the light, so that a card does not shade itself; the boughs shade one another
  // A card that has grown takes a picture with smaller leaves on it; each changes at a moment of its own
- float big=m*(.86+.28*h2);int lv=big<1.5?ce:big<2.4?LAY[ce].z:LAY[ce].w,pics=LAY[lv].y;vec4 R=RECT[lv];if(pics>1){int v=int(h1*3.999);R.xy+=R.zw*vec2(v&1,v>>1);}
- vUv=R.xy+vec2(g.x*.5+.5,.5-g.y*.5)*R.zw;vLoc=g;vCell=ivec2(LAY[lv].x,pics>0?int(1./R.z+.5):0);vAxis=M*X/sc;vec3 tone=pics>0?vec3(1.):LAY[ce].x==7&&ce!=FLAME?ce==FERN?vec3(.56,.42,.58):vec3(.84,.70,.78):ce==BAMBOO?vec3(.60,.47,.54):vec3(.74,.60,.66); // paint is always too green
+ float big=m*(.86+.28*h2);int lv=big<1.5?ce:big<2.4?LAY[ce].z:LAY[ce].w,pics=LAY[lv].y;vec4 R=RECT[lv];if(pics>1){int v=int(h1*(float(pics)-.001));R.xy+=R.zw*vec2(v&1,v>>1);}
+ vUv=R.xy+vec2(g.x*.5+.5,.5-g.y*.5)*R.zw;vLoc=g;vCell=ivec2(LAY[lv].x,pics>0?int(1./R.z+.5):0);vAxis=M*X/sc;vec3 tone=pics>0?(ce==PINE?vec3(.80,.90,.92):ce==BAMBOO?vec3(1.10,1.08,.86):vec3(1.)):LAY[ce].x==7&&ce!=FLAME?ce==FERN?vec3(.56,.42,.58):vec3(.84,.70,.78):ce==BAMBOO?vec3(.60,.47,.54):vec3(.74,.60,.66); // paint is always too green
  vec3 cn=c.xyz+(X*g.x+Y*g.y)*(stand?.25:.62);vLeaf=vec4(c.w,h1,ks,!stand?.3:pics>0?.5:.85);
  #endif
  flatten(p,sc);p+=(W*M)*is;vCrown=normalize(M*cn);vLeaf.x*=among(a.y);
@@ -541,11 +546,21 @@ void displace(inout vec3 p,inout vec3 n){
  vCrown=normalize(M*(c.xyz+(X*q0.x+Y*q0.y)*.62));vLeaf=vec4(c.w*among(a.y),h1,k,.4);vCell=ivec2(ce);vLoc=q0.xy;
  float hu=h1-.5;vTone=aI1.rgb*(1.+vec3(.30,.08,-.10)*hu*(.35+h2*.65))*(.90+.2*h2);
 }`
-const SPRAYS=`
+// Near by the eye finds its way into the shade of a crown: light that has gone through leaves and light from the ground show every leaf there. Far off only
+// the dark is left. 1 = in the heart of a crown that is close
+const HEART=`
+float hearted(){
+ #ifdef FROND
+ return 0.;
+ #else
+ return (1.-vLeaf.x)*(1.-smoothstep(16.,60.,distance(cameraPosition,vP)));
+ #endif
+}`
+const SPRAYS=HEART+`
 in vec4 vL;
 ${OUTLINE}${BLADE}
 void surface(inout Surf s){
- vec3 V=normalize(cameraPosition-vP),C=normalize(vCrown),N=normalize(vN);bool under=dot(N,V)<0.;if(under)N=-N;
+ vec3 V=normalize(cameraPosition-vP),C=normalize(vCrown),N=normalize(vN);bool under=dot(N,V)<0.;if(under)N=-N;float heart=hearted();
  float t=vL.y,x=abs(vL.x)*1.3,q=vL.w,wet=uScene.x,sv=skyVis(vP,normalize(C+vec3(0.,.35,0.))).w*.75+.25;s.ng=normalize(C+vec3(0.,.35,0.));
  // Leaf by leaf in the sun or in the shade of others: more shade towards the heart of the spray
  float lit=smoothstep(.30,.52,fract(q*29.3)+.42*length(vLoc)-.12);s.sun*=mix(.12,1.,lit)*mix(.45,1.,smoothstep(-.4,.2,dot(C,uSunDir)));
@@ -553,17 +568,17 @@ void surface(inout Surf s){
  int k=vCell.x==LOOSE_A?4:min(vCell.x,3);if(outline(k,x,t)<0.)discard;
  float aa=max(pxOf(x),1e-4),rib=1.-smoothstep(.02,.05+aa,x),v=t*(k==4?0.:8.)-x*2.4,fw=pxOf(v),vein=(1.-smoothstep(.06,.14+fw,abs(fract(v)-.5)))*(1.-smoothstep(.2,.7,fw)),rim=smoothstep(.75,1.,x);
  s.alb=blade(k,q>.994?-1.:q>.8?(q-.8)*4.6:q*.27,fract(q*7.))*vTone*(.62+.72*fract(q*13.7))*(1.+rib*.45-vein*.14+rim*.12)*(.93+.14*vnoise(vec2(vL.x*3.+q*50.,t*7.)));if(under)s.alb=mix(s.alb,vec3(dot(s.alb,vec3(.3,.6,.1)))*1.25,.45);
- s.n=normalize(N+C*.25);s.rough=mix(under?.8:.44,.7,rib);s.f0=under?.018:.03;s.trans=.5;s.ao=vLeaf.x*mix(.55,1.,smoothstep(0.,.6,dot(vLoc,vLoc)))*mix(.7,1.,lit);if(dot(s.n,uSunDir)<0.)s.alb*=vec3(1.3,1.3,.6);
+ s.n=normalize(N+C*.25);s.rough=mix(under?.8:.44,.7,rib);s.f0=under?.018:.03;s.trans=.5;s.ao=(vLeaf.x+.62*heart)*mix(.55,1.,smoothstep(0.,.6,dot(vLoc,vLoc)))*mix(.7,1.,lit);if(dot(s.n,uSunDir)<0.)s.alb*=vec3(1.3,1.3,.6);
  s.rough=mix(s.rough,.26,wet*.6);s.alb*=1.-.22*wet;
- s.emit=mix(vec3(dot(s.alb,vec3(.3,.6,.1))),s.alb,.75)*s.ao*sv*(irradiance(normalize(s.n+vec3(0.,.4,0.)))*.6+irradiance(normalize(vec3(0.,.6,0.)-s.n))*.5)+s.alb*vec3(1.15,1.20,.55)*uSunCol*(max(uSunDir.y,0.)*.028*sv*sqrt(max(s.ao,0.)));
+ s.emit=mix(vec3(dot(s.alb,vec3(.3,.6,.1))),s.alb,.75)*s.ao*sv*(irradiance(normalize(s.n+vec3(0.,.4,0.)))*.6+irradiance(normalize(vec3(0.,.6,0.)-s.n))*.5)*(1.+2.*heart)+s.alb*vec3(1.15,1.20,.55)*uSunCol*(max(uSunDir.y,0.)*.028*(1.+6.*heart)*sv*sqrt(max(s.ao,0.)));
 }`
 const LEAFF=`
 const int LOOSE_A=${CELL.acacia};uniform sampler2DArray tLeaf,tLeafN;in vec3 vCrown,vTone;in vec4 vLeaf;flat in vec3 vAxis;flat in ivec2 vCell;in vec2 vLoc;`
-const LEAFS=`
+const LEAFS=HEART+`
 const vec3 BLOOM[6]=vec3[6](vec3(0.),vec3(.27,.265,.175),vec3(.105,.062,.036),vec3(.20,.165,.045),vec3(.40,.055,.02),vec3(.42,.33,.40)); // -, cream catkins, young red leaves, yellow, scarlet, lilac
 void surface(inout Surf s){
  int pics=vCell.y&7,kin=vCell.y>>3&7;float full=float(vCell.y>>6)/15.;
- float L=float(vCell.x),by=uBias-.23;vec3 V=normalize(cameraPosition-vP),Nc=normalize(vN),C=normalize(vCrown);bool under=!gl_FrontFacing,stand=vLeaf.w>.8;
+ float L=float(vCell.x),by=uBias-.23;vec3 V=normalize(cameraPosition-vP),Nc=normalize(vN),C=normalize(vCrown);bool under=!gl_FrontFacing,stand=vLeaf.w>.8;float heart=hearted();
  vec4 c=texture(tLeaf,vec3(vUv,L),by),q=texture(tLeafN,vec3(vUv,L),by);
  float z=float(textureSize(tLeafN,0).x);vec2 ux=dFdx(vUv)*z,uy=dFdy(vUv)*z;float lod=max(0.,.5*log2(max(max(dot(ux,ux),dot(uy,uy)),1e-6))+by);
  // The outline is the same from picture to picture, so that it settles sharp. Cards seen edge-on thin out; where single leaves take over, leaf after leaf goes.
@@ -579,7 +594,7 @@ void surface(inout Surf s){
   open=(1.-.8*smoothstep(-.05,.12,m-h))*(1.-.6*smoothstep(-.06,.16,o-h));lit*=.25+.75*open;gloss=under?.1:1.;
  }
  s.n=normalize(mix(leaf,C,vLeaf.w));s.ng=normalize(C+vec3(0.,.35,0.));
- float gr=vCell.x==5&&stand&&pics==0?mix(.38,1.,sat(vLoc.y*.5+.55)):1.;s.alb=clamp(c.rgb*vTone,vec3(.004),vec3(.8));s.ao=vLeaf.x*gr*open;
+ float gr=vCell.x==5&&stand&&pics==0?mix(.38,1.,sat(vLoc.y*.5+.55)):1.;s.alb=clamp(c.rgb*vTone,vec3(.004),vec3(.8));s.ao=(vLeaf.x+.62*heart)*gr*mix(open,1.,.5*heart);
  if(full>0.&&pics>0){bool wild=kin<4;float f=smoothstep(.72-.5*full,.86-.46*full,q.b+(wild?.55*(C.y-.55):.22*(C.y-.3)));s.alb=mix(s.alb,BLOOM[kin]*clamp(.4+dot(c.rgb,vec3(5.,10.,1.7)),.5,1.4),f*(wild?.7:1.));gloss*=1.-f;}
  if(!stand||vCell.x!=5||pics>0)s.sun*=lit*mix(.45,1.,smoothstep(-.4,.2,dot(C,uSunDir)));
  // Waxy leaves that happen to lie right flash in the sun, the light that comes through a blade is yellower
@@ -588,7 +603,7 @@ void surface(inout Surf s){
  s.trans=.5;s.rough=mix(.85,.66,gloss);s.f0=.018;float wet=uScene.x;s.rough=mix(s.rough,.3,wet*.6);s.alb*=1.-.22*wet;
  // Daylight scattered on from leaf to leaf, skylight that comes through the blade from its other side, and what is left of the sun after two or three
  // leaves: seen from below a crown is dark and greenish, never black
- float sv=skyVis(vP,s.ng).w*.75+.25;s.emit=mix(vec3(dot(s.alb,vec3(.3,.6,.1))),s.alb,.8)*s.ao*sv*(irradiance(normalize(s.n+vec3(0.,.4,0.)))*.6+irradiance(normalize(vec3(0.,.6,0.)-s.n))*.5)+s.alb*vec3(1.15,1.20,.55)*uSunCol*(max(uSunDir.y,0.)*.028*sv*sqrt(max(s.ao,0.)));
+ float sv=skyVis(vP,s.ng).w*.75+.25;s.emit=mix(vec3(dot(s.alb,vec3(.3,.6,.1))),s.alb,.8)*s.ao*sv*(irradiance(normalize(s.n+vec3(0.,.4,0.)))*.6+irradiance(normalize(vec3(0.,.6,0.)-s.n))*.5)*(1.+2.*heart)+s.alb*vec3(1.15,1.20,.55)*uSunCol*(max(uSunDir.y,0.)*.028*(1.+6.*heart)*sv*sqrt(max(s.ao,0.)));
 }`.replaceAll('RELIEF',RELIEF.toFixed(2))
 const LEAFCUT='uniform sampler2DArray tLeaf;flat in ivec2 vCell;void cut(){if(texture(tLeaf,vec3(vUv,float(vCell.x))).a<.45)discard;}'
 const WOODV=COMMON+'flat out ivec2 vSty;out vec4 vWood;'
@@ -717,7 +732,7 @@ export async function build(ctx){
  const plants=[],R=rng(77)
  const add=(name,x,y,o={})=>{
   const set=kind[name]||kind.shrub,r=rng((x*131+y*977+plants.length*7)|0),m=models[set[o.v===undefined?r.int(0,set.length-1):o.v%set.length]],a=o.rot===undefined?r()*TAU:o.rot*PI/180,b=r.range(.9,1.12),h=r.range(-.05,.05)
-  const lean=o.lean??(o.rot===undefined&&m.R>1.5?.05:0),z=o.z??height(x,y)-.05,size=o.s??1,q={m,x,y:z,z:-y,size,c:cos(a),s:sin(a),lx:r.range(-lean,lean),lz:r.range(-lean,lean),seed:r(),t:m.tint.map((v,i)=>v*(o.light??b)*(1+(o.hue??h)*[1,0,-1][i])),kin:o.kin||0,close:0,y0:o.y0??-1e4,y1:o.y1??1e4,tau:o.tau||0,span:o.span||.04,from:o.from??-9,to:o.to??99,far:o.far??(m.R*size<1.2?150:m.R*size<2.2?340:6000),gx:o.gx||0,gz:o.gz||0,up:o.tall||1,loose:false,name}
+  const lean=o.lean??(o.rot===undefined&&m.R>1.5?.05:0),z=o.z??height(x,y)-.05,size=o.s??1,q={m,x,y:z,z:-y,size,c:cos(a),s:sin(a),lx:r.range(-lean,lean),lz:r.range(-lean,lean),seed:r(),t:m.tint.map((v,i)=>v*(o.light??b)*(1+(o.hue??h)*[1,0,-1][i])),kin:o.kin||0,close:0,ring:0,y0:o.y0??-1e4,y1:o.y1??1e4,tau:o.tau||0,span:o.span||.04,from:o.from??-9,to:o.to??99,far:o.far??(m.R*size<1.2?150:m.R*size<2.2?340:6000),gx:o.gx||0,gz:o.gz||0,up:o.tall||1,loose:false,name}
   plants.push(q);return q
  }
  wild({...ctx,opts},add,R,detail)
@@ -732,7 +747,9 @@ export async function build(ctx){
   const up=k==='hedge'&&a.from>1.1&&a.from<1.2&&a.z-(opts.level||ctx.site.ground)(a.x,a.y,1.3)>1.2?.3:0 // the leaves on the pergolas of 1931 have to stand clear of the green body that carries them
   // Rows of equal shrubs were never planted: each one differs in kind, size, height and place, some are in flower
   const u=rng((a.x*517+a.y*389)|0),bush=(k==='shrub'||!kind[k])&&a.v===undefined
-  const vine=k==='creeper';add(kind[k]?k:'shrub',a.x+(bush?u.range(-.14,.14)*s:0),a.y+(bush?u.range(-.14,.14)*s:0),{z:(a.z??height(a.x,a.y))+up,s:bush?s*u.range(.72,1.24):vine?s*u.range(.82,1.16):s,rot:a.rot===undefined?a.rot:a.rot+(bush?u.range(-60,60):0),from:a.from,to:a.to,v:a.v,span:a.span,tall:bush?u.range(.8,1.3):vine?u.range(.75,1.3):1,light:bush||vine?u.range(.78,1.2):undefined,hue:bush||vine?u.range(-.08,.12):undefined,kin:bush&&u()<.22?u()<.5?4:5:0})}
+  const vine=k==='creeper',high=a.from>2.2&&a.z-height(a.x,a.y)>4&&/^(shrub|hedge|screen|fern|brush)$/.test(k) // what hangs from a house or stands on its roof is part of its picture across the whole valley
+  add(kind[k]?k:'shrub',a.x+(bush?u.range(-.14,.14)*s:0),a.y+(bush?u.range(-.14,.14)*s:0),{z:(a.z??height(a.x,a.y))+up,s:bush?s*u.range(.72,1.24):vine?s*u.range(.82,1.16):s,rot:a.rot===undefined?a.rot:a.rot+(bush?u.range(-60,60):0),from:a.from,to:a.to,v:a.v,span:a.span,far:a.far??(vine||high?900:undefined),tall:bush?u.range(.8,1.3):vine?u.range(.75,1.3):1,light:bush||vine?u.range(.78,1.2):undefined,hue:bush||vine?u.range(-.08,.12):undefined,kin:bush&&u()<.22?u()<.5?4:5:0})}
+ rough(opts,height,ctx.low,plants,detail)
  const blades=lawns(opts,height,detail),blade={m:null,x:0,y:0,z:0,c:1,s:0,lx:0,lz:0,gx:0,gz:0,up:1,t:[1,1,1],seed:0,loose:false,kin:0,close:0}
  // ---- meshes
  const mover=engine.mover(),bloom=new Float32Array(6),uniforms={...await leafTextures(engine),tPlant:U(plantTex),uEye:U(new T.Vector3()),uReach:U(1),uNear:U(0),uBefore:U(0),uTwig:U(0),uBloom:U(bloom)},side=T.DoubleSide
@@ -743,7 +760,7 @@ export async function build(ctx){
  // ---- choosing what to draw
  const thicker=(a,t)=>{let i=0,j=a.length;while(i<j){const k=i+j>>1;a[k]>t?i=k+1:j=k}return i}
  const eye=new T.Vector3(1e9,0,0),dir=new T.Vector3(),last={p:-9,pace:0,x:1e9,y:0,z:0,d:new T.Vector3(),fov:0},stats={}
- const K=.55+.45*detail,BUDGET=detail<.6?270000*(.3+.7*detail):310000+1.1e6*(detail-.6)
+ const weak=detail<.5,K=.55+.45*detail,BUDGET=detail<.6?270000*(.3+.7*detail):310000+1.1e6*(detail-.6)
  function pick(p,year,cam,reach,full){
   for(const l of all)l.n=0
   uniforms.uNear.value=0;if(spray)leaves(p,year,floor(LOOSE_CAP*max(.2,Math.pow(reach/full,1.5))))
@@ -763,8 +780,10 @@ export async function build(ctx){
    if(m.nc){const n=min(m.nc,max(m.least*1.17,m.nc*f));(n<=FEW&&(m.low||d>1.05)?small:d<1.05?near:far).put(q,g,m.c0,m.nc,n)}
    if(m.nf)fronds.put(q,g,m.f0,m.nf,min(m.nf,max(m.least*1.17,m.nf*f)))
    // Wood is drawn as far as it can be seen: stem and main limbs round when near, the thin part three-sided and without a shadow of its own.
-   // A palm is one stem: were its thin end left out, the crown would hang in the air. Of a tree that stands alone the trunk stays as long as it is two points wide.
-   if(m.leaves&&!q.close&&m.stem*g<=D*.0016&&D>=60){if(m.stem*g*reach>D*.0006)twig.put(q,g,m.w0,m.nw,thicker(m.girth,m.stem*.45),m.nw)}
+   // A palm is one stem: were its thin end left out, the crown would hang in the air. Of a tree that stands alone the trunk stays as long as it is two points
+   // wide. A weak device draws fewer leaves, so there one also sees the bare trunk of every tree in a loose group and of
+   // those that have no other between themselves and the eye.
+   if((m.leaves||m.bare)&&m.stem*g<=D*.0016&&D>=60&&(!q.close||weak&&(q.close<4||!(q.ring>>octant(ex-q.x,ez-q.z)&1)))){if(q.close?m.stem*g*reach/K>D*.00075:m.stem*g*full/K>D*.0006)twig.put(q,g,m.w0,m.nw,thicker(m.girth,m.stem*(q.close?.8:.45)),m.nw)}
    else if(m.nw&&(m.stem*g>D*.0016||D<60||m.nf)){const few=m.nw<=24,thin=TWIG/reach*(1+.1*q.close)*max(1,D-slack)/g,n=few?m.nw:thicker(m.girth,.75*thin),t=D<9+m.stem*g*45?min(m.thick,n):0,b=few?n:max(t,min(n,Math.ceil(thicker(m.girth,2.4*thin)/8)*8)),l=few?m.nw:0;if(t)limb.put(q,g,m.w0,m.nw,t,l);if(b>t)stick.put(q,g,m.w0,m.nw,b,l,t);if(n>b)twig.put(q,g,m.w0,m.nw,n,l,b)}
   }
   if(blades&&ey<60)grass(p,reach,cone,ex,ey,ez)
@@ -821,7 +840,7 @@ export async function build(ctx){
  {let n=0;for(const q of plants)if(!touches(q))plants[n++]=q;plants.length=n;key=new Float64Array(n)}
  // How closely others stand around each tree, for the shade between the crowns
  {const cells=new Map(),at=(a,b)=>a*4096+b,tall=q=>q.m.top*q.size*q.up,big=plants.filter(q=>q.m.leaves&&tall(q)>4.5);for(const q of big){const k=at(floor(q.x/8),floor(q.z/8)),l=cells.get(k);l?l.push(q):cells.set(k,[q])}
-  for(const q of big){let n=0;const i=floor(q.x/8),j=floor(q.z/8);for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)for(const o of cells.get(at(i+a,j+b))||[])if(o!==q&&hypot(o.x-q.x,o.z-q.z)<7.6&&o.y+tall(o)>q.y+tall(q)*.7&&min(o.y1,q.y1)>max(o.y0,q.y0)&&min(o.to,q.to)>max(o.from,q.from))n++;q.close=min(7,Math.round(n*1.5))}}
+  for(const q of big){let n=0,ring=0;const i=floor(q.x/8),j=floor(q.z/8);for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)for(const o of cells.get(at(i+a,j+b))||[])if(o!==q&&hypot(o.x-q.x,o.z-q.z)<7.6&&o.y+tall(o)>q.y+tall(q)*.7&&min(o.y1,q.y1)>max(o.y0,q.y0)&&min(o.to,q.to)>max(o.from,q.from)){n++;ring|=1<<octant(o.x-q.x,o.z-q.z)}q.close=min(7,Math.round(n*1.5));q.ring=ring}}
  // The stretches of time in which something planted by the other parts comes up or goes: there the choice is made anew in every picture
  const busy=[];for(const q of plants){if(q.from>0)busy.push([q.from,q.from+q.span]);if(q.to<9)busy.push([q.to-.04,q.to])}busy.sort((a,b)=>a[0]-b[0]);{let n=0;for(const b of busy)if(n&&b[0]<=busy[n-1][1]+.004)busy[n-1][1]=max(busy[n-1][1],b[1]);else busy[n++]=b;busy.length=n}
  const astir=(p,q)=>busy.some(([a,b])=>max(p,q)>a&&min(p,q)<b)
@@ -843,6 +862,28 @@ export async function build(ctx){
  return part
 }
 
+// Rough growth on the wild ground of the lot, which the hillside's own leaves out: long grass, fern and low brush, one to about three square metres, few of
+// them where a crown stands above, more on the line where the lot's ground meets the hill's. They are drawn with the scrub of the hill (scrub.js), so that
+// both read as one slope. How low and open it was the views of 1922 to 1931 show; which plant stood where is a guess.
+function rough({level,turf},height,low,plants,detail){
+ if(!low||!level||!turf)return
+ const AT=[.2,.5,1.3,2,3,5],when=[1922.9,...CHANGE.map(([a,b])=>yearAt((a+b)/2))],r=rng(1923),out=[],step=1.72/sqrt(.4+.6*detail)
+ const crowns=plants.filter(q=>q.m.leaves&&q.m.top*q.size>2.6&&q.x>-74&&q.x<86&&-q.z>-60&&-q.z<52)
+ // Open ground on its natural level. While the South Wing was built and after it, the slope on the right was cut to bare rock and plastered; today creepers cover the rest of it.
+ const free=(x,y,i)=>{const p=AT[i],lot=within(lotAt(p),x,y);if(!lot&&(y<8||rim(LOT,x,y)>1.5)||i===4&&x>42&&y<15.6||i===5&&lot&&turf(x,y,p)<.4)return false
+  for(const [a,b] of [[0,0],[.8,.5],[-.8,.5],[0,-.9]])if(abs(level(x+a,y+b,p)-height(x+a,y+b))>.04)return false;return true}
+ const slid=(x,y)=>SLIDE.some(([a,b,w],i)=>{const o=SLIDE[i+1];if(!o||y<-4)return false;const ex=o[0]-a,ey=o[1]-b,t=sat(((x-a)*ex+(y-b)*ey)/(ex*ex+ey*ey));return hypot(x-a-ex*t,y-b-ey*t)<w+.4})
+ const covered=(x,y,i)=>{const p=AT[i],Y=yearAt(p);let n=0;for(const q of crowns)if(q.from<=p&&q.to>=p&&q.y0<=Y&&q.y1>=Y&&hypot(q.x-x,q.z+y)<q.m.R*q.size*.86)n++;return n}
+ const put=(x,y)=>{const u=r(),v=r(),w=r(),k=r(),q=r();for(let i=0,a=-1;i<7;i++){const ok=i<6&&free(x,y,i);if(ok&&a<0)a=i;if(ok||a<0)continue
+  const roof=covered(x,y,a),dry=turf(x,y,AT[a])>.4||!within(lotAt(AT[a]),x,y);if(!roof||w<.34){
+   const kind=roof?u<.55?2:0:u<(dry?.34:.20)?3:u<.56?2:u<.84?1:0,R=kind===3?.50+.52*v:kind===2?.62+.80*v:.42+.52*v+.80*v*v*v,h=R*(kind===3?.80+.50*k:kind===2?.38+.22*k:.62+.50*k),e=(b,c)=>(height(x+b,y+c)-height(x-b,y-c))/(2*(b+c))
+   const o={x,y,z:height(x,y)-.05,R,h,kind,hue:kind===3?.85+.11*q:kind===2?.44+.24*k:kind?.34+.28*q:.02+.32*q,tau:0,gx:max(-.9,min(.9,e(1.2,0))),gy:max(-.9,min(.9,e(0,1.2))),s:r(),under:roof>0},y0=a?when[a-1]+q:-1e4,y1=min(i<6?when[i-1]:1e4,within(CLEARED,x,y)||within(PANELS,x,y)?2005.6:follow(PATH,x,y)[1]<.75+.7*R||FLIGHTS.some(f=>follow(f,x,y)[1]<1.4+.7*R)?2009:1e4)
+   if(!a&&slid(x,y)){out.push({...o,y0,y1:min(y1,1925.8)});if(y1>1931)out.push({...o,y0:1927+q*2,y1,tau:4})}else out.push({...o,y0,y1,tau:a?2.5:0})}
+  a=-1}}
+ let row=0;for(let y=-52;y<46;y+=step*.866,row++)for(let x=-67;x<80;x+=step)put(x+(row&1)*step/2+r.range(-.46,.46)*step,y+r.range(-.46,.46)*step)
+ for(const L of [LOT,OLDLOT])for(let i=0;i<L.length;i++){const a=L[i],b=L[(i+1)%L.length],n=hypot(b[0]-a[0],b[1]-a[1])*sqrt(.4+.6*detail);for(let s=r()*.8;s<n;s+=.55+r()*.7){const t=s/n,x=mix(a[0],b[0],t)+r.range(-1,1),y=mix(a[1],b[1],t)+r.range(-1,1);if(y>12)put(x,y)}}
+ low.sow(out)
+}
 // Grass blades on the lot's lawns. opts.turf(x,y,p) says how rough the grass is, opts.level(x,y,p) how high it lies; both come from
 // the ground of the lot, whose plan changes at the phases of site.js. One patch per square metre: place, size, tilt, phases, turn, chance.
 function lawns({turf,level},height,detail){
@@ -872,11 +913,15 @@ function wild(ctx,sow,R,detail){
  // Ground laid bare for building or by the landslide of June 1925 (same outlines as the land's own colours), and the houses of each
  // time when the town hands over opts.top(x,y,year): a plant keeps the longest stretch of years in which its place was free.
  // A last entry narrows an outline: of the spur behind the temple only the front was bare rock, its top is dark with young wood in 1957 and 1960.
+ const GRAVES=[[84,6],[97,3],[99,8],[98,18],[85,18]]
  const BARE=[[1900,1926.6,[[-168,92],[-102,98],[-54,34],[-38,48],[-68,112],[-100,146],[-162,138]]],[1925.46,1933,SCAR],[1945,1965.6,PLOTS],[1945,1965.6,[[3,34],[6,42],[23,40],[29,46],[33,40],[29,21],[8,28]]],[1949,1966,[[-39,59],[-33,77],[-25,80],[-18,76],[-16,60],[-24,55]]],[2005.4,1e5,PANELS],[2005.4,1e5,CLEARED],
   [1946,1961,[[-94,98],[-58,104],[-66,152],[-82,152]]],[1946,1964,[[80,-43],[136,-43],[146,24],[106,56],[80,42]],0,(x,y)=>y<-10],[1946,1968,[[-206,106],[-150,104],[-150,140],[-158,180],[-175,202],[-210,186]]],[1953.8,1965,PLASTERED,1],
-  [1995.3,1e5,[[80,-31.5],...SPRAYED.slice(1,4),[111,-22],[112,-15],[108,-11],[102,-8.6],[87,-10.5]]],[1995.3,1e5,[[100.6,-10.8],[104,-9.6],[101.8,-5.6],[100.5,-1.4],[99.6,2],[98.6,4.2],[95.2,3.6],[96.2,1],[96.9,-2],[97.6,-4.6],[99,-7.4]]],[-1e5,1e6,[[84,6],[97,3],[99,8],[98,18],[85,18]]]] // the sprayed slope behind the temple, open to the view from the course in 2008; the stairs up beside it; the clearing with graves above it
+  [1995.3,1e5,[[80,-31.5],...SPRAYED.slice(1,4),[111,-22],[112,-15],[108,-11],[102,-8.6],[87,-10.5]]],[1995.3,1e5,[[100.6,-10.8],[104,-9.6],[101.8,-5.6],[100.5,-1.4],[99.6,2],[98.6,4.2],[95.2,3.6],[96.2,1],[96.9,-2],[97.6,-4.6],[99,-7.4]]],[-1e5,1950,GRAVES,1],[1995.3,1e5,GRAVES]] // the sprayed slope behind the temple, open to the view from the course in 2008; the stairs up beside it; the clearing with graves above it
+ // Behind the white house of 1930 (temple.js) stand only trees that keep their boughs out of its arcades: too near a wall they fell for it, the others stay smaller
+ const spared=(k,x,y,s)=>{const d=hypot(max(0,79-x,x-97.4),max(0,-49.4-y,y+43.9)),R={pine:2.7,bamboo:2.4,snag:2}[k]??4.9;return s*R<d-.6?s:d<2.6?0:(d-.6)/R}
  const stood=[],roof=ctx.opts?.top,YEARS=[1922.1,1924,1927,1929.8,1931.5,1938,1946,1950,1954,1958,1962,1967,1973,1980,1988,1996,2004,2012,2022]
  const add=(k,x,y,o)=>{
+  if(within(GRAVES,x,y))R() // one throw more for what stands there, so that no tree anywhere else changes its place
   let a=o.y0??-1e4,b=o.y1??1e4;for(const [u,v,ring,back,only] of BARE)if(a<v&&b>u&&within(ring,x,y)){
    if(back){if(a<u)add(k,x,y,{...o,y0:a,y1:u});if(b<=v)return;a=v+(x*7.3+y*3.1-floor(x*7.3+y*3.1))*7;continue} // the wood comes back
    if(a>=u||b>v&&a<1900){const q=R();if(!only||only(x,y))a=v+q*7}else if(!only||only(x,y))b=u}
@@ -885,7 +930,8 @@ function wild(ctx,sow,R,detail){
    const L=YEARS.filter(Y=>Y>a&&Y<b);for(let i=0;i<=L.length;i++){if(i<L.length&&!blocked(L[i])){if(u===null)u=i;continue}if(u!==null){const w=L[i-1]-L[u]+1;if(w>best){best=w;from=u;to=i}u=null}}
    if(!best)return;if(from>0)a=L[from];if(to<L.length)b=L[to]-.4
   }
-  if(b-a<1)return;const w=o.wild?look(k,x,y):{};const s=(o.s??1)*(w.grown??1);sow(k,x,y,{...o,...w,s,y0:a,y1:b});if(/^(tree|crown|banyan|airy|acacia|drape|pine|bamboo)$/.test(k))stood.push([k,x,y,k==='pine'||k==='bamboo'?s*.55:s,a,b])
+  if(b-a<1)return;const w=o.wild?look(k,x,y):{};let s=(o.s??1)*(w.grown??1);if(a<1930&&b>1931&&x>72&&x<104&&y>-56&&y<-36&&!/^(grass|brush|fern|shrub)$/.test(k)){const t=spared(k,x,y,s);if(t)s=t;else b=1930.3}
+  sow(k,x,y,{...o,...w,s,y0:a,y1:b});if(/^(tree|crown|banyan|airy|acacia|drape|pine|bamboo)$/.test(k))stood.push([k,x,y,k==='pine'||k==='bamboo'?s*.55:s,a,b])
  }
  // The look of a tree of the wood: share, lightness from and to, hue (red against blue) from and to, flowers. The same looks stand in groups.
  const LOOKS=[[.30,.76,1,-.06,.01,0],[.22,.98,1.2,-.02,.07,0],[.15,1.2,1.5,.03,.11,0],[.12,.56,.74,-.09,-.02,0],[.12,.95,1.2,0,.07,1],[.09,.9,1.15,.05,.13,2]],group=(x,y)=>.5+.5*sin(x*.083+2.1*sin(y*.051+1))*cos(y*.077+1.7*sin(x*.043))
@@ -898,7 +944,7 @@ function wild(ctx,sow,R,detail){
  const taken=[],free=(x,y,d)=>{for(const t of taken)if(hypot(t[0]-x,t[1]-y)<max(d,t[2]))return false;return true}
  // Trees fixed by photographs: kind, x, y, size, from year, to year, growth in years
  const one=(k,x,y,s,y0,y1,tau,o={})=>{add(k,x,y,{s,y0,y1,tau,...o});taken.push([x,y,o.gap??4.5])}
- one('banyan',50,-71.8,1.0,1960,1e4,15,{v:2,gap:9});one('banyan',38,-87,.98,1961,1e4,15,{v:1,gap:7})
+ one('banyan',50,-71.8,.88,1960,1e4,15,{v:2,gap:9,tall:1.26});one('banyan',38,-87,.98,1961,1e4,15,{v:1,gap:7}) // the first stands at the kerb: slim and pruned high enough for the buses
  one('bauhinia',68.4,-72,1.06,1996,1e4,9,{v:0});one('sapling',71.8,-74.6,.9,2016,1e4,5,{v:0,gap:2});one('sapling',60,-74.4,1,2012,1e4,6,{v:1,gap:2})
  one('palm',139.5,-49.5,1.85,1965,1e4,14,{v:1,lean:.02});one('palm',131,-46.5,1.15,1978,1e4,14,{v:0,lean:.02});one('norfolk',153.4,-20.7,2.05,1938,1e4,30,{v:1,lean:0})
  one('banyan',-36.6,-131.4,1.36,1958,1e4,16,{v:0,gap:9,rot:110});one('banyan',-31.5,-126,1.05,1961,1e4,15,{v:1,gap:7})
@@ -947,6 +993,10 @@ function wild(ctx,sow,R,detail){
   const late=lasts&&F<.3&&v>.4,k=w<.52?'tree':w<.8?'acacia':w<.84?'bamboo':w<.865?'banyan':w<.92?'pine':'tree',tall=lasts&&F>.3&&y>40?1.12+.42*q+.12*smooth(80,200,y):.82+.36*q+.18*smooth(80,200,y)
   add(species(k,x,y),x,y,{wild:1,s:tall*(k==='banyan'?.68:1)*(garden>.5?.80:low>.5?.96:screen?1.3:lasts&&F<.4&&!slope?.7:1+.34*smooth(112,146,y)*(x>-75&&x<135&&y<222)),y0:screen?1972+q*5:garden>.5&&x>84?1947+q*6:y<-60?1960+q*12:late&&!slope?1952+q*22:1943.6+q*4.4,y1:k==='pine'?1979+q*5:lasts?1e4:open?min(1968+q*14,built(x,y)):1960.5+q*1.5,tau:late&&!slope?12:garden>.5&&x>84?10:lasts&&y>40?13:6.5})
  }
+ // To the right of the South Wing the wood had closed without a hole by 1993 (photograph from the racecourse): where the crowns so far leave one, another tree stands
+ {const r=rng(1993),own=(ctx.asked?.plants||[]).filter(a=>/^(tree|acacia|banyan|pine|bamboo)$/.test(a.kind)&&!(a.from>4)&&!(a.to<4)),roofed=(x,y)=>stood.some(q=>q[4]<1976&&q[5]>1994&&hypot(q[1]-x,q[2]-y)<3.3*q[3]+.9)||own.some(a=>hypot(a.x-x,a.y-y)<3.3*(a.s??1)+.9)
+  for(let y=-30,n=0;y<37;y+=4.4,n++)for(let x=45+(n&1)*2.6;x<114;x+=5.2){const X=x+r.range(-1.3,1.3),Y=y+r.range(-1.2,1.2),u=r(),v=r(),q=r();const w=C.at(C.wall,X,Y);if(lot(X,Y)||C.at(C.road,X,Y)<1.4||w<3||roofed(X,Y))continue
+   add(species(u<.62?'tree':'acacia',X,Y),X,Y,{wild:1,s:min(.72+.5*v,(w+.4)/4.4),y0:1964+q*8,tau:8})}}
  // Scrub on the open hillside of the old days, in clumps, until the woods took its place (photographs of 1924 and 1931)
  const s1=6.4/sqrt(.4+.6*detail);row=0;for(let gy=18;gy<235;gy+=s1*.866,row++)for(let gx=-190;gx<190;gx+=s1){
   const x=gx+(row&1)*s1/2+R.range(-.45,.45)*s1,y=gy+R.range(-.45,.45)*s1,u=R(),w=R(),q=R(),clump=.5+.5*sin(x*.071+2.1*sin(y*.043))*sin(y*.083+1.7*sin(x*.037));if(u>.16+.62*clump||lot(x,y)||C.at(C.road,x,y)<1.2||grove(x,y)>.5||upper(x,y)>.6)continue

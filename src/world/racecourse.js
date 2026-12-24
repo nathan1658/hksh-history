@@ -96,14 +96,6 @@ vec3 flood(vec3 P,vec3 N,float even){
  vec3 l=normalize(vec3(o.x,r*.42+9.,o.y));
  return vec3(.80,.85,.88)*uCo.x*mix(.16+.84*max(0.,dot(N,l)),1.,even)*(1.-smoothstep(175.,340.,r))*mix(.34,1.,smoothstep(52.,96.,r))*exp(-max(0.,P.y-26.)*.05);
 }
-// What shines back from sleek or wet things: the heads of the masts as three broad lamps, two ahead over the course and one behind the rail.
-vec3 gloss(vec3 P,vec3 N,float rough,vec3 f0){
- if(uCo.x<=0.)return vec3(0.);
- vec2 a=vec2(60.,195.),d=vec2(420.,97.),o=a+d*clamp(dot(P.xz-a,d)/dot(d,d),0.,1.)-P.xz;float r=length(o),k=max(rough*rough,.004),e=0.;o/=max(r,1.);vec3 V=normalize(cameraPosition-P);
- vec3 L[3]=vec3[3](normalize(vec3(o.x+o.y*.75,.62,o.y-o.x*.75)),normalize(vec3(o.x-o.y*1.1,.50,o.y+o.x*1.1)),normalize(vec3(-o.x+o.y*.25,1.05,-o.y-o.x*.25)));
- for(int i=0;i<3;i++){vec3 h=normalize(L[i]+V);float nh=max(0.,dot(N,h)),q=nh*nh*(k*k-1.)+1.;e+=(i==2?.26:.37)*max(0.,dot(N,L[i]))*min(24.,k*k/(3.1416*q*q));}
- return vec3(.80,.85,.88)*uCo.x*e*.25*(f0+(1.-f0)*.55*pow(1.-max(0.,dot(N,V)),5.)*(1.-rough))*(1.-smoothstep(175.,340.,r))*mix(.34,1.,smoothstep(52.,96.,r));
-}
 // Three wide lights over the infield carry the glare of the masts to the houses and trees round the course (see build). The surfaces of
 // the course know their floodlight already, so they take that share off again. Nothing else in the world has a radius like that.
 vec3 spill(vec3 P,vec3 N){vec3 e=vec3(0.);if(uCo.x>0.)for(int i=0;i<4;i++)if(uPt[i].w>150.){vec3 l=uPt[i].xyz-P;float d=dot(l,l),r=uPt[i].w;if(d<r*r)e+=uPc[i].rgb*max(0.,dot(N,l)/sqrt(d)*.85+.15)/(d+.4)*sq(1.-d/(r*r));}return e;}
@@ -188,7 +180,7 @@ float tennis(vec2 p,vec2 h){ // courts side by side, 18 m apart
 }
 void verge(inout Surf s,Surf s0,vec2 g,vec3 tint,float edge,float reach);
 void pitch(inout Surf s,vec2 g,vec3 tint){
- Surf s0=s; vec2 p=vUv,h=vQ.yz;int kind=int(vQ.w+.5);float px=max(pxOf(p.x),pxOf(p.y));
+ Surf s0=s; vec2 p=vUv,h=vQ.yz;int kind=int(vQ.w+.5);
  bool plastic=vM==1&&uCo.z>=${PLASTIC}||(vM==2||vM==3)&&uCo.z>=${REBUILT}||vM==5;bool hard=vM==2&&!plastic;
  mat3 F=tangentFrame(s.ng,vP,vUv);float paint=.92,rub=1.;
  if(plastic){
@@ -268,9 +260,9 @@ float strut(float r,float k,float a,float b,float h0,float h1){float d=k-b,h=abs
 float railShadow(vec2 dx,vec2 dy){
  vec4 q=vec4(dFdx(vR.xy),dFdy(vR.xy));vec2 u=vec2(dFdx(vUv.x),dFdy(vUv.x));if(min(abs(vR.x),abs(vR.y))>12.||uSunDir.y<.03)return 1.;
  vec2 S=vec2(uSunDir.x,-uSunDir.z)/max(uSunDir.y,.06);float det=dx.x*dy.y-dx.y*dy.x,lit=1.,e=exp2(uBias),near=.0093*length(vec3(S,1.));if(abs(det)<1e-9)return 1.;
- float want=uCo2.w<.5?(uCo.z<2.5?4.5:2.9):uCo2.w<1.5?2.9:uCo.z<4.26?3.:2.7,gap=vR.z/floor(vR.z/want+.5),ks=dot(vec2(u.x*dy.y-u.y*dx.y,u.y*dx.x-u.x*dy.x)/det,S);
+ float want=uCo2.w<.5?(uCo.z<2.5?4.5:2.9):uCo2.w<1.5?2.9:uCo.z<4.26?3.:2.7,gap=vR.z/floor(vR.z/want+.5),ks=dot(vec2(u.x*dy.y-u.y*dx.y,u.y*dx.x-u.x*dy.x)/det,S),code=floor(vR.w+.5);
  for(int j=0;j<2;j++){
-  float r=j==0?vR.x:vR.y,side=(j==0?mod(vR.w,2.):floor(vR.w*.5))>.5?1.:-1.;if(abs(r)>12.||uCo2.w>1.5&&uCo.z>4.15&&uCo.z<4.365)continue;
+  float r=j==0?vR.x:vR.y,side=(j==0?mod(code,2.):floor(code*.5))>.5?1.:-1.;if(abs(r)>12.||uCo2.w>1.5&&uCo.z>4.15&&uCo.z<4.365)continue;
   vec2 d=j==0?q.xz:q.yw;float k=dot(vec2(d.x*dy.y-d.y*dx.y,d.y*dx.x-d.x*dy.x)/det,S),top=uCo2.w<.5?1.12:uCo2.w<1.5?1.12:1.17,half0=(uCo2.w<.5?.09:.07)*abs(k)+(uCo2.w<.5?.02:.055),f=length(d)*e+near*top;
   lit*=1.-min(1.,2.*half0/f)*sat((half0-abs(r+k*top))/f+.5);
   // posts: upright, braced until the fifties, bent like a goose's neck today
@@ -417,7 +409,7 @@ const BLADE_F=FLOOD+`
 in vec4 vG;in float vDim;uniform sampler2D tBlade;
 void surface(inout Surf s){
  vec4 t=texture(tBlade,vec2(vUv.x+floor(vG.w*8.)*.125,vUv.y),uBias);if(t.a<.42)discard;
- vec3 c=vTint.rgb;float w=fract(vG.w*7.3),far=smoothstep(3.5,11.,distance(vP,cameraPosition)),dry=uCo2.w<.5?.42:uCo2.w<1.5?.3:0.;
+ float w=fract(vG.w*7.3),far=smoothstep(3.5,11.,distance(vP,cameraPosition)),dry=uCo2.w<.5?.42:uCo2.w<1.5?.3:0.;
  if(w<2.*dry*smoothstep(.44,.70,fbm2(vG.xy*.075+11.)+.34*(fbm2(vG.xy*.62+3.)-.5)))discard; // the same bare patches as on the ground
  s.alb=mix(vec3(1.),t.rgb/vec3(.0709,.1224,.0301),.75)*vec3(.100,.146,.043)*turfTone(vG.xy)*mix(mix(.74,1.22,vG.z),1.12,far)*(w>.94?vec3(1.5,1.2,1.05):vec3(1.));s.ao=mix(mix(.82,1.,vG.z),1.,far);
  vec3 V=normalize(cameraPosition-vP);s.n=normalize(vec3(V.x*.35,1.,V.z*.35));s.ng=s.n;s.rough=.78;s.f0=.022;s.trans=.35;s.alb*=(1.-.25*uScene.x)*mix(1.,vDim,.55);s.rough=mix(s.rough,.66,uScene.x);

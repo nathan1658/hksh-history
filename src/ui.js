@@ -1,6 +1,6 @@
 import {views,satellite} from './views.js'
 import survey from './blocks.json'
-import {geo,ss} from './geo.js'
+import {geo} from './geo.js'
 import {chapters,references} from './history.js'
 export const $=k=>document.querySelector(k),$$=k=>[...document.querySelectorAll(k)]
 export const icons={

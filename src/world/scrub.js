@@ -80,12 +80,15 @@ export function grow({city,ground,roads,out,kept,rings,inside,edge,size,detail,p
  const R1=rng(83);for(let c=0;c<76;c++){const cx=R1.range(-210,250),cy=R1.range(-20,300),n=R1.int(2,9),b=R1.range(.3,.95);if(hollow(cx,cy)>.25&&R1()<.5)continue
   for(let i=0;i<n;i++){const x=cx+(R1()+R1()-1)*7,y=cy+(R1()+R1()-1)*9,s=b*(.45+1.1*R1()*R1())*(i?1:1.35),f=R1.range(.62,1);if(W(x,y)<2)continue;if(add(x,y,s,s*f,4,1,1e3,1e4,0))put(x,y,s,(j,d)=>{const t=s*f*.75*sqrt(1-d)*100;if(t>map[j]){map[j]=t;map[j+1]=0;map[j+3]=255}})}}
  if(planted)for(const p of planted(H)){p.sown=true;list.push(p)} // what was planted by hand, in rows, and what came up in cracks
- // ---- Cells of 16 m, the large things of each first, so that a cell far off draws only the beginning of its list
- // What grows under the closed wood, seldom seen, is left out much sooner than the heath: it has cells of its own
- const C=16,nc=MAP[2]/C,K=new Float64Array(list.length),used=[],all=[];let n0=0;list.forEach((p,i)=>{const a=floor((p.x-MAP[0])/C),b=floor((MAP[1]-p.y)/C);if(a>=0&&b>=0&&a<nc&&b<nc)K[n0++]=((b*nc+a)*2+(p.under?1:0))*1e9+round((9-p.R)*1e3)*1e5+i})
+ return {map,N,W,H,...sorted(list)}
+}
+// ---- Cells of 16 m, the large things of each first, so that a cell far off draws only the beginning of its list
+// What grows under the closed wood, seldom seen, is left out much sooner than the heath: it has cells of its own
+function sorted(list,first=0){
+ const C=16,nc=MAP[2]/C,K=new Float64Array(list.length),cells=[],all=[];let n0=0;list.forEach((p,i)=>{const a=floor((p.x-MAP[0])/C),b=floor((MAP[1]-p.y)/C);if(a>=0&&b>=0&&a<nc&&b<nc)K[n0++]=((b*nc+a)*2+(p.under?1:0))*1e9+round((9-p.R)*1e3)*1e5+i})
  const order=K.subarray(0,n0).sort();for(let i=0;i<n0;){const k2=floor(order[i]/1e9),k=k2>>1,from=i;let lo=1e9,hi=-1e9;for(;i<n0&&floor(order[i]/1e9)===k2;i++){const p=list[order[i]%1e5];all.push(p);lo=min(lo,p.z);hi=max(hi,p.z+2)}
-  used.push({from,n:i-from,x:MAP[0]+(k%nc+.5)*C,y:(lo+hi)/2,z:(floor(k/nc)+.5)*C-MAP[1],r:norm(C*.71+1.5,(hi-lo)/2),worth:k2&1?.4:1})}
- return {map,N,W,H,cells:used,list:all}
+  cells.push({from:first+from,n:i-from,x:MAP[0]+(k%nc+.5)*C,y:(lo+hi)/2,z:(floor(k/nc)+.5)*C-MAP[1],r:norm(C*.71+1.5,(hi-lo)/2),worth:k2&1?.4:1})}
+ return {cells,list:all}
 }
 // ---- Two repeating tiles, drawn with the land's others. The sward seen from above: tussocks large and small whose blades fall downhill, felt between them
 export const SHAPES=`
@@ -134,21 +137,21 @@ vec4 stone(vec3 d,float s){vec4 o=vec4(0.);for(int i=0;i<8;i++){vec3 r=h3(s*977.
 `
 const VERTEX=`
 float lobe(vec2 c,float s){vec2 a=vec2(cos(s*97.),sin(s*97.)),b=vec2(cos(s*53.),sin(s*53.));return .88+.26*(2.*c.x*c.y*a.x+(c.x*c.x-c.y*c.y)*a.y)+.14*(c.y*(3.*c.x*c.x-c.y*c.y)*b.x+c.x*(c.x*c.x-3.*c.y*c.y)*b.y);}
-uniform highp sampler2D tLow;uniform sampler2DArray tMap;uniform vec4 uLow,uSee,uCover; // uSee: width of a pixel at one metre, smallest plant worth drawing in pixels, year
-in float aId;out vec4 vLow,vAt,vLeaf;${STONE}
+uniform highp sampler2D tLow;uniform sampler2DArray tMap;uniform vec4 uSee,uCover; // uSee: width of a pixel at one metre, smallest plant worth drawing in pixels, year
+in float aId;flat out float vSeed;out vec4 vLow,vAt,vLeaf;out vec3 vBush;${STONE} // vBush: the way the plant as a whole faces here, whichever side of a spray is seen
 void displace(inout vec3 p,inout vec3 n){
  int i=int(aId+.5);ivec2 at=ivec2((i&127)*3,i>>7);vec4 A=texelFetch(tLow,at,0),B=texelFetch(tLow,at+ivec2(1,0),0),C=texelFetch(tLow,at+ivec2(2,0),0);
- float kind=floor(B.y),s=fract(B.y),y=uSee.z,sown=step(7.5,kind);kind-=8.*sown;float g=C.z>0.?smoothstep(0.,1.,(y-B.z)/C.z):step(B.z,y);g*=smoothstep(0.,1.,(B.w-y)/4.);
+ float kind=floor(B.y),s=fract(B.y),y=uSee.z,sown=step(7.5,kind);kind-=8.*sown;float g=C.z>0.?smoothstep(0.,1.,(y-B.z)/C.z):step(B.z,y);g*=smoothstep(0.,1.,(B.w-y)/mix(4.,.6,sown)); // cleared by hand, or slowly overgrown
  g*=max(sown,smoothstep(.30,.44,dot(textureLod(tMap,vec3(A.xz/1600.+.5,6.),0.),uCover))); // nothing wild on ground that is paved by then
  float px=A.w*2./(distance(A.xyz,cameraPosition)*uSee.x);g*=smoothstep(uSee.y,uSee.y*1.5,px);
- vLow=vec4(kind,s,0.,C.w);vAt=vec4(A.xz,1.,1.);vLeaf=vec4(0.);if(g<.01){p=vec3(0.,-1e4,0.);return;}
+ vSeed=s;vLow=vec4(kind,s,0.,C.w);vAt=vec4(A.xz,1.,1.);vLeaf=vec4(0.);vBush=vec3(0.,1.,0.);if(g<.01){p=vec3(0.,-1e4,0.);return;}
  float a=s*61.,R=A.w*g,h=B.x*g;vec2 cs=vec2(cos(a),sin(a));vec3 k;
  if(n.x<1.5&&n.x>-1.5){vec3 S=vec3(R*(1.+.22*cs.x),h,R*(1.-.22*cs.x));vec4 q=stone(normalize(p),s);k=p*q.w*S-vec3(0.,.18*h,0.);n=normalize(q.xyz/S);vLeaf=vec4(p,0.);vUv=k.xz+k.y*vec2(.7,1.1)+s*vec2(19.,37.);}
  else{
   float N=n.x,j=p.x,x=p.y,t=p.z,few=N<10.?1.:0.;vec3 r=h3(j*7.31+s*811.);float f=j*2.39996+a+r.x*.8;vec2 c=vec2(cos(f),sin(f));
   if(kind<1.5){ // twigs of a bush: every spray at its own depth and height and turned a little its own way, the lower ones hanging; the crown leans to one side
-   float e=mix(.04,1.,pow((j+.15+.7*r.y)/N,.85)),q=sqrt(max(0.,1.-e*e)),deep=.62+.38*r.z,w=mix(R,h,.4)*mix(.46,.62,few)*(.62+.66*r.x);vec3 d=vec3(c.x*q,e*(.80+.36*r.x)*(1.+.28*q*sin(f+s*31.)),c.y*q);d.xz=d.xz*lobe(c,s)+.28*e*vec2(cos(s*173.),sin(s*173.));
-   n=normalize(normalize(vec3(d.x/R,d.y/h,d.z/R))+(r.yzx-.5)*.85);vec3 u=normalize(cross(vec3(r.x-.5,1.3,r.y-.5),n)),v=cross(n,u);v=normalize(v+n*(r.z*1.1-.75));
+   float e=mix(.04,1.,pow((j+.15+.7*r.y)/N,.85)),q=sqrt(max(0.,1.-e*e)),deep=.62+.38*r.z,w=mix(R,h,.4)*mix(.34,.62,few)*(.62+.66*r.x);vec3 d=vec3(c.x*q,e*(.80+.36*r.x)*(1.+.28*q*sin(f+s*31.)),c.y*q);d.xz=d.xz*lobe(c,s)+.28*e*vec2(cos(s*173.),sin(s*173.));d.xz/=max(1.,length(d.xz)/1.16);
+   vec3 o=normalize(vec3(d.x/R,d.y/h+.12,d.z/R));n=normalize(o+(r.yzx-.5)*.85);vec3 u=normalize(cross(vec3(r.x-.5,1.3,r.y-.5),n)),v=cross(n,u);vBush=o+(u*x+v*(t*2.-1.))*.38;v=normalize(v+n*(r.z*1.1-.75)); // the tilt is for the shape, the light is that of a round bush
    k=vec3(d.x*R,d.y*h,d.z*R)*deep+u*x*w+v*(t*2.-1.)*w*.86+n*w*(few>0.?.0:.34*(1.-(t*2.-1.)*(t*2.-1.)));vUv=vec2(x,t*2.-1.)*w+r.xz*7.;vLeaf=vec4(x,t*2.-1.,j+s,deep);
   }else if(kind<2.5){ // fronds: up from the root, out and over
    float L=R*(.45+.75*r.y);k=vec3(c.x*L*t,h*(1.5-.8*r.y)*t*(2.3-1.6*t),c.y*L*t)+vec3(-c.y,0.,c.x)*x*L*mix(.17,.30,few);n=normalize(vec3(c.x*t*.8,1.,c.y*t*.8));vUv=vec2(x*L*.2,t*L)+r.xz*7.;vLeaf=vec4(x,t,j+s,1.);
@@ -157,17 +160,18 @@ void displace(inout vec3 p,inout vec3 n){
   }else{ // long grass: a sheaf that opens toward the top
    float L=R*(.25+.70*r.y);k=vec3(c.x,0.,c.y)*(R*.22*r.x+L*t*t)+vec3(0.,h*(.72+.45*r.z)*t*(1.12-.12*t),0.)+vec3(-c.y,0.,c.x)*x*R*mix(.30,.46,few)*(.7+.5*t);n=normalize(vec3(c.x*.7,.9,c.y*.7));vUv=vec2(x,t)*R+r.xz*7.;vLeaf=vec4(x,t,j+s,1.);
   }
+  if(kind>1.5)vBush=n;
  }
  p=A.xyz+k;p.y+=C.x*k.x-C.y*k.z;vLow.z=clamp(k.y,0.,4.);vAt=vec4(A.xz,h,R);
 }`
 const PAINT=`
-in vec4 vLow,vAt,vLeaf;uniform sampler2DArray tMap,tTile;uniform vec4 uCover;
+flat in float vSeed;in vec4 vLow,vAt,vLeaf;in vec3 vBush;uniform sampler2DArray tMap,tTile;uniform vec4 uCover;
 ${LOWMAP}${STONE}
 void surface(inout Surf s){
- float kind=vLow.x,seed=vLow.y,z=vLow.z,top=max(vAt.z,.05),up=sat(z/top);vec3 N=normalize(vN),alb;float ao,rough;
+ float kind=vLow.x,seed=vSeed,z=vLow.z,top=max(vAt.z,.05),up=sat(z/top);bool rock=kind>3.5&&kind<4.5;vec3 G=rock?normalize(vN):normalize(vBush),N=kind<1.5?normalize(G*.72+normalize(vN)*.28):G,alb;float ao,rough;
  vec3 X=normalize(vec3(1.,0.,0.)-N*N.x+1e-4),Z=normalize(vec3(0.,0.,1.)-N*N.z+1e-4);
  vec2 dx=dFdx(vP.xz)*exp2(uBias),dy=dFdy(vP.xz)*exp2(uBias),k=uSunDir.xz;float l=max(length(k),.05),shade=lowShade(vP.xz,z+(kind>3.5?.12:.18+top*.30),k/l,uSunDir.y/l,1.,dx,dy);
- if(kind>3.5&&kind<4.5){
+ if(rock){
   // Granite: a dark skin of lichen on top, pale where it has flaked, stained toward the ground
   vec4 q=stone(normalize(vLeaf.xyz),seed);N=normalize(q.xyz/vec3(vAt.w*(1.+.22*cos(seed*61.)),vAt.z,vAt.w*(1.-.22*cos(seed*61.))));vec2 u=vUv;vec3 g=texture(tAlb,vec3(u/2.2,3.),uBias).rgb,j=texture(tNrm,vec3(u/2.2,3.),uBias).rgb;
   vec4 c=texture(tTile,vec3(u.yx/5.1,3.),uBias),r=texture(tTile,vec3(u/7.3,2.),uBias);float skin=smoothstep(.40,.60,c.g*.6+c.a*.4+.12*N.y);
@@ -185,9 +189,9 @@ void surface(inout Surf s){
      vec2 g=vUv/.095+vec2(.5,.37)*float(i)+seed*9.,c=floor(g);vec3 r=hash32(c+float(i)*61.7);vec2 d=normalize(vLeaf.xy*1.3+r.xy*2.-1.+1e-3),f=g-c-.5-(r.yz-.5)*.14;float m=dot(f,d)/.47,e=(f.x*d.y-f.y*d.x)/(mix(.15,.24,r.z)*sqrt(max(1.-m*m,0.))*(1.-.35*m)+1e-4);
      if(abs(m)<1.&&abs(e)<1.){own=.36+.48*r.y;rib=1.-smoothstep(.04,.18,abs(e));lie=vec2(d.y,-d.x)*sign(e)*.32+(r.xz-.5)*.9;}
     }
-    leaf=mix(leaf,own,close);if(leaf<mix(.13,.80,smoothstep(.20,1.05,out2*mix(1.75,.85,shoot))))discard;
+    leaf=mix(leaf,own,close);if(leaf<mix(.33,.82,smoothstep(.20,1.05,out2*mix(1.75,.85,shoot))))discard;
    ao=mix(.48,1.,smoothstep(0.,.75,up))*mix(.60,1.,smoothstep(.62,.94,vLeaf.w))*mix(.60,1.,smoothstep(.10,.50,leaf))*mix(.78,1.,shoot);alb=leafHue(vLow.w)*(.42+.44*fract(seed*7.3)+.34*r1*r1)*mix(1.,mix(.56,1.30,shoot),smoothstep(.04,.45,out2));
-   alb*=mix(vec3(1.),vec3(1.42,1.02,.82),step(.88,fract(seed*41.3)))*mix(vec3(.88,1.,.84),vec3(1.16,1.06,.94),a.a)*mix(.50,1.45,smoothstep(.12,.70,leaf))*(1.+.35*rib*close);N=normalize(N+((X*(a.g*2.-1.)+Z*(a.b*2.-1.))*.8+(X*(b.g*2.-1.)+Z*(b.b*2.-1.))*.6)*(1.-.75*close)+(X*lie.x+Z*lie.y)*close);rough=mix(.66,.52,close);s.trans=.18;
+   alb*=mix(vec3(1.),vec3(1.42,1.02,.82),step(.88,fract(seed*41.3)))*mix(vec3(.88,1.,.84),vec3(1.16,1.06,.94),a.a)*mix(.50,1.45,smoothstep(.12,.70,leaf))*(1.+.35*rib*close);N=normalize(N+((X*(a.g*2.-1.)+Z*(a.b*2.-1.))*.8+(X*(b.g*2.-1.)+Z*(b.b*2.-1.))*.6)*(1.-.75*close)+(X*lie.x+Z*lie.y)*close);rough=mix(.66,.52,close);s.trans=.30; // the side away from the sun lives on light that comes through
   }else if(kind<2.5){ // pinnae on both sides of a rib, shorter toward the tip; the oldest fronds are brown
    float t=vLeaf.y,x=abs(vLeaf.x),q=t*13.-x*2.2,w=pxOf(q),wide=(1.02-t)*smoothstep(-.02,.16,t),cut=smoothstep(.50,.28,abs(fract(q)-.5));if(x>wide*mix(mix(.14,1.,min(cut,1.)),.62,smoothstep(.25,.6,w)))discard;
    ao=mix(.32,1.,smoothstep(.05,.8,up));alb=mix(leafHue(vLow.w),${lin('#5f5038')},step(.90,r2)*.55)*(.58+.42*r1)*mix(1.15,.72,smoothstep(.0,.5,x)*(1.-w*.6))*mix(vec3(.62,.62,.52),vec3(1.05),smoothstep(.05,.6,t));N=normalize(N+X*vLeaf.x*.35);rough=.74;s.trans=.20;
@@ -200,22 +204,25 @@ void surface(inout Surf s){
   }
  }
  if(uScene.x>0.){alb*=mix(1.,.76,uScene.x);rough=mix(rough,.5,uScene.x);}
- float off=smoothstep(200.,900.,length(cameraPosition-vP));s.f0=.035*(1.-off);s.sun=1.-.85*shade;s.alb=clamp(alb,vec3(.008),vec3(.8));s.n=N;s.ng=normalize(mix(normalize(vN),vec3(0.,1.,0.),.35));s.rough=mix(rough,1.,off);s.ao=ao*(1.-.25*shade);
+ float off=smoothstep(200.,900.,length(cameraPosition-vP));s.f0=.035*(1.-off);s.sun=1.-.85*shade;s.alb=clamp(alb,vec3(.008),vec3(.8));s.n=N;s.ng=normalize(mix(G,vec3(0.,1.,0.),.35));s.rough=mix(rough,1.,off);s.ao=ao*(1.-.25*shade)*(rock?1.:1.25);
 }`
 const LOOKS=[1922,1928,1935,1945,1950,1955,1960,1965,1970,1976,1982,1988,1995,2002,2010,2022,2026] // years in which a plant looks round for houses
 // grown: what grow() found; u: the land's own uniforms, of which tMap, tTile and uCover are read
 export class Low{
  constructor(ctx,grown,u,parent){
-  const {engine,detail=1}=ctx,{list,cells}=grown,n=list.length,W=128,rows=max(1,ceil(n/W)),D=this.D=new Float32Array(W*3*rows*4);Object.assign(this,{engine,ctx,list,cells,ready:false,cap:round(5600*(.35+.65*detail)),stats:{}})
-  list.forEach((p,i)=>this.write(p,i));const t=this.t=new T.DataTexture(D,W*3,rows,T.RGBAFormat,T.FloatType);t.minFilter=t.magFilter=T.NearestFilter;t.unpackAlignment=1;t.needsUpdate=true
-  this.u={tMap:u.tMap,tTile:u.tTile,uCover:u.uCover,uLow:u.uLow,tLow:U(t),uSee:U(new T.Vector4(.0005,4,1922,0))}
-  const mat=engine.material({name:'low growth',tinted:false,side:T.DoubleSide,uniforms:this.u,vertex:VERTEX,surface:PAINT})
-  // Near ones have twice the sprays, and these are bent
-  this.sheets=[[sprays(16,2),900],[sprays(8,1),this.cap],[dome([-.35,.2,.62,1.08],9),260]].map(([q,cap],i)=>{
+  const {engine,detail=1}=ctx,{list,cells}=grown;Object.assign(this,{engine,ctx,list,cells,ready:false,cap:round(5600*(.35+.65*detail)),stats:{}});ctx.low=this
+  this.u={tMap:u.tMap,tTile:u.tTile,uCover:u.uCover,uLow:u.uLow,tLow:U(null),uSee:U(new T.Vector4(.0005,4,1922,0))};this.table()
+  const mat=engine.material({name:'low growth',tinted:false,side:T.DoubleSide,uniforms:this.u,vertex:VERTEX,surface:PAINT,fmain:'if(vLow.x<3.5||vLow.x>4.5)amb*=.4;'}) // among leaves the shade of the finished picture would count the same gaps a second time
+  // Near ones have more than three times the sprays, and smaller ones
+  this.sheets=[[sprays(28,2),900],[sprays(8,1),this.cap],[dome([-.35,.2,.62,1.08],9),260]].map(([q,cap],i)=>{
    const g=new T.InstancedBufferGeometry(),id=new T.InstancedBufferAttribute(new Float32Array(cap),1).setUsage(T.DynamicDrawUsage);g.setAttribute('position',new T.BufferAttribute(new Float32Array(q.P),3));g.setAttribute('normal',new T.BufferAttribute(new Float32Array(q.Q),3));g.setAttribute('uv',new T.BufferAttribute(new Float32Array(q.P.length/3*2),2));g.setAttribute('aId',id);g.setIndex(q.I);g.instanceCount=0;g.boundingSphere=new T.Sphere(new T.Vector3(),1e4)
    const m=new T.Mesh(g,mat.main);m.name='low growth '+i;m.frustumCulled=false;m.renderOrder=2;engine.add(m,mat,{cast:false,parent});m.visible=false;return {m,g,id,cap,n:0,tris:q.I.length/3}})
-  this.F=new T.Frustum();this.M=new T.Matrix4();this.S=new T.Sphere();this.was=new Float64Array(20);this.year=-1;this.shown=new Uint8Array(cells.length)
+  this.F=new T.Frustum();this.M=new T.Matrix4();this.S=new T.Sphere();this.was=new Float64Array(20);this.year=-1
  }
+ // The table that the graphics card reads, and one mark for each cell
+ table(){const W=128,n=this.list.length,rows=max(1,ceil(n/W));this.D=new Float32Array(W*3*rows*4);this.list.forEach((p,i)=>this.write(p,i));this.t?.dispose();const t=this.t=this.u.tLow.value=new T.DataTexture(this.D,W*3,rows,T.RGBAFormat,T.FloatType);t.minFilter=t.magFilter=T.NearestFilter;t.unpackAlignment=1;t.needsUpdate=true;this.shown=new Uint8Array(this.cells.length)}
+ // More of the same from a part that is built later. Its places were free by its own rules: no house or paving is looked for there
+ sow(more){for(const p of more)p.sown=true;const {list,cells}=sorted(more,this.list.length);this.list=[...this.list,...list];this.cells=[...this.cells,...cells];this.table();this.year=-1}
  write(p,i){const D=this.D,k=i*12;D[k]=p.x;D[k+1]=p.z;D[k+2]=-p.y;D[k+3]=p.R;D[k+4]=p.h;D[k+5]=p.kind+min(.999,p.s)+(p.sown?8:0);D[k+6]=p.y0;D[k+7]=p.y1;D[k+8]=p.gx;D[k+9]=p.gy;D[k+10]=p.tau;D[k+11]=p.hue}
  // Where a house stands one day nothing grows from then on. The town knows its years only when all of it is built
  settle(){const top=this.ctx.opts?.top;this.ready=true;if(!top)return;let any=false;for(let i=0;i<this.list.length;i++){const p=this.list[i];if(!p.house)continue;let from=0,best=0,b0=0,b1=0;for(const y of LOOKS){const free=y<2024&&top(p.x,p.y,y)<-90;if(free){if(!from)from=y;if(y-from>=best){best=y-from;b0=from;b1=y}}else from=0}
@@ -231,7 +238,7 @@ export class Low{
   // How small a bush may get before it is left to the paint: more at once than the budget allows raises that for all
   let least=3.2;for(let t=0;t<6;t++){let n=0;for(let c=0;c<cells.length;c++)if(shown[c]){const q=cells[c],R=least*q.d*pix*.5/q.worth;let a=0,b=q.n;while(a<b){const m=(a+b)>>1;if(D[(q.from+m)*12+3]>=R)a=m+1;else b=m}q.k=a;n+=a}if(n<=this.cap)break;least*=max(1.06,sqrt(n/this.cap)*1.01)}
   see.y=least;near.n=far.n=rock.n=0
-  for(let c=0;c<cells.length;c++)if(shown[c]){const q=cells[c];for(let i=q.from,b=q.from+q.k;i<b;i++){const k=i*12;if(year<D[k+6]||year>D[k+7])continue;const x=D[k]-e[12],y=D[k+1]-e[13],z=D[k+2]-e[14],R=D[k+3],o=(D[k+5]%8|0)===4?rock:R*2/(sqrt(x*x+y*y+z*z)*pix)>22&&near.n<near.cap?near:far;if(o.n<o.cap)o.id.array[o.n++]=i}}
+  for(let c=0;c<cells.length;c++)if(shown[c]){const q=cells[c];for(let i=q.from,b=q.from+q.k;i<b;i++){const k=i*12;if(year<D[k+6]||year>D[k+7])continue;const x=D[k]-e[12],y=D[k+1]-e[13],z=D[k+2]-e[14],R=D[k+3],o=(D[k+5]%8|0)===4?rock:R*2/(sqrt(x*x+y*y+z*z)*pix)>27&&near.n<near.cap?near:far;if(o.n<o.cap)o.id.array[o.n++]=i}}
   let tris=0;for(const o of this.sheets){o.m.visible=o.n>0;o.g.instanceCount=o.n;if(o.n){o.id.clearUpdateRanges();o.id.addUpdateRange(0,o.n);o.id.needsUpdate=true}tris+=o.n*o.tris}
   this.stats={near:near.n,far:far.n,rock:rock.n,tris,least:+least.toFixed(2)}
  }

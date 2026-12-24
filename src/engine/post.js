@@ -6,7 +6,8 @@ import {SKYBACK} from './probe.js'
 import {CLOUD_SHADOW} from './clouds.js'
 import {SHADOW} from './shadows.js'
 import {LIGHT} from './light.js'
-const HALTON=[...Array(32)].map((_,i)=>{const h=(n,b)=>{let f=1,r=0;while(n>0){f/=b;r+=f*(n%b);n=floor(n/b)}return r};return [h(i+1,2)-.5,h(i+1,3)-.5]})
+// Where in its pixel each picture looks. A long row, because a line thinner than a pixel is only even along its length once many places have been seen.
+const HALTON=[...Array(128)].map((_,i)=>{const h=(n,b)=>{let f=1,r=0;while(n>0){f/=b;r+=f*(n%b);n=floor(n/b)}return r};return [h(i+1,2)-.5,h(i+1,3)-.5]})
 const VIEW=`uniform sampler2D tDepth,tG;uniform mat4 uInvP,uV,uP;
 vec3 viewPos(vec2 uv){float d=textureLod(tDepth,uv,0.).r;vec4 q=uInvP*vec4(vec3(uv,d)*2.-1.,1.);return q.xyz/q.w;}
 `
@@ -39,11 +40,11 @@ export class Post{
   Object.assign(this,{r,atmo,clouds,shadows,probe,blue,shared,tier});this.frame=0;this.still=0;this.valid=false;this.movers=[]
   this.invP=U(new T.Matrix4());this.P=U(new T.Matrix4());this.V=U(new T.Matrix4());this.invVP=U(new T.Matrix4());this.eye=U(new T.Vector3())
   this.prevVP=new T.Matrix4();this.prevRot=new T.Matrix4();this.curVP=new T.Matrix4();this.reproj=U(new T.Matrix4());this.jit=new T.Vector2()
-  // Light, then direction and roughness, then how far things have moved on the screen by themselves since the last picture
+  // Light, then direction and roughness, then how far things have moved on the screen by themselves since the last picture, and whether they are alive
   this.gRT=new T.WebGLRenderTarget(4,4,{count:3,type:T.HalfFloatType,minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthTexture:depthTexture(4,4,T.FloatType),colorSpace:T.NoColorSpace})
-  this.gRT.textures[1].type=T.UnsignedByteType;this.gRT.textures[2].format=T.RGFormat
+  this.gRT.textures[1].type=T.UnsignedByteType
   const tDepth=this.tDepth=U(this.gRT.depthTexture),tC=U(this.gRT.textures[0]),tG=U(this.gRT.textures[1]),tBlue=U(blue)
-  const view={tDepth,tG,uInvP:this.invP,uV:this.V,uP:this.P},world={uInvVP:this.invVP,uEye:this.eye},near={minFilter:T.NearestFilter}
+  const view={tDepth,tG,uInvP:this.invP,uV:this.V,uP:this.P},world={uInvVP:this.invVP,uEye:this.eye}
   this.aoA=target(4,4,{type:T.UnsignedByteType});this.aoB=target(4,4,{type:T.UnsignedByteType})
   this.ao=new Pass('ambient-occlusion',COMMON+VIEW+`uniform sampler2D tBlue;uniform vec4 uAO;uniform vec2 uPx; // radius m, power, px per m at 1 m, frame
    void main(){
@@ -106,7 +107,9 @@ export class Post{
     vec3 W=worldPos(vUv,d),Rw=reflect(normalize(W-uEye),Nw);vec3 s=min(textureLod(tHist,h,0.).rgb,vec3(400.));oColor=vec4((s-envSpec(W,Rw,g.z))*k,k);
    }`,{...shared,...view,...world,tC,tHist:U(null),uReproj:this.reproj,uFr:U(0),uClip:this.aoBlur.u.uClip},{defines:{SHTAPS:4,SHSIZE:shadows.size}})
   this.hdr=target(4,4)
-  this.comp=new Pass('composite',SKYBACK+WORLD+`uniform sampler2D tC,tG,tDepth,tAO,tVol,tSsr,tCloud;uniform vec4 uSunDisc,uMoon;uniform vec3 uMoonCol;uniform float uHasCloud,uFlash;
+  this.comp=new Pass('composite',SKYBACK+WORLD+`uniform sampler2D tC,tG,tDepth,tAO,tVol,tSsr,tCloud;uniform vec4 uSunDisc,uMoon;uniform vec3 uMoonCol;uniform float uHasCloud,uFlash;uniform vec2 uCloudAt;
+   // No number, or one too large for the picture: it would stay in what is remembered and spread through the glow.
+   vec3 sound(vec3 c){return any(equal(floatBitsToUint(c)&0x7f800000u,uvec3(0x7f800000u)))?vec3(0.):clamp(c,vec3(0.),vec3(6e4));}
    ${BESIDE}vec3 moon(vec3 d){float c=dot(d,uMoon.xyz);float r=.0062;float a=acos(min(c,1.));if(a>r*1.02||uMoon.w<=0.)return uMoonCol*uMoon.w*exp(-a*26.)*.004;vec3 t,b;basis(uMoon.xyz,t,b);vec2 p=vec2(dot(d,t),dot(d,b))/r;float m=fbm2(p*2.3+4.);return uMoonCol*uMoon.w*mix(.55,1.1,smoothstep(.35,.62,m))*(1.-smoothstep(r*.94,r*1.02,a));}
    void main(){
     vec2 at=vUv;float d=textureLod(tDepth,at,0.).r;if(d>=1.){vec3 r=worldPos(vUv,1.)-uEye;if(r.y<-.05*length(r)){at=beside(vUv);d=textureLod(tDepth,at,0.).r;}}
@@ -119,54 +122,97 @@ export class Post{
     }else{
      vec3 dir=normalize(worldPos(vUv,1.)-uEye);c=skyBase(dir);float n=uNightSky.y;
      c+=stars(dir)*uNightSky.x*smoothstep(.02,.25,dir.y)+moon(dir);
-     float a=acos(min(dot(dir,uSunDisc.xyz),1.));float mu=sqrt(max(0.,1.-sq(a/.00475)));if(a<.00475)c+=textureLod(tSky,skyUv(dir),0.).rgb*0.+uSunDisc.w*vec3(1.)*pow(vec3(max(mu,.02)),vec3(.42,.5,.62))*uSunTint;
-     vec4 k=uHasCloud>.5?textureLod(tCloud,vUv,0.):domeCloud(dir,true);c=c*k.a+k.rgb*(1.+uFlash*3.);
+     float a=acos(min(dot(dir,uSunDisc.xyz),1.));float mu=sqrt(max(0.,1.-sq(a/.00475)));if(a<.00475)c+=uSunDisc.w*pow(vec3(max(mu,.02)),vec3(.42,.5,.62))*uSunTint;
+     vec4 k=uHasCloud>.5?textureLod(tCloud,vUv+uCloudAt,0.):domeCloud(dir,true);c=c*k.a+k.rgb*(1.+uFlash*3.);
      if(dir.y<0.)c=mix(c,textureLod(tSky,skyUv(vec3(dir.x,.01,dir.z)),0.).rgb,smoothstep(0.,-.02,dir.y));
     }
-    oColor=vec4(c*v.a+v.rgb,0.); // the fourth value will be the share of rain, dust and smoke
-   }`.replace('void main()','uniform vec3 uSunTint;\n   void main()'),{...world,tSky:U(atmo.skyRT.texture),tDome:U(clouds.domeRT.texture),uNightSky:probe.night,tC,tG,tDepth,tAO:U(this.aoB.texture),tVol:U(this.volB.texture),tSsr:U(this.ssrRT.texture),tCloud:U(null),uSunDisc:U(new T.Vector4(0,1,0,0)),uSunTint:U(new T.Vector3(1,1,1)),uMoon:U(new T.Vector4(0,1,0,0)),uMoonCol:U(new T.Vector3(1,1,1)),uHasCloud:U(0),uFlash:U(0)},{defines:tier.ssr?{HAS_SSR:''}:{}})
+    oColor=vec4(sound(c*v.a+v.rgb),0.); // the fourth value will be the share of rain, dust and smoke
+   }`.replace('void main()','uniform vec3 uSunTint;\n   void main()'),{...world,tSky:U(atmo.skyRT.texture),tDome:U(clouds.domeRT.texture),uNightSky:probe.night,tC,tG,tDepth,tAO:U(this.aoB.texture),tVol:U(this.volB.texture),tSsr:U(this.ssrRT.texture),tCloud:U(null),uSunDisc:U(new T.Vector4(0,1,0,0)),uSunTint:U(new T.Vector3(1,1,1)),uMoon:U(new T.Vector4(0,1,0,0)),uMoonCol:U(new T.Vector3(1,1,1)),uHasCloud:U(0),uFlash:U(0),uCloudAt:U(new T.Vector2())},{defines:tier.ssr?{HAS_SSR:''}:{}})
   // The scene is drawn with fewer pixels than the screen has, each time a fraction of a pixel to the side, and all these pictures are put together
   // in one of full size. First the memory: what the last picture knew of every point, as its mean brightness, how much that wavers, how far
-  // away it was, and how far it can be trusted; beside it, by how much the point has moved across the screen.
+  // away it was, and how far it can be trusted; beside it, by how much the point has moved across the screen, its own speed together with its kind
+  // (64: walks or drives, 128: moves and nobody knows how, 192: sky), and its mean brightness in the last few pictures only.
   this.mA=target(4,4,{count:2});this.mB=target(4,4,{count:2})
-  this.memo=new Pass('memory',COMMON+DEPTH+`uniform sampler2D tCur,tDepth,tMove,tOld;uniform mat4 uReproj;uniform vec2 uClip;uniform vec4 uKeep; // exposure, valid, gain of trust in one picture
+  this.memo=new Pass('memory',COMMON+DEPTH+`uniform sampler2D tCur,tDepth,tMove,tOld,tWay,tHist,tCloud,tDrift;uniform mat4 uReproj;uniform vec2 uClip;uniform float uPace;uniform vec4 uKeep; // this step of the clouds against the last one | exposure, valid, gain of trust in one picture, clouds: 1 how they move is known, 2 they race over the dome
    void main(){
     ivec2 p=ivec2(gl_FragCoord.xy),top=textureSize(tDepth,0)-1,at=p;float best=2.,deep=0.,m=0.,m2=0.;
     for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ivec2 q=clamp(p+ivec2(x,y),ivec2(0),top);float d=texelFetch(tDepth,q,0).r,l=lum(texelFetch(tCur,q,0).rgb)*uKeep.x;if(d<best){best=d;at=q;}deep=max(deep,d);l/=1.+l;m+=l;m2+=l*l;}
     m/=9.;float wide=sqrt(max(m2/9.-m*m,0.)),z=linDepth(best,uClip),zf=linDepth(deep,uClip);
-    vec4 q=uReproj*vec4(vec3(vUv,best)*2.-1.,1.);vec2 own=texelFetch(tMove,at,0).xy;bool wild=own.x>30.; // moves, but nobody knows how
-    vec2 by=vUv-(q.xy/q.w*.5+.5)+(wild?vec2(0.):own),h=vUv-by;o1=vec4(by,wild?1.:0.,0.);oColor=vec4(m,0.,z,0.);
+    vec4 q=uReproj*vec4(vec3(vUv,best)*2.-1.,1.);vec4 way=texelFetch(tMove,at,0);vec2 own=way.xy;bool wild=own.x>30.,live=way.z>.5; // moves, but nobody knows how | walks or drives by itself
+    vec2 by=vUv-(q.xy/q.w*.5+.5);float rest=best<1.?1.-smoothstep(.02,.2,length(by*vec2(top+1))):0.;by+=wild?vec2(0.):own;
+    // Nothing but sky: clouds go their own way, and what is close to one goes with it
+    if(best>=1.){if(uKeep.w>1.5)wild=true;else if(uKeep.w>.5){float thick=.03;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ivec2 q=clamp(p+ivec2(x,y),ivec2(0),top);float k=1.-texelFetch(tCloud,q,0).a;if(k>thick){thick=k;own=texelFetch(tDrift,q,0).ba;}}by+=own;}}
+    vec2 h=vUv-by;float go=min(best<1.&&wild?0.:length(own*vec2(top)),60.),kind=go+(best>=1.?192.:wild?128.:live?64.:0.);o1=vec4(by,kind,m);oColor=vec4(m,0.,z,0.);
     if(uKeep.y<.5||any(lessThan(h,vec2(0.)))||any(greaterThan(h,vec2(1.))))return;
-    // Something else stood there before: whatever was remembered belongs to that
-    float ze=q.w*z,off=1e9;ivec2 j=ivec2(floor(h*vec2(top+1)-.5));for(int k=0;k<4;k++)off=min(off,abs(texelFetch(tOld,clamp(j+ivec2(k&1,k>>1),ivec2(0),top),0).b-ze));
-    if(off>ze*(.02+abs(own.x)+abs(own.y))+(zf-z)*.7+.04)return;
-    // A brightness that leaves its usual range is news, such as a passing shadow
-    vec4 old=textureLod(tOld,h,0.);float d=m-old.r,jump=wild?1.:smoothstep(2.,4.5,abs(d)/(sqrt(max(old.g,0.))+.008+.03*old.r+.35*wide)),a=mix(.1,.7,jump);
-    oColor=vec4(mix(old.r,m,a),mix(old.g,d*d,a*.8),z,min(1.,old.a+uKeep.z)*(1.-jump));
-   }`,{tCur:U(this.hdr.texture),tDepth,tMove:U(this.gRT.textures[2]),tOld:U(null),uReproj:this.reproj,uClip:this.aoBlur.u.uClip,uKeep:U(new T.Vector4())},{outputs:2})
+    // Where something else stood before, what was remembered belongs to that; and the cloud that hid this sky has moved on. Somebody who
+    // stood there is something else as well, however close to what is there now; and where people and cars have been, nothing of them may stay behind.
+    float ze=q.w*z,lim=ze*(.02+abs(own.x)+abs(own.y))+(zf-z)*.7+.04,ws=0.,gone=0.,few=0.,all=0.,fall=0.;vec2 f=h*vec2(top+1)-.5;ivec2 j=ivec2(floor(f));f-=vec2(j);vec4 old=vec4(0.),any4=old;
+    for(int k=0;k<4;k++){ivec2 o=ivec2(k&1,k>>1),c=clamp(j+o,ivec2(0),top);vec4 v=texelFetch(tOld,c,0);
+     vec4 u=texelFetch(tWay,c,0);float was=mod(u.b,64.);bool lived=floor(u.b/64.)==1.;float w=(o.x==1?f.x:1.-f.x)*(o.y==1?f.y:1.-f.y)+1e-4;any4+=v*w;fall+=u.a*w;all+=w;
+     if(abs(v.b-ze)<=lim&&(best<1.?lived==live||max(was,go)<.3:abs(was*uPace-go)<=.8+.35*go)){old+=v*w;few+=u.a*w;ws+=w;}else if(lived&&was>.3&&v.b<(best<1.?ze+lim:ze-lim))gone+=w;}
+    if(ws<=gone){if(gone>0.)oColor.a=-1.;return;}old/=ws;few/=ws;float share=min(1.,ws*2.);
+    // With the camera at rest the outline of a thing belongs now to it and now to what is behind: one memory for both, or it would flicker
+    if(!live&&gone==0.){old=mix(old,any4/all,rest);few=mix(few,fall/all,rest);share=mix(share,1.,rest);}
+    // A brightness that leaves its usual range is news, such as a passing shadow. So is one that stays away from it: a thin line comes and goes, and
+    // the mean of the last few pictures keeps close to that of many (not so in the sky, where clouds change all the time). News is no wavering, or the
+    // shadow would be excused for a while after it has passed. With the camera at rest it is also held against what the picture itself still
+    // shows there, until the two agree.
+    float seen=0.;for(int k=0;k<4;k++){float l=lum(textureLod(tHist,h+(vec2(k&1,k>>1)-.5)*1.6/vec2(top+1),0.).rgb)*uKeep.x;seen+=.25*l/(1.+l);}
+    float usual=sqrt(max(old.g,0.))+mix(.008+.03*old.r+.35*wide,.002+.045*old.r+.7*wide,rest),d=m-few,late=mix(few,m,.35),jump=wild?1.:max(smoothstep(2.,4.5,abs(m-old.r)/usual),best<1.?smoothstep(.9,1.25,max(abs(late-mix(old.r,m,.1)),rest*abs(late-seen))/usual):0.);
+    o1.w=mix(few,m,mix(.35,1.,jump));oColor=vec4(mix(old.r,m,mix(.1,1.,jump)),mix(old.g,min(d*d,4.*usual*usual+1.-rest),.08)*(1.-.9*jump),z,min(1.,old.a+uKeep.z)*(1.-jump)*share); // trusted as far as it is the same thing
+    if(best>=1.)oColor.g*=1.-smoothstep(.3,1.5,go); // the rim of a racing cloud wavers; that must not excuse a white trail
+   }`,{tCur:U(this.hdr.texture),tDepth,tMove:U(this.gRT.textures[2]),tOld:U(null),tWay:U(null),tHist:U(null),tCloud:U(null),tDrift:U(null),uReproj:this.reproj,uClip:this.aoBlur.u.uClip,uPace:U(1),uKeep:U(new T.Vector4())},{outputs:2})
   // Then the picture of full size. Its fourth value counts how much each point has been given so far.
-  this.hA=target(4,4);this.hB=target(4,4)
-  this.taa=new Pass('temporal-aa',COMMON+`uniform sampler2D tCur,tHist,tMemo,tBy;uniform vec4 uSize,uTaa,uTune;uniform vec3 uMost;uniform vec2 uJit; // sizes of the pictures and of the screen | exposure, valid, everything at rest | most to count when moving, calm, at rest
+  const kept=()=>{const t=target(4,4,{count:2});t.textures[1].format=T.RGFormat;return t}
+  this.hA=kept();this.hB=kept();this.steadyRT=target(4,4);this.steadyOld=target(4,4)
+  // What was seen before is never drawn over again to follow the camera: that would soften it a little every time, and thin lines would lag behind.
+  // It moves by whole points, and each point remembers by how much it now lies off the middle (tOff). Only the picture that is shown is set straight.
+  const KEPT=`uniform sampler2D tHist,tOff;uniform vec4 uSize,uTaa; // sizes of the pictures and of the screen | exposure, valid, everything at rest
+   vec3 tm(vec3 c){c*=uTaa.x;return c/(1.+max(c.r,max(c.g,c.b)));}vec3 un(vec3 c){c=max(c,vec3(0.));return min(c/max(1.-max(c.r,max(c.g,c.b)),1e-4)/uTaa.x,vec3(6e4));}
+   vec3 smoothly(sampler2D t,vec2 uv){vec2 s=uSize.zw,px=1./s,p=uv*s,c=floor(p-.5)+.5,f=p-c,w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f),w12=w1+w2,o=w2/w12;
+    vec2 a=(c-1.)*px,b=(c+o)*px,d=(c+2.)*px;vec4 r=vec4(tm(textureLod(t,vec2(b.x,a.y),0.).rgb),1.)*(w12.x*w0.y)+vec4(tm(textureLod(t,vec2(a.x,b.y),0.).rgb),1.)*(w0.x*w12.y)+vec4(tm(textureLod(t,b,0.).rgb),1.)*(w12.x*w12.y)+vec4(tm(textureLod(t,vec2(d.x,b.y),0.).rgb),1.)*(w3.x*w12.y)+vec4(tm(textureLod(t,vec2(b.x,d.y),0.).rgb),1.)*(w12.x*w3.y);return max(r.rgb/r.a,vec3(0.));}
+  `
+  this.taa=new Pass('temporal-aa',COMMON+KEPT+`uniform sampler2D tCur,tShown,tMemo,tBy;uniform vec4 uTune;uniform vec3 uMost;uniform vec2 uJit; // most to count when moving, calm, at rest
    vec3 ycc(vec3 c){return vec3(dot(c,vec3(.25,.5,.25)),dot(c,vec3(.5,0.,-.5)),dot(c,vec3(-.25,.5,-.25)));}vec3 rgb(vec3 c){float t=c.x-c.z;return vec3(t+c.y,c.x+c.z,t-c.y);}
-   vec3 tm(vec3 c){c*=uTaa.x;return c/(1.+max(c.r,max(c.g,c.b)));}vec3 un(vec3 c){c=max(c,vec3(0.));return c/max(1.-max(c.r,max(c.g,c.b)),1e-4)/uTaa.x;}
-   vec3 hist(vec2 uv){vec2 s=uSize.zw,px=1./s,p=uv*s,c=floor(p-.5)+.5,f=p-c,w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f),w12=w1+w2,o=w2/w12;
-    vec2 a=(c-1.)*px,b=(c+o)*px,d=(c+2.)*px;vec4 r=vec4(tm(textureLod(tHist,vec2(b.x,a.y),0.).rgb),1.)*(w12.x*w0.y)+vec4(tm(textureLod(tHist,vec2(a.x,b.y),0.).rgb),1.)*(w0.x*w12.y)+vec4(tm(textureLod(tHist,b,0.).rgb),1.)*(w12.x*w12.y)+vec4(tm(textureLod(tHist,vec2(d.x,b.y),0.).rgb),1.)*(w3.x*w12.y)+vec4(tm(textureLod(tHist,vec2(b.x,d.y),0.).rgb),1.)*(w12.x*w3.y);return max(r.rgb/r.a,vec3(0.));}
    void main(){
-    vec2 g=vUv*uSize.xy;ivec2 p=ivec2(floor(g)),top=ivec2(uSize.xy)-1;float fine=uSize.z*uSize.w/(uSize.x*uSize.y);
+    ivec2 at=ivec2(gl_FragCoord.xy),top=ivec2(uSize.xy)-1,end=ivec2(uSize.zw)-1;ivec2 low=clamp(ivec2(floor(vUv*uSize.xy)),ivec2(0),top);vec4 way=texelFetch(tBy,low,0);vec2 by=way.xy,h=vUv-by,r=vec2(0.);
+    bool fresh=uTaa.y<.5||texelFetch(tMemo,low,0).a<0.||any(lessThan(h,vec2(0.)))||any(greaterThan(h,vec2(1.)));vec3 H=vec3(0.);float n=0.,go=length(by*uSize.zw);
+    if(uTaa.z>.5||go<.004){if(!fresh){vec4 k=texelFetch(tHist,at,0);vec2 o=texelFetch(tOff,at,0).xy;bool off=dot(o,o)>1e-5;H=tm(off?texelFetch(tShown,at,0).rgb:k.rgb);n=off?min(k.a,10.):k.a;}} // come to rest: back to the middle, once
+    else if(uTaa.y>.5){ // the point that comes nearest; what comes into the picture joins the rows that are there
+     vec2 q=h*uSize.zw;ivec2 j=clamp(ivec2(floor(q)),ivec2(0),end);r=vec2(j)+.5+texelFetch(tOff,j,0).xy-q;
+     if(fresh)r-=floor(r+.5);
+     else{j=clamp(j-ivec2(floor(r+.5)),ivec2(0),end);r=vec2(j)+.5+texelFetch(tOff,j,0).xy-q;vec4 k=texelFetch(tHist,j,0);H=tm(k.rgb);n=k.a;
+      if(max(abs(r.x),abs(r.y))>.65){r-=floor(r+.5);vec2 z=h+r/uSize.zw;fresh=any(lessThan(z,.5/uSize.zw))||any(greaterThan(z,1.-.5/uSize.zw));H=smoothly(tShown,z);if(way.b<192.)n=min(n,3.);}}} // none is near: a new one in the rows that are there, out of the picture shown last. It counts little, for that picture is softer than the points (clouds are soft themselves); beyond its outermost points everything is new
+    vec2 g=(vUv+r/uSize.zw)*uSize.xy;ivec2 p=ivec2(floor(g));float fine=uSize.z*uSize.w/(uSize.x*uSize.y);
     vec3 m=vec3(0.),m2=m,A=m,B=m;float a=0.,b=0.,veil=0.;
     for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ivec2 q=p+ivec2(x,y);vec4 k=texelFetch(tCur,clamp(q,ivec2(0),top),0);vec3 s=ycc(tm(k.rgb));veil=max(veil,k.a);vec2 e=vec2(q)+.5-uJit-g;float d=dot(e,e),u=exp(-2.29*d),v=exp(-2.29*d*fine);
      m+=s;m2+=s*s;A+=s*u;a+=u;B+=s*v;b+=v;}
-    A/=a;m/=9.;m2/=9.;vec2 by=texelFetch(tBy,clamp(p,ivec2(0),top),0).xy,h=vUv-by;
-    if(uTaa.y<.5||any(lessThan(h,vec2(0.)))||any(greaterThan(h,vec2(1.)))){oColor=vec4(un(rgb(A)),b);return;}
-    vec4 M=textureLod(tMemo,vUv,0.);float t=M.a*(1.-smoothstep(.01,.10,veil)),go=length(by*uSize.zw),calm=smoothstep(.3,1.,t)*(1.-smoothstep(.02,.3,go)),n=textureLod(tHist,h,0.).a;
-    vec3 H=ycc(go<.004?tm(texelFetch(tHist,ivec2(gl_FragCoord.xy),0).rgb):hist(h));
+    A/=a;m/=9.;m2/=9.;o1=vec4(r,0.,0.);
+    if(fresh){oColor=vec4(un(rgb(A)),b);return;}
+    vec4 M=textureLod(tMemo,vUv,0.);float t=max(M.a,0.)*(1.-smoothstep(.01,.10,veil)),calm=smoothstep(.3,1.,t)*(1.-smoothstep(.02,.3,go));H=ycc(H);
     if(uTaa.z>.5)n=min(n,uMost.z);
     else{ // what was seen before counts as far as it fits to what is seen around the point now
-     vec3 sg=sqrt(max(m2-m*m,vec3(0.)))*mix(uTune.x,mix(uTune.y,uTune.z,calm),t)+.0015+sqrt(max(M.g,0.))*t*3.,v=H-m,r=abs(v/sg);H=m+v/max(1.,max(r.x,max(r.y,r.z)));
-     n=min(n,mix(uMost.x,uMost.y,calm))*mix(uTune.w,1.,t);}
+     vec3 sg=sqrt(max(m2-m*m,vec3(0.)))*mix(uTune.x,mix(uTune.y,uTune.z,calm),t)+.0015+sqrt(max(M.g,0.))*smoothstep(.65,1.,t)*3.*(floor(way.b/64.)==1.?1.-smoothstep(.1,.6,mod(way.b,64.)):1.),v=H-m,k=abs(v/sg);H=m+v/max(1.,max(k.x,max(k.y,k.z)));
+     n=min(n,mix(uMost.x,uMost.y,calm))*mix(uTune.w,1.,min(1.,t*3.));}
     float full=smoothstep(0.,4.,n),w=mix(a,b,full);vec3 c=mix(A,B/max(b,1e-4),full*step(1e-3,b));
     oColor=vec4(un(rgb((H*n+c*w)/(n+w))),n+w);
-   }`,{tCur:U(this.hdr.texture),tHist:U(null),tMemo:U(null),tBy:U(null),uSize:U(new T.Vector4()),uTaa:U(new T.Vector4()),uTune:U(new T.Vector4(1,2.5,4,.12)),uMost:U(new T.Vector3(14,26,110)),uJit:U(new T.Vector2())})
+   }`,{tCur:U(this.hdr.texture),tHist:U(null),tOff:U(null),tShown:U(this.steadyRT.texture),tMemo:U(null),tBy:U(null),uSize:U(new T.Vector4()),uTaa:U(new T.Vector4()),uTune:U(new T.Vector4(1,2.5,4,.12)),uMost:U(new T.Vector3(14,26,110)),uJit:U(new T.Vector2())},{outputs:2})
+  // Where the rows of two movements meet, every neighbour lies elsewhere and is asked for its place; everywhere else all lie off by the same amount.
+  this.steady=new Pass('set-straight',COMMON+KEPT+`uniform sampler2D tShown,tBy;float key(float x){x=abs(x);return x<1.?1.+x*x*(-2.5+1.5*x):x<2.?2.+x*(-4.+x*(2.5-.5*x)):0.;}
+   void main(){
+    ivec2 at=ivec2(gl_FragCoord.xy),end=ivec2(uSize.zw)-1;vec2 o=texelFetch(tOff,at,0).xy,px=1./uSize.zw,e=vec2(0.);
+    for(int i=0;i<4;i++){vec2 d=i==0?vec2(1.5,.5):i==1?vec2(-.5,1.5):i==2?vec2(-1.5,-.5):vec2(.5,-1.5);e=max(e,abs(textureLod(tOff,vUv+d*px,0.).xy-o));}
+    if(max(e.x,e.y)<.03){oColor=vec4(un(dot(o,o)<1e-5?tm(texelFetch(tHist,at,0).rgb):smoothly(tHist,vUv-o*px)),1.);return;}
+    vec4 s=vec4(0.),g=s;vec2 a=vec2(0.),b=a;vec3 X=vec3(0.),Y=X,v=X,lo=vec3(9.),hi=X;
+    for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){ivec2 q=clamp(at+ivec2(x,y),ivec2(0),end);vec2 d=vec2(q-at)+texelFetch(tOff,q,0).xy;vec4 c=vec4(tm(texelFetch(tHist,q,0).rgb),1.);float k=key(d.x)*key(d.y),w=exp(-2.5*dot(d,d));
+     s+=c*k;a+=d*k;g+=c*w;b+=d*w;X+=c.rgb*(w*d.x);Y+=c.rgb*(w*d.y);v+=w*vec3(d*d,d.x*d.y);lo=min(lo,c.rgb);hi=max(hi,c.rgb);}
+    // They do not lie evenly round the middle: their mean is moved there along the slope of the picture
+    g.rgb/=g.a;b/=g.a;v=v/g.a-vec3(b*b-.002,b.x*b.y);X=X/g.a-g.rgb*b.x;Y=Y/g.a-g.rgb*b.y;float D=v.x*v.y-v.z*v.z;vec3 U=(X*v.y-Y*v.z)/D,V=(Y*v.x-X*v.z)/D;
+    // A picture that shrinks drops a row now and then and leaves a gap. There the picture shown last knows better than a mean across it,
+    // but not at the rim of a cloud, where two movements meet
+    g.rgb-=U*b.x+V*b.y;if(s.a<.8&&uTaa.y>.5){vec4 way=texelFetch(tBy,ivec2(vUv*uSize.xy),0);vec2 h=vUv-way.xy;if(way.b<192.&&all(greaterThan(h,.5*px))&&all(lessThan(h,1.-.5*px)))g.rgb=smoothly(tShown,h);}
+    oColor=vec4(un(clamp(mix(g.rgb,(s.rgb-U*a.x-V*a.y)/max(s.a,.05),smoothstep(.4,.8,s.a)),lo,hi)),1.);
+   }`,{tHist:U(null),tOff:U(null),tShown:U(null),tBy:U(null),uSize:this.taa.u.uSize,uTaa:this.taa.u.uTaa})
   this.dofRT=target(4,4);this.lensRT=target(4,4);this.mbRT=target(4,4)
   const DOF=COMMON+DEPTH+`uniform vec4 uDof;uniform vec2 uClip,uPx,uOff;uniform sampler2D tDepth; // uOff: how far the depth picture is shifted this time
    float coc(float d){return clamp(uDof.y*(d-uDof.x)/max(d,.01),-uDof.z,uDof.z);}`
@@ -200,7 +246,7 @@ export class Post{
    vec3 ghosts(vec2 uv){float v=texelFetch(tFlare,ivec2(0),0).r*uFl.z;if(v<=0.)return vec3(0.);vec2 s=uFl.xy-.5,p=uv-.5;p.x*=uFl.w;s.x*=uFl.w;vec3 c=vec3(0.);
     float K[6]=float[6](-.35,-.62,.38,-1.05,1.45,-1.6),R[6]=float[6](.05,.028,.018,.11,.07,.21);vec3 Q[6]=vec3[6](vec3(.9,.55,.25),vec3(.3,.8,.55),vec3(.95,.5,.2),vec3(.35,.45,.95),vec3(.8,.35,.2),vec3(.25,.35,.6));
     for(int i=0;i<6;i++){float d=length(p-s*K[i]);float r=R[i];c+=Q[i]*(1.-smoothstep(r*.82,r,d))*(.35+.65*smoothstep(r*.3,r*.95,d))*.010;}
-    float d=length(p-s);c+=vec3(1.,.82,.6)*exp(-d*7.5)*.075+vec3(1.,.9,.75)*exp(-d*2.4)*.022;float a=atan(p.y-s.y,p.x-s.x);c+=vec3(1.,.86,.68)*pow(.5+.5*sin(a*9.+sin(a*5.)*2.),6.)*exp(-d*9.)*.05;return c*v*uSunC;}
+    float d=length(p-s);c+=vec3(1.,.82,.6)*exp(-d*7.5)*.075+vec3(1.,.9,.75)*exp(-d*2.4)*.022;float a=atan(p.y-s.y,p.x-s.x);c+=vec3(1.,.86,.68)*pow(sat(.5+.5*sin(a*9.+sin(a*5.)*2.)),6.)*exp(-d*9.)*.05;return c*v*uSunC;}
    void main(){
     vec2 q=vUv-.5;float r2=dot(q*vec2(uFl.w,1.),q*vec2(uFl.w,1.));vec3 c;
     #ifdef CHROMA
@@ -235,15 +281,15 @@ export class Post{
   w=max(8,w|0);h=max(8,h|0);W=max(w,W|0);H=max(h,H|0);const inner=this.w!==w||this.h!==h,outer=this.W!==W||this.H!==H;if(!inner&&!outer)return
   const carry=(a,b,x,y,copy=this.copy)=>{this[b].setSize(x,y);copy.u.tC.value=this[a].texture;copy.render(this.r,this[b]);[this[a],this[b]]=[this[b],this[a]]},px=(p,x,y)=>p.u.uPx.value.set(1/x,1/y);this.still=0
   if(outer){
-   this.W=W;this.H=H;if(this.valid||this.same)carry('hA','hB',W,H);if(this.held)carry('heldRT','ldr',W,H)
-   for(const t of [this.hA,this.hB,this.lensRT,this.mbRT,this.ldr,this.heldRT])t.setSize(W,H);this.dofRT.setSize(Math.ceil(W/2),Math.ceil(H/2))
+   this.W=W;this.H=H;if(this.valid||this.same){carry('hA','hB',W,H,this.copy2);carry('steadyRT','steadyOld',W,H)}if(this.held)carry('heldRT','ldr',W,H)
+   for(const t of [this.hA,this.hB,this.steadyRT,this.steadyOld,this.lensRT,this.mbRT,this.ldr,this.heldRT])t.setSize(W,H);this.dofRT.setSize(Math.ceil(W/2),Math.ceil(H/2))
    this.bl.forEach((t,i)=>t.setSize(max(2,W>>(i+1)),max(2,H>>(i+1))));this.bu.forEach((t,i)=>t.setSize(max(2,W>>(i+1)),max(2,H>>(i+1))));for(const t of [this.stA,this.stB])t.setSize(max(4,W>>3),max(4,H>>3))
    px(this.dof,W,H);px(this.dofMix,W,H)
   }
   if(inner){
    this.w=w;this.h=h;if(this.valid||this.same)carry('mA','mB',w,h,this.copy2);const hw=Math.ceil(w/2),hh=Math.ceil(h/2),vs=this.tier.volScale||2,vw=Math.ceil(w/vs),vh=Math.ceil(h/vs)
    for(const t of [this.gRT,this.hdr,this.mA,this.mB])t.setSize(w,h);for(const t of [this.aoA,this.aoB,this.ssrRT])t.setSize(hw,hh);for(const t of [this.volA,this.volB])t.setSize(vw,vh)
-   const cs=this.tier.cloudScale||2;if(this.tier.clouds)this.clouds.resize(Math.ceil(w/cs),Math.ceil(h/cs),this.copy);px(this.ao,hw,hh);px(this.aoBlur,hw,hh);px(this.volBlur,vw,vh)
+   px(this.ao,hw,hh);px(this.aoBlur,hw,hh);px(this.volBlur,vw,vh)
   }
   this.taa.u.uSize.value.set(this.w,this.h,this.W,this.H);this.r.setRenderTarget(null)
  }
@@ -257,7 +303,7 @@ export class Post{
   // A camera at rest keeps every point exactly where it was; rounding would let the picture creep.
   if(this.valid&&!VP.equals(this.prevVP))this.reproj.value.copy(VP).invert().premultiply(this.prevVP);else this.reproj.value.identity()
   this.still=still?this.still+1:0
-  const [jx,jy]=HALTON[f%(W>w*1.1?32:16)],pj=cam.projectionMatrix,e8=pj.elements[8],e9=pj.elements[9]
+  const [jx,jy]=HALTON[f%128],pj=cam.projectionMatrix,e8=pj.elements[8],e9=pj.elements[9]
   pj.elements[8]+=jx*2/w;pj.elements[9]+=jy*2/h;cam.projectionMatrixInverse.copy(pj).invert()
   this.P.value.copy(pj);this.invP.value.copy(cam.projectionMatrixInverse);this.V.value.copy(cam.matrixWorldInverse);this.invVP.value.multiplyMatrices(cam.matrixWorld,cam.projectionMatrixInverse);this.eye.value.setFromMatrixPosition(cam.matrixWorld);cam.userData.lines=H
   this.aoBlur.u.uClip.value.set(cam.near,cam.far);this.shared.uPrevVP.value.copy(this.valid?this.prevVP:VP);for(const m of this.movers)m.u.value=m.at===f?1:0
@@ -271,16 +317,17 @@ export class Post{
   // Mirrors show the picture before. After a cut there is none, and what they last held belongs to another place.
   if(this.ssr){if(this.valid||this.same){this.ssr.u.tHist.value=this.hA.texture;this.ssr.u.uFr.value=f%64;this.ssr.render(r,this.ssrRT)}else{r.setRenderTarget(this.ssrRT);r.clear(true,false,false)}}
   const c=this.comp.u
-  // Clouds are averaged over a tenth of a second. With few pictures a second that is fewer of them, or a fast cloud would drag its outline behind it.
-  if(t.clouds){const rot=this.prevRotVP||(this.prevRotVP=new T.Matrix4());c.tCloud.value=this.clouds.renderView(cam,this.invVP.value,this.valid?rot:VP,this.gRT.depthTexture,f,this.still?1/min(this.still+1,40):min(.35,max(.16,1-Math.exp(-dt*10.5))));c.uHasCloud.value=1}else c.uHasCloud.value=0
+  const race=t.clouds?1:this.clouds.haste(dt)>.05?2:0;if(!t.clouds)this.clouds.was.copy(this.clouds.field.uCloudOff.value)
+  if(t.clouds){c.tCloud.value=this.clouds.renderView(cam,VP,this.prevRotVP||VP,this.gRT.depthTexture,f,dt,this.still>1,w,h,t.cloudScale||2);c.uCloudAt.value.set(jx/w,jy/h);c.uHasCloud.value=1}else c.uHasCloud.value=0
   c.uSunDisc.value.set(s.sun.x,s.sun.y,s.sun.z,s.disc??1);c.uSunTint.value.copy(s.sunTint);c.uMoon.value.set(s.moon.x,s.moon.y,s.moon.z,s.moonPower??0);c.uFlash.value=s.flash
   this.comp.render(r,this.hdr)
   if(fx&&fx.children.length){r.setRenderTarget(this.hdr);r.render(fx,cam)}
   pj.elements[8]=e8;pj.elements[9]=e9;cam.projectionMatrixInverse.copy(pj).invert()
-  const k=this.memo.u,u=this.taa.u;k.tOld.value=this.mA.textures[0];k.uKeep.value.set(s.exposure,this.valid?1:0,.09);this.memo.render(r,this.mB);[this.mA,this.mB]=[this.mB,this.mA]
-  u.tHist.value=this.hA.texture;u.tMemo.value=this.mA.textures[0];u.tBy.value=this.mA.textures[1];u.uJit.value.set(-jx,-jy);u.uTaa.value.set(s.exposure,this.valid?1:0,this.still>1?1:0,0)
+  const k=this.memo.u,u=this.taa.u;k.tOld.value=this.mA.textures[0];k.tWay.value=this.mA.textures[1];k.tHist.value=this.hA.textures[0];k.uKeep.value.set(s.exposure,this.valid?1:0,.34,race);if(t.clouds){k.tCloud.value=c.tCloud.value;k.tDrift.value=this.clouds.moves;k.uPace.value=this.clouds.pace}this.memo.render(r,this.mB);[this.mA,this.mB]=[this.mB,this.mA]
+  u.tHist.value=this.hA.textures[0];u.tOff.value=this.hA.textures[1];u.tShown.value=this.steadyRT.texture;u.tMemo.value=this.mA.textures[0];u.tBy.value=this.mA.textures[1];u.uJit.value.set(-jx,-jy);u.uTaa.value.set(s.exposure,this.valid?1:0,this.still>1?1:0,0)
   this.taa.render(r,this.hB);[this.hA,this.hB]=[this.hB,this.hA]
-  let cur=this.hA.texture
+  let cur=this.hA.textures[0]
+  if(this.still<2){const q=this.steady.u;q.tHist.value=cur;q.tOff.value=this.hA.textures[1];q.tShown.value=this.steadyRT.texture;q.tBy.value=this.mA.textures[1];this.steady.render(r,this.steadyOld);[this.steadyRT,this.steadyOld]=[this.steadyOld,this.steadyRT];cur=this.steadyRT.texture}
   if(s.dof.amount>0){this.dof.u.uOff.value.set(jx/w,jy/h);const k=s.dof.amount*H*.5,m=min(t.dofMax||26,H*.024);this.dof.u.uDof.value.set(s.dof.focus,k,m,0);this.dof.u.tC.value=cur;this.dofMix.u.tC.value=cur;this.dof.render(r,this.dofRT);this.dofMix.render(r,this.lensRT);cur=this.lensRT.texture}
   if(s.shutter>0&&this.valid&&!this.still){this.mb.u.tC.value=cur;this.mb.u.tBy.value=this.mA.textures[1];this.mb.u.uMb.value.set(min(1,s.shutter/30/max(dt,1/240)),W,H,H*.016);this.mb.render(r,this.mbRT);cur=this.mbRT.texture}
   let src=cur,sw=W,sh=H;const n=min(7,max(3,floor(Math.log2(H))-2))

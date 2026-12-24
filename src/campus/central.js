@@ -110,9 +110,9 @@ function structure({Kit,engine,detail,site}){
  grid([3.49,6.99,9.99,13.4,17.2].map(x=>[.25,5.3].map(y=>u(Q[2],Q[1],17.58-x,-y))),1)
  grid([.35,4.4,8.6,12.8,17,21.2].map(x=>[.25,5.8,11.2].map(y=>u([14.9,20.6],[3.2,2.4],21.64-x,y))))
  col.push([3.5,-4.8,0],[9.9,-3.4,0],[9.9,-10,0],[14,-3.6,0],[17.2,-8.3,0],[17,-3.6,0])
- // stair and lift core climbs one storey ahead of the floors
+ // stair and lift core climbs just ahead of the floors, each storey on the finished one
  k.mat('concrete',CON)
- for(let i=0;i<7;i++){const z0=i?FL[i]:7,z1=i<6?FL[i+1]:30.05,x0=12.95;k.piece({birth:max(.02,B(i)-.07)},()=>{for(const [a,b,c,d] of [[x0,-2.3,15.65,-2.1],[x0,1.5,15.65,1.7],[x0,-2.1,x0+.2,1.5],[15.45,-2.1,15.65,1.5]])k.box(a,b,z0,c,d,z1,'b')})}
+ for(let i=0;i<7;i++){const z0=i?FL[i]:7,z1=i<6?FL[i+1]:30.05,x0=12.95;k.piece({birth:.095*i},()=>{for(const [a,b,c,d] of [[x0,-2.3,15.65,-2.1],[x0,1.5,15.65,1.7],[x0,-2.1,x0+.2,1.5],[15.45,-2.1,15.65,1.5]])k.box(a,b,z0,c,d,z1,'b')})}
  const low=(rear,i)=>rear?RF[i]:i===7?30.28:FL[i]
  for(let i=0;i<7;i++){
   parts.forEach((q,n)=>{const top=low(n===4,i)-.07,r=i===1&&n<2?q.map(p=>p===I(21)?[12.4,-9.3]:p===I(22)?[20.2,-25]:p):q;k.piece({birth:B(i)+n*.012},()=>k.prism(r,top-.16,top,{bottom:true}))})
@@ -205,13 +205,14 @@ function blind(k,x0,x1,z1,z0,{y=.12,flare=0,seed=0}={}){
   k.use('cloth','#8d8676',()=>k.fine(()=>{for(const q of [.12,.5,.88]){const x=x0+(x1-x0)*q;part.forEach(([a,b])=>k.face([[x-.01,at(b)-.012,z1-h*b],[x+.01,at(b)-.012,z1-h*b],[x+.01,at(a)-.012,z1-h*a],[x-.01,at(a)-.012,z1-h*a]]))}}))})})
 }
 // Pair of goosenecks that carry the rails: each stands in an iron shoe on the face of the parapet, leans out round the coping and comes back to the upper rail.
-const hooks=(k,x,z)=>{for(const q of [x-.125,x+.125]){k.use('iron','#b3afa4',()=>k.fine(()=>k.tube([[q,-.045,z-.25],[q,-.1,z-.1],[q,-.125,z+.05],[q,-.1,z+.18],[q,-.02,z+.285],[q,.1,z+.312]],.0175,6)))
+// From the street one of them is a picture point wide; a pale grey would sparkle there before the dark balconies.
+const hooks=(k,x,z)=>{for(const q of [x-.125,x+.125]){k.use('iron','#837f76',()=>k.fine(()=>k.tube([[q,-.045,z-.25],[q,-.1,z-.1],[q,-.125,z+.05],[q,-.1,z+.18],[q,-.02,z+.285],[q,.1,z+.312]],.021,6)))
  k.use('iron','#57534b',()=>{k.box(q-.03,-.075,z-.31,q+.03,-.012,z-.19,'k');k.fine(()=>k.box(q-.045,-.012,z-.34,q+.045,0,z-.15,'k'),.5)})}}
 // Blind rolled up in its canvas sleeve under the soffit: flat-sided, a little crooked, with straps, and two cords tied to the rail below.
 const rolled=(k,x0,x1,z,{y=.16,h=.2,slope=.05,rail}={})=>k.one(()=>{const P=[[-.03,-1],[.03,-1],[.065,-.62],[.07,-.2],[.035,0],[-.035,0],[-.07,-.2],[-.065,-.62]],at=(x,[a,b])=>[x,y-a,z-slope*(x-x0)/(x1-x0)+b*h],n=P.length
  k.use('cloth','#85775f',()=>{for(let i=0;i<n;i++)k.face([at(x0,P[i]),at(x1,P[i]),at(x1,P[(i+1)%n]),at(x0,P[(i+1)%n])]);k.face(P.map(q=>at(x0,q)));k.face(P.map(q=>at(x1,q)).reverse())})
- k.use('cloth','#aaa28f',()=>k.fine(()=>{for(const t of [.08,.5,.92]){const u=x0+(x1-x0)*t,q=P.map(([a,b])=>[a*1.1,b*1.02+.01]);for(let i=0;i<n;i++)k.face([at(u-.018,q[i]),at(u+.018,q[i]),at(u+.018,q[(i+1)%n]),at(u-.018,q[(i+1)%n])])}
-  if(rail)for(const t of [.3,.36]){const u=x0+(x1-x0)*t;k.tube([[u+(t<.33?-.13:.13),y+.02,z-slope*t-.06],[x0+(x1-x0)*.33,.1,rail]],.006,3)}}))})
+ k.use('cloth','#aaa28f',()=>k.fine(()=>{for(const t of [.08,.5,.92]){const u=x0+(x1-x0)*t,q=P.map(([a,b])=>[a*1.1,b*1.02+.01]);for(let i=0;i<n;i++)k.face([at(u-.018,q[i]),at(u+.018,q[i]),at(u+.018,q[(i+1)%n]),at(u-.018,q[(i+1)%n])])}}))
+ if(rail)k.use('cloth','#5d574a',()=>k.fine(()=>{for(const t of [.3,.36]){const u=x0+(x1-x0)*t;k.tube([[u+(t<.33?-.13:.13),y+.02,z-slope*t-.06],[x0+(x1-x0)*.33,.1,rail]],.007,3)}}))})
 // Boarded screen between two wards' stretches of verandah, a round window with bars at eye level. x along the balcony, z the floor, y0-y1 its depth.
 const screen=(k,x,z,{y0=.32,y1=3.3,R=.29,yc=1.5,zc=1.6,colour='#d9d4c6'}={})=>k.one(()=>k.frame(x,0,z,0,()=>k.use('paint',colour,()=>{
  const n=k.detail<.5?8:16,H=.42,t=.016,ring=(rad,i)=>{const a=2*PI*i/n;return [yc+rad*cos(a),zc+rad*sin(a)]},sq=i=>{const a=2*PI*i/n,c=cos(a),s=sin(a),m=H/max(abs(c),abs(s));return [yc+m*c,zc+m*s]}
@@ -811,7 +812,7 @@ function glazing({Kit,engine,detail}){
   ...[[14.78,16.32],[18.4,19.9],[21.75,23.2],[25.2,26.65],[28.78,30.3]].map(([z,t])=>({x:3.75,z,w:.55,h:t-z})),...[[14.83,16.35],[19.25,19.8],[22.72,23.24],[26.06,26.62],[29.55,30.36]].map(([z,t])=>({x:5.27,z,w:.98,h:t-z}))]
  run(k,[X1,G],[X2,G],L=>{
   k.mat('paintwall',PATCH)
-  for(let i=0;i<7;i++)[0,1.6,3.3,4.9,L].reduce((a,b,n)=>{const O=NEW.filter(o=>o.z>=GZ[i]&&o.z<GZ[i+1]&&o.x>=a&&o.x<b),t=.27+.03*(6-i)+n*.006;k.piece({birth:t},()=>k.use('paintwall','#e4e2db',()=>k.wall(a,GZ[i],b,GZ[i+1],O,{y:-.012,depth:.13,runs:.95})));for(const o of O)k.piece({birth:t+.02},()=>{brown(k,o.x,o.z,o.w,o.h,undefined,{tilt:o.x===3.75&&(i===3||i===5)?22:0,slide:o.w>.8&&i===4?.5:0});k.box(o.x-.05,-.05,o.z-.035,o.x+o.w+.05,.03,o.z,'kb')});return b})
+  for(let i=0;i<7;i++)[0,1.6,3.3,4.9,L].reduce((a,b,n)=>{const O=NEW.filter(o=>o.z>=GZ[i]&&o.z<GZ[i+1]&&o.x>=a&&o.x<b),t=.27+.03*(6-i)+n*.006;k.piece({birth:t},()=>k.use('paintwall','#e4e2db',()=>k.wall(a,GZ[i],b,GZ[i+1],O,{y:-.012,depth:.13,runs:.95,under:i>3?.62:.25})));for(const o of O)k.piece({birth:t+.02},()=>{brown(k,o.x,o.z,o.w,o.h,undefined,{tilt:o.x===3.75&&(i===3||i===5)?22:0,slide:o.w>.8&&i===4?.5:0});k.box(o.x-.05,-.05,o.z-.035,o.x+o.w+.05,.03,o.z,'kb')});return b})
   // where the old windows were walled up the new plaster still shows: patches that do not quite match, with a seam round them
   for(const [x,z,w,h,c,t] of [[5.17,18.42,1.5,1.62,'#dbd9d1',.36],[5.17,21.84,1.5,1.62,'#e8e7e0',.33],[5.2,25.26,1.44,1.62,'#d8d6cd',.3],[.42,21.32,.64,2.46,'#dddbd3',.34],[3.68,17.9,.7,.44,'#d9d7ce',.36],[.44,28.56,.6,1.82,'#e7e6df',.3]])k.piece({birth:t+.06},()=>{const q=NEW.filter(o=>o.x>=x&&o.x<x+w&&o.z>=z&&o.z<z+h).map(o=>({x:o.x-.06,z:o.z-.04,w:o.w+.12,h:o.h+.05}));k.use('paintwall',c,()=>k.wall(x,z,x+w,z+h,q,{y:-.0205,reveal:false,runs:0,under:.25}));k.use('flat','#a9a69b',()=>k.fine(()=>{for(const [a,b,u,v] of [[x,z,x+w,z+.009],[x,z+h-.009,x+w,z+h],[x,z,x+.009,z+h],[x+w-.009,z,x+w,z+h]])k.face([[a,-.029,b],[u,-.029,b],[u,-.029,v],[a,-.029,v]])}))})
   // flat coping where the curved gable stood, with a light handrail; thin drip lines at the floors
@@ -971,8 +972,8 @@ export function build(ctx){
  const {site,plant,person}=ctx,W=site.WHEN,bones=structure(ctx),shell=envelope(ctx),fit=fittings(ctx),porch=entrance(ctx),gate=lattice(ctx),glass=glazing(ctx),cool=coolers(ctx),wing=rightWing(ctx),war=wartime(ctx),age=aged(ctx),
   loft=fittings(ctx,true),first=roof32(ctx),added=raised(ctx),crest=crest50(ctx),white=lights57(ctx),ink=dark(ctx),ink2=dark(ctx,true),stack=flue57(ctx),nook=lookout(ctx),shaft=shaft67(ctx),huts=boxes(ctx),tower=roof80(ctx),bridge=link(ctx),
   poles=[staging(ctx,'central staging 1950',61,[[REAR[6],[14.9,20.6],[3.2,2.4],[3.2,-5]],[STAIR[0],[4.75,-8.58]]],30.2,35.3),staging(ctx,'central staging 1987',62,[[[3.2,1.9],[3.2,-5]],[STAIR[0],[4.75,-8.58]]],34.4,40.4),staging(ctx,'central staging 2007',63,[[spot(P[2],P[3],-6.3,7.1),spot(P[2],P[3],22.4,7.1)]],30.24,34.4,{stand:true})],all=[bones,shell,fit,porch,gate,glass,cool,wing,war,age,loft,first,added,crest,white,ink,ink2,stack,nook,shaft,huts,tower,bridge,...poles]
- const [c0,c1]=W.central.in,[g0,g1]=W.centralGlazed.in,cs=c1-c0,gs=g1-g0,w=(a,b)=>[c0+cs*a,c0+cs*b],gw=(a,b)=>[g0+gs*a,g0+gs*b],bulbs={value:{x:0,y:0,z:0}} // the lamps are out by day and while the town is dark
- for(const b of [fit,loft,porch])b.group.traverse(o=>{if(o.material?.uniforms)o.material.uniforms.uEmit=bulbs})
+ const [c0,c1]=W.central.in,[g0,g1]=W.centralGlazed.in,cs=c1-c0,gs=g1-g0,w=(a,b)=>[c0+cs*a,c0+cs*b],gw=(a,b)=>[g0+gs*a,g0+gs*b],bulbs={value:{x:0,y:0,z:0}},globe={value:{x:0,y:0,z:0}} // the lamps are out by day and while the town is dark
+ for(const [b,u] of [[fit,bulbs],[loft,bulbs],[porch,globe]])b.group.traverse(o=>{if(o.material?.uniforms)o.material.uniforms.uEmit=u})
  const T={bones:w(0,.68),shell:w(.26,.97),skin:w(.57,.83),fit:w(.83,1),porch:w(.72,1),off:gw(0,.72),glass:gw(.12,1),cool:gw(.45,1.1),coolOut:[4.6,5.2],warIn:[2.18,2.21],warOut:[2.35,2.38],ageIn:[2.35,2.5],
   // what came and went on the roof and on the dark end: [begun, up, taking down, gone]
   first:[...w(.86,1),2.42,2.47],added:[2.46,2.58],crest:[2.52,2.63,3.3,3.42],white:[3.024,3.034,3.3,3.36],ink:[2.3,2.36,3.36,3.45],ink2:[2.62,2.64,3.34,3.37],stack:[3.026,3.034,3.225,3.24],nook:[3.036,3.046,3.405,3.415],shaft:[3.1,3.14,3.39,3.405],huts:[3.54,3.6,6.5,6.56],tower:[3.42,3.58],bridge:[6.6,6.85],
@@ -986,31 +987,31 @@ export function build(ctx){
  for(const [x,z,from,to] of [[1.9,38.36,3.44,3.56],[5.6,36.62,3.44,3.5]])person('worker1950',...at([3.2,1.9],[3.2,-5],x,-.98,z),{face:face([3.2,1.9],[3.2,-5])+180,from,to})
  // flowering creeper over the second balcony, growth on the attic and down the street corner by the 1950s
  // (photograph of 1956: a dense hedge of it along the whole garden side of the second balcony from the top, thin trails on the ledge under the attic)
- const flat=V1+90
- for(let i=0;i<60;i++){const u=odd(i+17);plant('creeper',...at(P[2],P[3],1.5+i*.257+.2*(odd(i+3)-.5),-.1,E[2]+1.14-.46*u*u-.12*odd(i+29)),{s:.26+.22*odd(i+11),rot:flat,v:i%6===4?0:1,from:2.35,to:3.34})}
- plant('creeper',...at(P[3],P[4],.25,-.06,E[2]+1.05),{s:.34,rot:V2+90,v:1,from:2.35,to:3.34})
+ const flat=V1+90,vine=(x,y,z,o)=>plant('creeper',x,y,z,{far:900,...o}) // hangings as wide as the building count from the racecourse too
+ for(let i=0;i<60;i++){const u=odd(i+17);vine(...at(P[2],P[3],1.5+i*.257+.2*(odd(i+3)-.5),-.1,E[2]+1.14-.46*u*u-.12*odd(i+29)),{s:.26+.22*odd(i+11),rot:flat,v:i%6===4?0:1,from:2.35,to:3.34})}
+ vine(...at(P[3],P[4],.25,-.06,E[2]+1.05),{s:.34,rot:V2+90,v:1,from:2.35,to:3.34})
  // by about 1960 it had closed over the two balconies below as well (press view from above)
- for(const [j,n] of [[1,42],[0,40]])for(let i=0;i<n;i++){const q=i+97*j,u=odd(q+17);plant('creeper',...at(P[2],P[3],1.75+i*14.7/n+.25*(odd(q+3)-.5),-.1,E[j]+1.1-.5*u*u-.14*odd(q+29)),{s:.32+.24*odd(q+11),rot:flat,v:i%5===2?0:1,from:3.012,to:3.34,span:.026})}
+ for(const [j,n] of [[1,42],[0,40]])for(let i=0;i<n;i++){const q=i+97*j,u=odd(q+17);vine(...at(P[2],P[3],1.75+i*14.7/n+.25*(odd(q+3)-.5),-.1,E[j]+1.1-.5*u*u-.14*odd(q+29)),{s:.32+.24*odd(q+11),rot:flat,v:i%5===2?0:1,from:3.012,to:3.34,span:.026})}
  // on the roof storey it creeps along the two string courses, thick at the far end and thin toward the street, hangs from them here and there and roots in the ledge
- const twig=(x,y,z,s,i)=>plant('creeper',...at(P[2],P[3],x,y,z-.78*s),{s,rot:flat,v:i%3,from:2.4,to:3.34}),thick=(x,n)=>drift(x*1.1+n)*1.5-.12-.045*x
+ const twig=(x,y,z,s,i)=>vine(...at(P[2],P[3],x,y,z-.78*s),{s,rot:flat,v:i%3,from:2.4,to:3.34}),thick=(x,n)=>drift(x*1.1+n)*1.5-.12-.045*x
  for(let i=0;i<120;i++){const x=1.5+i*.122+.1*odd(i+61);if(odd(i+401)<thick(x,3))twig(x,-.07,28.2+.15*(odd(i+7)-.6),.15+.15*odd(i+33),i);if(odd(i+503)<thick(x,40)-.1)twig(x,-.16,27.63+.12*(odd(i+81)-.6),.13+.13*odd(i+57),i+1);if(odd(i+607)<.24-.008*x)twig(x,-.4,LEDGE+.06,.07+.07*odd(i+19),i)}
  for(let j=0;j<11;j++){const x=1.8+j*1.05+.7*odd(j+23),n=2+Math.floor(4*odd(j+71)*(1-j/14));for(let i=0;i<n;i++)twig(x+.1*i*(odd(j+5)-.5)+.06*odd(i+j),-.05,27.5-.17*i,.16-.018*i,i+j)}
- for(let i=0;i<5;i++)plant('creeper',...at(P[3],P[4],.15+i*i*.16,-.05,28.05+.08*odd(i+3)),{s:.2-.02*i,rot:V2+90,v:i%3,from:2.4,to:3.34})
+ for(let i=0;i<5;i++)vine(...at(P[3],P[4],.15+i*i*.16,-.05,28.05+.08*odd(i+3)),{s:.2-.02*i,rot:V2+90,v:i%3,from:2.4,to:3.34})
  // The street corner: thick over the first balcony and over the end of the second, both in 1956 and 1957. The pier was still bare
  // at its foot and beside the second opening in 1956; a year later the leaves reached from the ground to the third balcony.
- const leaves=(x,z,s,from=2.35,v=1,y=F-.06)=>plant('creeper',x,y,z,{s,v,rot:0,from,to:3.36,span:from>3?.009:.04})
+ const leaves=(x,z,s,from=2.35,v=1,y=F-.06)=>vine(x,y,z,{s,v,rot:0,from,to:3.36,span:from>3?.009:.04})
  for(let z=7.3,i=0;z<18.9;z+=.46,i++){const from=z>12&&z<16.4?2.35:3.003;leaves(17.28+.1*sin(z*3),z,.56+.08*sin(z*5),from,i%3);leaves(17.93+.1*sin(z*2.3),z+.2,.42+.07*sin(z*4),from,(i+1)%3,G-.06)}
  for(let i=0;i<9;i++){leaves(14.4+i*.37,12.3+.22*sin(i*2),.7);leaves(14.45+i*.37,13.2+.15*sin(i*1.3),.74);leaves(14.35+i*.4,12.36+.1*sin(i*1.7),.52,2.35,i%3,F-.47);leaves(14.4+i*.39,19.3+.12*sin(i*2.6),.27+.06*sin(i*3.3),3.003,i%3,F-.03)}
  for(let i=0;i<5;i++){leaves(15.8+i*.38,15.75+.3*sin(i*2.2),.62);leaves(15.9+i*.38,16.5+.12*sin(i*2),.72)}
- for(let i=0;i<7;i++)plant('creeper',...at(P[3],P[4],5+i*.52,-.06,E[0]+.3+.15*sin(i*2)),{s:.8,rot:V2+90,v:1,from:2.35,to:3.36})
+ for(let i=0;i<7;i++)vine(...at(P[3],P[4],5+i*.52,-.06,E[0]+.3+.15*sin(i*2)),{s:.8,rot:V2+90,v:1,from:2.35,to:3.36})
  // climbers on the dark tower: each keeps to the strip beside the windows, w metres wide, with bare stretches between, thinner toward the top
- const climb=(a,b,x,w,z0,z1,n)=>{for(let z=z0,i=0;z<z1;z+=.36,i++){const t=(z-z0)/(z1-z0);if(drift(z*.42+n)<.12+.4*t)continue;plant('creeper',...at(a,b,x+w*(drift(z*.3+n+50)-.5+.5*(odd(i+n)-.5)),-.05,z),{s:(.34+.34*odd(i+n+5))*(1-.4*t),rot:face(a,b)+90,v:i%3,from:z>29?2.7:2.4+.05*t,to:3.42})}}
+ const climb=(a,b,x,w,z0,z1,n)=>{for(let z=z0,i=0;z<z1;z+=.36,i++){const t=(z-z0)/(z1-z0);if(drift(z*.42+n)<.12+.4*t)continue;vine(...at(a,b,x+w*(drift(z*.3+n+50)-.5+.5*(odd(i+n)-.5)),-.05,z),{s:(.34+.34*odd(i+n+5))*(1-.4*t),rot:face(a,b)+90,v:i%3,from:z>29?2.7:2.4+.05*t,to:3.42})}}
  climb([3.2,2.4],[3.2,-5],1.9,1.1,7.2,27,11);climb([3.2,2.4],[3.2,-5],6.1,1.3,7.3,31.5,29);climb(STAIR[0],STAIR[1],.4,.45,7.2,33.4,47)
- for(let i=0;i<9;i++)plant('creeper',...at(STAIR[0],STAIR[1],.4+i*.3,-.05,33.4+.35*odd(i+15)),{s:.45+.3*odd(i+91),rot:face(STAIR[0],STAIR[1])+90,v:i%3,from:2.7,to:3.42})
+ for(let i=0;i<9;i++)vine(...at(STAIR[0],STAIR[1],.4+i*.3,-.05,33.4+.35*odd(i+15)),{s:.45+.3*odd(i+91),rot:face(STAIR[0],STAIR[1])+90,v:i%3,from:2.7,to:3.42})
  for(const [s,x,j] of [[2,2.4,3],[2,6,3],[3,2.2,3],[3,5.2,2],[2,12.2,2]])plant('potted',...at(P[s],P[s+1],x,.45,E[j]+.4),{s:.8,from:1.98,to:3.36})
  for(const [x,s] of [[14.9,.12],[15.5,.2],[15.9,.15],[16.5,.24],[16.8,.2],[17.1,.13]])plant('shrub',x,-36.02,LEDGE+.04,{s,from:2.4,to:3.45})
  // ---- lamps: the two globes, a few verandah lamps, and warm light in the hall
- const lights=porch.lights.map(l=>({...l,from:1.97,to:9})),globes=porch.lights.map(l=>l.at)
+ const lights=porch.lights.map(l=>({...l,from:1.97,to:3.7})),globes=porch.lights.map(l=>l.at) // the globes go dark when the forecourt building closes in the porch
  for(const [s,x,j] of LAMPS.slice(0,6))lights.push({at:at(P[s],P[s+1],x,1.7,E[j]+2.7),colour:[1,.74,.45],power:.34,radius:4,from:1.97,to:3.35})
  const door=at(Q[1],Q[2],DOOR,0,7.22)
  // Height of the paving before the entrance, null anywhere else.
@@ -1020,7 +1021,7 @@ export function build(ctx){
   anchors:{entrance:door,entranceOut:at(Q[1],Q[2],DOOR,-6,8.8),entranceLampL:globes[0],entranceLampR:globes[1],balcony:at(P[3],P[4],7.7,.9,E[3]+2),balconyLook:[24,-140,14],roof:[20.3,-28,30.3],gable:[21,G,20],corner:[X0,F,24.5]},
   level,
   update(s){
-   const p=s.p;bulbs.value.x=bulbs.value.y=bulbs.value.z=2.1*(s.state?.emit??1)*(s.state?.lamps??0)
+   const p=s.p,e=2.1*(s.state?.emit??1)*(s.state?.lamps??0);bulbs.value.x=bulbs.value.y=bulbs.value.z=e;globe.value.x=globe.value.y=globe.value.z=p<3.7?e:0
    bones.set(span(p,T.bones),B);shell.set(span(p,T.shell),B)
    // the first fifth of the fittings is the plaster of the gable, which keeps pace with the other walls
    fit.set(p<g0-.02?.2*span(p,T.skin)+.8*span(p,T.fit):1-span(p,T.off),B);loft.set(span(p,T.fit)*(1-span(p,[3.021,3.026])),B)

@@ -479,7 +479,7 @@ const NEAR=15,MOST=6 // whoever is so near that the height of the picture covers
 // The field: twelve runners, the near ones in full, the others in a third of the triangles. C holds engine, detail, loops, uniforms and levels of the course.
 export function field(C,FLOODED,floorY,sand){
  const n=12,E=C.engine,linear=c=>tone(c).map(v=>(v/255)**2),coat=COATS.map(linear),silk=SILKS.map(s=>s.map(linear)),mover=E.mover(),PER=[['aCoat',3],['aSilk',3],['aTrim',3],['aGait',2],['aBy',3]]
- const mat=E.material({name:'horses',mover,vmain:'\n#ifdef MOVES\nmovedBy=aBy;\n#endif\n',tinted:false,side:T.DoubleSide,uniforms:{...C.U,uBob:U(new Float32Array(bobTable())),tNo:U(numbers())},attributes:MOVE_IN,vertex:MOVE,surface:FLOODED+LOOKS(floorY)})
+ const mat=E.material({name:'horses',mover,alive:true,vmain:'\n#ifdef MOVES\nmovedBy=aBy;\n#endif\n',tinted:false,side:T.DoubleSide,uniforms:{...C.U,uBob:U(new Float32Array(bobTable())),tNo:U(numbers())},attributes:MOVE_IN,vertex:MOVE,surface:FLOODED+LOOKS(floorY)})
  const plain=raceGeometry(C.detail>.5?.4:.25),make=(g,name,shade)=>{const a={};for(const [k,s] of PER){const q=a[k]=new T.InstancedBufferAttribute(new Float32Array(n*s),s);q.setUsage(T.DynamicDrawUsage);g.setAttribute(k,q);shade?.setAttribute(k,q)}
   const m=new T.InstancedMesh(g,undefined,n);m.name=name;m.frustumCulled=false;m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.visible=false;E.add(m,mat,{cast:true,...(shade?{proxy:shade}:{})});return {m,a,tris:g.index.count/3}}
  const copy=()=>{const g=new T.BufferGeometry();for(const k of ['position','normal','uv','aBone','aSee'])g.setAttribute(k,plain.getAttribute(k));g.setIndex(plain.index);return g}

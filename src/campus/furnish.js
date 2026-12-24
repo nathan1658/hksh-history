@@ -522,10 +522,6 @@ export function cabinet(k,x,y,z,{deg=0,kind='file',w=kind==='file'?.46:.8,d=kind
   const lo=.16;k.use('iron',c,()=>{for(const [a,b] of FOUR)box(k,a*(W-.02)-.018,b*(D-.02)-.018,0,a*(W-.02)+.018,b*(D-.02)+.018,lo,'tb');box(k,-W,-D,lo,W,D,lo+.03,'');box(k,-W,-D,h-.04,W,D,h,'');box(k,-W,D-.015,lo+.03,W,D,h-.04,'tb');for(const s of [-1,1]){box(k,s*W-(s>0?.02:0),-D,lo+.03,s*W+(s<0?.02:0),D,h-.04,'tb');const R=s<0?[-W+.02,lo+.03,-.002,h-.04,-D-.006]:[.002,lo+.03,W-.02,h-.04,-D-.006];const I=inset(R,.03);band(k,still,R,I);band(k,still,I,deep(I,-D+.012));band(k,still,R,deep(R,-D+.012),true)}for(let i=1;i<4;i++)box(k,-W+.02,-D+.02,lo+(h-lo)*i/4,W-.02,D-.015,lo+(h-lo)*i/4+.01,'k')});k.fine(()=>{for(let i=1;i<4;i++)for(let j=0;j<5;j++){const q=(e*9.7+i*3.1+j*1.7)%1,u=-W+.1+j*(w-.2)/4,t=lo+(h-lo)*i/4+.01;q<.5?bottle(k,u,.02,t,.13+q*.16,.03,['#4c3524','#a9b6b0','#3f5547'][j%3],5):q<.8?jar(k,u,.03,t,.12,.04,6):0}},.5);k.use('cloth',LINEN,()=>{for(const s of [-1,1])soft(k,still,s*W*.5-.13,-.1,lo+.03,s*W*.5+.13,.1,lo+.15+s*.03,.02)})
  })
 }
-// Curtain in pleats on a rod from x0 to x1 at height z, down to z0; open 0-1: share that is drawn aside, side 'both' 'left' 'right'. y: depth of the rod. About 110 triangles a metre when shut.
-export function curtain(k,x0,x1,z,z0,{y=0,open=.6,side='both',colour='#c9c3b1',...o}={}){
- fit(k,o,[(x0+x1)/2,y,z],r=>{const w=x1-x0,c=max(.12,1-open);k.use('satin',BRASS,()=>rod(k,[[x0-.05,y,z],[x1+.05,y,z]],.009,5));k.use('cloth',colour,()=>{const q=side==='both'?w/2*c:w*c,p=min(16,8/c**.6);if(side!=='right')drape(k,r,[x0,y,z-.012],[x0+q,y,z-.012],z0,{pleats:p,depth:.03});if(side!=='left')drape(k,r,[x1-q,y,z-.012],[x1,y,z-.012],z0,{pleats:p,depth:.03})})})
-}
 // Bamboo blind of a verandah between x0 and x1, 1910s-60s: a roll under the beam at z1 that is let down to z0 (z0 near z1 leaves it rolled up). flare pushes its foot outwards. About 12 triangles
 // for every .1 m.
 export function bambooBlind(k,x0,x1,z1,z0=z1-.2,{y=.1,flare=0,colour='#827555',...o}={}){

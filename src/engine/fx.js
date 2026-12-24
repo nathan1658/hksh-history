@@ -1,7 +1,7 @@
 // Transparent things, drawn after the light pass: dust, smoke, sparks, mist, rain and lines of light.
 // The colour buffer has no depth of its own, so each material compares itself with the scene depth and fades where
 // it meets something solid.
-import {T,U,S,rng,PI} from './util.js'
+import {T,U,S,rng} from './util.js'
 import {LIGHT} from './light.js'
 import {DEPTH} from './glsl.js'
 import {tone} from './kit.js'
@@ -61,11 +61,11 @@ void main(){
 // Rain that travels with the camera, streaked by its own speed.
 export class Rain{
  constructor(engine,{count=5200,box=30,parent=engine.fx}={}){
-  this.u={uRainBox:U(new T.Vector4(box,box*.7,1,0)),uSlant:U(new T.Vector3(.14,-1,.08))}
-  const m=fxMaterial(engine,{name:'rain',veil:true,uniforms:this.u,vertexShader:`in vec4 aSeed;out vec2 q;out float vA,vD;out vec3 vP;uniform vec4 uRainBox;uniform vec3 uSlant;
+  this.u={uRainBox:U(new T.Vector4(box,box*.7,1,0)),uSlant:U(new T.Vector3(.14,-1,.08)),uPic:engine.post.taa.u.uSize}
+  const m=fxMaterial(engine,{name:'rain',veil:true,uniforms:this.u,vertexShader:`in vec4 aSeed;out vec2 q;out float vA,vD;out vec3 vP;uniform vec4 uRainBox,uPic;uniform vec3 uSlant; // uPic.y: lines of the picture
 void main(){vec3 b=uRainBox.xyx,v=uSlant*(8.6+aSeed.w*2.6),c=cameraPosition;vec3 p=mod(aSeed.xwy*b*vec3(1.,3.7,1.)+vec3(0.,aSeed.y*b.y,0.)+v*uTime-c,b)+c-b*.5;
- vec4 a=viewMatrix*vec4(p,1.);vec3 d=mat3(viewMatrix)*v;vec2 e=normalize(d.xy+1e-5);float l=.17+.12*aSeed.x;a.xy+=e*position.y*l+vec2(-e.y,e.x)*position.x*(.0022+.0009*-a.z*.35);
- q=position.xy;vD=-a.z;vA=step(aSeed.z,uRainBox.z)*smoothstep(b.x*.5,b.x*.28,length(p.xz-c.xz));vP=p;gl_Position=projectionMatrix*a;}`,
+ vec4 a=viewMatrix*vec4(p,1.);vec3 d=mat3(viewMatrix)*v;vec2 e=normalize(d.xy+1e-5);float l=.17+.12*aSeed.x,thin=.0022+.0009*-a.z*.35,wide=max(thin,-a.z*1.8/(projectionMatrix[1][1]*uPic.y));a.xy+=e*position.y*l+vec2(-e.y,e.x)*position.x*wide; // thinner than a pixel it would fall apart into beads: it is drawn wider and fainter instead
+ q=position.xy;vD=-a.z;vA=thin/wide*step(aSeed.z,uRainBox.z)*smoothstep(b.x*.5,b.x*.28,length(p.xz-c.xz));vP=p;gl_Position=projectionMatrix*a;}`,
   fragmentShader:`in vec2 q;in float vA,vD;in vec3 vP;void main(){float a=(1.-q.x*q.x)*(1.-q.y*q.y)*vA*.30*ahead(vD,.1);if(a<.004||vD<.4)discard;vec3 V=normalize(cameraPosition-vP);
  vec3 c=irradiance(vec3(0.,1.,0.))*1.1+irradiance(-V)*.5+uSunCol*(.02+.06*pow(max(0.,dot(-V,uSunDir)),4.))+lamps(vP,vec3(0.,1.,0.))*.55+vec3(uFog2.w)*.6;oColor=vec4(c*a,a*.55);}`})
   this.mesh=new T.Mesh(quad(count,11),m);this.mesh.name='rain';this.mesh.frustumCulled=false;this.mesh.visible=false;parent.add(this.mesh)

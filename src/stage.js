@@ -109,7 +109,7 @@ export class Stage{
  // Roofs of the town, -99 where none stands
  top(x,y,p){return this.by.city?.top?.(x,y,yearOf(p))??-99}
  // Whether somebody on foot can stand there: no house of the town, no building of the hospital, no bush and no trunk
- passable(x,y,p){return this.top(x,y,p)-this.ground.height(x,y)<2.5&&!site.walled(x,y,p)&&!this.by.vegetation?.blocks?.(x,y,p)}
+ passable(x,y,p){return this.top(x,y,p)-this.ground.height(x,y)<2.5&&!site.walled(x,y,p)&&!this.by.neighbours?.blocks?.(x,y,p)&&!this.by.vegetation?.blocks?.(x,y,p)}
  // Highest thing under a point, so that no camera ends up inside a wall
  roof(x,y,p){return max(this.level(x,y,p)??(site.inside(site.lotAt(p),x,y)?site.ground(x,y,p):this.ground.height(x,y)),this.top(x,y,p))}
 }

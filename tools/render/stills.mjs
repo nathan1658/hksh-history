@@ -23,7 +23,7 @@ export default async(engine,T,q)=>{
   stage.light(lightAt(LIGHTS[light][1],p),{time:12});stage.set(Math.max(p,.05),{time:12,dt:0,race:0,traffic:1,film:null,tramHold:null,clear:view?7:0});engine.state.dof.amount=0;engine.invalidate(true)}})
  const HOME=[1129,760],PLATE=[1088,612]
  // The hour of the day differs from plate to plate, so that the years do not all look like one afternoon.
- const YEARS=[[1922,0,'dawn'],[1927,1,'dawn'],[1931,1.34,'day'],[1932,2,'day'],[1947,2.36,'dawn'],[1956,3,'day'],[1993,4,'day'],[2000,5,'dusk'],[2007,5.97,'day'],[2008,7,'dusk'],[2022,8,'dawn']]
+ const YEARS=[[1922,0,'dawn'],[1927,1,'dawn'],[1931,1.34,'day'],[1932,2,'day'],[1947,2.36,'dawn'],[1956,3,'day'],[1993,4,'day'],[2000,5,'dusk'],[2007,6,'day'],[2008,7,'dusk'],[2022,8,'dawn']]
  return [...Array.from({length:9},(_,i)=>shot('stills/'+i,i,'dawn',HOME,'jpeg',.84)),
   ...views.map((v,i)=>shot('stills/check'+(i+1),8,'day',[1280,800],'jpeg',.84,{mode:3,pose:v.pose,lock:1})),
   ...YEARS.map(([y,p,l])=>shot('frames/'+y,p,l,PLATE,'webp',.86))]

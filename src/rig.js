@@ -5,16 +5,17 @@ import {steps} from './film/path.js'
 const R=PI/180,wrap=a=>((a%360)+540)%360-180
 // Standard views follow the buildings as they grow. [target x,y,z, bearing, elevation, distance, vertical field of view]
 const WIDE=steps([[0,[-1,-22,12.5,300,13,78,34]],[1,[-2,-21,12.5,298,14,84,34]],[2,[2,-19,14,248,14,104,34]],[3,[26,-22,17,288,12,136,34]],[3.6,[8,-16,24,292,14,170,34]],[4,[2,-14,36,294,9,215,34]],[5,[0,-12,36,296,11,230,34]],[6,[-6,-12,66,300,6,330,32]],[8,[-6,-12,68,300,6,345,32]]])
-const ABOVE=steps([[0,[-2,-14,8,292,56,120,36]],[2,[8,-10,10,290,56,140,36]],[4,[6,-6,20,290,54,200,36]],[6,[-2,-2,44,290,50,300,36]],[8,[-2,-2,44,290,50,310,36]]])
+const ABOVE=steps([[0,[-2,-14,8,292,56,120,36]],[2,[8,-10,10,290,56,140,36]],[4,[6,-6,20,290,54,200,36]],[6,[-2,-2,44,290,50,300,36]],[7,[-2,-2,49,290,50,325,36]],[8,[-2,-2,49,290,50,330,36]]])
 const NEAR=[[-2,-20,14,312,10,34,38],[-26,-6,13,300,18,44,38],[8,-20,15,238,10,58,38],[46,-34,20,284,8,62,38],[-10,-20,40,302,7,118,36],[-40,14,36,140,24,72,44],[-24,-12,108,304,8,130,36],[-20,-14,78,306,3,170,36],[24,-16,24,262,30,120,38]]
-const EYE=[62,-72.6,0,268,-9,0,62]
+// In the street everyone stands where the hospital of that year can be seen: before the gate, at the corner of the racecourse, on the pavement opposite. [x,y, bearing, elevation, vertical field of view]
+const EYE=[[33.2,-61.2,293,-10,62],[40.6,-69.2,315,-11,62],[8,-82,258,-12,62],[10,-81.5,246,-12,62],[44,-71,305,-17,62],[44,-71,305,-17,62],[44,-71,305,-18,64],[44,-71,306,-21,66],[44,-71,306,-21,66]]
 export class Rig{
  constructor(canvas,stage,changed){
   Object.assign(this,{canvas,stage,changed});this.mode=0;this.p=0;this.free=false;this.now=WIDE(0).slice();this.goal=this.now.slice();this.from=null;this.k=1;this.speed=1;this.shake=0;this.bind()
  }
  standard(mode=this.mode,p=this.p){
   if(mode===2)return ABOVE(p);if(mode===1)return NEAR[min(8,Math.round(p))]
-  if(mode===3)return [EYE[0],EYE[1],this.stage.ground.height(EYE[0],EYE[1])+1.66,EYE[3],EYE[4],0,EYE[6]]
+  if(mode===3){const [x,y,b,e,f]=EYE[min(8,Math.round(p))];return [x,y,this.stage.ground.height(x,y)+1.66,b,e,0,f]}
   const v=WIDE(p).slice(),a=this.aspect||1.6;v[5]*=max(1,(p>5.2?.62:1.15)/a);return v // a narrow window has to stand farther back
  }
  // Fly to a view. Without a view: the standard one for the mode, which then follows the time bar.
@@ -24,10 +25,11 @@ export class Rig{
   if(cut){this.now=to.slice();this.goal=to;this.from=null;this.k=1;this.jumped=true}else{this.from=this.now.slice();this.to=to;this.k=0;this.speed=1/time;this.goal=to.slice()}this.changed()
  }
  dolly(f){const g=this.goal;this.free=true;if(g[5]<1){this.walk(f<1?5:-5);return}g[5]=min(1400,max(5,g[5]*f));this.changed()}
- // In the street: on along the line of sight, up to the first wall or bush. A step climbs no more than a stair would.
+ // In the street: on along the line of sight, up to the first wall or bush, however thin. A step climbs no more than a stair would.
  walk(m){
   const g=this.goal,s=this.stage,a=(g[3]+180)*R;this.free=true
-  for(const k of [1,.5,.25]){const x=g[0]+cos(a)*m*k,y=g[1]+sin(a)*m*k,z=s.roof(x,y,this.p)+1.66;if(abs(x)<560&&abs(y)<560&&abs(z-g[2])<1.2+.4*abs(m)*k&&s.passable(x,y,this.p)){g[0]=x;g[1]=y;g[2]=z;break}}
+  const open=l=>{const n=Math.ceil(abs(l)/.4);let inside=!s.passable(g[0],g[1],this.p);for(let i=1;i<=n;i++)if(s.passable(g[0]+cos(a)*l*i/n,g[1]+sin(a)*l*i/n,this.p))inside=false;else if(!inside)return false;return true} // whoever stands in a building that has risen since may walk out of it
+  for(const k of [1,.5,.25]){const x=g[0]+cos(a)*m*k,y=g[1]+sin(a)*m*k,z=s.roof(x,y,this.p)+1.66;if(abs(x)<560&&abs(y)<560&&abs(z-g[2])<1.2+.4*abs(m)*k&&open(m*k)){g[0]=x;g[1]=y;g[2]=z;break}}
   this.changed()
  }
  turn(dx,dy){

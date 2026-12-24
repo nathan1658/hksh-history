@@ -1,6 +1,6 @@
 // Materials. Every opaque surface goes through one lit fragment shader; a module supplies only the parts that
 // differ (vertex motion, surface pattern, cut-out alpha). A matching depth twin is made for the shadow maps.
-import {T,Pass,target,U,ask,picture,max} from './util.js'
+import {T,Pass,U,ask,picture} from './util.js'
 import {LIGHT,GBUF} from './light.js'
 export const LAYERS=['lime','render','mosaic','granite','stoneclad','concrete','asphalt','paver','turf','ground','rooftile','gravelroof','timber','bark','metal','weather']
 // name: [texture, roughness, metal, normal strength, mottling, streaking, wet response, texture contrast, emissive]
@@ -98,7 +98,8 @@ void tableSurface(inout Surf s,int id,vec2 uv,vec3 P,vec3 tint){
  s.ao*=mix(.72,1.,smoothstep(0.,.5,gy+step(.5,up)));
  float wet=uScene.x*b.w;if(wet>0.){float sh=smoothstep(-.35,.45,up);wet*=mix(.40,1.,sh);col*=mix(1.,.47,wet); // what lies flat soaks and turns dark, a painted wall sheds most of it
   rough=mix(rough,.24,wet*.85);
-  if(up>.92){float pd=smoothstep(.52,.62,fbm2(P.xz*.33)+uRain.y*.22-.08)*uRain.y*b.w;rough=mix(rough,.045,pd);s.n=normalize(mix(s.n,s.ng,pd*.95));col*=mix(1.,.72,pd);s.f0=mix(s.f0,.022,pd);}}
+  if(up>.92){float pd=smoothstep(.52,.62,fbm2(P.xz*.33)+uRain.y*.22-(id==${MAT.turf}?.28:id==${MAT.ground}?.22:.13))*uRain.y*b.w; // puddles on two fifths of a hard floor, soil and grass drink most of it
+   rough=mix(rough,.045,pd);s.n=normalize(mix(s.n,s.ng,pd*.95));col*=mix(1.,.72,pd);s.f0=mix(s.f0,.022,pd);}}
  s.alb=clamp(col,vec3(.008),vec3(.92));s.rough=rough;s.metal=a.w;
  if(e>0.)s.emit+=tint*e*uEmit;
 }
@@ -195,14 +196,17 @@ void main(){
  #ifdef MOVES
  vec4 a=uPrevVP*vec4(vP,1.),b=uPrevVP*vec4(vP-vBy,1.);oMove.xy=clamp((a.xy/a.w-b.xy/max(b.w,.001))*.5,-2.,2.);
  #endif
+ #ifdef ALIVE
+ oMove.z=1.;
+ #endif
  #ifdef ASSEMBLED
- if(vBorn<1.)oMove.xy=vec2(32.); // a piece on its way: nothing seen before belongs to it
+ if(vBorn<.999)oMove.xy=vec2(32.); // a piece on its way: nothing seen before belongs to it. (Between three corners at 1 the value may come out as .9999999.)
  #endif
 }`}
 const DEPTH_FRAG=(alpha='')=>HEAD+`in vec2 vUv;layout(location=0) out highp vec4 oColor;${alpha?alpha:'void cut(){}'}\nvoid main(){cut();oColor=vec4(1.);}`
 export function makeMaterial(shared,o){
- const {name='surface',defines={},uniforms={},side=T.FrontSide,tinted=true,assembled=false,cut='',shadowSide,mover,extra={}}=o
- const d={SHTAPS:8,SHSIZE:2048,...defines};if(tinted)d.TINTED='';if(assembled)d.ASSEMBLED='';if(side===T.DoubleSide)d.DOUBLE_SIDED='';if(mover)d.MOVES='';if(!o.surface||/tableSurface\(\w+,vM/.test(o.surface))d.SOILED='' // only the material table knows about dirt; other surfaces read the whole byte
+ const {name='surface',defines={},uniforms={},side=T.FrontSide,tinted=true,assembled=false,cut='',shadowSide,mover,alive,extra={}}=o
+ const d={SHTAPS:8,SHSIZE:2048,...defines};if(tinted)d.TINTED='';if(assembled)d.ASSEMBLED='';if(side===T.DoubleSide)d.DOUBLE_SIDED='';if(mover)d.MOVES='';if(alive)d.ALIVE='';if(!o.surface||/tableSurface\(\w+,vM/.test(o.surface))d.SOILED='' // only the material table knows about dirt; other surfaces read the whole byte
  const u={...shared,...uniforms,...(mover?{uBy:mover.u}:{})}
  const main=new T.ShaderMaterial({name,glslVersion:T.GLSL3,vertexShader:vertexShader(o,false),fragmentShader:fragmentShader(o),uniforms:u,defines:d,side,toneMapped:false,blending:T.NoBlending,...extra})
  const dd={...defines};if(tinted)dd.TINTED='';if(assembled)dd.ASSEMBLED=''

@@ -21,8 +21,12 @@ const toUV=([x,y])=>[(x-O[0])*CA+(y-O[1])*SA,-(x-O[0])*SA+(y-O[1])*CA],toXY=(u,v
 // of them on 27 December, the full height on 19 April 2007, and not one pane of glass before that.
 const STEEL=[5.77,6.27],FLOORS=[5.77,6.79],WALLED=[5.85,6.44],CURTAIN=[6.25,6.95],CROWNED=[6.26,6.97],LASTBEAM=[6.248,6.262],SCREENED=[7.45,7.6]
 // How pieces arrive: the share of the time one piece takes, and how far it travels
-const MOVE={steel:{spread:.045,lift:3},floors:{spread:.025,lift:2.4},walls:{spread:.04,lift:2},glass:{spread:.03,lift:3.6},trim:{spread:.03,lift:.7},crown:{spread:.05,lift:5},beam:{spread:1,lift:11},screen:{spread:.2,lift:3}}
+const MOVE={steel:{spread:.045,lift:.7},floors:{spread:.025,lift:2.4},walls:{spread:.04,lift:2},glass:{spread:.002,lift:.4},trim:{spread:.008,lift:.5},crown:{spread:.0045,lift:.8},beam:{spread:1,lift:11},screen:{spread:.2,lift:3}}
 const turns=([a,b],spread)=>p=>sat((p-a)/(b-a))*(1+spread)
+// The page comes to rest at the whole numbers of the axis, and there nothing may hang in the air: the nearer the rest, the shorter the time a
+// piece needs. It sets out at its own moment all the same. x is how far the work has come (0 to 1), length the time all of it takes.
+const calm={spread:0,lift:0}
+export function arrive(b,x,length,{spread,lift},p){const d=min(spread/(1+spread)*length,max(1e-5,abs(p-round(p)))),s=d*(1+spread)/length;calm.spread=s;calm.lift=lift;b.set(min(1,x*(1+spread)/(1+s)),calm)}
 export const floorOn=n=>n<=10?5.835+n*.0103:5.938+(n-10)*.0307 // steel of floor n: 0 is 73.4 m, 20 the roof
 const pace=n=>n<10?.0103:n<18?.0307:.012,deckOn=n=>min(floorOn(n+2),6.246+.004*(n-18)) // one storey's share of the time; decks lie two storeys behind the steel
 // Loading platforms at the bay that stays open for goods in the second hill wall, on 3 September 2007 and before: [storey, metres along that wall, width, loaded]
@@ -30,7 +34,7 @@ export const LANDINGS=[[[1,6.6,4.9,1],[2,8.1,3.5],[9,8.3,3.7],[10,8.3,3.7,1],[12
 // Glass went on in four campaigns: the new storeys up to 95 m in summer 2007, the lowest old ones next, the upper new ones in October and
 // November, the old wards in between last. dz (m) lets one face run behind (+) or ahead (-) of the others, as on 28 October 2007.
 const RUNS=[[16.1,36.5,6.46,.0105],[36.5,72.6,6.755,.0043],[72.6,95,6.26,.0081],[95,120,6.68,.0027],[120,150,6.748,.006]]
-export const glassOn=(z,dz=0)=>{const [a,b,t,k]=RUNS.find(r=>z<r[1])||RUNS[4];return t+(min(b,max(a,z+dz))-a)*k}
+export const glassOn=(z,dz=0,row=0)=>{const [a,b,t,k]=RUNS.find(r=>z<r[1])||RUNS[4];return t+(min(b,max(a,z+dz))-a+row)*k} // row: height of a storey already spent on the panes before this one
 
 // ---- Plan geometry
 // A closed plan line through rounded corners, measured along its length.
@@ -69,19 +73,21 @@ const WASHED=[2007,2009,2012,2015,2018,2021],FRESH=[2005]
 const CELL={tower:[1.47,2],spandrel:[1.47,1.2],clear:[1.2,1.4]}
 // The shared glass mirrors as softly as a window that has seen some weather. These units are new and washed, so they read the surroundings at
 // full sharpness; each stands a hair out of plane and bulges a little between its edges, and the picture in them breaks from joint to joint.
+// From afar a pane is a few pixels: there the same tilt would cut the skyline into loose scraps, so the mirror picture turns calm and soft.
 // By day the rooms are dim, because their light has crossed the coating twice; their lamps shine through it as before.
-const MIRROR=`vec3 mirrored(vec3 P,vec3 R){
+const MIRROR=`float afar(vec3 P){return smoothstep(70.,200.,distance(cameraPosition,P));}
+vec3 mirrored(vec3 P,vec3 R){
  if(uEnvA.w<0.)return irradiance(R);
  vec3 o=P-uEnvA.xyz;float b=dot(o,R),c=dot(o,o)-520.*520.;vec3 d=c<0.?normalize(o+R*(-b+sqrt(b*b-c))):R;d=normalize(mix(R,d,.85));
- vec3 e=textureLod(tEnv,d,2.2*uScene.y).rgb;return mix( // at night softer: sharp, the lit windows of the town would stand in the panes as a thousand specks
-  mix(vec3(lum(e)),e,.4)*.4,e,smoothstep(-.02,.17,d.y)); // the valley and the houses opposite stand dark under a bright sky (photograph of 2008)
+ float q=afar(P);vec3 e=textureLod(tEnv,d,max(2.2*uScene.y,2.5*q)).rgb;return mix( // at night softer: sharp, the lit windows of the town would stand in the panes as a thousand specks
+  mix(vec3(lum(e)),e,.4)*mix(.4,.7,q),e,smoothstep(-.02,.17,d.y)); // the valley and the houses opposite stand dark under a bright sky (photograph of 2008)
 }
 // Blue sky comes back as deep cyan, clouds almost white, trees and houses as dull shapes; at a glancing angle everything keeps its own colour, as do lamps at night
 vec3 coating(vec3 e,float q){float b=smoothstep(.04,.3,(e.b-e.g)/max(e.b,1e-4));float n=uScene.y*(1.-b);return mix(mix(vec3(lum(e)),e,mix(.4,.8,n)),e,b)*mix(mix(mix(vec3(.7,1.48,1.68),vec3(.95,1.2,1.2),n),vec3(.46,2.,2.45),b),vec3(1.),q*q);}
 `
 const COAT=`if(vM==${GL.tower}||vM==${GL.spandrel}){
  vec2 g=vec2(1.47,vM==${GL.spandrel}?1.2:2.),id=floor(vUv/g),f=fract(vUv/g)-.5;vec4 h=vec4(hash22(id*1.31+5.1),hash22(id*2.17+1.7))-.5;
- vec3 T=normalize(cross(vec3(0.,1.,0.),s.ng)+vec3(1e-6,0.,0.));vec2 w=h.xy*.0072+f*(.006+.0076*h.zw);
+ vec3 T=normalize(cross(vec3(0.,1.,0.),s.ng)+vec3(1e-6,0.,0.));vec2 w=(h.xy*.0072+f*(.006+.0076*h.zw))*mix(1.,.3,afar(vP));
  vec3 soft=rw*envSpec(vP,reflect(-V,N),rough),R=reflect(-V,normalize(N+T*w.x+cross(s.ng,T)*w.y));float q=1.-sat(dot(N,V));q*=q;
  c=max(c-soft,vec3(0.))*vec3(1.,1.3,1.35)+rw*coating(mirrored(vP,R),q)*mix(vec3(1.),vec3(1.7,.86,.58),smoothstep(.03,.1,s.ng.y))+vec3(.005,.03,.036)*irradiance(N); // a sash pushed open looks up into the deep blue, which the coating would turn into a poster colour
  float lamps_=uLit*lum(uGlow),day=lum(dayAt(s.ng));s.emit*=mix(.36,1.,lamps_/(lamps_+day*.1+1e-4));}`
@@ -95,7 +101,7 @@ float footprint(vec3 v){return distance(cameraPosition,vP)*max(length(dFdx(v)),l
 `
 const THIN=FAR+`void surface(inout Surf s){
  tableSurface(s,vM,vUv,vP,vTint.rgb*vTint.rgb);
- float t=footprint(normalize(cameraPosition-vP)),k=vM==${MAT.flat}?farFin(t):farBar(t);
+ float t=footprint(normalize(cameraPosition-vP)),k=vM==${MAT.flat}?farFin(t):vM==${MAT.paint}?smoothstep(.014,.032,t):farBar(t); // the frames of the small sashes are the thinnest and go first, without a line in their place
  if(k>0.&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+uScene.w*.61803399)<k)discard;
 }`
 const LINES=F=>FAR+`const float FL[17]=float[17](${F.slice(0,17).map(z=>z.toFixed(2)).join(',')});
@@ -164,7 +170,8 @@ function steelwork(ctx,F){
    if(rich)k.fine(()=>reach(k,A,B,71.44,L=>{for(let x=1.3;x<L-.9;x+=1.25)k.box(x-.009,-.17,-.9,x+.009,.17,-.042,'tb')}))})})
   // Two-storey column lifts, spliced a metre above the floor.
   const Z=[70.36,...Array.from({length:10},(_,m)=>F[17+2*m]+1.1),F[36]-.17]
-  COLS.forEach(([u,v],j)=>{for(let m=0;m<11;m++){const w=.46-.011*m,d=.5-.011*m;k.piece({birth:T(floorOn(2*m)-pace(2*m)*(.85-.012*j))},()=>{k.mat('steel',RED);hcol(k,u,v,Z[m],Z[m+1],w,d);if(m)splice(u,v,Z[m],w,d,v<3)
+  // They land one after the other, the last just ahead of the beams they are to carry, and never before the length below them.
+ COLS.forEach(([u,v],j)=>{for(let m=0;m<11;m++){const w=.46-.011*m,d=.5-.011*m;k.piece({birth:T(floorOn(2*m)-min(pace(2*m),pace(2*m-1))*(1.256-.026*j))},()=>{k.mat('steel',RED);hcol(k,u,v,Z[m],Z[m+1],w,d);if(m)splice(u,v,Z[m],w,d,v<3)
    // lifting lugs on top of each length, and on every fifth a ladder for the bolting gang
    k.fine(()=>{k.mat('steel',RUST);const t=Z[m+1];if(m<10)for(const s of [-1,1])k.box(u-.07,v+s*(d/2-.018)-.002,t-.02,u+.07,v+s*(d/2-.018)+.002,t+.19,'lrtb');if((j+m*2)%7===0&&m<10){k.mat('steel','#9aa09d');for(const s of [-.16,.16])k.box(u+s-.017,v-d/2-.15,Z[m]+.6,u+s+.017,v-d/2-.115,t+.1,'tb');for(let q=Z[m]+.8;q<t;q+=.38)k.box(u-.145,v-d/2-.142,q,u+.145,v-d/2-.124,q+.024,'lrbk');for(const q of [Z[m]+1.4,t-.9])k.box(u-.18,v-d/2-.13,q,u+.18,v-d/2,q+.05,'bk')}})
    // seats and stiffeners where the main beams land
@@ -259,11 +266,14 @@ export function wrapped(k,x,y,z,deg,w,d,h,c,m='plastic'){const R=k.rand;k.frame(
 // When module c gets its glass in storey i. A strip two modules wide in the main face and one in the flank of the bay stayed open for landing goods
 // until November, from the third new storey up; the left strip and the outer half of the temple side ran one storey behind (28 October 2007).
 // The head of the main face was closed last of all (30 December 2007). Toward the hill only two storeys had glass on 3 September.
+// A gang sets its row pane after pane and comes back along the next, so that mostly one to five of its panes, eleven at the very most, are on
+// their way and none waits in the air.
+const GANG={turn:0,side:0,nook:0,rear:0,back:1,wing:1,end:2,main:3,fold:3,bay:4,recess:4,slab:4}
 const turnOf=(z,i,c)=>{
  if(i===35&&c.face==='main'&&c.i)return 6.914+c.i*.0009
- const slow=c.face==='back'||c.face==='wing',dz=c.face==='end'||c.face==='main'&&c.i<3||c.face==='side'&&c.i>2||c.face==='nook'||c.face==='rear'?3.5:c.face==='side'?-1.5:0,on=(i===15&&c.plant?6.262:glassOn(i===15?70:z,slow?3.5:dz))+c.lag*.02
- if(slow&&i>15)return z<94?6.536+(z-72.4)*.0102:max(on,6.757+(z-94)*.0016)
- return i>17&&(c.face==='main'&&(c.i===4||c.i===5)||c.face==='recess'&&c.i<4&&(c.i>1||z>95))?max(on,6.772+(z-73.4)*.0006):on
+ const slow=c.face==='back'||c.face==='wing',dz=c.face==='end'||c.face==='main'&&c.i<3||c.face==='side'&&c.i>2||c.face==='nook'||c.face==='rear'?3.5:c.face==='side'?-1.5:0,row=3.1*(i%2?1-c.turn:c.turn),on=i===15&&c.plant?6.262+row*.006:glassOn(i===15?70:z,slow?3.5:dz,row)
+ if(slow&&i>15)return z<94?6.536+(z-72.4+row)*.0102:max(on,6.757+(z-94+row)*.0016)
+ return i>17&&(c.face==='main'&&(c.i===4||c.i===5)||c.face==='recess'&&c.i<4&&(c.i>1||z>95))?max(on,6.772+(z-73.4)*.0006+c.i%2*.001):on
 }
 // Joints round the building. Faces are named so that openings and sashes can be placed where the photographs show them.
 // The two walls toward the hill, measured from the point where their lines would cross at the outer corners: a wall of 29.5 m, glazed for its
@@ -278,8 +288,9 @@ function joints(C){
  put('wing',w,[-4.52,-3.56,-2.68,-1.8,-.97,-.1,1.4,2.9,4.35,5.8,7.35,8.49,9.45,10.09,10.97,11.7,12.48])
  put('end',c[5].s1,[0,1,2.45,3.95,5.45,6.2,7,7.7,8.4,9.1],1);put('main',m,[-.6,...evens(.52,23.02,15)],1)
  put('fold',m+23.02,evens(0,f+1.8-m-23.02,5),1);put('bay',f,[1.8,3.3,4.8,6.3,7.8,9.3,10.05,10.8,11.55,12.3,13.05],1);put('recess',f,[13.8,...evens(15.13,e,4)],1);run(9,3,'slab')
- const L=C.L,home=m;return J.map((j,n)=>{const d=abs(((j.s-home+L*1.5)%L)-L/2),{face,q}=j
-  return {...j,n,key:face+j.i,lag:Math.pow(min(1,d/(L/2)),1.5),low:face==='end'&&q>3.9||face==='main'&&q<0||face==='bay'&&q>9.2,
+ const L=C.L,home=m,rows=[[],[],[],[],[]];for(const j of J)rows[GANG[j.face]]?.push(j)
+ return J.map((j,n)=>{const d=abs(((j.s-home+L*1.5)%L)-L/2),{face,q}=j,row=rows[GANG[face]]
+  return {...j,n,key:face+j.i,turn:row?row.indexOf(j)/row.length:0,lag:Math.pow(min(1,d/(L/2)),1.5),low:face==='end'&&q>3.9||face==='main'&&q<0||face==='bay'&&q>9.2,
    plant:face==='fold'||(face==='main'?q>9.4:face==='bay'?q<6.2:face==='recess'?q>15&&q<19:face==='side'?q>2.5&&q<5:face==='wing'?q>1&&q<7:face==='end'?q>.9&&q<3.9:false)}})
 }
 const PIERS=['fold1','fold2','fold3'],SASH={main:[1,4,7,10,13],end:[4],wing:[7,9],bay:[0,2],side:[1,4],rear:[1],back:[2,5]}
@@ -309,7 +320,7 @@ const TINT={front:['#6aa6b4','#5f9dab','#75aeba'],rear:['#70a8ad','#659ea4','#7b
 const BACK={l:'#3a3e40',w:'#4a4d55',p:'#6d7070'} // what shows between the blades of each louvre
 
 function skin(ctx,F){
- const {engine}=ctx,C=curve(PLAN),J=joints(C),N=J.length,T=turns(CURTAIN,.03),rich=ctx.detail>=.6
+ const {engine}=ctx,C=curve(PLAN),J=joints(C),N=J.length,T=turns(CURTAIN,MOVE.glass.spread),rich=ctx.detail>=.6
  const front=kit(ctx,'tower glass front',31,'slide',WASHED),rear=kit(ctx,'tower glass rear',32,'slide',WASHED),trim=kit(ctx,'tower fins and openings',33,'slide',WASHED)
  // One pane. Its uv stays inside a single cell of the glass shader, so a pane tilts as a whole and rooms run across three modules.
  const pane=(k,x0,x1,a,b,c,i,v,type,tint,y=0,top=y)=>{const g=CELL[type][0],u=c.n*g;k.face([[x0,y,a],[x1,y,a],[x1,top,b],[x0,top,b]],{batch:k.glassB,mat:GL[type],tint,seed:(c.fin?FINNED:c.book?.37:TUBED)+(c.face==='recess'?.06:0),uv:[[u+.01,v[0]],[u+g-.01,v[0]],[u+g-.01,v[1]],[u+.01,v[1]]]})}
@@ -335,7 +346,7 @@ function skin(ctx,F){
    const a=z[m],b=z[m+1],q=t[m]
    if(q==='g'){const last=m===n-1&&vent;if(!last)lite(0,w,a,b,m)
     else{lite(0,w,a,zs,m);const out=open?.16+r()*.16:0;open?lite(E+.004,w-E-.004,zs+.004,b-.01,m,-out-.004,-.004):lite(0,w,zs,b,m)
-     k.fine(()=>k.use('panel',c.book?'#7f8988':SILVER,()=>{if(open){k.box(E,-out-.03,zs-.005,w-E,-out+.02,zs+.04,'');for(const x of [E,w-E-.035])for(const y of [0,.03]){const f=[[x,-out-.012+y,zs+.03],[x+.035,-out-.012+y,zs+.03],[x+.035,-.012+y,b-.02],[x,-.012+y,b-.02]];k.face(y?f.reverse():f)}for(const [x,q] of [[E,0],[w-E,1]]){const f=[[x,-out-.012,zs+.03],[x,-out+.018,zs+.03],[x,.018,b-.02],[x,-.012,b-.02]];k.face(q?f:f.reverse())}k.use('panel',INNER,()=>k.face([[w-E-.03,-out+.012,zs+.03],[E+.03,-out+.012,zs+.03],[E+.03,.012,b-.03],[w-E-.03,.012,b-.03]]))}
+     k.fine(()=>k.use('paint',c.book?'#7f8988':SILVER,()=>{if(open){k.box(E,-out-.03,zs-.005,w-E,-out+.02,zs+.04,'');for(const x of [E,w-E-.035])for(const y of [0,.03]){const f=[[x,-out-.012+y,zs+.03],[x+.035,-out-.012+y,zs+.03],[x+.035,-.012+y,b-.02],[x,-.012+y,b-.02]];k.face(y?f.reverse():f)}for(const [x,q] of [[E,0],[w-E,1]]){const f=[[x,-out-.012,zs+.03],[x,-out+.018,zs+.03],[x,.018,b-.02],[x,-.012,b-.02]];k.face(q?f:f.reverse())}k.use('panel',INNER,()=>k.face([[w-E-.03,-out+.012,zs+.03],[E+.03,-out+.012,zs+.03],[E+.03,.012,b-.03],[w-E-.03,.012,b-.03]]))}
       else if(rich){k.box(E,-.016,zs-.012,w-E,.012,zs+.03,'klr');for(const x of [E,w-E-.03])k.box(x,-.014,zs+.03,x+.03,.012,b-.03,'ktb')}}))}}
    else if(q==='s')pane(k,0,w,a,b,c,i,[(i*3+m)*1.2+.01,(i*3+m)*1.2+1.19],'spandrel',shade?TINT.bandShade:c.book?TINT.band:TINT.bandRear)
    else if(q==='l')louvre(k,E,w-E,a+.03,b-.02,'#506671',.15,1)
@@ -349,8 +360,8 @@ function skin(ctx,F){
   if(!i)k.use('flat',GASKET,()=>k.face([[0,.15,lo],[w,.15,lo],[w,.03,lo],[0,.03,lo]]))
  }
  for(const c of J)c.fin=c.face==='main'&&c.q>6.4||c.face==='fold'||c.face==='bay'||c.face==='recess'&&c.q<15
- J.forEach((c,n)=>{if(c.face==='stone')return;const a=C.at(c.s),b=C.at(J[(n+1)%N].s),k=c.book?front:rear,low=c.face==='rear'||c.face==='nook'?7:0;k.side(a.x,a.y,b.x,b.y,0,w=>{for(let i=low;i<36;i++)k.piece({birth:T(turnOf(F[i],i,c)+k.rand()*.003)},()=>panel(k,w,i,c))})})
- trims(ctx,F,trim,C,J,T)
+ J.forEach((c,n)=>{if(c.face==='stone')return;const a=C.at(c.s),b=C.at(J[(n+1)%N].s),k=c.book?front:rear,low=c.face==='rear'||c.face==='nook'?7:0;k.side(a.x,a.y,b.x,b.y,0,w=>{for(let i=low;i<36;i++)k.piece({birth:T(turnOf(F[i],i,c)+k.rand()*.0002)},()=>panel(k,w,i,c))})})
+ trims(ctx,F,trim,C,J,turns(CURTAIN,MOVE.trim.spread))
  return [front,rear,trim].map(k=>{const b=lined(engine,k.build(engine,{probe:false}),F,k.fineB.n>0);b.uniforms.uCentre.value.set(-22,9,0,0);return b})
 }
 
@@ -437,17 +448,18 @@ function bareWalls(ctx,F){
  return k.build(ctx.engine,{probe:false})
 }
 function hillSide(ctx,F){
- const {engine}=ctx,k=kit(ctx,'tower hill side',59,'slide',WASHED),T=turns(CURTAIN,.03),C=curve(PLAN),{r0,q0,L1,g1,b0}=hill(C),rich=ctx.detail>=.6,R=hillRows(F),r=k.rand,top=TOP-.1,J0=.009
- const late=z=>z<36.5?6.458+(z-16)*.0105:z<72.4?6.752+(z-36.5)*.0043:6.64+(z-72.4)*.0029 // the panels follow the white wall as it leaves; above the old roof they came from September to December
+ const {engine}=ctx,k=kit(ctx,'tower hill side',59,'slide',WASHED),T=turns(CURTAIN,MOVE.glass.spread),C=curve(PLAN),{r0,q0,L1,g1,b0}=hill(C),rich=ctx.detail>=.6,R=hillRows(F),r=k.rand,top=TOP-.1,J0=.009
+ // the panels follow the white wall as it leaves; above the old roof they came from September to December. Each row is laid from the temple side (s) on
+ const late=(z,s=r0)=>{const t=2.6*sat((s-r0)/(b0-r0));return z<36.5?6.458+(z-16+t)*.0105:z<72.4?6.752+(z-36.5+t)*.0043:6.64+(z-72.4+t)*.0029}
  const at=(s,fn)=>{const q=C.at(s);k.frame(q.x,q.y,0,atan2(q.n[0],-q.n[1])*180/PI,fn)}
  const shade=()=>['#a9b0b5','#a6adb2','#acb3b7','#a9afb6'][(r()*4)|0]
  // one panel; its edges lie in a narrow slot: grey rather than black, the photographs from the hill show an almost seamless wall
  const SLOT='#525a5e'
- const tile=(s0,s1,z0,z1,lag=0)=>{if(z1-z0<.04)return;k.piece({birth:T(late(z0)+lag+r()*.003)},()=>{const q=breaks(C,s0+J0,s1-J0,9,.45),h=z1-z0-J0*2,edge=(...P)=>along(k,C,q,z0+J0,P,{caps:false});k.mat('panel',shade());edge([0,0],[0,h]);k.mat('flat',SLOT);edge([-.06,0],[0,0]);edge([0,h],[-.06,h])})}
+ const tile=(s0,s1,z0,z1,lag=0)=>{if(z1-z0<.04)return;k.piece({birth:T(late(z0,s0)+lag+r()*.0006)},()=>{const q=breaks(C,s0+J0,s1-J0,9,.45),h=z1-z0-J0*2,edge=(...P)=>along(k,C,q,z0+J0,P,{caps:false});k.mat('panel',shade());edge([0,0],[0,h]);k.mat('flat',SLOT);edge([-.06,0],[0,0]);edge([0,h],[-.06,h])})}
  // joint lines of the plain walls: two panels to a storey, meeting at the foot and the head of its window band
  const LOWER=[16.1,19.6,23.1,26.6,30.2,32.6,...R.slice(0,8).flat().flatMap((z,i)=>i===1?[z,37.9]:[z]),63.35,65.45,67.55,69.45,72.3],UPPER=[72.3,...R.slice(8).flat(),top]
  // dark felt behind the open joints, seen for a moment before the panels close over it
- for(const [a,b,z0,z1] of [[C.C[1].s0,r0+g1,16.1,41.3],[r0+g1,b0,16.1,72.3],[r0+g1,b0,72.3,top]]){const m=ceil((b-a)/6.2),n=round((z1-z0)/3.5);for(let j=0;j<n;j++)for(let i=0;i<m;i++){const p=z0+(z1-z0)*j/n,h=(z1-z0)/n;k.piece({birth:T(late(p)+.01),style:'show'},()=>{k.mat('flat',SLOT);along(k,C,breaks(C,a+(b-a)*i/m,a+(b-a)*(i+1)/m,7,.5),p,[[-.07,0],[-.07,h]],{caps:false})})}}
+ for(const [a,b,z0,z1] of [[C.C[1].s0,r0+g1,16.1,41.3],[r0+g1,b0,16.1,72.3],[r0+g1,b0,72.3,top]]){const m=ceil((b-a)/6.2),n=round((z1-z0)/3.5);for(let j=0;j<n;j++)for(let i=0;i<m;i++){const p=z0+(z1-z0)*j/n,h=(z1-z0)/n;k.piece({birth:T(late(p,a)+.01),style:'show'},()=>{k.mat('flat',SLOT);along(k,C,breaks(C,a+(b-a)*i/m,a+(b-a)*(i+1)/m,7,.5),p,[[-.07,0],[-.07,h]],{caps:false})})}}
  k.piece({birth:T(6.87),style:'show'},()=>{k.mat('panel',INNER);const q=breaks(C,r0+g1,b0,12,.5);k.one(()=>{for(let i=0;i<q.length-1;i++){const A=C.node(q[i]),B=C.node(q[i+1]),f=(N,z)=>[N.x-N.m[0]*.15,N.y-N.m[1]*.15,z];k.face([f(B,ROOF),f(A,ROOF),f(A,top),f(B,top)])}})})
  const rows=(Z,s0,s1,o={})=>{for(let i=0;i<Z.length-1;i++)if(!o.skip?.(Z[i],Z[i+1]))tile(s0,s1,Z[i],Z[i+1],o.lag)}
  // grey corner below the glass on the temple side
@@ -457,32 +469,32 @@ function hillSide(ctx,F){
  // First wall. Its windows sit in three columns under the bay, with two louvred panels over each.
  const X=[g1,6.9,8.9,10.55,12.2,13.85,15.5,17.5,19.13,20.77,22.4,24.04,26.04].map(d=>r0+d),mid=[1,6,11],cornerOn=(Z,a,n)=>{const b=q0+1.55;for(let i=0;i<n;i++)rows(Z,a+(b-a)*i/n,a+(b-a)*(i+1)/n)}
  for(let i=0;i<X.length-1;i++){const w=mid.indexOf(i);rows(LOWER,X[i],X[i+1],w<0?{}:{skip:(a,b)=>a>63&&b<68||R.slice(w===1?0:1,8).some(q=>abs(q[0]-a)<.01)})
-  if(w>=0){for(const [a,b] of R.slice(w===1?0:1,8))opening(k,C,X[i],X[i+1],a,b,2,T(late(a)+.006),r)
-   for(const [a,b] of [[63.35,65.45],[65.45,67.55]])at(X[i],()=>k.piece({birth:T(late(a)+.004)},()=>{k.mat('panel','#c6c8c6');grille(k,.03,a+.03,1.94,b-a-.06,{y:-.03,deep:.08,pitch:.12,stile:.05})}))}}
+  if(w>=0){for(const [a,b] of R.slice(w===1?0:1,8))opening(k,C,X[i],X[i+1],a,b,2,T(late(a,X[i])+.003),r)
+   for(const [a,b] of [[63.35,65.45],[65.45,67.55]])at(X[i],()=>k.piece({birth:T(late(a,X[i])+.003)},()=>{k.mat('panel','#c6c8c6');grille(k,.03,a+.03,1.94,b-a-.06,{y:-.03,deep:.08,pitch:.12,stile:.05})}))}}
  cornerOn(LOWER,X[12],6);for(const [a,b] of [[g1,7.25],[7.25,8.6]])rows(UPPER,r0+a,r0+b);cornerOn(UPPER,r0+26.6,5)
  // Second wall: plain columns, two columns of small louvred squares between fins, and the ribbon
  const SQ=[[1.55,3.16],[18.8,20.5]],PL=[[3.16,OPEN[0]],[OPEN[1],15.76],[15.76,17.23],[17.23,18.8],[20.5,22.2],[22.2,23.56],[23.56,25.13]]
  for(const [a,b] of PL)for(const Z of [LOWER,UPPER])rows(Z,q0+a,q0+b)
  const small=[...R.slice(1,8).map(q=>q),[65.9,67.45],[70.3,71.85],...R.slice(8,27).map(([,b],n)=>[b-(n===18?2.1:1.55),b])]
- for(const [a,b] of SQ){let z=36.1;rows([16.1,19.6,23.1,26.6,30.2,33.1,36.1],q0+a,q0+b);for(const [c,d] of small){tile(q0+a,q0+b,z,c);z=d;at(q0+a,()=>k.piece({birth:T(late(c)+.006)},()=>{const w=b-a;k.mat('panel','#a39d92');k.box(.06,-.012,c+.02,w-.06,.05,d-.02,'k');k.fine(()=>{k.mat('panel','#8f897e');for(let q=c+.1;q<d-.08;q+=.12)k.box(.1,-.026,q,w-.1,-.012,q+.045,'klr')},.5)}))}tile(q0+a,q0+b,z,144);tile(q0+a,q0+b,144,top)}
+ for(const [a,b] of SQ){let z=36.1;rows([16.1,19.6,23.1,26.6,30.2,33.1,36.1],q0+a,q0+b);for(const [c,d] of small){tile(q0+a,q0+b,z,c);z=d;at(q0+a,()=>k.piece({birth:T(late(c,q0+a)+.003)},()=>{const w=b-a;k.mat('panel','#a39d92');k.box(.06,-.012,c+.02,w-.06,.05,d-.02,'k');k.fine(()=>{k.mat('panel','#8f897e');for(let q=c+.1;q<d-.08;q+=.12)k.box(.1,-.026,q,w-.1,-.012,q+.045,'klr')},.5)}))}tile(q0+a,q0+b,z,144);tile(q0+a,q0+b,144,top)}
  const N=6,W=(OPEN[1]-OPEN[0])/N;for(let i=0;i<N;i++){const a=q0+OPEN[0]+W*i,b=a+W;rows([16.1,19.6,23.1,26.6,30.2,32.6,34.7,36.1],a,b);let z=36.1
   for(const [c,d] of [...R.slice(1,8),[63.4,67.7],[69.4,72.3],...R.slice(8)]){if(c-z>.05)tile(a,b,z,c,c>72.4||c<63?.02:0);z=d
-   if(c>62&&d<72.4)at(a,()=>k.piece({birth:T(late(c)+.006)},()=>{k.mat('panel',c>69?'#b9bcbc':'#cbcecd');grille(k,.03,c+.03,W-.06,d-c-.06,{y:-.02,deep:.08,pitch:c>69?.14:.3,stile:.04})}))
-   else opening(k,C,a,b,c,d,1,T((c<72?late(c)+.012:max(late(c)+.008,6.712+(c-73)*.0021))+.0015*i),r,c>62&&(i===1||i===4))}
+   if(c>62&&d<72.4)at(a,()=>k.piece({birth:T(late(c,a)+.003)},()=>{k.mat('panel',c>69?'#b9bcbc':'#cbcecd');grille(k,.03,c+.03,W-.06,d-c-.06,{y:-.02,deep:.08,pitch:c>69?.14:.3,stile:.04})}))
+   else opening(k,C,a,b,c,d,1,T(c<72?late(c,a)+.012:max(late(c,a)+.004,6.712+(c-73)*.0021+.0009*i)),r,c>62&&(i===1||i===4))}
   tile(a,b,144,top)}
  // thin dark fins run up the whole wall on both sides of the squares and between the windows
- for(const [d,z0,z1] of [...[1.55,3.16,...Array.from({length:N+1},(_,i)=>OPEN[0]+W*i),18.8,20.5].map(d=>[d,36.1,top-.05]),[22.2,72.3,143.98]])for(let a=z0,n=ceil((z1-z0)/10.5),i=0;i<n;i++){const b=z0+(z1-z0)*(i+1)/n;const lo=a;a=b;at(q0+d,()=>k.piece({birth:T(late(lo)+.03)},()=>{k.mat('panel',NIB);k.box(-.035,-.17,lo+.004,.035,-.001,b-.004,'k')}))}
+ for(const [d,z0,z1] of [...[1.55,3.16,...Array.from({length:N+1},(_,i)=>OPEN[0]+W*i),18.8,20.5].map(d=>[d,36.1,top-.05]),[22.2,72.3,143.98]])for(let a=z0,n=ceil((z1-z0)/10.5),i=0;i<n;i++){const b=z0+(z1-z0)*(i+1)/n;const lo=a;a=b;at(q0+d,()=>k.piece({birth:T(late(lo,q0+d)+.03)},()=>{k.mat('panel',NIB);k.box(-.035,-.17,lo+.004,.035,-.001,b-.004,'k')}))}
  // The dark bay, begun before the panels round it (glass up to 94 m on 3 September 2007): glass in front of a closed wall with bent ends, a pale fin twice to a storey on its flat part, a sloping tray underneath
  {const A=C.at(r0+8.6),B=C.at(r0+26.6),z0=72.1,z1=top-.12,n=42,h=(z1-z0)/n,out=.82;k.side(A.x,A.y,B.x,B.y,0,L=>{const e=1.3,V=[[0,0],[.42,-.56],[e,-out],...Array.from({length:10},(_,i)=>[e+(L-2*e)*(i+1)/10,-out]),[L-.42,-.56],[L,0]],m=V.length-1
   for(let i=0;i<m;i++){const [a,b]=[V[i],V[i+1]],d=i===0||i===m-1?.03:.07,f=(p,o,z)=>[p[0],min(-.012,p[1]-(p[1]<0?o:0)),z];k.piece({birth:T(6.49+.0008*i)},()=>{k.mat('panel','#a3a8ab');k.face([[a[0],-.012,69.5],[b[0],-.012,69.5],f(b,d,z0-.17),f(a,d,z0-.17)]);k.face([f(a,d,z0-.17),f(b,d,z0-.17),f(b,d,z0),f(a,d,z0)]);k.face([f(a,d,z0),f(b,d,z0),[b[0],0,z0],[a[0],0,z0]])})}
-  for(let j=0;j<n;j++){const a=z0+h*j,b=a+h,p=a<94?6.51+(a-z0)*.0043:late(a)+.012;for(const [q,list] of [[0,[0,1]],[1,[2,3,4]],[2,[5,6,7,8]],[3,[9,10,11]],[4,[12,13]]])k.piece({birth:T(p+.0012*q)},()=>{
+  for(let j=0;j<n;j++){const a=z0+h*j,b=a+h,p=a<94?6.51+(a-z0)*.0043:late(a,r0+17)+.012;for(const [q,list] of [[0,[0,1]],[1,[2,3,4]],[2,[5,6,7,8]],[3,[9,10,11]],[4,[12,13]]])k.piece({birth:T(p+.0012*q)},()=>{
     for(const i of list){if(!V[i+1])continue;const u=i*1.47,v=j*1.2;k.side(V[i][0],V[i][1],V[i+1][0],V[i+1][1],0,w=>{k.face([[.01,0,a+.01],[w-.01,0,a+.01],[w-.01,0,b-.01],[.01,0,b-.01]],{batch:k.glassB,mat:GL.spandrel,tint:q%4?['#4b8580','#467d79','#518c86'][(r()*3)|0]:'#5c9a96',seed:.37,uv:[[u+.01,v+.01],[u+1.46,v+.01],[u+1.46,v+1.19],[u+.01,v+1.19]]});k.mat('flat',GASKET);k.face([[0,.05,a],[w,.05,a],[w,.05,b],[0,.05,b]])
       if(q%4){k.mat('panel','#ced3d2');k.box(0,-.19,a-.055,w,.01,a+.055,'k')}else k.fine(()=>{k.mat('panel',SILVER);k.box(0,-.02,a-.025,w,.02,a+.025,'klr')})
       if(i===2||i===0||i===12)k.use('panel',SILVER,()=>k.box(-.025,-.03,a,.025,.03,b,'kbt'))})}})}
   k.piece({birth:T(6.9)},()=>{k.mat('panel','#a7acac');k.prism([...V.map(([x,y])=>[x,y&&y-.05]),[L,.02],[0,.02]],z1,z1+.08)})})}
  // The rounded bay on the glass of the left volume and the white louvres over it
  {const P=[[23.42,.02],[23.5,-.55],[23.85,-1],[24.4,-1.28],[25.15,-1.36],[26.15,-1.36],[27.15,-1.36],[27.9,-1.28],[28.45,-1],[28.8,-.55],[28.88,.02]],z0=31.5,z1=64.5,n=19,h=(z1-z0)/n;at(q0+2,()=>{const V=P.map(([d,y])=>[d-2,y])
-  for(let j=0;j<n;j++)for(let i=0;i<V.length-1;i++){const [a,b]=[V[i],V[i+1]],z=z0+h*j;k.side(a[0],a[1],b[0],b[1],0,w=>k.piece({birth:T(late(z)+.014+.0004*i)},()=>{const u=(i+j*3%7)*1.47,v=j*2;k.face([[.012,0,z+.03],[w-.012,0,z+.03],[w-.012,0,z+h],[.012,0,z+h]],{batch:k.glassB,mat:GL.tower,tint:TINT.rear[(i+j)%3],seed:.37,uv:[[u+.01,v+.01],[u+1.46,v+.01],[u+1.46,v+1.98],[u+.01,v+1.98]]})
+  for(let j=0;j<n;j++)for(let i=0;i<V.length-1;i++){const [a,b]=[V[i],V[i+1]],z=z0+h*j;k.side(a[0],a[1],b[0],b[1],0,w=>k.piece({birth:T(late(z,q0+23)+.014+.0004*i)},()=>{const u=(i+j*3%7)*1.47,v=j*2;k.face([[.012,0,z+.03],[w-.012,0,z+.03],[w-.012,0,z+h],[.012,0,z+h]],{batch:k.glassB,mat:GL.tower,tint:TINT.rear[(i+j)%3],seed:.37,uv:[[u+.01,v+.01],[u+1.46,v+.01],[u+1.46,v+1.98],[u+.01,v+1.98]]})
     k.fine(()=>{k.mat('panel',SILVER);k.box(-.01,-.06,z-.03,w+.01,.02,z+.03,'klr');k.box(-.022,-.05,z+.03,.022,.02,z+h-.03,'kbt')});k.mat('flat',GASKET);k.face([[0,.12,z],[w,.12,z],[w,.12,z+h],[0,.12,z+h]])}))}
   k.piece({birth:T(6.892)},()=>{k.mat('panel','#aeb2b2');k.prism(V.map(([x,y])=>[x,min(.02,y-.05)]),z1-.03,z1+.12,{top:true,bottom:true})});k.piece({birth:T(6.628)},()=>{k.mat('panel','#9fa3a4');k.prism(V.map(([x,y])=>[x,min(.02,y-.05)]),z0-.18,z0+.02,{top:true,bottom:true})})
   for(let i=0;i<4;i++)k.piece({birth:T(6.9+.002*i)},()=>{k.mat('panel','#dcdedb');k.box(22.5+i*1.45+.02,-.3,z1+.02-.9*(i===3),23.95+i*1.45-.02,-.27,67.6,'k');grille(k,22.5+i*1.45+.02,z1+.02,1.41,3.05,{y:-.34,deep:.06,pitch:.17,stile:.05})})})}
@@ -505,7 +517,7 @@ function opening(k,C,s0,s1,z0,z1,n,birth,r,sash=n>1){
 
 // ---- Roof and crown
 function crown(ctx,F){
- const k=kit(ctx,'tower crown',37,'drop',WASHED),T=turns(CROWNED,.05),Z=ROOF,C=curve(CROWN),rich=ctx.detail>=.6
+ const k=kit(ctx,'tower crown',37,'drop',WASHED),T=turns(CROWNED,MOVE.crown.spread),Z=ROOF,C=curve(CROWN),rich=ctx.detail>=.6
  const slab=outline(curve(inset(PLAN,.2)),.9)
  inUV(k,()=>{const S=SHAFTS[1],P=plug(S)
   k.piece({birth:T(6.31),style:'show'},()=>{k.mat('concrete','#8c8b84');for(const q of around(slab.map(toUV),S))k.prism(q,Z,Z+.12,{top:true,bottom:true})})
@@ -581,9 +593,10 @@ function crown(ctx,F){
  k.piece({birth:T(6.775)},()=>{const h=3.2;k.mat('panel','#c3c5ca');along(k,E,breaks(E,0,E.L,2.7,.45),z,[[0,0],[0,h],[.06,h],[.06,h+.13],[-.2,h+.13]],{caps:false});k.mat('gravel','#83817a');k.prism(outline(E,.6),z,z+h+.08,{sides:false,top:true})
   k.mat('alu','#8f9796');for(const q of [.34,.68])along(k,E,breaks(E,0,E.L,5,.6),z+h*q,[[.0,-.012],[.012,-.012],[.012,.012],[0,.012]],{caps:false})
   k.mat('alu','#70797a');for(const x of [-6.4,-3.7])k.louvre(x,z+1.2,2,1.5,{y:-7.155,pitch:.13})})
- // The ring: a glazed band between metal lips over a deep soffit, one panel after another round the roof, first over the temple side
+ // The ring: a glazed band between metal lips over a deep soffit, one panel after another round the roof, first over the temple side. No more than
+ // four or five are on their way at a time, so that no row of them waits in the air
  const cuts=[0];for(const q of c){for(const [a,b,d] of [[q.s0,q.s1,.8],[q.s1,q.s2,1.5]]){if(b-a<.05)continue;const n=max(1,round((b-a)/d));for(let i=1;i<=n;i++)cuts.push(a+(b-a)*i/n)}}
- for(let i=0;i<cuts.length-1;i++){const a=cuts[i],b=cuts[i+1],go=(a-c[5].s0+C.L*2)%C.L/C.L;k.piece({birth:T(6.833+go*.1),style:'drop'},()=>{
+ for(let i=0;i<cuts.length-1;i++){const a=cuts[i],b=cuts[i+1],go=(a-c[5].s0+C.L*2)%C.L/C.L;k.piece({birth:T(6.863+go*.077),style:'drop'},()=>{
   k.mat('panel','#bab5aa');along(k,C,[a,b],RING0,[[-1.05,.16],[-1.05,0],[.03,0],[.03,.1],[-.02,.11]],{caps:false});k.mat('panel','#cdd0ce');along(k,C,[a,b],RING1,[[-.02,-.12],[.03,-.11],[.03,0],[-1.05,-.1],[-1.05,-.35]],{caps:false})
   k.mat('panel','#b4b8b5');along(k,C,[a,b],RING0,[[-1.03,1.45],[-1.03,.12]],{caps:false})
   const A=C.node(a),B=C.node(b),w=b-a,pt=(N,s,z,o)=>[N.x+(s)*(B.x-A.x)/w+N.m[0]*o,N.y+(s)*(B.y-A.y)/w+N.m[1]*o,z],g=.012
@@ -622,10 +635,10 @@ export function build(ctx){
  const steel=steelwork(ctx,F),floors=floorwork(ctx,F),bare=bareWalls(ctx,F),glazing=skin(ctx,F),back=hillSide(ctx,F),top=crown(ctx,F),beam=lastBeam(ctx,F),screen=screens(ctx,F,C,J),all=[steel,floors,bare,...glazing,back,top.built,beam,screen]
  // The gang: on the old roof first, then two floors behind the steel
  const ask=(u,v,z,face,from,to)=>{const [x,y]=toXY(u,v);person?.('worker2000',x,y,z,{face:face+DEG,from,to})}
- for(const [u,v,f] of [[6,4,-80],[13,8.6,20],[19.6,3.4,-60],[27.2,6.2,90],[35,4,-120],[21,18,140]])ask(u,v,70.2,f,5.78,5.85)
- for(let n=0;n<18;n+=n<8?3:2){const p=deckOn(n)+pace(n)*1.2,o=p+max(.045,pace(n)*4);for(const [u,v,f] of [[6.5+n%3*4,3.4,-90],[21+n%5*2,4.6,-60],[37-n%4*3,13,40]])ask(u,v,F[16+n],f,p,o)}
+ for(const [u,v,f] of [[6,4,-80],[12.3,8.55,20],[19.6,3.4,-60],[27.2,6.2,90],[35,4,-120],[21,18,140]])ask(u,v,70.2,f,5.78,5.85)
+ for(let n=0;n<18;n+=n<8?3:2){const p=deckOn(n)+pace(n)*1.2,o=p+max(.045,pace(n)*4);for(const [u,v,f] of [[6.5+n%3*4,3.4,-90],[21+n%5*2,4.6,-60],[n?37-n%4*3:37.75,n%4===3?13.9:n?13:12.3,40]])ask(u,v,F[16+n],f,p,o)}
  for(const [u,v,f] of [[9.6,2.4,-100],[13.4,2.6,-70],[17.4,3,-110],[7.2,3.2,-60],[21,3.1,-90],[24.6,4.2,-130]])ask(u,v,F[36],f,6.272,6.31)
- let over=null
+ let over=null;const frame=[[steel,STEEL,MOVE.steel],[floors,FLOORS,MOVE.floors],[bare,WALLED,MOVE.walls]]
  // Four lights is all the engine has, so three at most are taken and one is left for the film
  const flood=FLOODS.slice(0,3).map(([u,v])=>{const [x,y]=toXY(u,v);return {at:{x,y:72.3,z:-y},radius:24,color:[0,0,0],haze:.9}})
  const fold=[-16.6,-16.4,100],[sx,sy]=toXY(3.45,-.1)
@@ -635,7 +648,7 @@ export function build(ctx){
   glass(k){over=k??null},
   update(s){
    const p=s.p,g=over??span(p,CURTAIN),shut=g>=1,flag=min(span(p,LASTBEAM),1-span(p,[6.3,6.312]))
-   steel.set(shut?0:span(p,STEEL),MOVE.steel);steel.spray.value=sprayed(p);floors.set(shut?0:span(p,FLOORS),MOVE.floors);bare.set(shut?0:span(p,WALLED),MOVE.walls)
+   for(const [b,t,m] of frame)arrive(b,shut?0:span(p,t),t[1]-t[0],m,p);steel.spray.value=sprayed(p)
    for(let i=0;i<glazing.length;i++)glazing[i].set(g,i<2?MOVE.glass:MOVE.trim);back.set(g,MOVE.glass)
    top.built.set(span(p,CROWNED),MOVE.crown);beam.set(flag,MOVE.beam);screen.set(span(p,SCREENED),MOVE.screen)
    const list=s.state?.points,on=p>5.779&&p<5.93?smooth(.2,.75,s.night)*(1-smooth(5.9,5.93,p)):0

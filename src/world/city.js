@@ -67,7 +67,7 @@ void surface(inout Surf s){
  float lap=max(px.x/(bay*room.x),px.y/fh),see=1.-smoothstep(.30,.85,lap),seeX=1.-smoothstep(.55,1.3,px.x/bay); // 1 while single windows can be told apart; stacks of them can be followed for longer
  float many=exp2(ceil(log2(max(lap*1.6,1.)))),hb=hash12(floor(vUv/(g2*room*many))+floor(seed*997.)*2.3); // beyond that, so many windows a side are taken together
  // Towers of flats are folded: between the stacks of rooms run deep dark wells with the kitchens
- float m=3.+floor(fract(seed*71.3)*3.),well=kind<1.5&&vA.y>34.&&n>3.&&mod(cell.x+floor(m*.5),m)<1.?seeX:0.;
+ float m=3.+floor(fract(seed*71.3)*3.),well=kind<1.5&&vA.y>34.01&&n>3.&&mod(cell.x+floor(m*.5),m)<1.?seeX:0.;
  float w=min(A.y*bay/A.x,bay-.12),h0=min(A.z,fh-.6),h1=min(h0+A.w,fh-.18),x0=(bay-w)*.5,x1=x0+w,s0=floor(seed*997.);
  if(shop){x0=.2;x1=bay-.2;h0=.15;h1=fh-1.;}
  float col=hash12(vec2(cell.x,s0)),h=hash12(rc+s0*3.1),h2=hash12(rc.yx+s0*1.7+5.);
@@ -444,8 +444,9 @@ export function build(ctx){
  const count=y=>{let n=0;for(const p of parts)n+=need(p,y)/3;return round(n)}
  // Highest roof over a point in a given year, for cameras and for anyone who must not stand inside a house.
  const roofs=new Map();for(const old of [0,1])for(const b of list[old])if(!b.draw&&b.zone<2)spread(b,roofs)
- // The arcaded building on the later temple plot and the white corner houses are drawn by other parts: trees have to keep clear of them too.
- for(const [ring,born,gone,top] of [[[78,-50,112.7,-50.3,113,-44,78.3,-43.6],1929.7,1952.7,10.6],[[-43.7,-85.7,-36.4,-72,-50,-64.4,-58,-79.5],1880,1945.9,14]])spread({ring,born,gone,top,foot:top},roofs)
+ // The arcaded building on the later temple plot, the white corner houses and the upper row of Fung Fai Terrace are drawn by other parts: trees have to keep clear of them too.
+ // Of that terrace the whole platform is closed to plants (roof 0), but only the houses on it stand in anybody's way: its street stays open to whoever walks there.
+ for(const [ring,born,gone,top] of [[[78,-50,112.7,-50.3,113,-44,78.3,-43.6],1929.7,1952.7,10.6],[[-43.7,-85.7,-36.4,-72,-50,-64.4,-58,-79.5],1880,1945.9,14],[[-64.1,25.1,-38.4,47.2,-97,112.5,-122.1,90.8],1926,NEVER,0],[[-60.1,27.6,-44,41.8,-100.1,109.6,-117.2,95],1926,NEVER,32.4]])spread({ring,born,gone,top,foot:top},roofs)
  const top=(x,y,year)=>{let z=-99;for(const b of roofs.get(cellOf(x,y))||[])if(year>b.born&&year<b.gone+fall(b.top-b.foot)&&b.top>z&&inside(b.ring,x,y))z=b.top;return z}
  return {name:'city',tris:round(tris),lights:[],anchors:{},top,count,parts,uYear,buildings:list[0].length,before:list[1].length,
   update(s){const y=s.year,late=uPace.value=s.pace||0;uYear.value=y;uLit.value=engine.state.lit*mix(.5,.74,sat((y-1945)/25));for(const p of parts){const n=need(p,p.old?y-max(0,late)*.35:y-min(0,late));if(n!==p.n){p.n=n;p.m.visible=n>0;p.m.geometry.setDrawRange(0,n)}}

@@ -6,7 +6,7 @@ import {MAT} from '../engine/surface.js'
 import {garden} from './site.js'
 import {OUTLINE} from './central.js'
 import {footing} from './tower1.js'
-import {floorOn,glassOn,LANDINGS,rack,wrapped} from './tower3.js'
+import {floorOn,glassOn,arrive,LANDINGS,rack,wrapped} from './tower3.js'
 const {round,ceil}=Math,DEG=180/PI
 const HONEY=['#a39372','#b0a07c','#96866a','#8a7b60','#a89a7c','#847760','#ab9a72','#9c9274'],AGED=['#9a8867','#a5936e','#8c7b5d','#ab9a76','#837454','#94856a'],PALE=['#c0aa76','#b39c6a','#a89468','#bba981','#9d8c69']
 const FIR=['#a08a64','#93805e','#ab9670','#88775a'],pick=(k,l)=>l[floor(k.rand()*l.length)]
@@ -38,13 +38,14 @@ const SKIN=`void surface(inout Surf s){
 // Safety netting: threads stop part of the view, more of it at a slant. Lower and upper limits let it be taken away as the glass climbs.
 const NETCUT='uniform vec4 uNet;void cut(){vec2 p=floor(gl_FragCoord.xy);if(vUv.y<uNet.x||vUv.y>uNet.y||fract(p.x*.5+p.y*.25)>=.5+uNet.w)discard;}'
 // The sheets are 1.8 wide and 3.5 high in the units of the texture: lapped and laced where they meet, gathered in folds between, some
-// newer than their neighbours, and a few have slit along the lacing.
+// newer than their neighbours, and a few have slit along the lacing. Close by one looks through the mesh. Once it is finer than a pixel the little
+// that shows through would only sprinkle the net with bright dots, so from afar a dense net is closed, as in the photographs, and an open one nearly so.
 const NETSKIN=`uniform vec4 uNet;float folds(vec2 p,float g){return vnoise(vec2(p.x*5.,p.y*.4))+g*vnoise(vec2(p.x*13.+p.y*.7,p.y*.9));}
 void surface(inout Surf s){
  if(vUv.y<uNet.x||vUv.y>uNet.y)discard;
  vec2 g=vUv/vec2(1.8,3.5),id=floor(g+.5),e=(g-id)*vec2(1.8,3.5);float h=hash12(id*1.37+2.9),px=max(pxOf(vUv.x),.002);
  if(h>.95){float r=fract(h*171.),y=e.y+1.6*(r-.5),l=.25+1.1*fract(h*57.),w=(h>.988?.15:.045)*(1.-pow(min(1.,abs(y)/l),2.))*(.7+.6*vnoise(vec2(vUv.y*6.,h*90.)));if(abs(y)<l&&abs(e.x-.12-.05*sin(vUv.y*2.7+h*40.))<w)discard;}
- float nv=max(abs(dot(normalize(cameraPosition-vP),s.ng)),.14),lap=max(1.-smoothstep(.1,.1+px,abs(e.x)),1.-smoothstep(.07,.07+px,abs(e.y))),a=clamp(1.-pow(uNet.z,(1.+lap)/nv),0.,.985);
+ float nv=max(abs(dot(normalize(cameraPosition-vP),s.ng)),.14),lap=max(1.-smoothstep(.1,.1+px,abs(e.x)),1.-smoothstep(.07,.07+px,abs(e.y))),far=smoothstep(.004,.016,px),a=1.-max(.015*(1.-far),pow(uNet.z,(1.+lap)/nv)*mix(1.,.42*smoothstep(.12,.5,uNet.z),far));
  if(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+uScene.w*.61803399)>a)discard;
  float k=.7*smoothstep(1.75,.1,abs(e.y)),f=folds(vUv,k),q=hash12(floor(g)*3.1+.7),lace=(1.-smoothstep(.007,.007+px,abs(e.x)))*step(.62,fract(vUv.y*3.1+q))*(1.-smoothstep(.008,.03,px));
  vec3 T=cross(vec3(0.,1.,0.),s.ng);s.n=normalize(s.n+T/max(length(T),.05)*(f-folds(vUv+vec2(.045,0.),k))*1.5);
@@ -178,7 +179,7 @@ function pitYard(k,g){const put=(b,x,y,fn)=>k.piece({birth:b},()=>fn(x,y,g(x,y))
  k.piece({birth:.12},()=>k.frame(1.6,-37.6,9.75,-3,()=>{k.use('panel','#8d9599',()=>k.box(-.06,1.5,.16,-.028,2.3,2.2,'r'));k.use('iron','#2f3436',()=>k.box(-.1,2.12,1.1,-.06,2.2,1.16,'r'))}))
  // the way down, the rail along the edge, the pump with its hose over the edge
  put(.08,-6.05,-30.75,(x,y)=>stairTower(k,x,y,g(x+1.2,y),g(x-.9,y)))
- edgeRail(k,[[-6.75,-41.2],[-6.75,-34.5]],(x,y)=>g(x-.2,y),()=>.03);edgeRail(k,[[-6.75,-33.2],[-6.75,-31.7]],(x,y)=>g(x-.2,y),()=>.03);edgeRail(k,[[-6.75,-29.8],[-6.75,-18.4]],(x,y)=>g(x-.2,y),()=>.03);edgeRail(k,[[11.4,-37.2],[11.4,-18.4]],(x,y)=>g(x+.3,y),()=>.04)
+ edgeRail(k,[[-6.75,-41.2],[-6.75,-34.5]],(x,y)=>g(x-.2,y),()=>.03);edgeRail(k,[[-6.75,-33.2],[-6.75,-31.7]],(x,y)=>g(x-.2,y),()=>.03);edgeRail(k,[[11.4,-37.2],[11.4,-18.4]],(x,y)=>g(x+.3,y),()=>.04)
  put(.2,-5.4,-37.3,(x,y,z)=>{k.use('iron','#8a6a2c',()=>k.lathe([[.17,0],[.17,.42],[.1,.52],[0,.54]],x,y,z,10));k.use('rubber','#33608a',()=>k.tube([[x,y,z+.5],[x-.3,y,z+1],[x-.85,y,z+2.4],[x-.95,y,g(x-1.6,y)+.1],[x-1.6,y-.3,g(x-1.6,y)+.07],[x-3.4,y-1.9,g(x-3.4,y-1.9)+.07],[x-4.4,y-2.3,g(x-4.4,y-2.3)+.07]],.055,6))})
  // the cut for the new front wall is held by poling boards behind two walings, with raking struts and a walk of planks at the foot
  {const E=[[-12.5,-41.25],[-12.5,-40.17],[-11,-40.57],[-10,-40.82],[-9,-41.02],[-8,-41.17],[-6.62,-41.32]];for(let i=0;i<E.length-1;i++){const [a,b]=[E[i],E[i+1]],L=dist(a,b),n=round(L/.24),d=unit(a,b);k.piece({birth:.015+i*.004},()=>k.frame(...a,0,atan2(d[1],d[0])*DEG,()=>{for(let j=0;j<n;j++){const top=a[0]+d[0]*L*(j+1)/n>-8.75?6.7:7.16+k.rand()*.22,u=L*j/n,v=L*(j+1)/n;k.use('flat','#241c15',()=>k.box(u-.01,-.05,1.7,v+.01,-.035,top-.03,'klr'));k.use('timber',pick(k,['#7a6a50','#87755a','#6c5e48','#94815f']),()=>log(k,u+.004,-.1,1.75,v-.004,-.05,top,'kb'))} // the floor slab of the new front passes over the last boards
@@ -186,12 +187,16 @@ function pitYard(k,g){const put=(b,x,y,fn)=>k.piece({birth:b},()=>fn(x,y,g(x,y))
    k.use('timber','#8d7a59',()=>{for(let j=0;j<5;j++)log(k,-.03,-.36-j*.265,2.06,L+.03,-.11-j*.265,2.13+(j%2)*.006,'b')})}))}}
  // a run of planks along the edge of the ramp to the car park
  k.piece({birth:.2},()=>{k.use('timber','#6f5e45',()=>{for(let i=0;i<7;i++)log(k,.05+i*1.38,-45.25,1.56,.15+i*1.38,-43.92,1.67,'b')});for(let j=0;j<5;j++)for(const [a,b] of j%2?[[-.12,3.9],[3.92,8.6]]:[[-.2,4.7],[4.72,8.52]])k.use('timber',pick(k,['#8d7a59','#7d6b4e','#97845f']),()=>log(k,a,-45.2+j*.257,1.67,b,-44.955+j*.257,1.715+k.rand()*.01,'b'))})
- // along the edge: bars, bench with bars on it, shutters, sand with shovels, cement, barrows
- put(.2,-17.3,-27.7,(x,y,z)=>rods(k,x,y,z,0,{L:9.2,n:6,m:2}));put(.24,-16.6,-40.9,(x,y,z)=>rods(k,x,y,z,0,{L:9,n:4,m:2}))
- put(.26,-13.8,-25.8,(x,y,z)=>{trestles(k,x,y,z,4,4.6,.86);k.use('rust','#6c5446',()=>{for(let i=0;i<5;i++)bar(k,[x-.7+k.rand()*.4,y-.24+i*.11,z+.99],[x+5+k.rand()*.6,y+.06+i*.11,z+.99],.013)})})
- put(.3,-10.6,-38.6,(x,y,z)=>shutters(k,x,y,z-.02,8,{n:6}));put(.34,-8.7,-25.4,(x,y,z)=>shutters(k,x,y,z,-6,{n:4,h:2}))
+ // along the edge: bars, shutters, sand with shovels, cement, barrows
+ put(.24,-16.6,-40.9,(x,y,z)=>rods(k,x,y,z,0,{L:9,n:4,m:2}))
+ put(.3,-10.6,-38.6,(x,y,z)=>shutters(k,x,y,z-.02,8,{n:6}))
  put(.28,-15.7,-36.3,(x,y,z)=>{heap(k,x,y,z-.14,1.75,1,'stucco','#b09c76',{n:26});shovel(k,x+1.25,y-.75,z+.22,140,.42);shovel(k,x-.4,y-1.45,z+.1,70,.5)});put(.36,-13.2,-37.6,(x,y,z)=>sacks(k,x,y,z-.02,12,{n:4,d:2,m:4}))
  put(.38,-12.6,-31.2,(x,y,z)=>barrow(k,x,y,z,200,'#4f6f86',['concrete','#a5a198']));put(.39,-13.9,-34,(x,y,z)=>barrow(k,x,y,z,75,'#8a5a34'));for(const [x,y,c] of [[-14.1,-38.3,'#6b6f6e'],[-13.7,-35.1,'#3f6d8c'],[-9.2,-31.7,'#6b6f6e']])put(.4,x,y,(x,y,z)=>pail(k,x,y,z,c,c==='#6b6f6e'?['concrete','#aaa69c']:0))}
+// What lies on the new floor of the hall and comes with it; before that the earth is .45 m lower there, and only a rail stands along the edge.
+const HALL=[[-6.75,-29.8],[-6.75,-18.4]]
+function pitFloor(k,g){const put=(b,x,y,fn)=>k.piece({birth:b},()=>fn(x,y,g(x,y)));edgeRail(k,HALL,(x,y)=>y<-25.2||y>-19.3?7.1:g(x-.2,y),()=>.03)
+ put(.2,-17.3,-27.7,(x,y,z)=>rods(k,x,y,z,0,{L:9.2,n:6,m:2}));put(.34,-8.5,-29.5,(x,y)=>shutters(k,x,y,7.1,-6,{n:4,h:2}))
+ put(.26,-14.1,-25.8,(x,y,z)=>{trestles(k,x,y,z,4,4.6,.86);k.use('rust','#6c5446',()=>{for(let i=0;i<5;i++)bar(k,[x-.7+k.rand()*.4,y-.24+i*.11,z+.99],[x+5+k.rand()*.6,y+.06+i*.11,z+.99],.013)})})}
 // ---- huts. A lean-to of bamboo and mats for the thirties and fifties, a steel cabin later.
 function matShed(k,x,y,z,deg,w,d,h){k.frame(x,y,z,deg,()=>{for(const [a,b,e] of [[0,0,h],[w/2,0,h],[w,0,h],[0,d,h-.55],[w/2,d,h-.55],[w,d,h-.55]])cane(k,HONEY,[a,b,-.3],[a,b,e+.12],.045);for(const [b,e] of [[0,h],[d,h-.55]])cane(k,HONEY,[-.4,b,e],[w+.4,b,e],.04);for(let i=0;i<=5;i++)cane(k,HONEY,[w*i/5,-.5,h+.19],[w*i/5,d+.5,h-.66],.03);k.use('net','#8d7c58',()=>{const a=[-.5,-.6,h+.22],b=[w+.5,-.6,h+.22],c=[w+.5,d+.6,h-.7],e=[-.5,d+.6,h-.7],R=[a,b,c,e],low=(p,z)=>[p[0],p[1],p[2]-z];k.face(R);k.face([e,c,b,a].map(p=>low(p,.03)))
   // a board 3 cm thick along each edge: it hangs below the mats, so its lower and inner side show as well
@@ -329,7 +334,7 @@ function mixer(k,x,y,z,deg){k.frame(x,y,z,deg,()=>{k.use('iron','#4f5a50',()=>{k
 function southYard(k,G,north){const put=(b,x,y,fn)=>k.piece({birth:b},()=>fn(x,y,G(x,y))),o=north?30:0,pt=(a,b)=>north?a:b
  // in 1955 the trench of the outer stair lies open behind the front wall as far as x 35.7: heaps and mixer keep back from it
  put(.05,...pt([59,-44.6],[28.4,-43.3]),(x,y,z)=>heap(k,x,y,z,1.7,1,'stucco','#b09c76',{n:28}));put(.1,...pt([63,-44.8],[38,-43]),(x,y,z)=>heap(k,x,y,z,1.8,1.05,'gravel','#9d9a92'));put(.2,...pt([60.9,-43.1],[31.8,-43.5]),(x,y,z)=>mixer(k,x,y,z,20));put(.26,36.2+o,-45.8,(x,y,z)=>sacks(k,x,y,z,2,{n:6,d:2,m:5}));put(.3,39.6+o*.95,-45.4,(x,y,z)=>pile(k,x,y,z,3,{L:4.6,n:6,m:8}))
- if(!north){put(.34,45.4,-45.6,(x,y,z)=>bricks(k,x,y,z,2,{n:14,d:3,m:12}));put(.36,48.3,-46.1,(x,y,z)=>canes(k,x,y,z,-3,{L:6.6,n:10,m:4,pal:AGED}));k.piece({birth:.16},()=>matShed(k,57.2,-41.6,G(59,-40),2,4.4,2.8,2.6));put(.4,58.4,-46,(x,y,z)=>rods(k,x,y,z,4,{L:9,n:5,m:2}))}else put(.36,57.4,-46.2,(x,y,z)=>rods(k,x,y,z,3,{L:8.6,n:5,m:2}))
+ if(!north){put(.34,45.4,-45.6,(x,y,z)=>bricks(k,x,y,z,2,{n:14,d:3,m:12}));put(.36,48.3,-46.1,(x,y,z)=>canes(k,x,y,z,-3,{L:6.6,n:10,m:4,pal:AGED}));k.piece({birth:.16},()=>matShed(k,57.2,-41.6,G(59,-40),2,4.4,2.8,2.6));put(.4,58.4,-46,(x,y,z)=>rods(k,x,y,z,4,{L:7,n:5,m:2}))}else put(.36,57.4,-46.2,(x,y,z)=>rods(k,x,y,z,3,{L:7.6,n:5,m:2}))
  // shovels, riddle and barrows at the sand and the mixer, saw bench, shutters, buckets, the corner where they drink their tea
  for(const [x,y,d,t] of pt([[60.4,-44.1,40,.5],[61.5,-44.4,150,.6],[58.2,-43.2,-60,.42]],[[29.8,-42.8,40,.5],[36.5,-42.6,150,.6],[27.6,-41.9,-60,.42]]))put(.44,x,y,(x,y,z)=>shovel(k,x,y,z+.16,d+180,t))
  put(.45,26.2,-42,(x,y,z)=>north||riddle(k,x,y,z,-24));put(.46,...pt([62.3,-45.8],[36.1,-41.6]),(x,y,z)=>barrow(k,x,y,z,north?20:118,'#6a5a48',['concrete','#8d8a82']));put(.47,...pt([61.4,-46.6],[30.5,-44.85]),(x,y,z)=>barrow(k,x,y,z,205,'#4f6470',['stucco','#b09c76']))
@@ -375,6 +380,7 @@ const FLOOR=n=>73.4+3.51*n,storeys=p=>p<5.835?-.85:min(20,p<5.938?(p-5.835)/.010
 const along=(l,p)=>{if(p<=l[0][0])return l[0][1];for(let i=1;i<l.length;i++)if(p<l[i][0])return mix(l[i-1][1],l[i][1],(p-l[i-1][0])/(l[i][0]-l[i-1][0]));return l[l.length-1][1]}
 const glassAt=p=>along([[6.26,72.6],[6.4414,95],[6.68,95],[6.7475,120],[6.904,146]],p),glassLow=p=>along([[6.46,16],[6.6753,36.5],[6.755,36.5],[6.9103,72.6]],p)
 const SEC=34.64/12,RISE=7.02 // mast section; one climb is two floors
+const SLOW={spread:.03,lift:3},CLIMB={spread:.02,lift:5}
 // slewing ring of a crane that climbs with the frame: c0 its first height, lag shifts its climbs against the other crane's.
 // It moves up only when the collar two floors higher lies on its steel, so that the mast is held at every moment.
 const ringAt=(p,c0=94.9,lag=0,most=8)=>{const m=max(0,((p<5.938?storeys(p):10+(p-5.938)/.0307)+lag)/2-1),k=floor(m);return c0+RISE*min(most,k+smoother(.6,.97,m-k))}
@@ -463,12 +469,13 @@ export function build(ctx){
   when(make('falsework at the front wall',347,k=>{const d=-10.6,L=2.34;k.piece({birth:.1},()=>k.frame(-10.5,-43.95,0,d,()=>{k.use('steel','#8a5a3c',()=>{for(const x of [.2,.85,1.5,2.14])for(const y of [-.24,.22]){k.tube([[x,y,1.68],[x,y,3.1]],.032,6);k.tube([[x,y,3],[x,y,4.24]],.024,6);k.box(x-.07,y-.07,1.66,x+.07,y+.07,1.705,'b');k.box(x-.06,y-.06,4.23,x+.06,y+.06,4.24,'')}bar(k,[.2,-.24,2.4],[2.14,-.24,3.6],.02);bar(k,[.2,.22,3.6],[2.14,.22,2.4],.02)})
    k.use('timber','#86714f',()=>{for(const y of [-.24,.22])log(k,-.05,y-.05,4.24,L+.05,y+.05,4.38,'');for(let i=0;i<6;i++)log(k,.02+i*.44,-.46,4.38,.1+i*.44,.44,4.48,'')})}));
    k.piece({birth:.4},()=>k.frame(-10.5,-43.95,0,d,()=>{k.use('timber','#9a8258',()=>{k.box(-.06,-.4,4.48,L+.06,.38,4.5,'');k.box(-.06,-.3,4.5,L+.06,-.28,5.53,'');k.box(-.06,.2,4.5,L+.06,.22,5.53,'')});k.use('timber','#7a6748',()=>{for(let i=0;i<6;i++)for(const [a,b] of [[-.39,-.3],[.22,.31]])log(k,.02+i*.44,a,4.5,.1+i*.44,b,5.6,'b');for(const z of [4.72,5.24])for(const [a,b] of [[-.48,-.39],[.31,.4]])log(k,-.1,a,z,L+.1,b,z+.09,'')});k.use('rust','#6b5144',()=>{for(let i=0;i<3;i++)for(const z of [4.765,5.285])bar(k,[.32+i*.86,-.52,z],[.32+i*.86,.44,z],.008)})}))}),3.712,3.722,3.796,3.812,{spread:.3,lift:1})
+  when(make('rail on the bare earth',348,k=>edgeRail(k,HALL,(x,y)=>min(6.68,g(x-.2,y)),()=>.03)),3.652,3.668,3.724,3.738,{spread:.2,lift:2});when(make('stores on the new floor',349,k=>pitFloor(k,g)),3.735,3.75,3.845,3.87,{spread:.2,lift:3})
   when(make('site of 1989',346,k=>{const put=(b,x,y,fn)=>k.piece({birth:b},()=>fn(x,y,g(x,y)));
    pitYard(k,g);k.piece({birth:.05},()=>cabin(k,1.6,-37.6,7.1,-3,{colour:'#5d7f95'}));k.piece({birth:.1},()=>cabin(k,1.6,-37.6,9.75,-3,{colour:'#6b8a74',door:0}));k.piece({birth:.08},()=>cabin(k,2.9,-33.9,7.1,-3,{colour:'#a7a79b'}))
    put(.28,-1.4,-29.4,(x,y,z)=>pile(k,x,y,z,20,{L:2.44,w:1.22,t:.018,n:1,m:26,pal:['#8a6f4a','#96794f','#7d6544']}));put(.3,2.6,-28.6,(x,y,z)=>pile(k,x,y,z,14,{L:4,w:.1,t:.1,n:12,m:6}));put(.33,-5.1,-27.4,(x,y,z)=>pile(k,x,y,z,6,{L:2.44,w:1.22,t:.018,n:1,m:20,pal:['#8a6f4a','#96794f','#7d6544']}))
    put(.36,-11.6,-34.4,(x,y,z)=>k.frame(x,y,z+4.45,0,()=>skipLoad(k)));put(.4,6.8,-30.4,(x,y,z)=>canes(k,x,y,z,70,{L:6.5,n:14,m:5,pal:PALE}));for(const [i,[x,y]] of [[8.6,-35.2],[9.3,-35],[8.9,-34.5]].entries())put(.42+i*.02,x,y,(x,y,z)=>drum(k,x,y,z,['#3f6d8c','#8c4a34','#3f6d8c'][i]))
    put(.45,-1.8,-33.4,(x,y,z)=>{k.use('panel','#c7a53a',()=>k.box(x,y,z+.25,x+2.1,y+.95,z+1.35,''));k.use('iron','#2f3436',()=>{k.box(x+.1,y-.02,z+.45,x+.9,y+.01,z+1.1,'k');k.box(x-.05,y+.05,z,x+2.15,y+.15,z+.25,'');k.box(x-.05,y+.8,z,x+2.15,y+.9,z+.25,'');k.cylinder(x+1.7,y+.5,z+1.35,z+1.75,.05,.05,6)})})},{bamboo:true}),3.652,3.668,3.845,3.87,{spread:.2,lift:3})
-  for(const [x,y,act,f] of [[-9,-35.2,'point',40],[-7.6,-32,'carry',30],[-3.6,-32.2,'carry',200],[.6,-31.2,'hammer',150],[-12.9,-33.6,'signal',60],[-2.4,-35.8,'clipboard',300],[-1.5,-36.4,'talk',120],[5.4,-32.4,'carry',90]])man('worker2000',x,y,undefined,{act,face:f,from:3.67,to:3.845})
+  for(const [x,y,act,f] of [[-9,-35.2,'point',40],[-7.6,-32,'carry',30],[-3.6,-32.2,'carry',200],[.6,-31.2,'hammer',150],[-12.9,-33.6,'signal',60],[-2.4,-35.8,'clipboard',300],[-1.5,-36.4,'talk',120],[5.4,-32.4,'carry',90]])man('worker2000',x,y,undefined,{act,face:f,from:3.67,to:x<-7&&x>-13?3.73:3.845}) // three of them stand where the deck will be cast
  }
 
  // ---- 1998-2000: Phase Two on the slope behind
@@ -512,9 +519,10 @@ export function build(ctx){
    const head=make('crane '+tag,seed+2,k=>flatTop(k,colour,{jib,back,white}),{parent:lift}),cart=make('trolley '+tag,seed+3,trolley,{parent:head.group}),fall=rope('hoist ropes '+tag,seed+5,[-.35,.35].flatMap(q=>[-.1,.1].map(e=>[[q,e,0],[q,e,-1],.016])),cart.group),hook=make('hook '+tag,seed+6,k=>hookBlock(k,'#c4a236',1.05),{parent:cart.group}),steel=make('beam '+tag,seed+7,beamLoad,{parent:hook.group}),pane=make('panel '+tag,seed+8,glassLoad,{parent:hook.group})
    // what carries it: a grillage and jacking cage on the old roof, then a collar on every second floor
    const seat=make('seat '+tag,seed+9,k=>k.frame(x,y,0,41,()=>{k.piece({birth:.05},()=>k.use('steel','#8a4a35',()=>{for(const s of [-1.05,1.05]){k.box(-3.6,s-.2,70.2,3.6,s+.2,70.75,'');k.box(s-.2,-3.2,70.36,s+.2,3.2,70.88,'')}}));k.piece({birth:.4},()=>k.use('paint','#4d6f86',()=>{for(const a of [-1.32,1.32])for(const e of [-1.32,1.32])k.box(a-.09,e-.09,70.75,a+.09,e+.09,75.1,'');for(const z of [71.4,73.2,75])for(const s of [-1.32,1.32]){k.box(-1.4,s-.07,z,1.4,s+.07,z+.16,'');k.box(s-.07,-1.4,z,s+.07,1.4,z+.16,'')}for(const s of [-1.32,1.32]){bar(k,[-1.3,s,71.5],[1.3,s,73.2],.05);bar(k,[s,-1.3,73.3],[s,1.3,75],.05)}}))}),{style:'drop'})
-   const belts=make('collars '+tag,seed+10,k=>k.frame(x,y,0,41,()=>{for(let n=0;n<=18;n+=2)k.piece({birth:.02+.93*n/18},()=>k.frame(0,0,FLOOR(n),0,()=>collar(k,.92,3.4)))}),{style:'pop'})
+   // a collar goes in once the steel of its floor lies, and just before the crane climbs onto it (ringAt)
+   const belts=make('collars '+tag,seed+10,k=>k.frame(x,y,0,41,()=>{for(let n=0;n<=18;n+=2)k.piece({birth:(n+1.95)/22},()=>k.frame(0,0,FLOOR(n),0,()=>collar(k,.92,3.4)))}),{style:'pop'})
    const P=[atan2(pick[1]-y,pick[0]-x),hypot(pick[0]-x,pick[1]-y)],turn=v=>{while(v>PI)v-=2*PI;while(v<-PI)v+=2*PI;return v},A=aims.map(q=>{const e=toXY(...q);return [P[0]+turn(atan2(e[1]-y,e[0]-x)-P[0]),max(5.5,hypot(e[0]-x,e[1]-y))]}),gz=g(...pick),live=anchorsLive[key]=[x,y,ring(5.7)],live2=anchorsLive[key+'Jib']=[x,y,ring(5.7)]
-   moving.push((p,t)=>{const v=p<=rise[0]||p>=down[1]?0:min(sat((p-rise[0])/(rise[1]-rise[0])),1-sat((p-down[0])/(down[1]-down[0]))),on=v>0;root.visible=on;seat.set(p<=rise[0]?0:sat((p-rise[0])/.008)*(1-sat((p-off)/.012)),{spread:.3,lift:3});belts.set(p<5.84||p>=down[1]?0:sat((newest(p)-FLOOR(0)-.6)/64)*(p>down[0]?sat((v-.06)/.36):1),{spread:.05,lift:1});if(!on)return
+   moving.push((p,t)=>{const v=p<=rise[0]||p>=down[1]?0:min(sat((p-rise[0])/(rise[1]-rise[0])),1-sat((p-down[0])/(down[1]-down[0]))),on=v>0;root.visible=on;seat.set(p<=rise[0]?0:sat((p-rise[0])/.008)*(1-sat((p-off)/.012)),{spread:.3,lift:3});belts.set(p<5.84||p>=down[1]?0:(storeys(p)+1)/22.2*(p>down[0]?sat((v-.06)/.36):1),{spread:.2/22,lift:1});if(!on)return
     // it is built up mast first, then the jib in lengths, and leaves in the opposite order
     const R=ring(p);lift.position.y=R;mast.set(max(.001,sat(v/.42)),{spread:.12,lift:7});head.set(sat((v-.36)/.6),{spread:.12,lift:7});const run=v>.985?1:0;cart.set(run);fall.set(run);hook.set(run)
     const u=(t+late)/T0,c=floor(u),f=u-c,[a1,r1]=A[((c%A.length)+A.length)%A.length],s=run?smoother(.34,.6,f)-smoother(.78,.97,f):.5,r=mix(P[1],r1,s),a=mix(P[0],a1,s)
@@ -533,12 +541,13 @@ export function build(ctx){
    k.piece({birth:.86},()=>k.use('steel','#5a6163',()=>{bar(k,[-.15,0,14.5],[5.4,0,14.2],.016);bar(k,[5.45,0,13.9],[5.45,0,3.4],.012);k.box(5.33,-.1,2.9,5.57,.1,3.4,'')}))})),6.72,6.735,6.88,6.896,{spread:.3,lift:4})
 
   // ---- with the raising gang: shelters for the welders at the column joints, bundles of deck laid on the beams, nets slung below, their
-  // boxes and bottles. Two sets take turns two storeys apart; each comes up by crane and is gone when the deck has caught up with it.
-  {const COL=[[[8.4,1.1],[32,9.9],[45.7,7.1]],[[24,1.1],[40.3,1.1],[8.4,9.9]]],LAY=[[[20.1,4.4],[28,5.2],[4.4,6]],[[12.3,5.4],[36.15,5.1],[28,12.6]]],SLUNG=[[[8.4,1.1,16.2,9.9],[32,1.1,40.3,9.9]],[[16.2,1.1,24,9.9],[.4,1.4,8.4,9.9]]]
+  // boxes and bottles. Two sets take turns two storeys apart; each comes up by crane and is gone when the deck has caught up with it. The slung nets
+  // lie flat in the sun, so their cloth is darker than that of the nets on the walls and looks the same.
+  {const COL=[[[8.4,1.1],[32,9.9],[45.7,7.1]],[[24,1.1],[40.3,1.1],[8.4,9.9]]],LAY=[[[20.1,4.4],[28,5.2],[4.4,6]],[[12.3,5.4],[36.15,5.1],[28,11]]],SLUNG=[[[8.4,1.1,16.2,9.9],[32,1.1,40.3,9.9]],[[16.2,1.1,24,9.9],[.4,1.4,8.4,9.9]]]
    const gang=[0,1].map(i=>make('raising gang '+(i+1),501+i,k=>k.frame(FRONT[0],FRONT[1],0,41,()=>{const R=k.rand
     COL[i].forEach(([u,v],j)=>k.piece({birth:.1+j*.2},()=>shelter(k,u,v,['#2f6796','#c4722f','#3a6b58','#2f6796','#b9b4a4','#c4722f'][i*3+j])))
     LAY[i].forEach(([u,v],j)=>k.piece({birth:.05+j*.25},()=>{for(const q of [-1.33,1.33])k.use('timber','#7c6a4e',()=>k.box(u+q-.07,v-.5,-.175,u+q+.07,v+.5,-.08,'b'));for(let e=0;e<3;e++)k.use('panel',e%2?'#a4aba9':'#aeb5b2',()=>k.box(u-1.62+R()*.08,v-.46,-.08+e*.11,u+1.56+R()*.1,v+.46,.02+e*.11,''));k.use('iron','#3c4246',()=>{for(const q of [-.9,.9])k.box(u+q-.02,v-.47,-.09,u+q+.02,v+.47,.26,'b')})}))
-    SLUNG[i].forEach(([a,b,c,d],j)=>k.piece({birth:.3+j*.3},()=>k.use('net',j?'#4b7a86':'#3f7360',()=>{const N=3,P=(e,f)=>[mix(a+.3,c-.3,e/N),mix(b+.4,d-.4,f/N),-.5-1.15*sin(PI*e/N)*sin(PI*f/N)-(e&&f&&e<N&&f<N?0:.04)];for(let e=0;e<N;e++)for(let f=0;f<N;f++){const q=[P(e,f),P(e+1,f),P(e+1,f+1),P(e,f+1)];k.face(q);k.face([q[0],q[3],q[2],q[1]])}})))
+    SLUNG[i].forEach(([a,b,c,d],j)=>k.piece({birth:.3+j*.3},()=>k.use('net',j?'#2e4b55':'#28463c',()=>{const N=3,P=(e,f)=>[mix(a+.3,c-.3,e/N),mix(b+.4,d-.4,f/N),-.5-1.15*sin(PI*e/N)*sin(PI*f/N)-(e&&f&&e<N&&f<N?0:.04)];for(let e=0;e<N;e++)for(let f=0;f<N;f++){const q=[P(e,f),P(e+1,f),P(e+1,f+1),P(e,f+1)];k.face(q);k.face([q[0],q[3],q[2],q[1]])}})))
     const [u,v]=i?[19.6,2.2]:[12.1,2.4];k.piece({birth:.5},()=>{k.use('timber','#94784f',()=>{for(let e=0;e<5;e++)log(k,u-1.6+(e%2)*.1,v-.6+e*.24,-.16,u+2+(e%2)*.1,v-.38+e*.24,-.115,'')});k.use('panel',i?'#c7a53b':'#a3402f',()=>k.box(u-1.3,v-.35,-.1,u-.3,v+.35,.62,''));k.use('iron','#54595b',()=>{for(const q of [.1,1])for(const e of [-.3,.3])bar(k,[u+q,v+e,-.11],[u+q,v+e,1.1],.02);for(const z of [.5,1.05])for(const e of [-.3,.3])bar(k,[u+.1,v+e,z],[u+1,v+e,z],.016)});for(let e=0;e<3;e++)k.use('iron',e===1?'#2f5d86':'#8b3c2c',()=>{k.cylinder(u+.26+e*.29,v,-.11,1.18,.115,.115,8);k.cylinder(u+.26+e*.29,v,1.18,1.36,.05,.04,6)});k.use('rubber','#2c3032',()=>disc(k,u-.8,v+.5,v+.75,.22,.33,10))})})))
    moving.push(p=>{const s=p<5.845||p>6.262?-9:storeys(p);for(const i of [0,1]){const n=4*floor((s-1-2*i)/4)+2*i,v=n<0||n>19?0:smooth(n+1.5,n+1.85,s)*(1-smooth(n+2.4,n+2.75,s));gang[i].set(v,{spread:.35,lift:2.5});gang[i].group.position.y=FLOOR(max(0,n))}})}
   // ---- the bare roof of the spring and summer of 2007 is the yard of the glaziers: units on trestles, bundled mullions, wrapped goods, a hut
@@ -570,7 +579,7 @@ export function build(ctx){
   const skin2=eased(FACE,1.6),reach=p=>FLOOR(storeys(p)-3)+(p>6.2?10.6*sat((p-6.2)/.045):0)
   {const kn=new Kit({name:'nets',seed:453,detail,style:'show'}),h=z=>.02+.93*sat((z-73.4)/72.6);sheeting(kn,offset(skin2,1.2),73.4,146,{born:h,colour:GREEN,row:3.51,bay:2.5,belly:.12,m:2})
    const poles=make('scaffold, new storeys',454,k=>scaffold(k,skin2,{rows:[1.08],bay:2.5,lift:3.51,z0:70.6,top:147.4,n:4,knots:0,brace:0,over:.5,len:7.2,pal:PALE,r:.042,born:z=>.02+.93*sat((z-74)/74)}),{bamboo:true}),cloth=net(kn,'nets, new storeys',.1)
-   moving.push(p=>{const on=p>5.86&&p<6.42,go=1-sat((p-6.3)/.12),r=reach(p);cloth.set(on?min(1,sat((r-73.4)/72.6))*go:0,{spread:.02});cloth.uniforms.uNet.value.x=p<6.165?-99:mix(73.2,94.6,sat((p-6.165)/.07));poles.set(on?sat((min(147.4,r+6.5)-74)/73.4)*(1-sat((p-6.315)/.11)):0,{spread:.03,lift:3})})}
+   moving.push(p=>{const on=p>5.86&&p<6.42,go=1-sat((p-6.3)/.12),r=reach(p);cloth.set(on?min(1,sat((r-73.4)/72.6))*go:0,{spread:.02});cloth.uniforms.uNet.value.x=p<6.165?-99:mix(73.2,94.6,sat((p-6.165)/.07));arrive(poles,on?sat((min(147.4,r+6.5)-74)/73.4)*(1-sat((p-6.315)/.11)):0,.64,SLOW,p)})}
   // the standards rest on steel brackets bolted to the old wall head
   when(make('scaffold brackets',456,k=>{const A=offset(skin2,-.7),B=offset(skin2,1.28);for(let i=0;i<skin2.length-1;i++){const n=max(1,round(dist(B[i],B[i+1])/2.5));for(let j=0;j<n;j++){const a=at2(A[i],A[i+1],(j+.5)/n),b=at2(B[i],B[i+1],(j+.5)/n);k.piece({birth:.02+.9*(i+j/n)/skin2.length},()=>k.use('steel','#7a8083',()=>{bar(k,[...a,70.44],[...b,70.44],.05);bar(k,[...a,69.25],[...b,70.4],.042)}))}}}),5.846,5.86,6.424,6.436,{spread:.1,lift:1.5})
   // toward the hill only the topmost floors have nets along their edges, until the dark walls close them
@@ -587,7 +596,7 @@ export function build(ctx){
   const [hx,hy]=HOIST3,z0=30.47,top=147.4,HD=-139.05,RUST='#8c3a2c',wallAt=(d,o)=>[-26-.7553*d-.6554*o,5.3-.6554*d+.7553*o]
   const track=make('hoist mast, Phase Three',441,k=>hoistMast(k,hx,hy,z0,top,HD,{back:1.82,c:RUST,base:false})),car=make('hoist cage P3',442,k=>k.frame(-1.22,0,0,0,()=>cage(k,'#b5321f')));car.group.position.copy(S(hx,hy,z0));car.group.rotation.y=HD/DEG
   when(make('hoist grillage',444,k=>k.frame(hx,hy,0,HD,()=>k.piece({birth:.2},()=>k.use('steel','#8a4a35',()=>{for(const s of [-.42,.42])k.box(s-.1,-.32,30.4,s+.1,1.5,30.66,'');for(const y of [-.24,.36])k.box(-1.7,y-.09,30.66,1,y+.09,30.82,'')})))),5.612,5.62,6.686,6.692,{lift:1.5})
-  moving.push((p,t)=>{const H=p<5.86?72.4:min(top,max(72.4,newest(p)-4+(p>6.2?8*sat((p-6.2)/.05):0))),h=p<=5.62||p>=6.685?0:p<5.86?(72.4-z0)*sat((p-5.62)/.05):(H-z0)*(1-sat((p-6.655)/.03));track.set(h/(top-z0),{spread:.02,lift:5});const on=p>5.68&&p<6.654?1:0;car.set(on);if(!on)return
+  moving.push((p,t)=>{const H=p<5.86?72.4:min(top,max(72.4,newest(p)-4+(p>6.2?8*sat((p-6.2)/.05):0))),h=p<=5.62||p>=6.685?0:p<5.86?(72.4-z0)*sat((p-5.62)/.05):(H-z0)*(1-sat((p-6.655)/.03));arrive(track,h/(top-z0),1.02,CLIMB,p);const on=p>5.68&&p<6.654?1:0;car.set(on);if(!on)return
    const u=(t/52+.37)%1,q=smoother(.05,.45,u)-smoother(.55,.95,u);car.group.position.y=32.6+max(0,H-6-32.6)*(.66+.3*sin(floor(t/52)*1.9))*q})
   const basket=(k,d,w,load)=>k.frame(...wallAt(d,0),0,HD,()=>{const o=-1.95;k.use('steel','#7a8083',()=>{for(const q of [.25,w-.25])k.box(q-.06,o,-.02,q+.06,1.5,.12,'')});k.use('timber','#a08a64',()=>k.box(0,o,.12,w,.35,.17,''))
    k.use('paint','#e0921c',()=>{for(const [a,b,c,e] of [[0,o-.03,w,o],[0,o,.03,.2],[w-.03,o,w,.2]])k.box(a,b,.17,c,e,.98,'');for(const h of [1.16,1.42]){bar(k,[0,o,h],[w,o,h],.03);for(const q of [0,w])bar(k,[q,o,h],[q,.2,h],.03)}for(let i=0;i<=4;i++)k.box(w*i/4-.03,o-.05,.05,w*i/4+.03,o-.01,1.46,'');for(const q of [.02,w-.02]){k.box(q-.04,.1,.1,q+.04,.18,2.5,'');}k.box(0,.1,2.42,w,.18,2.5,'')})
@@ -619,7 +628,7 @@ export function build(ctx){
    SPOTS.forEach((s,i)=>{const b=make('hanging platform '+(tier*6+i+1),481+i+tier*6,k=>cradle(k,s.L)),line=make('platform ropes '+(tier*6+i+1),493+i+tier*6,k=>k.piece({birth:.1},()=>k.use('steel','#5a6163',()=>{for(const e of [-1,1])for(const q of [-.3,-.42])bar(k,[e*(s.L/2-.1),q,0],[e*(s.L/2-.1),q,1],.011)})),{parent:b.group}),a=s.deg/DEG,o=[s.x+sin(a)*.5,s.y-cos(a)*.5],put=z=>min(z1,max(z0+.3,z));b.group.rotation.y=a;line.group.position.y=2.05
     moving.push(p=>{const on=p>from&&p<to?1:0;b.set(on);if(!on)return;line.set(1);const z=put(LEVEL(s,p));b.group.position.copy(S(o[0],o[1],z));line.group.scale.y=max(.1,base+h-z-2.05)})
     // the men are aboard while it rests at a level
-    if(i<5)for(let m=0;m<11;m++){const lo=z0+7.02*(m-s.ph),z=lo-1.05,f=max(from,glassOn(max(z0,lo))),e=min(to,glassOn(lo+5));if(z<z0+.4||z>z1||lo+5>(tier?72.5:145)||e-f<.004)continue;for(const [j,q] of [-1.3,1.1].entries())if((m+j+i)%3)man('worker2000',o[0]+cos(a)*q+sin(a)*.33,o[1]+sin(a)*q-cos(a)*.33,z,{act:['reach','hammer','signal'][(m+j)%3],face:s.deg+90,from:f+.0005,to:e-.0005})}})}
+    if(i<5)for(let m=0;m<11;m++){const lo=z0+7.02*(m-s.ph),z=lo-1.05,f=max(from,glassOn(max(z0,lo))),e=min(to,glassOn(lo+5));if(z<z0+.4||z>z1||lo+5>(tier?72.5:145)||e-f<.004)continue;for(const [j,q] of [-1.9,.1].entries())if((m+j+i)%3)man('worker2000',o[0]+cos(a)*q+sin(a)*.33,o[1]+sin(a)*q-cos(a)*.33,z,{act:['reach','hammer','signal'][(m+j)%3],face:s.deg+90,from:f+.0005,to:e-.0005})}})}
   // welding: the places where a beam has just met a column
   const JOINTS=[[.4,1.4],[8.4,1.1],[16.2,1.1],[24,1.1],[32,1.1],[40.3,1.1],[50.1,1.8],[45.7,7.1],[-4.9,11.5],[-4.9,19.9],[16.2,9.9],[24,9.9]];for(let n=0;n<=20;n++)for(let i=0;i<4;i++){const [u,v]=JOINTS[(n*5+i*3)%JOINTS.length],[x,y]=toXY(u,v),w=n<10?.0103:.0307;welds.push({at:[x,y-.2,FLOOR(n)-.42],from:floorOn(n)+w*(.24+i*.13),to:floorOn(n)+w*(.85+i*.16)})}
   for(let n=1;n<=17;n+=2)for(const [i,[u,v,f]] of [[13,3.6,-60],[35,2.8,-90],[21,6,200]].entries())if((n+i)%2||i<2){const [x,y]=toXY(u,v),a=floorOn(n+2),w=n<8?.0103:.0307;man('worker2000',x,y,FLOOR(n)+.02,{act:i<2?'signal':'point',face:41+f,from:a+w*2.6,to:a+max(.04,w*4.2)})}
@@ -629,5 +638,5 @@ export function build(ctx){
  const point=(x,y,p)=>[x,y,ground(p)(x,y)]
  return {name:'works',tris,builds:list,lights:[],
   anchors:{...anchorsLive,welds,ringAt,glassAt,newest,derrick:[DERRICK[0],DERRICK[1],ground(1.6)(...DERRICK)+16],gangway:[...RAMP.at(5,2.3),12],yard1931:point(20,-41,1.6),gable1957:[21,GY,20],hoist1:[...toXY(...HOIST1),40],hoist3:[...HOIST3,90],crane2:[...CRANE2,66.5]},
-  update({p,time=0}){for(let i=0;i<timed.length;i++){const w=timed[i],v=p<=w[1]||p>=w[4]?0:min(1,(p-w[1])/(w[2]-w[1]))*(p>w[3]?1-(p-w[3])/(w[4]-w[3]):1);w[0].set(v,w[5])}for(let i=0;i<moving.length;i++)moving[i](p,time)}}
+  update({p,time=0}){for(let i=0;i<timed.length;i++){const w=timed[i],v=p<=w[1]||p>=w[4]?0:min(1,(p-w[1])/(w[2]-w[1]))*(p>w[3]?1-(p-w[3])/(w[4]-w[3]):1);if(w[5]?.spread&&v>0&&v<1)arrive(w[0],v,p>w[3]?w[4]-w[3]:w[2]-w[1],w[5],p);else w[0].set(v,w[5])}for(let i=0;i<moving.length;i++)moving[i](p,time)}}
 }

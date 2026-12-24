@@ -46,7 +46,7 @@ class Shape{
   for(const k of main)tally[k]=0
   // Counting sort: what stood first in the shape stays first among its like
   const at=new Uint32Array(K),slot=new Int32Array(K);let m=0,sum=0;for(let k=0;k<K;k++)if(count[k]){at[k]=sum;sum+=count[k];slot[k]=m++}
-  Object.assign(this,{n,m,cells,bytes,type:bytes===2?5123:5125,start:new Uint32Array(m),end:new Uint32Array(m),cls:new Uint8Array(m),look:new Uint8Array(m),cell:new Uint16Array(m),axis:new Float32Array(m*3),near:new Float32Array(m).fill(1e9),cos:new Float32Array(m).fill(1),sin:new Float32Array(m),box:new Float32Array(cells*6),vis:new Uint8Array(cells),alive:new Uint8Array(cells).fill(1),rules:[]})
+  Object.assign(this,{n,m,cells,bytes,folds:!!(g.attributes.aLife||g.attributes.aSet),type:bytes===2?5123:5125,start:new Uint32Array(m),end:new Uint32Array(m),cls:new Uint8Array(m),look:new Uint8Array(m),cell:new Uint16Array(m),axis:new Float32Array(m*3),near:new Float32Array(m).fill(1e9),cos:new Float32Array(m).fill(1),sin:new Float32Array(m),box:new Float32Array(cells*6),vis:new Uint8Array(cells),alive:new Uint8Array(cells).fill(1),rules:[]})
   for(let i=0;i<cells;i++)this.box.set([1e9,1e9,1e9,-1e9,-1e9,-1e9],i*6)
   for(let k=0;k<K;k++)if(count[k]){const i=slot[k];this.start[i]=at[k]*3;this.end[i]=(at[k]+count[k])*3;this.look[i]=this.cls[i]=floor(k/cells/D);this.cell[i]=k%cells}
   const A=this.axis,B=this.box,J=bytes===2?new Uint16Array(n*3):new Uint32Array(n*3),of=new Uint32Array(n)
@@ -89,18 +89,19 @@ class Sheet{
    if(!ok)continue;let f=fine;if(lens){const x=max(box[k]-E.x,E.x-box[k+3],0),y=max(box[k+1]-E.y,E.y-box[k+4],0),z=max(box[k+2]-E.z,E.z-box[k+5],0);f*=sqrt(x*x+y*y+z*z)}
    let v=1;while(v<=WIDE.length&&f<=WIDE[v-1])v++;vis[c]=v;any=1
   }
-  let n=0,to=-1,from=0,sum=0;if(any){
+  let n=0,to=-1,from=0,sum=0,shut=false;if(any){
    const {start,end,cell,axis,near,cos,sin,m,bytes}=s,cls=dark||cam.userData.coarse?s.cls:s.look,all=this.both,turns=this.turns,{x:ex,y:ey,z:ez}=E,{x:lx,y:ly,z:lz}=L
    for(let i=0;i<m;i++){
-    const c=cell[i];if(cls[i]>=vis[c])continue
+    const c=cell[i];if(cls[i]>=vis[c]){if(!alive[c]&&!s.folds)shut=true;continue}
     if(!all&&sin[i]<2&&turns<2){const a=i*3,ax=axis[a],ay=axis[a+1],az=axis[a+2]
      // The sun is stopped by the bright side of a bar already; wide sheets may be open at that side and are always drawn
      if(dark){if(cls[i]>1&&ax*lx+ay*ly+az*lz<-sin[i]-.01)continue}
      else if(!turns||abs(ay)<.3){const d=ax*ex+ay*ey+az*ez-near[i]
       if(sin[i]===0){if(d<=-far)continue}
       else if(!busy&&d<0){const k=c*6,x=max(abs(box[k]-ex),abs(box[k+3]-ex)),y=max(abs(box[k+1]-ey),abs(box[k+4]-ey)),z=max(abs(box[k+2]-ez),abs(box[k+5]-ez));if(cos[i]*d+sin[i]*sqrt(x*x+y*y+z*z)<=0)continue}}}
-    if(to>=0&&start[i]-to<=gap){to=end[i];continue}
-    if(to>=0){this.from[n]=from*bytes;this.many[n++]=to-from;sum+=to-from}from=start[i];to=end[i]
+    // A short stretch between two runs is drawn along, unless something hidden lies in it. Houses that do not stand now fold themselves away in their shader
+    if(to>=0&&!shut&&start[i]-to<=gap){to=end[i];continue}
+    if(to>=0){this.from[n]=from*bytes;this.many[n++]=to-from;sum+=to-from}from=start[i];to=end[i];shut=false
    }
    if(to>=0){this.from[n]=from*bytes;this.many[n++]=to-from;sum+=to-from}
   }

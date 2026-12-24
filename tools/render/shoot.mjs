@@ -36,12 +36,13 @@ try{
   const G=engine.r.getContext(),rows=[],kinds=Object.entries({SAMPLER_2D:1,SAMPLER_3D:1,SAMPLER_CUBE:1,SAMPLER_2D_ARRAY:1,SAMPLER_2D_SHADOW:1,SAMPLER_2D_ARRAY_SHADOW:1,SAMPLER_CUBE_SHADOW:1,INT_SAMPLER_2D:1,INT_SAMPLER_2D_ARRAY:1,UNSIGNED_INT_SAMPLER_2D:1,UNSIGNED_INT_SAMPLER_2D_ARRAY:1}).map(([k])=>G[k])
   engine.r.compile(engine.scene,engine.camera)
   for(const p of engine.r.info.programs){
-   const h=p.program;let tex=0,vec=0;for(let i=0,n=G.getProgramParameter(h,G.ACTIVE_UNIFORMS);i<n;i++){const u=G.getActiveUniform(h,i);if(kinds.includes(u.type))tex+=u.size;else vec+=u.size*(u.type===G.FLOAT_MAT4?4:u.type===G.FLOAT_MAT3?3:1)}
+   const h=p.program;const src=[p.fragmentShader,p.vertexShader].map(s=>G.getShaderSource(s)),vec=[0,0];let tex=0 // each of the two halves has its own room for uniforms
+   for(let i=0,n=G.getProgramParameter(h,G.ACTIVE_UNIFORMS);i<n;i++){const u=G.getActiveUniform(h,i),name=u.name.split('[')[0];if(kinds.includes(u.type))tex+=u.size;else src.forEach((s,k)=>{if(s.split(name).length>2)vec[k]+=u.size*(u.type===G.FLOAT_MAT4?4:u.type===G.FLOAT_MAT3?3:1)})}
    const att=G.getProgramParameter(h,G.ACTIVE_ATTRIBUTES),v=G.getShaderSource(p.vertexShader).replace(/\\/\\/.*/g,'');let vary=0;for(const m of v.matchAll(/(?:^|[;{}\\n])\\s*(?:flat\\s+)?out\\s+(?:(?:high|medium|low)p\\s+)?(\\w+)\\s+([^;]+);/g))vary+=m[2].split(',').length*(m[1]==='mat3'?3:m[1]==='mat4'?4:1)
-   rows.push([p.name||'?',tex,att,vary,vec])}
-  rows.sort((a,b)=>b[1]-a[1]);const over=rows.filter(r=>r[1]>16||r[2]>16||r[3]>15);log('limits of this browser: textures',G.getParameter(G.MAX_TEXTURE_IMAGE_UNITS),'attributes',G.getParameter(G.MAX_VERTEX_ATTRIBS),'varyings',G.getParameter(G.MAX_VARYING_VECTORS))
-  log('programs',rows.length,'| most textures',rows.slice(0,6).map(r=>r[0]+' '+r[1]).join(', '),'| most attributes',[...rows].sort((a,b)=>b[2]-a[2]).slice(0,4).map(r=>r[0]+' '+r[2]).join(', '),'| most varyings',[...rows].sort((a,b)=>b[3]-a[3]).slice(0,4).map(r=>r[0]+' '+r[3]).join(', '),'| most uniform vectors',[...rows].sort((a,b)=>b[4]-a[4]).slice(0,3).map(r=>r[0]+' '+r[4]).join(', '))
-  if(over.length)console.error('OVER THE GUARANTEED LIMITS (name, textures, attributes, varyings, vectors): '+over.map(r=>r.join(' ')).join(' | '))
+   rows.push([p.name||'?',tex,att,vary,...vec])}
+  rows.sort((a,b)=>b[1]-a[1]);const over=rows.filter(r=>r[1]>16||r[2]>16||r[3]>15||r[4]>224||r[5]>256);log('limits of this browser: textures',G.getParameter(G.MAX_TEXTURE_IMAGE_UNITS),'attributes',G.getParameter(G.MAX_VERTEX_ATTRIBS),'varyings',G.getParameter(G.MAX_VARYING_VECTORS))
+  log('programs',rows.length,'| most textures',rows.slice(0,6).map(r=>r[0]+' '+r[1]).join(', '),'| most attributes',[...rows].sort((a,b)=>b[2]-a[2]).slice(0,4).map(r=>r[0]+' '+r[2]).join(', '),'| most varyings',[...rows].sort((a,b)=>b[3]-a[3]).slice(0,4).map(r=>r[0]+' '+r[3]).join(', '),'| most uniform vectors',[...rows].sort((a,b)=>b[4]-a[4]).slice(0,3).map(r=>r[0]+' '+r[4]+'+'+r[5]).join(', '))
+  if(over.length)console.error('OVER THE GUARANTEED LIMITS (name, textures, attributes, varyings, vectors of the fragment and the vertex half): '+over.map(r=>r.join(' ')).join(' | '))
  }
  await window.__done('ok')
 }catch(e){console.error(e.stack||e);await window.__done('failed')}

@@ -12,7 +12,8 @@ export const GLASS={
  lobby:[[9,7,14,0],[.07,1.5,3.2,.5],[1,0,.5,0]],
  old:[[3.8,3.9,5,0],[.045,.42,.5,2.2],[.4,.7,.1,1]],
  spandrel:[[0,0,0,0],[.22,1.47,1.2,1],[0,0,0,0]],
- roof:[[0,0,0,0],[.09,1.6,2.2,.6],[.5,0,.5,1]]
+ roof:[[0,0,0,0],[.09,1.6,2.2,.6],[.5,0,.5,1]],
+ smoked:[[4.2,4.0,5.5,0],[.06,1.1,1.6,.8],[.5,.3,.62,2]] // wards again, behind darkened panes with few curtains
 }
 export const GL=Object.fromEntries(Object.keys(GLASS).map((k,i)=>[k,i]))
 // City styles: bay, window width, sill, window height | recess, mullions, reflectance, curtains | lit share, coolness, stains, air conditioners | frame shade, slab line, corner pier, kind
@@ -125,20 +126,20 @@ void roofSurface(inout Surf s,float px){
 void surface(inout Surf s){
  vec3 tint=vTint.rgb*vTint.rgb;int id=vM*4;vec4 A=uSt[id],B=uSt[id+1],C=uSt[id+2],D=uSt[id+3];
  vec2 fw=pxOf(vUv);float px=max(fw.x,fw.y);if(s.ng.y>.5||A.x<=0.||vA.x<=0.){roofSurface(s,px);return;}
- float L=vA.x,fh=vA.z,seed=floor(vA.w*65535.+.5)/65535.,n=max(1.,floor(L/A.x+.4)),bay=L/n,det=1.-smoothstep(.55,1.7,px),close=1.-smoothstep(.05,.16,px),ribs=1.-smoothstep(.018,.045,px),kind=D.w,s0=floor(seed*997.);
+ float L=vA.x,fh=vA.z,seed=floor(vA.w*65535.+.5)/65535.,n=max(1.,floor(L/A.x+.4)),bay=L/n,det=1.-smoothstep(.55,1.7,px),ribs=1.-smoothstep(.018,.045,px),kind=D.w,s0=floor(seed*997.);
  vec3 V=normalize(cameraPosition-vP);Pane p=paneFrame(s.ng,V);vec3 l=vec3(dot(uSunDir,p.T),dot(uSunDir,p.B),dot(uSunDir,s.ng));
  // s.ng stays with the real wall whatever is drawn on it: the shadow of the town is looked up from there
  // the lean of the line of sight into the wall and of the sunlight out of it; what stands out is seen no flatter than this, or it would leave its storey
  vec2 rr=p.d.xy/max(p.d.z,.03),r=clamp(rr,-1.7,1.7)+.0011,sl=-clamp(l.xy/max(l.z,.02),-1.3,1.3)+.0013;
  // weather and texture of the wall, read once and before anything branches
- bool tiles=hash11(seed*17.)>.45&&kind!=4.&&!(kind==0.&&fh>3.4);int layer=tiles?2:1;
+ bool tiles=hash11(seed*17.)>.45&&kind!=4.&&!(kind==0.&&fh>3.40006);int layer=tiles?2:1;
  vec3 wa=texA(WEATHER,vUv*(1./12.)+seed*7.),wb=texA(WEATHER,vUv*vec2(1./31.,1./37.)+seed*3.),wn=texN(WEATHER,vUv*(1./12.)+seed*7.);
  vec2 tu=vUv*(tiles?1.02:.42)+seed*13.;vec3 tx=texA(layer,tu)/max(tiles?uMatC[${MAT.mosaic}].rgb:uMatC[${MAT.stucco}].rgb,vec3(.02)),tn=texN(layer,tu);
  vec2 uv=vUv;float fl=floor(uv.y/fh);vec2 cell=vec2(floor(uv.x/bay),fl),f=vec2((uv.x/bay-cell.x)*bay,uv.y-fl*fh);
  float sun=l.z>0.?1.:0.,sky=1.,col=hash12(vec2(cell.x,seed*77.));bool bath=kind<1.5&&n>2.&&col<.16;
  // Towers of flats are folded: between the stacks of rooms run deep wells with the kitchens and all the pipes.
- if(kind<1.5&&vA.y>34.&&n>3.){float m=3.+floor(fract(seed*71.3)*3.),a=.16,b=bay-.16;if(mod(cell.x+floor(m*.5),m)<1.&&f.x>a&&f.x<b){
-  const float W=2.6;float x=rr.x>0.?b:a,t=(x-f.x)/(abs(rr.x)<1e-3?1e-3:rr.x);bath=true;
+ if(kind<1.5&&vA.y>34.01&&n>3.){float m=3.+floor(fract(seed*71.3)*3.),a=.16,b=bay-.16;if(mod(cell.x+floor(m*.5),m)<1.&&f.x>a&&f.x<b){
+  const float W=2.6;float x=rr.x>0.?b:a,t=(x-f.x)/(rr.x>0.?max(rr.x,1e-3):min(rr.x,-1e-3));bath=true;
   if(t<W){float y=uv.y+rr.y*t,i=floor(y/fh),fy=y-i*fh,o=x+l.x/max(l.z,.02)*t,win=step(.75,t)*step(t,1.6)*step(.95,fy)*step(fy,2.05)*det,pt=px/max(abs(rr.x),.06),k=hash12(vec2(cell.x*3.+step(0.,rr.x),i)+s0);
    float bar=max(max(1.-smoothstep(.04,.04+pt,min(t-.75,1.6-t)),1.-smoothstep(.04,.04+px,min(fy-.95,2.05-fy))),max(seam(t-1.17,.05,pt),seam(fy-1.72,.045,px)));s.n=rr.x>0.?-p.T:p.T;
    vec3 c=tint*(.86+.25*(wa.r-.5))*(1.-.25*seam(min(fy,fh-fy),.05,px))*(1.-.3*C.z*fSoot*smoothstep(.45,.8,wn.z)*step(fy,.95)*step(.7,t)*step(t,1.65));

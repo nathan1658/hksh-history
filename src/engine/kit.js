@@ -81,8 +81,9 @@ export class Kit{
  // ---- raw faces. Points are local, counter-clockwise from the outside. uv defaults to metres on the wall.
  face(pts,{uv,batch,normals,tint,mat,seed=0,soil}={}){
   const b=batch||(this.isFine?this.fineB:this.solid),n=pts.length,m=this.m;b.grow(n,(n-2)*3)
-  const p=pts,ax=p[1][0]-p[0][0],ay=p[1][1]-p[0][1],az=p[1][2]-p[0][2],l=p[n-1],bx=l[0]-p[0][0],by=l[1]-p[0][1],bz=l[2]-p[0][2]
-  let nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx;if(nx*nx+ny*ny+nz*nz<1e-14&&n>3){const q=p[2],cx=q[0]-p[0][0],cy=q[1]-p[0][1],cz=q[2]-p[0][2];nx=ay*cz-az*cy;ny=az*cx-ax*cz;nz=ax*cy-ay*cx}
+  // Which way it looks follows from all its corners: at one that is notched inwards the two edges alone would say the opposite.
+  const p=pts,o=p[0];let nx=0,ny=0,nz=0,ax=p[1][0]-o[0],ay=p[1][1]-o[1],az=p[1][2]-o[2]
+  for(let i=2;i<n;i++){const q=p[i],bx=q[0]-o[0],by=q[1]-o[1],bz=q[2]-o[2];nx+=ay*bz-az*by;ny+=az*bx-ax*bz;nz+=ax*by-ay*bx;ax=bx;ay=by;az=bz}
   const len=hypot(nx,ny,nz)||1;nx/=len;ny/=len;nz/=len;const X=abs(nx),Y=abs(ny),Z=abs(nz),s=b.n,t=tint?tone(tint):this.tn,id=mat??this.mt,wet=batch||Z>.6?null:soil||this.soil&&this.runs(p)
   for(let i=0;i<n;i++){
    const [x,y,z]=p[i],k=s+i;let a=nx,c=ny,d=nz;if(normals)[a,c,d]=normals[i]
@@ -125,7 +126,7 @@ export class Kit{
    if(ends&&!closed&&profile.length>2){const m=profile.length-1,e=profile[m],f=profile.slice(0,m);this.face([e,...f].map(p=>P(0,p)));this.face([e,...f.reverse()].map(p=>P(n-1,p)))}}) // both ends look outwards; drawn from the top at the wall, where a stepped profile can be seen whole
  }
  cylinder(x,y,z0,z1,r0,r1=r0,n=12,{caps=true,arc=[0,360]}={}){
-  const a0=arc[0]*PI/180,a1=arc[1]*PI/180,full=arc[1]-arc[0]>=360;return this.one(()=>{
+  const a0=arc[0]*PI/180,a1=arc[1]*PI/180;return this.one(()=>{
    const sl=(r0-r1)/(z1-z0||1);for(let i=0;i<n;i++){const a=a0+(a1-a0)*i/n,b=a0+(a1-a0)*(i+1)/n,ca=cos(a),sa=sin(a),cb=cos(b),sb=sin(b),N=(c,s)=>{const l=hypot(1,sl);return [c/l,s/l,sl/l]}
     this.face([[x+ca*r0,y+sa*r0,z0],[x+cb*r0,y+sb*r0,z0],[x+cb*r1,y+sb*r1,z1],[x+ca*r1,y+sa*r1,z1]],{uv:[[a*r0,z0],[b*r0,z0],[b*r0,z1],[a*r0,z1]],normals:[N(ca,sa),N(cb,sb),N(cb,sb),N(ca,sa)]})
     if(caps&&r1>0)this.face([[x,y,z1],[x+ca*r1,y+sa*r1,z1],[x+cb*r1,y+sb*r1,z1]])}})
@@ -191,7 +192,7 @@ export class Kit{
   const L=x1-x0;return this.one(()=>{
    this.box(x0,y-t/2,z+h-t,x1,y+t/2,z+h,'');if(kind==='glass'){this.box(x0,y-.02,z,x1,y+.02,z+.06);this.face([[x0,y,z+.06],[x1,y,z+.06],[x1,y,z+h-t],[x0,y,z+h-t]],{batch:this.glassB,mat:GL.clear,tint:'#c9d8d6'})}
    else if(kind==='turned'){this.box(x0,y-t,z,x1,y+t,z+.08,'');const p=pitch||.24,n=max(1,Math.round(L/p));for(let i=0;i<n;i++)this.lathe([[.045,0],[.045,.08],[.03,.12],[.075,.32],[.06,.48],[.032,.66],[.05,.72],[.05,h-.13]],x0+L*(i+.5)/n,y,z+.08,this.detail<.5?5:8)}
-   else{this.box(x0,y-t/3,z+.08,x1,y+t/3,z+.11,'');const p=pitch||.12,n=max(1,Math.round(L/p));this.fine(()=>{for(let i=0;i<=n;i++){const q=x0+L*i/n;this.box(q-.009,y-.009,z+.1,q+.009,y+.009,z+h-t,'tb')}})}})
+   else{this.box(x0,y-t/3,z+.08,x1,y+t/3,z+.11,'');const p=pitch||.12,n=max(1,Math.round(L/p));this.fine(()=>{for(let i=0;i<=n;i++){const q=x0+L*i/n;this.box(q-.0125,y-.0125,z+.1,q+.0125,y+.0125,z+h-t,'tb')}})}})
  }
  // Hipped or gabled roof over a rectangle: tiles with ridge, hips and eaves.
  roof(x0,y0,x1,y1,z,rise,{hip=true,over=.5,mat='rooftile',colour='#8a4a34',ridge=true}={}){
@@ -203,7 +204,7 @@ export class Kit{
    this.face([[x0,y1,z],[x1,y1,z],[x1,y0,z],[x0,y0,z]])
    if(ridge){this.tube([A,B],.11,6);if(hip)for(const [p,q] of wide?[[c[0],A],[c[3],A],[c[1],B],[c[2],B]]:[[c[0],A],[c[1],A],[c[2],B],[c[3],B]])this.tube([p,q],.09,5)}}))
  }
- steps(x0,x1,y0,z0,n,{rise=.16,run=.3}={}){return this.one(()=>{for(let i=0;i<n;i++)this.box(x0,y0+i*run,z0,x1,y0+n*run,z0+(i+1)*rise,i?'bk':'bk')})}
+ steps(x0,x1,y0,z0,n,{rise=.16,run=.3}={}){return this.one(()=>{for(let i=0;i<n;i++)this.box(x0,y0+i*run,z0,x1,y0+n*run,z0+(i+1)*rise,'bk')})}
  // A lamp the engine can turn into real light on the ground and a glow in the haze. Site-frame position is recorded.
  lamp(x,y,z,{colour=[1,.72,.42],power=1,radius=9}={}){this.lights.push({at:this.at(x,y,z),colour,power,radius});return this}
  // A sign from the atlas (see signs.js) with its lower-left corner at x,z. depth makes raised letters; glow is 0-1 after dark.

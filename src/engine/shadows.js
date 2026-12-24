@@ -1,6 +1,6 @@
 // Sun shadows: four stable cascades in one depth atlas. Casters live in a parallel scene of depth-only twins,
 // so trees and façades can cast through cheaper proxies than the ones on screen.
-import {T,U,target,depthTexture,max,min,exp,mix} from './util.js'
+import {T,U,depthTexture,max,mix} from './util.js'
 export const SHADOW=`
 uniform highp sampler2D tShadow;uniform mat4 uShM[4];uniform vec4 uShS[4];uniform vec4 uShK; // texel m, depth range m, uv scale, _ | softness, atlas texel, frame, taps
 const vec2 VOGEL[8]=vec2[8](vec2(.25,0.),vec2(-.319,.292),vec2(.049,-.557),vec2(.402,.525),vec2(-.738,-.130),vec2(.700,-.445),vec2(-.235,.870),vec2(-.446,-.859));

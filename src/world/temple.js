@@ -35,19 +35,23 @@ function arcade(k){
  k.side(79,-48.7,97.4,-49.3,0,L=>{
   k.mat('granite','#8f897d');k.piece({},()=>k.box(.1,-.28,-.6,L,4.9,.18,'b'));k.mat('concrete','#a59e90');k.piece({},()=>k.box(0,-.2,.18,L,4.9,FLOOR,'b'))
   k.mat('stucco',WHITE)
-  // back wall with the doors of both floors, end wall under the overhang, floor of the upper landing
-  k.wall(0,FLOOR,L,TOP,[{x:.8,z:FLOOR,w:1.5,h:2.7},{x:4.5,z:4.9,w:1.4,h:2.1},{x:8.5,z:4.9,w:1.4,h:2.1},{x:12.4,z:LAND,w:1.4,h:2.7},{x:15.8,z:FLOOR,w:1.4,h:2.6}],{y:4.6,depth:.22})
-  k.use('varnish','#4c3a2c',()=>{for(const [x,z,w,h] of [[.8,FLOOR,1.5,2.7],[12.4,LAND,1.4,2.7],[15.8,FLOOR,1.4,2.6]])k.box(x,4.76,z,x+w,4.82,z+h,'k')});for(const x of [4.5,8.5])k.window(x,4.9,1.4,2.1,{y:4.72,cols:3,rows:3,colour:'#6d6252'})
+  // back wall with the doors of both floors, end wall under the overhang, floor of the upper landing; every bay has its window upstairs
+  k.wall(0,FLOOR,L,TOP,[{x:.8,z:FLOOR,w:1.5,h:2.7},{x:.85,z:4.9,w:1.4,h:2.1},{x:4.5,z:4.9,w:1.4,h:2.1},{x:8.5,z:4.9,w:1.4,h:2.1},{x:12.4,z:LAND,w:1.4,h:2.7},{x:15.8,z:FLOOR,w:1.4,h:2.6}],{y:4.6,depth:.22,under:.5})
+  k.use('varnish','#4c3a2c',()=>{for(const [x,z,w,h] of [[.8,FLOOR,1.5,2.7],[12.4,LAND,1.4,2.7],[15.8,FLOOR,1.4,2.6]])k.box(x,4.76,z,x+w,4.82,z+h,'k')});for(const x of [.85,4.5,8.5])k.window(x,4.9,1.4,2.1,{y:4.72,cols:3,rows:3,colour:'#6d6252',sill:0})
+  // the open end toward the hospital: a plinth and a band at the height of the landing, the hood of the door, sills, and the pipe that drains this half of the roof
+  k.use('stucco','#aaa395',()=>{k.piece({},()=>{k.box(0,4.565,FLOOR,.8,4.6,.72,'kb');k.box(2.3,4.565,FLOOR,3.1,4.6,.72,'kb');k.box(-.035,4.565,FLOOR,0,4.95,.72,'rkb')})})
+  k.piece({},()=>k.stained(.5,()=>{k.box(0,4.54,LAND-.62,3.1,4.6,LAND-.36,'k');k.box(-.06,4.54,LAND-.62,0,4.95,LAND-.36,'rk');k.box(.62,4.3,3.1,2.48,4.6,3.2,'k');for(const x of [.85,4.5,8.5])k.box(x-.08,4.5,4.8,x+1.48,4.6,4.9,'k')}))
+  k.frame(0,4.6,0,0,()=>downpipe(k,.34,FLOOR,TOP-.06,{colour:'#8f8b80'}))
   k.piece({},()=>k.box(3.1,.4,FLOOR,3.42,4.6,8.2,'b'));k.piece({},()=>k.box(11.15,.5,LAND-.24,L,4.6,LAND,''))
   // piers from the ground to the roof, the outer one stands back under the overhang
-  k.piece({},()=>k.box(.06,1.5,FLOOR,.5,1.94,TOP,'tb'));for(const x of P)k.piece({},()=>{k.box(x-.27,-.14,-.3,x+.27,.44,TOP,'tb');k.box(x-.34,-.21,-.3,x+.34,.44,.62,'b');k.box(x-.33,-.2,TOP-.34,x+.33,.44,TOP-.1,'')})
+  k.piece({},()=>{k.stained(.5,()=>k.box(.06,1.5,.62,.5,1.94,TOP-.34,'tb'),.34);k.box(-.01,1.43,FLOOR,.57,2.01,.62,'b');k.box(0,1.44,TOP-.34,.56,2,TOP-.1,'');k.box(.06,1.5,TOP-.1,.5,1.94,TOP,'tb')});for(const x of P)k.piece({},()=>{k.box(x-.27,-.14,-.3,x+.27,.44,TOP,'tb');k.box(x-.34,-.21,-.3,x+.34,.44,.62,'b');k.box(x-.33,-.2,TOP-.34,x+.33,.44,TOP-.1,'')})
   // three high arches; the wall stops short of the roof and leaves a dark gap for the air
   const bays=[[P[0]+.27,P[1]-.27],[P[1]+.27,P[2]-.27],[P[2]+.27,P[3]-.27]]
   for(const [a,b] of bays){const c=(a+b)/2;k.piece({},()=>{k.wall(a,FLOOR,b,8.2,[{x:c-1.22,z:FLOOR+.001,w:2.44,h:6.24,arch:true}],{y:.06,depth:.3});k.box(a,.06,8.2,b,.4,8.28,'b');k.fine(()=>{const p=[];for(let i=0;i<=14;i++){const t=Math.PI*(1-i/14);p.push([c+Math.cos(t)*1.3,.04,FLOOR+5.02+Math.sin(t)*1.3])}k.tube(p,.05,4);for(const x of [c-1.34,c+1.1])k.box(x,-.01,FLOOR+4.9,x+.24,.1,FLOOR+5.04,'')})})}
   // narrow fourth bay in two storeys: a low arch, a band at the landing, a tall window with two mullions
   k.piece({},()=>{const a=P[3]+.27,c=(a+L)/2;k.wall(a,FLOOR,L,8.2,[{x:c-.8,z:FLOOR+.001,w:1.6,h:3.7,arch:true},{x:a+.3,z:LAND+.75,w:L-a-.6,h:2.35}],{y:.06,depth:.3});k.box(a,-.03,LAND-.3,L,.06,LAND+.12,'k');k.box(a,.06,8.2,L,.4,8.28,'b');for(const t of [.33,.66]){const x=a+.3+(L-a-.6)*t;k.box(x-.07,.1,LAND+.75,x+.07,.24,LAND+3.1,'tb')}})
   // stair with a solid balustrade, climbing from the left end to the landing
-  const n=30,x0=3.9,x1=11.15,rise=(LAND-FLOOR)/n,run=(x1-x0)/n;k.mat('concrete','#9d9688');k.piece({},()=>{for(let i=0;i<n;i++)k.box(x0+i*run,1.2,FLOOR+Math.max(0,i-3)*rise,x0+(i+1)*run,2.9,FLOOR+(i+1)*rise,'rb')})
+  const n=30,x0=3.9,x1=11.15,rise=(LAND-FLOOR)/n,run=(x1-x0)/n;k.mat('concrete','#9d9688');k.piece({},()=>{const low=i=>FLOOR+Math.max(0,i-3)*rise;for(let i=0;i<n;i++){const a=x0+i*run,b=a+run,z=low(i),t=i<n-1?low(i+1):LAND-.24;k.box(a,1.2,z,b,2.9,FLOOR+(i+1)*rise,'r');if(t>z)k.face([[b,1.2,z],[b,2.9,z],[b,2.9,t],[b,1.2,t]])}})
   k.mat('stucco',WHITE);k.piece({},()=>{const f=(x,h)=>FLOOR+(x-x0)/(x1-x0)*(LAND-FLOOR)+h,q=[[x0,f(x0,-.3)],[x1,f(x1,-.3)],[x1,f(x1,1.02)],[x0,f(x0,1.02)]];k.face(q.map(([x,z])=>[x,1.06,z]));k.face([...q].reverse().map(([x,z])=>[x,1.22,z]));k.face([[x0,1.04,q[3][1]],[x1,1.04,q[2][1]],[x1,1.24,q[2][1]],[x0,1.24,q[3][1]]]);k.face([[x0,1.22,q[0][1]],[x0,1.06,q[0][1]],[x0,1.06,q[3][1]],[x0,1.22,q[3][1]]]);k.box(x1,1.06,LAND-.24,P[3]+.2,1.22,LAND+1.02,'b')})
   // the rear towards the hill, which no picture shows: plain render, small high windows and two downpipes
   k.mat('stucco',WHITE);k.piece({},()=>k.box(0,4.6,FLOOR,.2,4.95,TOP,'ftbrk'))
@@ -306,7 +310,7 @@ export function build(ctx){
  const g=(kind,x,y,o)=>plant(kind,x,y,height(x,y),o)
  g('tree',117.4,-45.5,{s:1.05,from:2.2});g('banyan',123.5,-43.5,{s:.9,from:2.7});g('shrub',116.2,-48.3,{s:1.2,from:2.7});g('shrub',119.4,-48.4,{s:1.1,from:2.7});g('bamboo',116.8,-39,{s:1,from:2.7});g('cypress',113.2,-35.6,{s:1.7,from:3.2,to:7.7})
  for(const [x,y,s] of [[82,-45,1],[87.5,-41.5,1.2],[93,-46,.9],[98.4,-42,1.1],[104,-45.5,1],[109,-41,1.2]])g('shrub',x,y,{s,to:1.32});g('tree',90,-37,{s:.9,to:2.57});g('tree',105,-34.5,{s:1,to:2.57})
- for(const [x,y,s] of [[79.2,-47.6,1.2],[78.4,-44.6,1.5],[77.8,-49,.8],[101.5,-50.5,.5],[105.2,-50.7,.6],[109.6,-50.9,.5]])g('shrub',x,y,{s,from:1.42,to:2.55})
+ for(const [x,y,s] of [[77.7,-47.6,1.2],[78,-44.6,1.5],[77.8,-49,.8],[101.5,-50.5,.5],[105.2,-50.7,.6],[109.6,-50.9,.5]])g('shrub',x,y,{s,from:1.42,to:2.55})
  const z=.3;for(const [kind,x,y,face,from,to] of [['visitor1950',81.2,-50.9,250,2.66,3.35],['visitor1950',82.3,-50.6,190,2.66,3.35],['amah',89.4,-51,180,2.66,3.4],['visitor2000',80.9,-50.8,80,4.2,9],['visitor2000',83.4,-51.1,185,5,9],['visitor2000',84.6,-51.2,170,5,9],['worker2000',94.6,-50.9,95,4.5,6.9]])person(kind,x,y,z,{face,from,to})
  for(const [kind,x,f,to] of [['worker1950',84,2.6,2.645],['worker1950',91.5,2.602,2.64],['coolie',96.8,2.6,2.63]])person(kind,x,-51.2,z,{face:90,from:f,to})
  const lights=[...old.lights.map(l=>({...l,from:2.66,to:9})),{at:[102.5,-48.2,10.2],colour:[.95,.9,.8],power:.4,radius:7,from:2.66}]

@@ -36,8 +36,8 @@ export const OLD_CORNER=[[-16,-54.7],[-11,-55.9],[-7.4,-57.5],[-4.4,-59.7],[-2.7
 // Road surface levels from the panoramas' own altitudes, checked against the survey (a few centimetres).
 export const LEVELS=[[-99.1,-59.7,4.79],[-93.5,-50.7,5.17],[-92.4,-40.1,5.5],[-86.2,-58.1,4.14],[-82.3,-41.2,5.12],[-77.4,-62.9,3.04],[-72.3,-42.2,4.77],[-68.4,-67.7,1.33],[-62.3,-43.1,4.43],[-59.5,-72.3,.03],[-54.9,-147.4,.28],[-52.2,-43.9,4.07],[-51.8,-137.7,.32],[-50.9,-78.1,-.06],[-48.2,-34.6,4.02],[-48.1,-128.4,.38],[-43.8,-119.3,.43],[-42.5,-83.5,-.11],[-42.3,-44.7,3.67],[-39.1,-110.5,.49],[-33.7,-102.3,.51],[-32.6,-45.5,3.26],[-30.4,-82.3,.14],[-27.2,-94.9,.6],[-19.5,-88.5,.65],[-19,-46.8,2.68],[-10.9,-83.1,.69],[-8.1,-49.3,2.27],[-2.2,-78.4,.69],[-2.2,-67.7,1.01],[-2.1,-61.3,1.45],[3.1,-52,1.81],[6.2,-78.6,.65],[6.8,-74.5,.75],[13.8,-53,1.41],[19.7,-69.1,.62],[20.6,-59.7,.92],[24.4,-53.5,1.06],[30.4,-61.5,.64],[34.8,-54,.82],[40.4,-63,.49],[45,-54.9,.57],[50.4,-64.2,.43],[55.3,-55.5,.47],[60.4,-64.6,.34],[65.6,-55.7,.35],[70.4,-64.4,.23],[76,-55.8,.25],[80.5,-64.1,.16],[86.2,-56,.15],[90.5,-63.9,.12],[96.5,-56,.12],[100.4,-63.7,.08]]
 export function offset(line,d){
- // d metres to the right of the direction of travel, or d(x) where the distance changes on the way
- return line.map((p,i)=>{const a=line[Math.max(0,i-1)],b=line[Math.min(line.length-1,i+1)],x=b[0]-a[0],y=b[1]-a[1],l=hypot(x,y)||1,k=typeof d==='function'?d(p[0]):d;return [p[0]+y/l*k,p[1]-x/l*k]})
+ // d metres to the right of the direction of travel, or d(x,y) where the distance changes on the way
+ return line.map((p,i)=>{const a=line[Math.max(0,i-1)],b=line[Math.min(line.length-1,i+1)],x=b[0]-a[0],y=b[1]-a[1],l=hypot(x,y)||1,k=typeof d==='function'?d(p[0],p[1]):d;return [p[0]+y/l*k,p[1]-x/l*k]})
 }
 const upto=(l,x)=>l.filter(p=>p[0]<x),after=(l,x)=>l.filter(p=>p[0]>x),back=l=>[...l].reverse()
 const EAST=[[79,-56.4],[95,-56.8],[137,-56],[147,-55],[158,-53.2],[169,-51],[187,-46],[207,-40],[229,-33],[249,-29],[273,-27],[297,-25],[321,-23],[345,-20],[369,-18],[401,-18],[417,-22],[433,-28],[448,-37],[466,-47],[486,-58],[507,-70],[528,-81],[548,-93],[580,-108]]
@@ -78,15 +78,17 @@ export const LANES=[
  {name:'old Shan Kwong Road up, before the widening',kind:'car',pts:clear([...offset(upto(TRACK,-14),-3.4),[-8,-75.9],[-1.2,-69.5],[-.8,-63.5],[-2.6,-59.3],[-6.4,-56.2],[-11,-54.8],[-16,-53.55],[-24,-52],...UP.slice(3)],OLD_KERB,1.05),from:-1,to:WIDENED,share:.3,speed:5},
  {name:'old Shan Kwong Road down, before the widening',kind:'car',pts:[...DOWN.slice(0,15),[-24.4,-46.7],[-16.1,-50.3],[-8.8,-53.2],[-.4,-54.95],[6.7,-56.05],[13.8,-56.75],[21.3,-57.4],[31,-57.6],[42,-57.2],[54,-56.6],[66,-56.2],...EAST],from:-1,to:WIDENED,share:.4,speed:5}
 ]
+// Steps of the row houses on the south road lie on the footway, which is narrow there: along the row (1, elsewhere 0) people keep 1.6 m from the fronts.
+export const ROW=(x,y)=>y<-100?max(0,min(1,(-55-x)/5)):0
 // Footways, centre lines; people walk both ways.
 export const WALKS=[
  {name:'hospital footway',pts:offset(after([...KERB_FRONT,...KERB_TOWN.filter(p=>p[0]>102)],-32),x=>-(x<4?.9:1.35)),from:WIDENED,to:9,share:1},
  // round the old garden wall: barely wide enough for two at the bend, two metres before the street gate
  {name:'hospital footway, before the widening',pts:offset(after(KERB_FRONT_OLD,-32),x=>-(x<-26?.76:x<-3?.8:x<8?.88:x<41?1.25:1.35)),from:-1,to:WIDENED,share:1},
  {name:'Shan Kwong Road south side',pts:[[-140,-41],[-122,-42],[-102,-46],...offset(upto(KERB_SOUTH.slice(0,14),-6),1.3)],from:-1,to:9,share:.8},
- // the same footway on round the corner and up the south road, between the kerb and the low garden wall of the white houses that stood there until 1946
- {name:'round the south corner, before 1946',pts:offset(OLD_KERB,1.1),from:-1,to:2.36,share:.8},
+ // the same footway on round the corner and up the south road along the old kerb, first before the low garden wall of the white houses, from 1946 before the flats
+ {name:'round the south corner, before 1980',pts:offset(OLD_KERB,(x,y)=>1.1-.30*ROW(x,y)),from:-1,to:3.35,share:.8},
  {name:'Shan Kwong Road north side',pts:offset(upto(KERB_TOWN,-64),-1.4),from:-1,to:9,share:.5},
  {name:'racecourse footway',pts:offset(KERB_COURSE,1.8),from:-1,to:9,share:.5},
- {name:'town side of the south road',pts:offset(back(KERB_SOUTH.slice(15)),-1.5),from:-1,to:9,share:.9}
+ {name:'town side of the south road',pts:offset(back(KERB_SOUTH.slice(15)),(x,y)=>-1.5+.70*ROW(x,y)),from:-1,to:9,share:.9}
 ]

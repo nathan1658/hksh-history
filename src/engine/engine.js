@@ -1,5 +1,5 @@
 // The renderer the whole site shares: owns the frame, the light and the common shader uniforms.
-import {T,Pass,target,U,S,sat,mix,max,min,sin,cos,PI,gunzip,bitmap,smooth} from './util.js'
+import {T,Pass,target,U,S,sat,max,min,sin,cos,PI,gunzip,bitmap,smooth} from './util.js'
 import {Atmosphere} from './atmosphere.js'
 import {Clouds} from './clouds.js'
 import {Shadows} from './shadows.js'
@@ -52,11 +52,11 @@ export class Engine{
   await Signs.fonts(this.base);this.signs=new Signs(this)
   const [shape,detail,weather,blue]=await Promise.all([vol('cloud_shape_64.bin.gz',64),vol('cloud_detail_32.bin.gz',32),img('weather_512.webp',{minFilter:T.LinearMipmapLinearFilter,generateMipmaps:true}),img('blue_128.png',{minFilter:T.NearestFilter,magFilter:T.NearestFilter,generateMipmaps:false})])
   progress(.2)
-  this.atmo=new Atmosphere(r);this.clouds=new Clouds(r,this.atmo,{shape,detail,weather,blue},{dome:this.tier.clouds?[512,160]:[1024,288]});this.shadows=new Shadows(r,this.tier.shadow);this.shadows.far=this.tier.far;this.patches=new Patches(this);this.weak=this.tier.name==='low';if(this.weak)this.shadows.turns=[1,2,3,6]
+  this.atmo=new Atmosphere(r);this.clouds=new Clouds(r,this.atmo,{shape,detail,weather,blue},{dome:this.tier.clouds?[512,160]:[1024,288],near:this.tier.clouds});this.shadows=new Shadows(r,this.tier.shadow);this.shadows.far=this.tier.far;this.patches=new Patches(this);this.weak=this.tier.name==='low';if(this.weak)this.shadows.turns=[1,2,3,6]
   this.probe=new Probe(r,this.atmo,this.clouds,this.shadows,{size:this.tier.probe})
   const surf=await surfaces(r,{base:b,size:this.tier.tex,aniso});progress(.55);this.surf=surf
   const grey=new T.DataTexture(new Float32Array([0]),1,1,T.RedFormat,T.FloatType);grey.needsUpdate=true;this.dummy=new T.WebGLCubeRenderTarget(1)
-  this.lampRT=target(512,512)
+  this.lampRT=target(1024,512)
   this.shared={...surf.uniforms,...windowUniforms(),uGlow:U(new T.Vector3(1,1,1)),...this.shadows.uniforms,...this.clouds.field,...this.probe.uniforms,uCloudShadow:this.clouds.shadow,
    uSunDir:U(new T.Vector3(0,1,0)),uSunCol:U(new T.Vector3()),tBlue:U(blue),tLamp:U(this.lampRT.texture),uLampA:U(new T.Vector4(-300,-300,600,0)),uScene:U(new T.Vector4()),
    tHeight:U(grey),uHeightA:U(new T.Vector4(0,0,1,0)),uRain:U(new T.Vector4()),uEmit:U(new T.Vector3(1,1,1)),uForge:U(new T.Vector4()),uTime:U(0),uBias:U(0),uPrevVP:U(new T.Matrix4()),uWind:U(new T.Vector4(.8,.6,.3,0)),
@@ -68,7 +68,7 @@ export class Engine{
  // A lit material with its shadow twin. See surface.js for the hooks a module can supply.
  material(o){const m=makeMaterial(this.shared,{...o,defines:{SHTAPS:this.tier.taps,SHSIZE:this.tier.shadow,...o.defines}});m.main.userData.moves=!!o.vertex;this.mats.push(m);return m}
  // Whoever moves things about notes by how much each has moved since the last picture, and with now() that this belongs to the next one.
- // The material takes it as mover and sets movedBy in its vertex code.
+ // The material takes it as mover and sets movedBy in its vertex code; alive marks what walks or drives and leaves its place to something else.
  mover(){const post=this.post,m={at:-1,u:U(0),now(){m.at=post.frame},fresh:at=>at===post.frame-1};post.movers.push(m);return m}
  add(mesh,mat,{cast=true,proxy,probe=false,parent=this.scene}={}){
   if(mat){mesh.material=mat.main;if(cast)this.shadows.add(mesh,mat.depth,proxy||mesh.geometry)}
@@ -83,11 +83,11 @@ export class Engine{
   // One program and one list for good: at night this runs whenever the years move on
   const n=list.length;let L=this.lampSet;if(!L||L.max<n){
    L?.g.dispose();const max2=Math.max(512,n*2),g=new T.InstancedBufferGeometry(),at=new T.InstancedBufferAttribute(new Float32Array(max2*3),3),col=new T.InstancedBufferAttribute(new Float32Array(max2*4),4)
-   g.setAttribute('position',new T.BufferAttribute(new Float32Array([-1,-1,0,1,-1,0,1,1,0,-1,1,0]),3));g.setIndex([0,1,2,0,2,3]);for(const a of [at,col])a.setUsage(T.DynamicDrawUsage);g.setAttribute('aAt',at);g.setAttribute('aCol',col)
-   const m=L?.m||new T.ShaderMaterial({glslVersion:T.GLSL3,vertexShader:'in vec3 aAt;in vec4 aCol;out vec2 q;out vec4 c;void main(){q=position.xy;c=aCol;gl_Position=vec4((aAt.xy+position.xy*aAt.z)*2.-1.,0.,1.);}',fragmentShader:'precision highp float;in vec2 q;in vec4 c;layout(location=0) out vec4 o;void main(){float d=dot(q,q);if(d>1.)discard;float h=.13;vec3 e=c.rgb*pow(h/(d+h),1.5)*(1.-d)*(1.-d);o=vec4(e,dot(e,vec3(.2126,.7152,.0722))*c.a);}',blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,depthTest:false,depthWrite:false,side:T.DoubleSide})
+   g.setAttribute('position',new T.BufferAttribute(new Float32Array([-1,-1,0,1,-1,0,1,1,0,-1,1,0,-1,-1,1,1,-1,1,1,1,1,-1,1,1]),3));g.setIndex([0,1,2,0,2,3,4,5,6,4,6,7]);for(const a of [at,col])a.setUsage(T.DynamicDrawUsage);g.setAttribute('aAt',at);g.setAttribute('aCol',col)
+   const m=L?.m||new T.ShaderMaterial({glslVersion:T.GLSL3,vertexShader:'in vec3 aAt;in vec4 aCol;out vec4 q;out vec4 c;void main(){vec2 a=aAt.xy+position.xy*aAt.z;q=vec4(position,a.x);c=vec4(aCol.rgb,aCol.a/32.);gl_Position=vec4(a.x+position.z-1.,a.y*2.-1.,0.,1.);}',fragmentShader:'precision highp float;in vec4 q;in vec4 c;layout(location=0) out vec4 o;void main(){float d=dot(q.xy,q.xy);if(d>1.||q.w<0.||q.w>1.)discard;float h=.13;vec3 e=c.rgb*pow(h/(d+h),1.5)*(1.-d)*(1.-d);float l=dot(e,vec3(.2126,.7152,.0722))*c.a;o=q.z>.5?vec4(l*c.a,0.,0.,0.):vec4(e,l);}',blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,depthTest:false,depthWrite:false,side:T.DoubleSide})
    const q=new T.Mesh(g,m),scene=new T.Scene();q.frustumCulled=false;scene.add(q);L=this.lampSet={g,m,at,col,max:max2,scene,cam:L?.cam||new T.OrthographicCamera(0,1,0,1,-1,1)}}
   const a=L.at.array,c=L.col.array;list.forEach((l,i)=>{const j=i*3,k=i*4;a[j]=(l[0]-x)/size;a[j+1]=(l[1]-z)/size;a[j+2]=l[5]/size;c[k]=l[2];c[k+1]=l[3];c[k+2]=l[4];c[k+3]=l[6]??4});L.at.needsUpdate=L.col.needsUpdate=true;L.g.instanceCount=n
-  const r=this.r,ac=r.autoClear;r.autoClear=false;r.setRenderTarget(this.lampRT);r.setClearColor(0,1);r.clear();if(n)r.render(L.scene,L.cam);r.autoClear=ac
+  const r=this.r,ac=r.autoClear;r.autoClear=false;r.setRenderTarget(this.lampRT);r.setClearColor(0,0);r.clear();if(n)r.render(L.scene,L.cam);r.autoClear=ac
   this.shared.uLampA.value.set(x,z,size,0)
  }
  resize(cssW,cssH,dpr=1){

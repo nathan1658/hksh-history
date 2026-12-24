@@ -66,9 +66,9 @@ class Walls{
 // ---- one part of the neighbourhood: a kit for whatever is modelled, plain walls for the rest
 class Quarter{
  constructor(town,name,seed){this.town=town;this.name=name;this.k=new Kit({name,seed,detail:town.detail,style:'grow'});this.w=new Walls();this.sets=[]}
- // up, down: stretches of the axis in which it is raised and removed. paint: two later coats, swap: their colours by the first one.
- add({up,down,z0=0,z1=20,swap,paint,far=false,near=false},fn){
-  const {k,w,town}=this,L=[...k.all,w],a=L.map(b=>[b.n,b.i]),s=this.now={q:this,id:town.sets.length,up,down,paint,swap,live:false,coats:[yearAt(up[1]),...(paint||[]).map(q=>yearAt(q[1]))]};town.sets.push(s);this.sets.push(s)
+ // up, down: stretches of the axis in which it is raised and removed. plan: outline of a house that stops whoever comes on foot. paint: two later coats, swap: their colours by the first one.
+ add({up,down,z0=0,z1=20,swap,paint,far=false,near=false,plan},fn){
+  if(plan)this.town.plans.push({r:plan,up,down});const {k,w,town}=this,L=[...k.all,w],a=L.map(b=>[b.n,b.i]),s=this.now={q:this,id:town.sets.length,up,down,paint,swap,live:false,coats:[yearAt(up[1]),...(paint||[]).map(q=>yearAt(q[1]))]};town.sets.push(s);this.sets.push(s)
   k.auto=(x,y,z)=>sat((z-z0)/(z1-z0||1))*.84+.02;k.far=far;k.near=near;fn(k,w);k.far=k.near=false;s.parts=L.map((b,j)=>[a[j][0],b.n,a[j][1],b.i]);return s
  }
  // Light that falls out of a shop or a stairwell, burning while its house stands.
@@ -472,7 +472,7 @@ const habits=(y,S)=>y<1948||S.glass?{}:y<1970?{leaf:.2,cage:.1,wash:.13,tin:.09,
 function house(q,S){
  S={...habits(S.from?.[0]??1975,S),...S};const r=S.ring,E=edges(r),top=S.base+S.n*S.fh,h=q.town.height,foot=S.foot??min(...r.map(p=>h(...p)))-.6,up=S.up||during(S.from),down=S.down||S.to&&during(S.to)
  q.k.cool=S.cool?[]:null
- const s=q.add({up,down,z0:foot,z1:top+3,swap:S.swap,paint:S.paint&&S.paint.map(during),far:S.far??afar(r),near:S.near},(k,w)=>{
+ const s=q.add({plan:r,up,down,z0:foot,z1:top+3,swap:S.swap,paint:S.paint&&S.paint.map(during),far:S.far??afar(r),near:S.near},(k,w)=>{
   const far=[],W={...S,n:0,crown:top};E.forEach((e,i)=>{ // n: storeys here, lights in a window there
    if(!S.cols?.[i]&&S.style)far.push(i);else{const cols=S.cols?.[i]||guess(e.L,S,k.rand),hid=S.cover?S.cover[i]:-99,f=k.far;k.far=f||plain(e);for(let j=0;j<S.n;j++){const z=S.base+j*S.fh;k.piece({},()=>k.side(...e.a,...e.b,0,L=>storey(k,L,z,S.fh,hid>z+S.fh*.5?[]:cols,W)))}k.far=f}
    if(S.base-foot>.1)k.piece({},()=>k.side(...e.a,...e.b,0,L=>{const u=x=>h(e.a[0]+(e.b[0]-e.a[0])*x/L+e.nx,e.a[1]+(e.b[1]-e.a[1])*x/L+e.ny);if(S.shop?.[i])shops(q,k,L,u,foot,S.base,S.shop[i],S,S.shopo);else{use(k,S.low||S.wall);F(k,0,foot,L,S.base)}}))
@@ -529,7 +529,7 @@ function cornerHouse(q){
  q.add({up:during([1970.4,1971.9]),z0:0,z1:9,swap:coat.swap,paint:coat.paint.map(during)},k=>{
   E.forEach((e,i)=>k.piece({},()=>k.side(...e.a,...e.b,0,L=>{
    if(i<9){
-    use(k,show);let x=0;for(const [a,c] of up[i]){const b=min(c,L-.02);F(k,x,4.9,a,7.72);F(k,a,4.9,b,5.2);F(k,a,7.5,b,7.72);win(k,a,5.2,b,7.5,{deep:.18,glass:'lobby',fc:DARK,lw:1.7,fw:.06},4.9);dress(q,k,a,b,4.79,.18,'d');x=b}F(k,x,4.9,L,7.72)
+    use(k,show);let x=0;for(const [a,c] of up[i]){const b=min(c,L-.02);F(k,x,4.9,a,7.72);F(k,a,4.9,b,5.2);F(k,a,7.5,b,7.72);win(k,a,5.2,b,7.5,{deep:.18,glass:'lobby',fc:DARK,lw:1.7,fw:.06},4.9);x=b}F(k,x,4.9,L,7.72)
     use(k,wall);F(k,0,3.75,L,4.9);let y=0;for(const [a,c] of low[i]){const b=min(c,L-.02),z=max(pav(e,a,L),pav(e,b,L))+.1,s=min(z+1.05,2.9);F(k,y,foot,a,3.75);F(k,a,foot,b,z);use(k,C('stonepanel','#7d7a74'));F(k,a,z,b,s,.05);use(k,wall);win(k,a,s,b,3.75,{deep:.12,glass:'lobby',fc:DARK,lw:1.5,fw:.07},z);y=b;if(b-a>1.4)q.lamp(k,(a+b)/2,-1.3,3.1,lit,.16,5)}F(k,y,foot,L,3.75);if(i===3)q.lamp(k,L/2,-1.2,6.6,lit,.12,5)
    }else if(i===9){
     use(k,show);F(k,0,4.9,16,7.72);use(k,wall);F(k,0,foot,.4,4.9);k.frame(.4,0,0,0,()=>shops(q,k,13.4,u=>pav(e,u+.4,L),foot,4.9,[['glass',9],['door'],['glass',3]],RS));F(k,13.8,foot,16,4.9);for(const [a,b] of [[1.2,4],[4.8,7.6],[8.4,11.2],[12,14.8]]){win(k,a,5.4,b,7.2,{deep:.12,fc:DARK},4.9)}
@@ -539,22 +539,44 @@ function cornerHouse(q){
   // the canopy lies close to the curved wall and runs out to a sharp point over the entrance
   k.piece({},()=>{const P=[[-20.2,-74.6],[-5.55,-66.85],[-6.75,-64.7],[-6.55,-63.36],[-6.66,-62.2],[-7.52,-60.07],[-8.92,-58.36],[-10.93,-57.29],[-12,-56.96],[-21.8,-55.85],[-21.8,-56.8],[-12.2,-57.8],[-9.6,-59.2],[-8.3,-60.7],[-7.6,-62.4],[-7.5,-64],[-8.6,-67],[-9.6,-68],[-20.1,-74.1]];use(k,trim);k.prism(P,7.42,7.74);use(k,wall);k.prism(P,7.42,7.5,{sides:false,top:false,bottom:true})})
  })
- // the shops at the corner before today's: a dark board until 2003, then red boards and an orange first floor, as in the views of 2009
+ // the shops at the corner before today's: a restaurant with a dark board until 2003, its guests upstairs; then red boards and an orange first floor, as in the views of 2009
  const say=(t,c)=>q.town.ctx.signs.text(t,{font:'sans',weight:900,size:42,colour:c,padX:.06,padY:.03}),board=(k,i,L,c,e,glow)=>{use(k,c);bx(k,-.06,-.14,3.74,L+.06,0,4.74,'klr');if(e&&L>1.6)letters(k,e,i?.05:L*.36,i?L-.05:L-.4,3.86,4.62,-.155,glow)}
- q.add({up:during([1971.7,1972.6]),down:during([2003.4,2004]),z0:3,z1:6},k=>{const e=say('大餐廳  RESTAURANT','#ecd9a4'),s=say('餐廳','#ecd9a4');E.slice(0,9).forEach((f,i)=>k.piece({birth:.4},()=>k.side(...f.a,...f.b,0,L=>board(k,i,L,C('panel','#3a2622'),i===0?e:i===5?s:0,.4))))})
+ q.add({up:during([1971.7,1972.6]),down:during([2003.4,2004]),z0:3,z1:6},k=>{const e=say('大餐廳  RESTAURANT','#ecd9a4'),s=say('餐廳','#ecd9a4');E.slice(0,9).forEach((f,i)=>k.piece({birth:.4},()=>k.side(...f.a,...f.b,0,L=>{board(k,i,L,C('panel','#3a2622'),i===0?e:i===5?s:0,.4);for(const [a,c] of up[i])dress(q,k,a,min(c,L-.02),4.79,.18,'d')})))})
  q.add({up:during([2004,2004.8]),down:during([2017.7,2018.6]),z0:3,z1:8},k=>{const e=say('童裝玩具  CHILDREN & TOYS','#ffffff'),s=say('童裝','#ffffff'),o=C('paintwall','#dea24f'),film=C('plastic','#e8ebe7')
   E.slice(0,9).forEach((f,i)=>k.piece({birth:.4},()=>k.side(...f.a,...f.b,0,L=>{board(k,i,L,C('panel','#bd2029'),i===0?e:i===5?s:0,.5);use(k,o);let x=0;for(const [a,c] of up[i]){const b=min(c,L-.02);F(k,x,4.74,a,7.6,-.025);F(k,a,4.74,b,5.2,-.025);F(k,a,7.46,b,7.6,-.025);use(k,film);F(k,a+.08,5.3,b-.08,6.95,.1);use(k,o);x=b}F(k,x,4.74,L,7.6,-.025)})))})
- // the board with cow spots of the café since about 2019
+ // the café with cow spots since about 2019: a warm room behind half-drawn blinds; above it a gym, dark behind its glass but for ring lamps (views of 2022)
  q.add({up:during([2018.6,2019.4]),z0:0,z1:6},k=>{
   const s=q.town.ctx.signs,blob=(g,R,x,y,a,n)=>{g.beginPath();for(let j=0;j<=16;j++){const t=j/16*2*PI,q=a*(1+.34*sin(t*2+n)+.2*sin(t*3+n*2.3));g.lineTo(x+q*1.2*cos(t),y+q*sin(t))}g.fill()}
-  const rim=s.draw('spots along',760,84,(g,w,h)=>{const R=rng(5);g.fillStyle='#121316';for(let i=0;i<9;i++)blob(g,R,(i+.2+R()*.6)/9*w,h*(.2+R()*.95),12+R()*18,i*1.7)}),wide=s.draw('spots on the pier',300,420,(g,w,h)=>{const R=rng(9);g.fillStyle='#121316';[[90,70,34],[60,170,24],[170,250,30],[70,390,38],[150,372,26],[230,398,22],[235,120,18]].forEach(([x,y,a],i)=>blob(g,R,x,y,a,i*2.1))})
-  const neon=s.draw('neon',620,150,(g,w,h)=>{const R=rng(31);g.strokeStyle='#ffb35a';g.lineWidth=10;g.lineCap='round';for(let i=0;i<4;i++){g.beginPath();const x=(i+.1)*w/4,b=i%2?h*.7:h*.26;for(let j=0;j<=14;j++){const t=j/14;g.lineTo(x+t*w/5,b+sin(t*7+i*2)*h*.16*(i%2?-1:1)+sin(t*3)*h*.08)}g.stroke()}}),rings=s.draw('ring lamps',420,150,g=>{g.strokeStyle='#ffe9b8';g.lineWidth=5;for(const [x,y,a] of [[70,60,38],[190,100,40],[330,50,42]]){g.beginPath();g.ellipse(x,y,a,a*.3,-.06,0,7);g.stroke()}})
+  // most of them sit on the frame of a window, which cuts them off; w: metres of wall
+  const rim=(n,w)=>s.draw('spots along '+n,round(w*110),34,(g,W,h)=>{const R=rng(5+n);g.fillStyle='#121316';for(let x=W*.04+R()*30;x<W-8;x+=62+R()*70)blob(g,R,x,h*(R()<.75?.85+R()*.25:.45),14+R()*13,x)}),wide=s.draw('spots on the pier',300,420,(g,w,h)=>{const R=rng(9);g.fillStyle='#121316';[[96,72,42],[58,186,29],[186,262,36],[74,384,40],[160,376,25],[240,396,24],[238,128,21]].forEach(([x,y,a],i)=>blob(g,R,x,y,a,i*2.1))})
+  // 100 dots to a metre, dim and without hard edges, as one sees a lit room from across the street
+  const room=(n,w,h)=>s.draw('café room '+n,round(w*100),round(h*100),(g,W,H)=>{
+   const R=rng(60+n),soft=(c,x,y,r,k=1)=>{const m=g.createRadialGradient(x,y,0,x,y,r);m.addColorStop(0,c);m.addColorStop(1,c+'00');g.fillStyle=m;g.save();g.translate(x,y);g.scale(k,1);g.translate(-x,-y);g.fillRect(x-r,y-r,2*r,2*r);g.restore()},wall=g.createLinearGradient(0,0,0,H)
+   wall.addColorStop(0,'#3a3024');wall.addColorStop(.5,'#5a462e');wall.addColorStop(1,'#241c15');g.fillStyle=wall;g.fillRect(0,0,W,H)
+   for(let x=R()*18;x<W;x+=16+R()*4){g.fillStyle='rgba(40,26,14,.16)';g.fillRect(x,0,3,H)}
+   for(let x=W*.08+R()*40;x<W-70;x+=92+R()*130){g.fillStyle='#94805c';g.fillRect(x,H*.42,38+R()*16,H*.16);g.fillStyle='rgba(50,36,22,.5)';for(let j=0;j<4;j++)g.fillRect(x+5,H*(.44+j*.033),14+R()*16,2)}
+   for(let x=24+R()*40;x<W;x+=58+R()*40)soft('#f2c98a',x,H*.43,H*.12)
+   g.fillStyle='rgba(28,19,12,.55)';g.fillRect(0,H*.88,W,H*.12)
+   for(let x=20+R()*50;x<W-14;x+=38+R()*80){const q=H*(.62+R()*.06),c=R()<.3?'#5b4a3a':'#2b1e15';soft(c,x,q,H*.105,.86);soft(c,x,q,H*.105,.86);soft(c,x,q+H*.33,H*.27,.8);soft(c,x,q+H*.33,H*.27,.8)}})
+  const band=['FITNESS','JOIN NOW'].map((x,i)=>s.text(x,{font:'sans',weight:800,size:26,colour:i?'#f3e9e4':'#1f3347',back:i?'#a8402f':'#9fc4d8',padX:2.6,padY:.36})),
+   // what one sees of the gym from the street: ring lamps under the ceiling and the machines at the window, black against the room (anything lighter would glow with the lamps)
+   gym=[0,1].map(v=>s.draw('gym '+v,420,340,g=>{g.lineWidth=5;g.strokeStyle='#ffe9b8';for(const [x,y,a] of v?[[90,84,40],[300,44,38]]:[[70,56,38],[190,96,40],[330,46,42]]){g.beginPath();g.ellipse(x,y,a,a*.3,-.06,0,7);g.stroke()}
+    g.lineCap=g.lineJoin='round';const line=(w,...p)=>{g.lineWidth=w;g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.stroke()}
+    // treadmills: belt, mast, arm rest, a tilted console; the row behind stands lower, as one looks up from the street
+    const mill=(x,y,k,c)=>{const P=(a,b)=>[x+a*k,y-b*k];g.strokeStyle=c;line(12*k,P(0,0),P(94,7));line(7*k,P(86,8),P(70,118));line(6*k,P(74,92),P(30,86),P(22,74));line(10*k,P(48,134),P(82,113))}
+    for(const x of v?[88,196,322]:[96,236,346])mill(x,374,.86,'#15120f');for(const x of v?[8,262]:[30,166,290])mill(x,334,1,'#050505')
+    if(v){line(8,[146,334],[210,334]);line(7,[176,334],[170,258],[196,234],[206,238]);line(11,[158,254],[180,256]);g.fillStyle='#050505';g.beginPath();g.arc(194,308,19,0,7);g.fill()} // a bicycle that stays where it is
+    line(6,[0,337],[420,337])}))
   const tags=['奶茶 MILK TEA','檸檬茶 LEMON TEA','咖啡 COFFEE','菠蘿包','蛋撻','多士 TOAST'].map(t=>s.text(t,{font:'sans',weight:700,size:26,colour:'#4a3322',back:'#f3e3bd',padX:.4,padY:.42}))
   const roundel=s.draw('cow face',150,150,g=>{g.fillStyle='#f1c878';g.beginPath();g.arc(75,75,72,0,7);g.fill();g.fillStyle='#22170f';blob(g,0,75,62,20,.4);blob(g,0,52,44,8,1);blob(g,0,98,44,8,2);g.fillRect(40,98,70,9);g.fillRect(50,113,50,6)})
-  const white=C('paintwall','#e6e6e2'),step=C('paintwall','#c3cad4');let run=0
-  E.slice(0,9).forEach((e,i)=>k.piece({birth:.3},()=>k.side(...e.a,...e.b,0,L=>{const f0=pav(e,L/2,L)-.25,o=low[i].map(([a,b])=>[a,min(b,L-.02)]);use(k,white);let x=0;for(const [a,b] of [...o,[L,L]]){F(k,x,f0,a,3.76,-.03);x=b}F(k,0,3.75,L,4.05,-.03);use(k,step);bx(k,0,-.07,4.05,L,0,4.32,'klr');bx(k,0,-.1,4.32,L,0,4.6,'klr');bx(k,0,-.13,4.6,L,0,4.84,'klr');use(k,C('lamp','#c98a3c'));thin(k,0,-.15,4.84,L,-.1,4.87,'k')
-   use(k,C('timber','#c9b184'));for(const [a,b] of o){const z=max(pav(e,a,L),pav(e,b,L))+.1,s=min(z+1.05,2.9);F(k,a,z,b,s,.035);for(let j=1;j<(b-a)/.3;j++)F(k,a+j*.3-.02,z,a+j*.3+.02,s,.025,k.fineB)}for(const [a,b] of o)k.sign(rim,a,3.752,b-a,.29,{y:-.045});if(i===3)k.sign(wide,.68,f0+.2,L-.74,2.1,{y:-.045});if(i===3)k.sign(rim,.64,3.1,L-.7,.4,{y:-.045});if(i===6||i===8)k.sign(wide,.1,f0+.3,min(L-.2,1.7),2.3,{y:-.045});for(const [a,b] of o)if(b-a>.9){k.sign(neon,a+.05,2.55,b-a-.1,1.05,{y:.03,glow:1});if(b-a>1.4)k.sign(rings,a+.2,6.35,min(2.4,b-a-.3),undefined,{y:.09,glow:1})}
-   for(let u=(1.7-run%1.7)%1.7,j=round((run+u)/1.7);u<L-.8;u+=1.7,j++){const s=tags[j%6],w=min(1,.3*s.aspect);k.sign(s,u,j%2?4.2:4.5,w,w/s.aspect,{y:j%2?-.16:-.17,glow:.9})};run+=L})))
+  const white=C('paintwall','#e6e6e2'),step=C('paintwall','#dddfe0'),BLIND=C('plastic','#93a59d');let run=0
+  E.slice(0,9).forEach((e,i)=>k.piece({birth:.3},()=>k.side(...e.a,...e.b,0,L=>{const f0=pav(e,L/2,L)-.25,o=low[i].map(([a,b])=>[a,min(b,L-.02)]);use(k,white);let x=0;for(const [a,b] of [...o,[L,L]]){F(k,x,f0,a,3.76,-.03);x=b}F(k,0,3.75,L,4.05,-.03);use(k,step);bx(k,0,-.07,4.05,L,0,4.32,'klr');bx(k,0,-.1,4.32,L,0,4.6,'klr');bx(k,0,-.13,4.6,L,0,4.84,'klr');use(k,C('lamp','#c98a3c'));thin(k,0,-.15,4.84,L,-.1,4.87,'k');use(k,white);F(k,0,4.84,L,5.18,-.03)
+   use(k,C('timber','#c9b184'));for(const [a,b] of o){const z=max(pav(e,a,L),pav(e,b,L))+.1,s=min(z+1.05,2.9);F(k,a,z,b,s,.035);for(let j=1;j<(b-a)/.3;j++)F(k,a+j*.3-.02,z,a+j*.3+.02,s,.025,k.fineB)}for(const [n,[a,b]] of o.entries())k.sign(rim(i*3+n,b-a),a,3.752,b-a,.295,{y:-.045});if(i===3)k.sign(wide,.68,f0+.2,L-.74,2.1,{y:-.045});if(i===6||i===8)k.sign(wide,.1,f0+.3,min(L-.2,1.7),2.3,{y:-.045});for(const [n,[a,b]] of o.entries())if(b-a>.9){const s=min(max(pav(e,a,L),pav(e,b,L))+1.15,2.9)+.04,h=3.7-s;k.sign(room(i*3+n,b-a-.12,h),a+.06,s,b-a-.12,h,{y:.105,glow:.62})
+     // pale green roller blinds over the upper third, one to a pane, not all at the same height
+     const w=b-a-.12,m=round(w/1.5)||1;for(let c=0;c<m;c++){const x=a+.06+w*c/m,e=3.7-h*(.31+.05*((c*7+i*3)%5)/4);use(k,BLIND);F(k,x+.015,e,x+w/m-.015,3.7,.094);use(k,DARK);F(k,x+.015,e-.025,x+w/m-.015,e,.094,k.fineB)}}
+   for(const [n,[a,c]] of up[i].entries()){const b=min(c,L-.02);if(b-a>1.4){const m=max(1,round((b-a-.2)/2.5)),w=(b-a-.24)/m;for(let j=0;j<m;j++)k.sign(gym[(i+n+j)%2],a+.12+w*j,5.27,w,min(1.88,w*.81),{y:.165,glow:1});k.sign(band[(i+n)%2],a+.07,7.2,b-a-.14,.26,{y:.16,glow:.3})}}
+   // name boards in a row on the lowest step
+   for(let u=(2.3-run%2.3)%2.3,j=round((run+u)/2.3);u<L-.8;u+=2.3,j++){const s=tags[j%6],w=min(1,.27*s.aspect);k.sign(s,u,4.09,w,w/s.aspect,{y:-.09,glow:.5})};run+=L})))
   const e=E[5];k.piece({birth:.6},()=>k.side(...e.a,...e.b,0,()=>k.sign(roundel,.95,2.25,.75,.75,{y:.02,glow:.7})));const f=E[0];k.piece({birth:.6},()=>k.side(...f.a,...f.b,0,()=>{use(k,RUST);thin(k,6.98,-1.1,4.42,7.02,0,4.46,'k');for(const [x,y,t] of [[7.05,-1.05,90],[6.95,-.15,-90]])k.frame(x,y,3.45,t,()=>k.sign(roundel,0,0,.9,.9,{y:0,glow:.8}))}))
  })
 }
@@ -562,7 +584,7 @@ function cornerHouse(q){
 function pinkTower(q){
  const r=ring('235670'),E=edges(r),h=q.town.height,foot=min(...r.map(p=>h(...p)))-.6,G=C('stonepanel','#66646a'),LT=C('stonepanel','#8f8a86'),K=C('polished','#26272b'),PINK=C('stonepanel','#b89a8f'),SALT=C('stonepanel','#d9d5cc'),I=during([1994.3,1995.4])
  const wallk=(k,...a)=>{k.wall(...a)}
- q.add({up:I,z0:0,z1:15},k=>{
+ q.add({plan:r,up:I,z0:0,z1:15},k=>{
   const side=(e,ground,mid,up,big)=>k.side(...e.a,...e.b,0,L=>{
    k.piece({},()=>{use(k,G);wallk(k,0,foot,L,4.95,ground.map(([a,b])=>({x:a,z:.35,w:b-a,h:3.75})),{depth:.4});for(const [a,b] of ground){pane(k,a,.35,b,4.1,.38,'lobby',CLEAR,.35);use(k,C('paint','#1f4a38'));bars(k,a,.35,b,4.1,.3,round((b-a)/1.1),.08,3.4);F(k,a,3.45,b,4.1,.28,k.fineB);dress(q,k,a,b,.35,.38,a>10?'d':'g');notices(q,k,a,b,.95,2.6,.355);use(k,PAPER);F(k,a+.05,.4,b-.05,.86,.345,k.fineB);q.lamp(k,(a+b)/2,-1.3,3,[1,.86,.66],.9)}})
    k.piece({},()=>{use(k,G);wallk(k,0,4.95,L,10.35,mid.map(([a,b,s])=>({x:a,z:6,w:b-a,h:s?2.95:3.5,arch:s?.72:0})),{y:-.052,depth:.452});for(const [a,b,s] of mid){pane(k,a,6,b,s?8.95:9.5,.38,'lobby',SMOKE,6);dress(q,k,a,b,5.62,.38,s?'d':'g');use(k,DARK);bars(k,a,6,b,s?8.3:8.5,.33,round((b-a)/1.05),.07)}})
@@ -630,7 +652,7 @@ function hillRoad(q){
  {const pale=C('paintwall','#cfd6db'),P=ring('231063'),T0=ring('254563')
   house(q,{ring:P,base:7.1,fh:3.3,n:1,from:[1973.6,1975],wall:C('paintwall','#d6d8d6'),low:C('paintwall','#c9ccca'),sill:.7,head:2.6,fc:DARK,ac:.3,par:.12,attic:0,style:'composite',cols:{3:row(.4,29.5,8,2.7),4:[[1,4.2]],2:row(.4,15,4,2.8)},
    shop:{3:[['glass',8],['glass',4],['shut',7],['glass',1,0],['door'],['glass',12],['shut',13],['glass',5,1],['glass',3]],2:[['glass',14],['glass',11,3],['shut',2],['glass',0]]},
-   more:(k,E,top)=>{const rail=C('paint','#3b4146');for(const i of [3,4,2])k.side(...E[i].a,...E[i].b,0,L=>k.piece({birth:.93},()=>{use(k,C('paintwall','#c6cac9'));bx(k,-.1,-1.05,6.9,L+.1,0,7.12,'k');use(k,rail);const n=round(L/(k.detail<.6?.7:.35));for(let j=0;j<n;j++){const x=L*(j+.5)/n;thin(k,x-.05,.05,top+.1,x+.05,.11,top+.9,'ktb');thin(k,x-.13,.06,top+.42,x+.13,.1,top+.58,'k')}thin(k,0,.02,top+.9,L,.14,top+1,'')}));k.side(...E[3].a,...E[3].b,0,L=>greens(q,k,1,L-1,1.3,top+.05,['shrub','potted','shrub','bamboo'],.7,9,at(1977)))}})
+   more:(k,E,top)=>{const rail=C('paint','#3b4146');for(const i of [3,4,2])k.side(...E[i].a,...E[i].b,0,L=>k.piece({birth:.93},()=>{use(k,C('paintwall','#c6cac9'));bx(k,-.1,-1.05,6.9,L+.1,0,7.12,'k');use(k,rail);const n=round(L/(k.detail<.6?.7:.35));for(let j=0;j<n;j++){const x=L*(j+.5)/n;thin(k,x-.05,.05,top+.1,x+.05,.11,top+.9,'ktb');thin(k,x-.13,.06,top+.42,x+.13,.1,top+.58,'k')}thin(k,0,.02,top+.9,L,.14,top+1,'')}));k.side(...E[3].a,...E[3].b,0,L=>{for(const [a,b] of [[1.6,4.6],[25.7,L-.6]])greens(q,k,a,b,1.3,top+.05,['shrub','potted'],.7,2,at(1977));for(let i=0;i<15;i++)k.rand()})}})
   house(q,{ring:T0,foot:10.4,base:10.7,fh:2.78,n:13,from:[1974.2,1976.4],wall:pale,line:-1,sill:.8,head:2.2,fc:DARK,ac:.6,split:.7,ww:1.6,small:.35,par:1,works:1,cols:{0:[[.8,4.7,'w',{n:5}],[5.6,7,'v'],[7.7,11.2,'w',{n:4}],[12.1,13.4,'v'],[14.2,18.6,'w',{n:5}]],1:[[.6,1.3,'s'],[2.7,4.5]],2:[[.8,2.3],[3.8,5.4]],10:[[.8,2.2],[3.2,4.7]]},attic:{w:4.6,d:3.4,h:3},more:(k,E,top)=>{pipes(k,E[1],[1.9],10.7,top,PIPE);pipes(k,E[2],[3],10.7,top,PIPE)}})}
  // 萬壽大廈: a rendered podium with fine grooves, a cross-shaped tower with red-brown balconies
  {const P=ring('234940'),T0=ring('255336'),m=C('paintwall','#c3aba0'),g=C('paintwall','#a88f85'),w=C('paintwall','#cfc8bf'),b=C('paintwall','#a06a58')
@@ -653,7 +675,7 @@ function hillRoad(q){
  // four storeys on a lower deck, and the round-fronted sub-station beside Shan Kwong Road
  house(q,{ring:ring('235859'),base:7.8,fh:3.6,n:1,from:[1973.4,1974.6],wall:C('stucco','#b9b2a3'),low:C('ashlar','#8b8579'),sill:.7,head:2.6,fc:DARK,ac:0,style:'podium',cols:{0:[[1,4],[6,9],[11,14],[16,19]]},par:.9,attic:0})
  house(q,{ring:ring('255343'),foot:11.3,base:11.5,fh:3.15,n:4,from:[1973.8,1975.4],wall:C('mosaic','#cdc4b2'),bal:C('mosaic','#a98f7a'),sill:.85,head:2.25,ac:.6,ww:1.9,par:1,works:1,cols:{3:[[.5,4.2,'p',{out:1}],[5,7],[8,11.8,'p',{out:1}]],4:[[.8,2.8],[4.4,5.1,'s'],[7.4,10.4]],2:[[.8,3],[4.4,5.1,'s'],[7,9.4]]},attic:0,roof:C('paver','#99958b'),more:onRoof('255343',[-5.3,.9,3.4,3],[-5.3,-4.8,1.9,1.5])});leisure(q,'255343',24.1,[1998.4,1999.6],0,-2.9,5.6)
- {const r=ring('322892'),w=C('stucco','#c6c1b3'),door=C('panel','#6f7a78');q.add({up:during([1970.4,1971.4]),z0:4,z1:8},k=>{edges(r).forEach((e,i)=>k.piece({},()=>k.side(...e.a,...e.b,0,L=>{use(k,w);F(k,0,3.9,L,7.35);if(i>1&&i!==8&&L>1.5){use(k,door);bx(k,.2,-.04,4.7,L-.2,0,7,'k');use(k,DARK);for(let j=0;j<6;j++)thin(k,.32,-.055,5+j*.13,L-.32,-.04,5.05+j*.13,'k');thin(k,L/2-.02,-.06,4.75,L/2+.02,-.04,6.95,'k')}if(i===8){use(k,door);bx(k,.5,-.04,4.9,2.5,0,7.05,'k')}})));use(k,w);k.piece({birth:.9},()=>k.sweep([[0,7.3],[.3,7.36],[.3,7.62],[-.2,7.66],[-.2,7.5]],r,0,{closed:true}));use(k,GRAVEL);k.piece({birth:.9},()=>k.prism(r,7.4,7.52,{sides:false}));k.frame(-70.6,-34,7.5,-20,()=>k.piece({birth:.95},()=>{use(k,CONC);bx(k,-1.2,-.8,0,1.2,.8,1.1,'b')}))})}
+ {const r=ring('322892'),w=C('stucco','#c6c1b3'),door=C('panel','#6f7a78');q.add({plan:r,up:during([1970.4,1971.4]),z0:4,z1:8},k=>{edges(r).forEach((e,i)=>k.piece({},()=>k.side(...e.a,...e.b,0,L=>{use(k,w);F(k,0,3.9,L,7.35);if(i>1&&i!==8&&L>1.5){use(k,door);bx(k,.2,-.04,4.7,L-.2,0,7,'k');use(k,DARK);for(let j=0;j<6;j++)thin(k,.32,-.055,5+j*.13,L-.32,-.04,5.05+j*.13,'k');thin(k,L/2-.02,-.06,4.75,L/2+.02,-.04,6.95,'k')}if(i===8){use(k,door);bx(k,.5,-.04,4.9,2.5,0,7.05,'k')}})));use(k,w);k.piece({birth:.9},()=>k.sweep([[0,7.3],[.3,7.36],[.3,7.62],[-.2,7.66],[-.2,7.5]],r,0,{closed:true}));use(k,GRAVEL);k.piece({birth:.9},()=>k.prism(r,7.4,7.52,{sides:false}));k.frame(-70.6,-34,7.5,-20,()=>k.piece({birth:.95},()=>{use(k,CONC);bx(k,-1.2,-.8,0,1.2,.8,1.1,'b')}))})}
  // terraces of the slope: five-storey flats of the 1970s on the plots of the 1924 houses
  // stair head and tank where the later gardens leave them room
  const flats=(id,base,from,wall,o={})=>{const w=C('paintwall',wall);house(q,{ring:ring(id),base,fh:3.2,n:5,from,wall:w,low:C('ashlar','#8f897d'),bal:o.bal||w,slab:w,sill:.85,head:2.3,fc:ALU,ac:.55,ww:2,small:.3,par:1,works:1,style:'composite',cols:{0:[[.4,4.4,'p',{out:1.2}],[5,6.1,'v'],[6.7,10.7,'p',{out:1.2}]],1:[[1,3.2],[4.6,5.3,'s'],[7,9.2],[11,11.7,'s'],[13.4,15.6],[17,18.8]]},attic:{w:4,d:3},...o})}
@@ -676,16 +698,18 @@ const LIME='#d9d3c3',SHUTTERS=[C('paint','#50685a'),C('paint','#5d6f66'),C('pain
 // Terrace of party-wall houses with verandahs. a, b: ends of the front from left to right, d: depth, n: houses.
 // arch: storeys whose openings are arched, roof: flat, tile (ridge along the street) or gable (one to each house)
 function verandahs(q,{a,b,d=14,n=1,base,fl=3,fh=3.7,foot,from,to,up,down,wall=LIME,wood,bays=2,arch=[],roof='flat',deep=1.6,par=1.1,side='blank',rear='tonglau',shop=0,guard='solid',steps=0,ring,glazed,low,ped,near,built}){
- const r=ring||rect(...a,...b,d),h=q.town.height,top=base+fl*fh,lo=foot??min(...r.map(p=>h(...p)))-.6,W=C('limewash',wall),T1=C('limewash','#e2ddd0'),IN=C('limewash','#c9bfa8'),t=tone(wall),S={wall:W,cope:T1,lip:.14,roof:GRAVEL}
- return q.add({up:up||during(from),down:down||to&&during(to),z0:lo,z1:top+3,far:afar(r),near},(k,w)=>{
+ const r=ring||rect(...a,...b,d),h=q.town.height,top=base+fl*fh,lo=foot??min(...r.map(p=>h(...p)))-.6,W=C('limewash',wall),T1=C('limewash','#e2ddd0'),IN=C('limewash','#c9bfa8'),t=tone(wall),S={wall:W,cope:T1,lip:.14,roof:GRAVEL},P=.42
+ // Where a flight of steps comes up to the middle bay of each house: three or four of them lie on the footway, the rest is let into the floor of the verandah.
+ const TR=.24,HALF=.78,front=steps?forecourt(q.town,a,b,to):0,doors=L=>front?Array.from({length:n},(_,i)=>L/n*i+(bays%2?L/n/2:P/2+(L/n-P)/bays/2)):[],flight=c=>{const m=max(3,round((base-front.at(c))/.187)),o=min(m-1,max(3,m-1-floor((deep-.6)/TR)));return {c,z0:front.at(c),m,o,end:TR*(m-1-o)}}
+ return q.add({plan:r,up:up||during(from),down:down||to&&during(to),z0:lo,z1:top+3,far:afar(r),near},(k,w)=>{
   const far=r.map((_,i)=>i).filter(i=>i);w.block(r,base,base,top,fh,rear,t,{only:far.filter(i=>i===2||side===rear&&!built),roof:0,ac:0,seed:k.rand()});if(side!==rear&&!built)[1,3].forEach((i,j)=>w.block(r,base,base,top,fh,[].concat(side,side)[j],t,{only:[i],roof:0,ac:0,seed:.3}))
   // sides close to the garden: shuttered windows under small hoods between string courses, a rainwater pipe
   if(built){const wd=wood||SHUTTERS[0],Q={wall:W,sill:.9,head:2.65,deep:.2,glass:'old',tint:OLDGLASS,fc:wd,n:2,tr:.62,lw:.7,sillc:T1,cope:T1,ac:0,brow:1,shut:wd,slats:1,own:1},E=edges(r);for(const i of [1,3])for(let j=0;j<fl;j++)k.piece({},()=>k.side(...E[i].a,...E[i].b,0,L=>{const z=base+j*fh;storey(k,L,z,fh,row(.8,L-.8,round(L/3.4),1.15),Q);use(k,T1);k.stained(.67,()=>bx(k,0,-.07,z+fh-.12,L,0,z+fh+.05,'klr'));if(!j)gully(k,L-1.1,lo,top-.35,C('iron','#4d4a45'))}))}
-  const lowc=low?C('ashlar',low):W;if(base-lo>.05)k.piece({},()=>edges(r).forEach(e=>k.side(...e.a,...e.b,0,L=>{use(k,lowc);F(k,0,lo,L,base)})))
+  const lowc=low?C('ashlar',low):W;if(base-lo>.05)k.piece({},()=>edges(r).forEach((e,i)=>k.side(...e.a,...e.b,0,L=>{use(k,lowc);let u=0;if(!i)for(const c of doors(L)){F(k,u,lo,c-HALF,base);u=c+HALF}F(k,u,lo,L,base)})))
   k.side(...r[0],...r[1],0,L=>{
-   const w0=L/n,P=.42;for(let j=0;j<fl;j++){const z=base+j*fh,z1=z+fh,A=arch.includes(j),shopf=shop&&!j;for(let i=0;i<n;i++)k.piece({},()=>{
+   const w0=L/n,ways=doors(L).map(flight);if(front)front.draw(k);for(let j=0;j<fl;j++){const z=base+j*fh,z1=z+fh,A=arch.includes(j),shopf=shop&&!j;for(let i=0;i<n;i++)k.piece({},()=>{
      const x=i*w0,B=shopf?1:bays,m=(w0-P)/B,head=z1-(A?.42:.55),R=k.rand;use(k,W);F(k,x,z,x+P/2,z1);F(k,x+w0-P/2,z,x+w0,z1);F(k,x+P/2,head,x+w0-P/2,z1)
-     quad(k,x+P/2,0,z,0,deep,0,fh);quad(k,x+w0-P/2,deep,z,0,-deep,0,fh);use(k,SHADE);quad(k,x+P/2,deep,z1-.12,w0-P,0,-deep,0);use(k,COURT);quad(k,x+P/2,0,z+.01,w0-P,0,deep,0)
+     quad(k,x+P/2,0,z,0,deep,0,fh);quad(k,x+w0-P/2,deep,z,0,-deep,0,fh);use(k,SHADE);quad(k,x+P/2,deep,z1-.12,w0-P,0,-deep,0);use(k,COURT);const s=!j&&ways[i];if(s){quad(k,x+P/2,0,z+.01,s.c-HALF-x-P/2,0,deep,0);quad(k,s.c+HALF,0,z+.01,x+w0-P/2-s.c-HALF,0,deep,0);quad(k,s.c-HALF,s.end,z+.01,2*HALF,0,deep-s.end,0)}else quad(k,x+P/2,0,z+.01,w0-P,0,deep,0)
      for(let c=0;c<B;c++){const o=x+P/2+c*m,l=c?o+.15:o,e=c<B-1?o+m-.15:o+m;use(k,W);if(c){bx(k,o-.15,0,z,o+.15,.3,head,'tb');if(!k.far){use(k,T1);bx(k,o-.2,-.05,head-.13,o+.2,.35,head,'t')}}
       if(A){const s=(e-l)/2,rise=min(s,1.05),N=k.detail<.6?6:9,q=(s*s+rise*rise)/(2*rise),cz=head-q,am=Math.asin(min(1,s/q)),pt=u=>[l+s+q*sin(u),cz+q*cos(u)];for(let g=0;g<N;g++){const p=pt(mix(-am,am,g/N)),v=pt(mix(-am,am,(g+1)/N));k.face([[p[0],0,p[1]],[v[0],0,v[1]],[v[0],0,head],[p[0],0,head]]);k.face([[p[0],0,p[1]],[p[0],.3,p[1]],[v[0],.3,v[1]],[v[0],0,v[1]]])}if(!k.far){use(k,T1);const c=l+s;k.face([[c-.09,-.06,head-.05],[c+.09,-.06,head-.05],[c+.14,-.06,min(head+.34,z1-.17)],[c-.14,-.06,min(head+.34,z1-.17)]]);for(const g of [-1,1])k.face(g<0?[[c-.09,0,head-.05],[c-.09,-.06,head-.05],[c-.14,-.06,head+.34],[c-.14,0,head+.34]]:[[c+.09,-.06,head-.05],[c+.09,0,head-.05],[c+.14,0,head+.34],[c+.14,-.06,head+.34]]);use(k,W)}}
       // the room wall behind: a glazed door between shutters, or a shop
@@ -695,19 +719,32 @@ function verandahs(q,{a,b,d=14,n=1,base,fl=3,fh=3.7,foot,from,to,up,down,wall=LI
       if(glazed?.includes(j)){pane(k,l,z+.9,e,head,.12,'old',OLDGLASS,z);use(k,wood||SHUTTERS[0]);bars(k,l,z+.9,e,head,.07,max(3,round((e-l)/.55)),.055,head-.75)}
       if((j||base-lo>1.4||steps)&&!(steps&&!j&&c===(B%2?(B-1)/2:0)))railing(k,l,e,z,T1,guard,W)}
      use(k,T1);k.stained(.67,()=>bx(k,x,-.1,z1-.16,x+w0,0,z1+.06,'klr'))})}
-   use(k,W);for(let i=0;i<=n;i++)k.piece({birth:.84},()=>{const a=max(0,i*w0-.2),b=min(L,i*w0+.2);use(k,W);bx(k,a,-.07,lo,b,0,top,'ktb');if(k.far)return;use(k,T1);for(let j=0;j<fl;j++)bx(k,max(-.014,a-.05),-.12,base+(j+1)*fh-.52,min(L+.014,b+.05),0,base+(j+1)*fh-.4,'k');if(i&&i<n&&(i&1)||n===1&&!i)gully(k,i*w0+.3,lo,top-.35,C('iron','#4d4a45'))});if(steps)for(let i=0;i<n;i++)k.piece({birth:.9},()=>{const c=i*w0+(bays%2?w0/2:P/2+(w0-P)/bays/2);use(k,STEP);const m=ceil3(base-h(...k.at(c,-1.5,0)));for(let s=0;s<m;s++)bx(k,c-.9,-.3*(m-s)-.02,lo,c+.9,-.3*(m-s-1)-.02,base-(m-s-1)*(base-h(...k.at(c,-1.5,0)))/m-.02,'kb')})
+   use(k,W);for(let i=0;i<=n;i++)k.piece({birth:.84},()=>{const a=max(0,i*w0-.2),b=min(L,i*w0+.2);use(k,W);bx(k,a,-.07,lo,b,0,top,'ktb');if(k.far)return;use(k,T1);for(let j=0;j<fl;j++)bx(k,max(-.014,a-.05),-.12,base+(j+1)*fh-.52,min(L+.014,b+.05),0,base+(j+1)*fh-.4,'k');if(i&&i<n&&(i&1)||n===1&&!i)gully(k,i*w0+.3,lo,top-.35,C('iron','#4d4a45'))});
+   for(const {c,z0,m,o,end} of ways)k.piece({birth:.9},()=>{const rise=(base-z0)/m
+    for(let s=0;s<m;s++){const y=TR*(s-o),z=s<m-1?z0+(s+1)*rise:base+.01,w=s<o?.9:HALF,u=k.rand()*9,a=c-w,b=c+w,q=(v,g)=>[[u,v],[u+2*w,v],[u+2*w,v+g],[u,v+g]],own=.92+k.rand()*.1;use(k,STEP);k.tn=STEP[1].map(v=>v*own) // each a stone of its own
+     if(s)k.face([[a,y,z-rise-.01],[b,y,z-rise-.01],[b,y,z],[a,y,z]],{uv:q(.06,rise)});else F(k,a,lo,b,z,y);if(s<m-1)k.face([[a,y,z],[b,y,z],[b,y+TR,z],[a,y+TR,z]],{uv:q(.35,TR-.04)});if(s<o){quad(k,a,y+TR,lo,0,-TR,0,z-lo);quad(k,b,y,lo,0,TR,0,z-lo)}}
+    if(end>0){const f=z0-.2;use(k,W);quad(k,c-HALF,0,f,0,end,0,base+.01-f);quad(k,c+HALF,end,f,0,-end,0,base+.01-f);for(const e of [-1,1]){const x=e<0?c-HALF-.12:c+HALF;use(k,W);k.stained(.34,()=>bx(k,x,.3,base,x+.12,end+.1,base+.84,'b'));use(k,T1);bx(k,x-.03,.29,base+.84,x+.15,end+.13,base+.92,'')}}})
    if(ped)k.piece({birth:.97},()=>{use(k,T1);const c=L/2,z=top+par-.02;for(const [s,y] of [[1,-.14],[-1,.16]])k.face([[c-2.3*s,y,z],[c+2.3*s,y,z],[c,y,z+1.35]]);k.face([[c-2.3,.16,z],[c-2.3,-.14,z],[c,-.14,z+1.35],[c,.16,z+1.35]]);k.face([[c,.16,z+1.35],[c,-.14,z+1.35],[c+2.3,-.14,z],[c+2.3,.16,z]])})
    oldRoof(k,L,d,top,n,roof,S,par,r)})
  })
 }
 const ceil3=v=>max(1,Math.ceil(v/.17))
+// Granite flags before a front from a to b, on the level of the footway: a narrow row at the foot of the wall, a wider one where the footway stops short of the houses.
+// Every metre or so: how far out they reach and how high they lie.
+function forecourt(town,a,b,to){
+ const L=hypot(b[0]-a[0],b[1]-a[1]),n=max(2,round(L/1.1)),nx=(b[1]-a[1])/L,ny=-(b[0]-a[0])/L,out=(u,d)=>[a[0]+(b[0]-a[0])*u/L+nx*d,a[1]+(b[1]-a[1])*u/L+ny*d],foot=(u,d)=>town.ctx.level?.(...out(u,d),.5)??undefined
+ const S=Array.from({length:n+1},(_,i)=>{let d=0;while(d<4.6&&foot(L*i/n,d)===undefined)d+=.1;return d<4.6?[max(.3,d+.12),foot(L*i/n,d)+.02]:null}),at=u=>{const i=min(n-1,floor(u/L*n)),t=u/L*n-i,p=S[i],q=S[i+1];return p&&q?[mix(p[0],q[0],t),mix(p[1],q[1],t)]:null}
+ if(S.some(s=>s))town.courts.push({a,L,nx,ny,at,to:to?during(to)[0]:99})
+ return {at:u=>{const s=at(u);return s&&s[0]>1?s[1]:foot(u,1)??s?.[1]??town.height(...out(u,1.3))},
+  draw:k=>{for(let i=0;i<n;i++){const p=S[i],q=S[i+1],u=L*i/n,v=L*(i+1)/n;if(p&&q)k.piece({birth:.02},()=>{use(k,C('granite','#8d8778'));k.face([[u,-p[0],p[1]],[v,-q[0],q[1]],[v,0,q[1]],[u,0,p[1]]]);k.face([[u,-p[0],p[1]-.5],[v,-q[0],q[1]-.5],[v,-q[0],q[1]],[u,-p[0],p[1]]]);if(i===n-1){const e=q[1]-.01;k.face([[L,-q[0],e],[L+.16,-q[0],e],[L+.16,0,e],[L,0,e]])}})}}} // the last strip, a little lower, closes the joint to the next house
+}
 // Turned baluster as its outline shaded round; far away only a waist, close by with a back.
 function baluster(k,x,y,z,h){
  const b=k.fineB,far=k.far||k.detail<.6,p=far?[[.055,0],[.03,.7],[.05,1]]:[[.034,0],[.062,.3],[.03,.72],[.05,1]],n=[[-.75,-.66,0],[.75,-.66,0],[.75,-.66,0],[-.75,-.66,0]];for(let i=1;i<p.length;i++){const [r,a]=p[i-1],[q,e]=p[i],A=z+a*h,B=z+e*h;k.face([[x-r,y,A],[x+r,y,A],[x+q,y,B],[x-q,y,B]],{batch:b,normals:n})}if(!far)quad(k,x+.045,y+.004,z,-.09,0,0,h,b)
 }
 function railing(k,l,e,z,c,kind,W){
  if(kind==='solid'){use(k,W);k.stained(.67,()=>bx(k,l,.02,z,e,.16,z+.82,'b'));use(k,c);bx(k,l,-.03,z+.82,e,.2,z+.93,'');return}
- use(k,c);k.stained(.34,()=>bx(k,l,.02,z+.86,e,.2,z+.96,''));bx(k,l,.02,z+.02,e,.2,z+.14,'b');const iron=kind==='iron',p=iron?.14:.21,n=max(2,round((e-l)/(k.detail<.6||k.far?p*1.8:p)));if(iron)use(k,DARK);for(let i=0;i<n;i++){const x=l+(e-l)*(i+.5)/n;if(iron)thin(k,x-.012,.098,z+.14,x+.012,.122,z+.86,'ktb');else baluster(k,x,.11,z+.14,.72)}
+ use(k,c);k.stained(.34,()=>bx(k,l,.02,z+.86,e,.2,z+.96,''));bx(k,l,.02,z+.02,e,.2,z+.14,'');const iron=kind==='iron',p=iron?.14:.21,n=max(2,round((e-l)/(k.detail<.6||k.far?p*1.8:p)));if(iron)use(k,DARK);for(let i=0;i<n;i++){const x=l+(e-l)*(i+.5)/n;if(iron)thin(k,x-.012,.098,z+.14,x+.012,.122,z+.86,'ktb');else baluster(k,x,.11,z+.14,.72)}
 }
 // Leaf of a shutter before a wall: stiles and rails round two fields of louvres.
 function shutterLeaf(k,x0,x1,z0,z1,y,c,slats){
@@ -765,7 +802,7 @@ const chimney=(k,x,y,z,S)=>{use(k,S.wall);k.stained(1,()=>bx(k,x,y,z,x+.7,y+1.1,
 // Two-storey garden house under a hipped roof: verandah of piers in front, shuttered windows at the sides.
 function villa(q,{x,y,deg,w=13,d=11,fl=2,fh=3.7,from,to,up,down,wall=LIME,tile='#725a4e',base,arch,bay}){
  const h=q.town.height,g=[[0,0],[w,0],[w,d],[0,d]].map(([u,v])=>{const c=cos(deg*PI/180),s=sin(deg*PI/180);return [x+c*u-s*v,y+s*u+c*v]}),lo=min(...g.map(p=>h(...p)))-.5,z0=base??max(...g.map(p=>h(...p)))+.35,top=z0+fl*fh,W=C('limewash',wall),T1=C('limewash','#e4dfd2'),wd=SHUTTERS[floor(abs(x))%3],S={wall:W,sill:.85,head:2.6,deep:.2,glass:'old',tint:OLDGLASS,fc:wd,n:2,tr:.6,sillc:T1,cope:T1,ac:0,brow:1,shut:wd,slats:1},far=afar(g)
- q.add({up:up||during(from),down:down||to&&during(to),z0:lo,z1:top+3,far,near:!far},k=>k.frame(x,y,0,deg,()=>{
+ q.add({plan:g,up:up||during(from),down:down||to&&during(to),z0:lo,z1:top+3,far,near:!far},k=>k.frame(x,y,0,deg,()=>{
   const V=2.1,m=max(2,round(w/3.1)),p=w/m;k.piece({},()=>{use(k,C('ashlar','#8a857a'));bx(k,-.12,-.12,lo,w+.12,d+.12,z0,'b')});k.piece({},()=>{use(k,COURT);const c=ceil3(z0-h(...k.at(w/2,-1.4,0)));for(let i=0;i<c;i++)bx(k,w/2-1.3,-.12-.3*(c-i),lo,w/2+1.3,-.12-.3*(c-i-1),z0-(c-1-i)*.165-.02,'kb')})
   for(let j=0;j<fl;j++){const z=z0+j*fh,z1=z+fh
    k.piece({},()=>{use(k,W);for(let i=0;i<=m;i++){const c=min(w-.42,max(0,i*p-.21));bx(k,c,0,z,c+.42,.42,z1,'tb')}for(let i=0;i<m;i++){const l=i?i*p+.21:.42,e=i<m-1?(i+1)*p-.21:w-.42;if(arch&&j<fl-1||arch===2){const s=(e-l)/2,N=8;for(let g=0;g<N;g++){const A=g/N*PI,B=(g+1)/N*PI,P=[l+s-cos(A)*s,z1-.45-s*.75+sin(A)*s*.75],Q=[l+s-cos(B)*s,z1-.45-s*.75+sin(B)*s*.75];k.face([[P[0],.05,P[1]],[Q[0],.05,Q[1]],[Q[0],.05,z1],[P[0],.05,z1]]);k.face([[P[0],.05,P[1]],[P[0],.4,P[1]],[Q[0],.4,Q[1]],[Q[0],.05,Q[1]]])}}else F(k,l,z1-.5,e,z1,.05);if(j||i!==(m>>1))railing(k,l,e,z,T1,'turned',W);use(k,W)}
@@ -784,24 +821,46 @@ function hut(k,x,y,z,deg,w,d,h,i){
 // Hillside platforms: the knee under Lung Tsim Terrace, which went with it, the upper one behind it and the lower one for the rows of Fung Fai Terrace.
 const UPPER=[[-64.1,25.1],[-38.4,47.2],[-97,112.5],[-122.1,90.8]],KNEE=[[-43,1.3],[-17.3,23.6],[-38.4,47.2],[-64.1,25.1]],LOWER=[[-86.8,2.9],[-66,20.6],[-103,63.5],[-125,45]]
 const LUNG={x:-43.3,y:11.6,deg:40.9,w:26.4,d:23,z:19.8,up:[1.02,1.36]},LEVELS={knee:19.7,upper:20.9,lower:11.9}
+// Retaining wall of hammered granite, as the terraces of this hillside have them: courses of forty centimetres, every stretch a little different in tone, mossy at the
+// foot and under the coping. The weep holes are set by eye, and what runs out of them leaves a dark track. g: the ground before it at both ends;
+// corner: half of its buttress stands beyond the end of the wall round the corner.
+function masonry(k,L,f,z,g,c,corner){
+ const b=k.solid,R=k.rand,s=R()*60,W=tone(c),G=tone('#5a5b47'),n=max(1,round(L/1.6)),m=max(2,round((z-f)/1.5)),ground=u=>mix(g[0],g[1],u/L)
+ const tint=(u,v,d=1)=>{const a=.5+.5*sin(u*.83+s)*sin(v*1.1+s*1.7),e=.5+.5*sin(u*2.3+v*.7+s*2.1),t=Math.sqrt((.74+.26*a+.16*e)*d),o=sat(.5*sat(1-(v-ground(u))/1.5)+.4*sat(1-(z-v)/1.2)*e);return [0,1,2].map(i=>min(255,mix(W[i],G[i],o)*t))}
+ const put=(P,D)=>{k.face(P,{uv:P.map(p=>[p[0]*.75+s,p[2]*.75])});const o=b.n-P.length;P.forEach((p,i)=>{const t=tint(p[0],p[2],D&&D[i]);for(let j=0;j<3;j++)b.tint[(o+i)*4+j]=t[j]})}
+ for(let j=0;j<m;j++)k.stained(j===m-1?.67:0,()=>{for(let i=0;i<n;i++){const u=L*i/n,v=L*(i+1)/n,p=mix(f,z,j/m),q=mix(f,z,(j+1)/m);put([[u,0,p],[v,0,p],[v,0,q],[u,0,q]])}})
+ if(z-f>3){const o=b.n,t=z-1.05;bx(k,-.3,-.35,f,.3,0,t,'ktb');k.face([[-.3,-.35,t],[.3,-.35,t],[.3,0,z-.5],[-.3,0,z-.5]]);k.face([[-.3,0,t],[-.3,-.35,t],[-.3,0,z-.5]]);k.face([[.3,-.35,t],[.3,0,t],[.3,0,z-.5]]);if(corner)k.face([[0,0,f],[-.3,0,f],[-.3,0,z-.5],[0,0,z-.5]]);for(let i=o;i<b.n;i++){b.uv[i*2]=b.uv[i*2]*.75+s;b.uv[i*2+1]*=.75}}
+ if(k.detail>.5)for(let r=min(...g)+.8+R()*.4;r<z-.8;r+=1.5+R()*.6)for(let u=.7+R()*1.5;u<L-.6;u+=2+R()*1.3){const v=r+(R()-.5)*.5,e=min(.7+R()*1.2,v-ground(u)+.1),w=.09+R()*.1,o=.46+R()*.36;if(e<.3)continue
+  const V=[v,v-e*.4,v-e],D=[o,mix(o,1,.3),1];for(let j=0;j<2;j++)for(const x of [-1,1]){const a=[u,-.009,V[j+1]],d=[u,-.009,V[j]],o=[u+x*w,-.009,V[j+1]],c=[u+x*w,-.009,V[j]];put(x<0?[o,a,d,c]:[a,o,c,d],x<0?[1,D[j+1],D[j],1]:[D[j+1],1,1,D[j]])}
+  const t=k.mt,y=k.tn;use(k,DARK);F(k,u-.028,v-.02,u+.028,v+.036,-.014,k.fineB);k.mt=t;k.tn=y}
+}
+// A levelled plot before its house was built: rough grass, bare earth and the path the carters trod across it. r: its four corners; line: the path in shares of its sides.
+function plot(k,r,z,line){
+ const A=hypot(r[1][0]-r[0][0],r[1][1]-r[0][1]),B=hypot(r[3][0]-r[0][0],r[3][1]-r[0][1]),n=round(A),m=round(B),TONE=['#6d6e47','#8b8459','#87744f','#a5946f'].map(tone),way=line.map(([a,b])=>[a*A,b*B])
+ const wave=(u,v)=>.5+.27*sin(u*.41+1.7)*sin(v*.37+.4)+.16*sin(u*1.1+v*.6)+.07*sin(u*2.3-v*1.9),far=(u,v)=>{let d=99;for(let i=1;i<way.length;i++){const [a,b]=way[i-1],x=way[i][0]-a,y=way[i][1]-b,t=sat(((u-a)*x+(v-b)*y)/(x*x+y*y));d=min(d,hypot(u-a-x*t,v-b-y*t))}return d}
+ const P=(i,j)=>{const a=i/n,b=j/m,e=sat(min(i,n-i,j,m-j)-.1),u=a*A,v=b*B;return [0,1].map(c=>mix(mix(r[0][c],r[1][c],a),mix(r[3][c],r[2][c],a),b)).concat(z-.1*e*wave(u*1.7+3,v*1.6)-.03*e*sat(1.5-far(u,v)))}
+ const tint=(i,j)=>{const u=i/n*A,v=j/m*B,g=wave(u,v),e=sat((wave(v*1.4+5,u*1.2)-.52)*4),p=sat(1.55-far(u,v)-.5*wave(u*3,v*3));return [0,1,2].map(c=>mix(mix(mix(TONE[0][c],TONE[1][c],sat(g*1.5-.25)),TONE[2][c],e*.8),TONE[3][c],p))}
+ const N=(i,j)=>{const a=P(max(0,i-1),j),b=P(min(n,i+1),j),c=P(i,max(0,j-1)),d=P(i,min(m,j+1)),x=[0,1,2].map(q=>b[q]-a[q]),y=[0,1,2].map(q=>d[q]-c[q]),o=[x[1]*y[2]-x[2]*y[1],x[2]*y[0]-x[0]*y[2],x[0]*y[1]-x[1]*y[0]],l=hypot(...o);return o.map(q=>q/l)}
+ use(k,C('ground','#7c7a5c'));for(let i=0;i<n;i+=6)for(let j=0;j<m;j+=6)k.piece({birth:.85},()=>{for(let a=i;a<min(n,i+6);a++)for(let b=j;b<min(m,j+6);b++){const Q=[[a,b],[a+1,b],[a+1,b+1],[a,b+1]];k.face(Q.map(q=>P(...q)),{normals:Q.map(q=>N(...q))});const o=k.solid.n-4;Q.forEach((q,e)=>{const t=tint(...q);for(let c=0;c<3;c++)k.solid.tint[(o+e)*4+c]=t[c]})}})
+}
 // railed: when the balustrade and its pots come, if that is later than the wall
-function platform(q,r,z,{up,down,rail=[],railed,top='paver',colour='#8f8a7e',wall='#958e80'}){
- const h=q.town.height,E=edges(r),W=C('ashlar',wall),T1=C('limewash','#d8d2c2'),lo=e=>{let m=1e9;for(let t=0;t<=1;t+=.1)m=min(m,h(mix(e.a[0],e.b[0],t)+e.nx,mix(e.a[1],e.b[1],t)+e.ny));return m}
+function platform(q,r,z,{up,down,rail=[],railed,top='paver',colour='#8f8a7e',wall='#968d7c',path}){
+ const h=q.town.height,E=edges(r),W=C('granite',wall),T1=C('limewash','#d8d2c2'),lo=e=>{let m=1e9;for(let t=0;t<=1;t+=.1)m=min(m,h(mix(e.a[0],e.b[0],t)+e.nx,mix(e.a[1],e.b[1],t)+e.ny));return m}
  const parts=(e,f)=>{const n=max(1,round(e.L/9)),p=t=>[mix(e.a[0],e.b[0],t),mix(e.a[1],e.b[1],t)];for(let c=0;c<n;c++)f(p(c/n),p((c+1)/n),c,n)}
  const guard=(k,L,i)=>{if(rail.includes(i)){railing(k,.18,L-.18,z,T1,'turned',W);for(let u=.4+k.rand()*.6;u<L-.4;u+=.55+k.rand()*1.1)plantlet(k,u,k.rand()<.6?.12:.42,k.rand()<.6?z+.96:z,.9+k.rand()*.8)}use(k,T1);k.stained(.34,()=>bx(k,L-.18,-.02,z,L+.18,.24,z+1.1,'b'));bx(k,L-.23,-.07,z+1.02,L+.23,.29,z+1.1,'')}
  if(railed)q.add({up:railed,down,z0:z-.2,z1:z+2,near:true},k=>rail.forEach(i=>parts(E[i],(a,b)=>k.piece({birth:.8},()=>k.side(...a,...b,0,L=>guard(k,L,i))))))
  q.add({up,down,z0:min(...E.map(lo)),z1:z+1,near:rail.length>0},k=>{
-  E.forEach((e,i)=>parts(e,(a,b,c,n)=>k.piece({},()=>k.side(...a,...b,0,L=>{const f=min(z-.2,min(h(...k.at(0,-.6,0)),h(...k.at(L,-.6,0)))-.8);use(k,W);drip(k,0,f,L,z,0,1);if(z-f>3){use(k,W);bx(k,-.3,-.35,f,.3,0,z-.6,c?'kb':'b')}use(k,DARK);for(let r=f+1.6,o=0;r<z-.7;r+=1.5,o^=1)for(let u=.8+o;u<L-.3;u+=2)F(k,u,r,u+.08,r+.08,-.012,k.fineB);use(k,T1);k.stained(.67,()=>bx(k,c?0:-.12,-.12,z-.22,c<n-1?L:L-.3,.3,z+.04,c?'lr':'r'));if(!railed||!rail.includes(i))guard(k,L,i)}))))
-  k.mat(top,colour);k.piece({birth:.85},()=>k.prism(r,z-.4,z,{sides:false}))})
+  E.forEach((e,i)=>parts(e,(a,b,c,n)=>k.piece({},()=>k.side(...a,...b,0,L=>{const g=[h(...k.at(0,-.6,0)),h(...k.at(L,-.6,0))],f=min(z-.2,min(...g)-.8);use(k,W);masonry(k,L,f,z,g,wall,!c);use(k,T1);k.stained(.67,()=>bx(k,c?0:-.12,-.12,z-.22,c<n-1?L:L-.3,.3,z+.04,c?'lr':'r'));if(!railed||!rail.includes(i))guard(k,L,i)}))))
+  if(path)plot(k,r,z,path);else{k.mat(top,colour);k.piece({birth:.85},()=>k.prism(r,z-.4,z,{sides:false}))}})
 }
 // Lung Tsim Terrace: three tall storeys of verandahs and shuttered rooms over the hospital, pulled down for its Phase 2 block.
 function lungTsim(q){
  const {x,y,deg,w,d,z,up}=LUNG,down=WHEN.lungTsim.out,fh=4.1,W=C('limewash','#dcd7ca'),T1=C('limewash','#e6e2d6'),wd=C('paint','#5b6b60'),IN=C('limewash','#cfc6b1'),gone=during([1949,1952]),h=q.town.height,top=z+3*fh
- platform(q,KNEE,LEVELS.knee,{up:during([1922.8,1923.8]),down:[down[0]+.02,down[1]+.02],rail:[0,3],railed:up,top:'ground',colour:'#7c7a5c'})
+ platform(q,KNEE,LEVELS.knee,{up:during([1922.8,1923.8]),down:[down[0]+.02,down[1]+.02],rail:[0,3],railed:up,path:[[.13,1],[.2,.72],[.42,.5],[.62,.42],[.8,.2],[.97,.16]]})
  const S={wall:W,inner:IN,sill:1.1,head:3.3,deep:.22,glass:'old',tint:OLDGLASS,fc:wd,fw:.07,tr:.75,sillc:T1,cope:T1,ac:0,bal:W,guard:'solid',course:.41,joint:C('limewash','#b3ac9c'),brow:1,shut:wd,slats:1},plain={brow:0,shut:0},v=j=>({d:1.9,n:4,...plain,guard:j>1?'turned':'solid'}),big={n:4,noac:1,...plain},small={sill:1.5,head:3,shut:0}
  const front=j=>[[.8,3.8,j?'r':'w',j?{...v(j),turn:[-1,1,1.1]}:{sill:.9,...big}],[4.95,9.05,j?'r':'w',j?v(j):{sill:.9,...big}],[10.95,12.25,'w',{n:2}],[14.7,15.5,'s',small],[17.75,19.05,'w',{n:2}],[21.3,21.9,'s',small],[23.7,25,'w',{n:2}]],
   flank=j=>[[1,3,'s',{shut:0}],[4.35,5.65,'w',{n:2}],[7.15,8.45,'w',{n:2}],[10,10.8,'s',{shut:0}],[12.15,13.45,'w',{n:2}],[14.95,16.25,'w',{n:2}],[17.6,18.4,'s',{shut:0}],[19.6,22,j?'r':'w',j?{...v(j),turn:[1,.8,.9]}:big]]
- q.add({up,down,z0:z-1,z1:top+3,near:true},k=>k.frame(x,y,0,deg,()=>{
+ q.add({plan:[[0,0],[w,0],[w,d],[0,d]].map(([u,v])=>{const c=cos(deg*PI/180),s=sin(deg*PI/180);return [x+c*u-s*v,y+s*u+c*v]}),up,down,z0:z-1,z1:top+3,near:true},k=>k.frame(x,y,0,deg,()=>{
   const R=[[0,0],[w,0],[w,d],[0,d]],far={...S,course:0,slats:0};k.piece({},()=>{use(k,C('ashlar','#8a8479'));bx(k,-.15,-.15,z-3,w+.15,d+.15,z+.5,'b')})
   for(let j=0;j<3;j++){const f=z+j*fh;k.piece({},()=>{storey(k,w,f,fh,front(j),S)});k.piece({},()=>k.side(0,d,0,0,0,L=>storey(k,L,f,fh,flank(j),S)));k.piece({},()=>k.side(w,0,w,d,0,L=>storey(k,L,f,fh,row(.6,L-.6,6,1.24,'w',{n:2}),far)));k.piece({},()=>k.side(w,d,0,d,0,L=>storey(k,L,f,fh,row(.6,L-.6,7,1.1,'w',{n:2}),far)))}
   use(k,T1);for(let j=1;j<4;j++)k.piece({},()=>k.stained(.67,()=>k.sweep(j<3?[[0,-.18],[.1,-.14],[.1,.08],[0,.12]]:[[0,-.5],[.06,-.47],[.12,-.36],[.12,-.15],[.36,-.05],[.42,-.02],[.42,.12],[0,.2]],R,z+j*fh,{closed:true})))
@@ -816,7 +875,12 @@ function lungTsim(q){
  // the middle verandah had glazed screens in 1931, the top one in the 1950s
  const screens=(j,o)=>q.add({...o,z0:z,z1:top},k=>k.frame(x,y,0,deg,()=>{const f=z+j*fh;for(const [a,b] of [[.8,3.8],[4.95,9.05]])k.piece({},()=>{pane(k,a,f+.93,b,f+3.78,.12,'old',OLDGLASS,f);use(k,j<2?C('paint','#4a4b45'):PALE);bars(k,a,f+.93,b,f+3.78,.07,j<2?6:4,.06,f+2.95);if(j<2){for(const t of [1.55,2.2])thin(k,a,.06,f+t,b,.08,f+t+.035,'klr')}})}))
  screens(1,{up:[up[1]-.02,up[1]+.03],down:gone});screens(2,{up:gone,down:[down[0],down[0]+.04]})
- q.town.ctx.plant&&[[2,5.2,'shrub',1],[5,6,'shrub',.9],[7.5,5,'frangipani',.8],[10,6.4,'shrub',1.1],[13,5.8,'shrub',.8],[16,6.6,'shrub',1],[19,5.5,'fanpalm',.9],[22,6.4,'shrub',1.1],[25,5.6,'shrub',.8],[-3,2,'shrub',1],[-3.4,8,'tree',.45]].forEach(([u,v,kind,s])=>{const a=deg*PI/180;q.town.ctx.plant(kind,x+u*cos(a)+v*sin(a),y+u*sin(a)-v*cos(a),LEVELS.knee,{s,rot:u*47,from:up[1],to:down[0]})})
+ const plant=q.town.ctx.plant,r=rng(1923),on=(a,b)=>[0,1].map(c=>mix(mix(KNEE[0][c],KNEE[1][c],a),mix(KNEE[3][c],KNEE[2][c],a),b)),P=(kind,a,b,s,rot,v)=>plant(kind,...on(a,b),LEVELS.knee-.06,{s,v,rot:rot??r()*360,from:.38,to:up[0]+.01});if(!plant)return
+ // before 1928 a clipped hedge kept people from the edge; a few young trees, wild shrubs without flowers and tufts of long grass on the empty plot
+ for(let i=0;i<42;i++){if(i>4&&r()<.95)P('hedge',(i+.5)/42,.026,.87+r()*.08,deg);if(i<38&&r()<.95)P('hedge',.026,(i+1.6)/40,.87+r()*.08,deg+90)}
+ for(const [a,b,kind,s] of [[.3,.84,'tree',.46],[.55,.8,'sapling',1.2],[.72,.62,'bauhinia',.6],[.1,.42,'sapling',1],[.88,.44,'tree',.38],[.35,.3,'sapling',.85],[.08,.13,'shrub',1.05],[.24,.1,'shrub',.85],[.47,.12,'shrub',1],[.7,.09,'shrub',.8],[.5,.62,'shrub',.9],[.28,.55,'brush',.8],[.86,.72,'shrub',1.1],[.66,.3,'brush',.7],[.93,.9,'brush',1],[.42,.92,'shrub',1]])P(kind,a,b,s,undefined,floor(r()*6))
+ for(let i=0;i<34;i++)P(r()<.7?'grass':'fern',r.range(.05,.96),r.range(.05,.96),r.range(.5,.95))
+ ;[[2,5.2,'shrub',1],[5,6,'shrub',.9],[7.5,5,'frangipani',.8],[10,6.4,'shrub',1.1],[13,5.8,'shrub',.8],[16,6.6,'shrub',1],[19,5.5,'fanpalm',.9],[22,6.4,'shrub',1.1],[25,5.6,'shrub',.8],[-3,2,'shrub',1],[-3.4,8,'tree',.45]].forEach(([u,v,kind,s])=>{const a=deg*PI/180;q.town.ctx.plant(kind,x+u*cos(a)+v*sin(a),y+u*sin(a)-v*cos(a),LEVELS.knee,{s,rot:u*47,from:up[1],to:down[0]})})
 }
 // The wooded knoll behind the garden house. The photograph of about 1920 shows a terrace on its edge, left of the house and level with
 // the first-floor rail in the picture: white balusters between square piers above a planted bank, dark trees behind. The line of sight puts the
@@ -926,7 +990,7 @@ function plots(town,back,hill){
  const h=town.height,free=e=>[3,6.5].every(d=>[.25,.75].every(t=>{const x=mix(e.a[0],e.b[0],t)+e.nx*d,y=mix(e.a[1],e.b[1],t)+e.ny*d;return !town.all.some(b=>inside(b.r,x,y))})),R=rng(97)
  for(const [id,y0,y1,style,col,n,shop] of TODAY){
   const r=ring(id),z0=B[id][1]-8.1,top=topOf(id),gr=r.map(p=>h(...p)),lo=min(...gr),hi=max(...gr),up2=+y0,q=r[0][1]>-28&&r[0][0]>-125?hill:back,stacked=z0>hi+1.4,base=stacked?z0:max(hi+.2,min(z0,hi+2)),fh=(top-1-base)/n,c='#'+col,S={wall:C('paintwall',c),cope:C('paintwall',c),lip:.08}
-  const up=during([up2,+y1]);q.add({up,z0:base,z1:top+3},(k,w)=>{w.block(r,lo-.6,base,top-1,fh,style,c,{shop:shop==='1'?1:0,ac:1,seed:k.rand(),open:.7});roofline(k,r,top-1,.95+(+id%7)*.02,S);attic(k,r,top-1,S,{w:n>12?4.2:3.2,d:n>12?3.8:2.8,h:n>12?3.6:2.4,tanks:n>5?2:1,lift:n>7?1:0})
+  const up=during([up2,+y1]);q.add({plan:r,up,z0:base,z1:top+3},(k,w)=>{w.block(r,lo-.6,base,top-1,fh,style,c,{shop:shop==='1'?1:0,ac:1,seed:k.rand(),open:.7});roofline(k,r,top-1,.95+(+id%7)*.02,S);attic(k,r,top-1,S,{w:n>12?4.2:3.2,d:n>12?3.8:2.8,h:n>12?3.6:2.4,tanks:n>5?2:1,lift:n>7?1:0})
    if(shop==='1')edges(r).forEach(e=>{if(e.L>5&&free(e))k.side(...e.a,...e.b,0,L=>boards(q,k,L,base+fh-1,R))})
    if((style==='tower'||style==='luxury')&&n>9)balconies(k,edges(r).filter(e=>e.L>4.4&&free(e)).slice(0,3),base,fh,+n,C('paintwall',c))})
   if(n>6&&!stacked||n>12)works(q,{r,foot:stacked?z0:lo-.4,base:base+fh,fh:fh*2,n:floor((n-1)/2),I:up,S})
@@ -943,7 +1007,7 @@ function balconies(k,E,base,fh,n,c){for(const e of E)k.side(...e.a,...e.b,0,L=>{
 // Row of tenements drawn mostly by the façade shader, with party walls, stair hoods or tiled roofs modelled.
 function row3(q,e,d,{from,to,fl=3,fh=3.75,R,base,wall,roof,front='verandah'}){
  const n=max(1,round(e.L/5)),h=q.town.height,r=rect(...e.a,...e.b,d),gr=r.map(p=>h(...p)),b=(base??max(...gr)+.25)+abs(e.a[0]*7.3+e.a[1]*3.1)%.13,lo=min(...gr,b)-.5,top=b+fl*fh,c=wall||['#d3cbb6','#c9bb9c','#d6d0c0','#c7b8a2','#cfc6b4','#bfae8f'][floor(R()*6)],kind=roof||(R()<.45?'tile':'flat'),W=C('limewash',c),S={wall:W,cope:C('limewash','#ddd7c8'),lip:.12,roof:GRAVEL}
- return q.add({up:during(from),down:to&&during(to),z0:lo,z1:top+3},(k,w)=>{w.block(r,lo,b,top,fh,front,c,{only:[0],roof:0,ac:0,seed:R()*.8});w.block(r,lo,b,top,fh,'blank',c,{only:[1,3],roof:0,ac:0,seed:.2});w.block(r,lo,b,top,fh,'tonglau',c,{only:[2],roof:0,ac:0,seed:R()*.8})
+ return q.add({plan:r,up:during(from),down:to&&during(to),z0:lo,z1:top+3},(k,w)=>{w.block(r,lo,b,top,fh,front,c,{only:[0],roof:0,ac:0,seed:R()*.8});w.block(r,lo,b,top,fh,'blank',c,{only:[1,3],roof:0,ac:0,seed:.2});w.block(r,lo,b,top,fh,'tonglau',c,{only:[2],roof:0,ac:0,seed:R()*.8})
   k.side(...e.a,...e.b,0,L=>{use(k,W);for(let i=0;i<=n;i++)k.piece({birth:.84},()=>bx(k,max(0,i*L/n-.18),-.14,b,min(L,i*L/n+.18),0,top+.3,'kb'));for(let j=1;j<=fl;j++)k.piece({},()=>{use(k,S.cope);bx(k,-.05,-.16,b+j*fh-.14,L+.05,0,b+j*fh+.08,'k')});oldRoof(k,L,d,top,n,kind,S,.95,r)})})
 }
 // ---- 7. earlier years, plot by plot
@@ -953,7 +1017,8 @@ function before(town,south,hill,back){
  {const V=[[-108,-60],[-130,-95],[-124,-131],[-106,-134],[-95,-104],[-85,-74],[-90,-60]],ux=.9685,uy=-.249,ways=[];for(const w of town.ctx.city.roads)if(!w.level&&w.cls<4)for(let i=2;i<w.pts.length;i+=2){const [a,b,c,d]=w.pts.slice(i-2,i+2);if(abs(a+105)<70&&abs(b+95)<70)ways.push([a,b,c-a,d-b,w.w/2+.5])}
   const free=(x,y)=>inside(V,x,y)&&!ways.some(([a,b,c,d,w])=>{const t=sat(((x-a)*c+(y-b)*d)/(c*c+d*d||1));return hypot(x-a-c*t,y-b-d*t)<w}),rows=[[],[],[],[]];let i=0
   for(let v=-52;v<52;v+=9.3)for(let u=-34;u<34;){const n=2+floor(R()*3),w=n*4.1,x=-107+ux*u-uy*v,y=-97+uy*u+ux*v;if([[0,0],[w/2,0],[w,0],[w,7.4],[w/2,7.4],[0,7.4]].every(([a,b])=>free(x+ux*a-uy*b,y+uy*a+ux*b))){rows[i%4].push([x,y,w,i++]);u+=w+1.2+R()*1.6}else u+=.6}
-  rows.forEach((list,g)=>list.length&&back.add({up:[-2,-1],down:during([1923.4+g*1.1,1924+g*1.2]),z0:0,z1:14},k=>{for(const [x,y,w,j] of list)hut(k,x,y,h(x+ux*w/2,y+uy*w/2)+.1,-14.4,w,7.4,3+R()*.5,j)}))}
+  rows.forEach((list,g)=>{if(!list.length)return;const down=during([1923.4+g*1.1,1924+g*1.2]);for(const [x,y,w] of list)town.plans.push({r:[[0,0],[w,0],[w,7.4],[0,7.4]].map(([a,b])=>[x+ux*a-uy*b,y+uy*a+ux*b]),up:[-2,-1],down})
+   back.add({up:[-2,-1],down,z0:0,z1:14},k=>{for(const [x,y,w,j] of list)hut(k,x,y,h(x+ux*w/2,y+uy*w/2)+.1,-14.4,w,7.4,3+R()*.5,j)})})}
  // the terrace of about 1915 along the tram road: four storeys, arches on the top one, pulled down house by house
  const A15={d:14,fl:4,fh:3.75,base:2,arch:[3],bays:3,guard:'turned',steps:1,up:[-2,-1],wall:'#d9d4c6',par:1.4,deep:1.9,low:'#8f897d'},row15=[[[-52.3,-101.7],[-46.3,-90.5],2,[1978.4,1979.6]],[[-58.3,-112.9],[-52.3,-101.7],2,[1955.4,1957.4]],[[-62.9,-117.9],[-59.8,-112.2],1,[1963,1964]],[[-67.3,-130],[-61.3,-118.8],2,[1964.6,1965.8]],[[-73.3,-141.3],[-67.3,-130],2,[1961.8,1962.8]],[[-76.3,-147.1],[-73.3,-141.3],1,[1987,1988]],[[-79.3,-152.7],[-76.3,-147.1],1,[1959,1960]],[[-82,-158],[-79.3,-152.7],1,[1958,1959]]]
  row15.forEach(([a,b,n,to],i)=>verandahs(south,{...A15,a,b,n,to,ped:i===3,side:[i?'blank':'villa',row15[i+1]?'blank':'villa'],wall:['#d9d4c6','#d2ccba','#dcd8cc','#d5cdb8'][i%4],shop:0}))
@@ -966,7 +1031,7 @@ function before(town,south,hill,back){
  {const a=[-75.6,-38.4],b=[-69.4,-31],pt=(s,t)=>[a[0]+.642*s-.767*t,a[1]+.767*s+.642*t],o={from:[1924,1925.4],to:[1976.4,1977.6]};verandahs(hill,{...o,a,b,n:2,d:20,fl:3,fh:3.9,base:7.4,bays:1,guard:'solid',wall:'#dcd8cd',par:1.8,low:'#a39c8e',side:'tonglau',arch:[],built:1,near:true})
   const r=[pt(1,2.4),pt(8.8,2.4),pt(8.8,16),pt(1,16)];hill.add({up:during([1925.3,1925.8]),down:during([1976.4,1976.7]),z0:18,z1:24},(k,w)=>{w.block(r,19,19.2,22.9,3.7,'villa','#dcd8cd',{ac:0,seed:.4,roof:0});roofline(k,r,22.9,.4,{wall:C('limewash','#dcd8cd'),lip:.3})})}
  {villa(hill,{x:-113.5,y:-25,deg:-40,w:12,d:10.5,fl:2,from:[1908,1910],to:[1954.6,1955.6],wall:'#d8cfb8'})
-  const block=(r,n,from,to,base,c,fh=3.07)=>{const top=base+n*fh;hill.add({up:during(from),down:during(to),z0:base-3,z1:top+3},(k,w)=>{const S={wall:C('stucco',c),lip:.2};w.block(r,min(...r.map(p=>h(...p)))-.6,base,top,fh,'slab',c,{ac:.25,seed:.31});roofline(k,r,top,1,S);attic(k,r,top,S,{w:5,d:4,h:3,tanks:2});edges(r).forEach(e=>{if(e.L>8)k.side(...e.a,...e.b,0,L=>{for(let j=1;j<n;j++)for(const x of [L*.16,L*.62])k.piece({},()=>{const z=base+j*fh;use(k,S.wall);bx(k,x,-1.05,z-.12,x+3.4,0,z,'k');bx(k,x,-1.05,z,x+3.4,-.95,z+.95,'b')})})})});works(hill,{r,foot:base-2,base:base+fh,fh:fh*2,n:floor((n-1)/2),I:during(from),S:{}})}
+  const block=(r,n,from,to,base,c,fh=3.07)=>{const top=base+n*fh;hill.add({plan:r,up:during(from),down:during(to),z0:base-3,z1:top+3},(k,w)=>{const S={wall:C('stucco',c),lip:.2};w.block(r,min(...r.map(p=>h(...p)))-.6,base,top,fh,'slab',c,{ac:.25,seed:.31});roofline(k,r,top,1,S);attic(k,r,top,S,{w:5,d:4,h:3,tanks:2});edges(r).forEach(e=>{if(e.L>8)k.side(...e.a,...e.b,0,L=>{for(let j=1;j<n;j++)for(const x of [L*.16,L*.62])k.piece({},()=>{const z=base+j*fh;use(k,S.wall);bx(k,x,-1.05,z-.12,x+3.4,0,z,'k');bx(k,x,-1.05,z,x+3.4,-.95,z+.95,'b')})})})});works(hill,{r,foot:base-2,base:base+fh,fh:fh*2,n:floor((n-1)/2),I:during(from),S:{}})}
   const B0=[[-112.6,-28.3],[-99.4,-29.9],[-88.4,-19.3],[-97.6,-10.4]],B1=[[-111,-26.6],[-89,-19],[-97.6,-10.4],[-104.5,-18.2]];block(B0,12,[1955,1957],[1989,1990.2],7.2,'#d9d8d2');block(B1,2,[1955.6,1957.2],[1988.8,1989.6],44.2,'#d9d8d2');block([[-130.6,-14.2],[-121,-22.8],[-110,-12],[-119.6,-3.4]],11,[1954.6,1956.6],[1968.6,1969.6],8.9,'#d6d4cc')}
  // two villas between the hospital and the road: trees in the views of about 1920 and 1924, hidden in all later ones, so their years are a guess
  villa(hill,{x:-63.4,y:-15.6,deg:41,w:12.5,d:11,fl:2,from:[1928.6,1929.8],to:[1974.8,1976],base:6.6,arch:1,wall:'#dad2bd'});villa(hill,{x:-71,y:-4.6,deg:41,w:15,d:11.5,fl:2,from:[1929,1930.2],to:[1971.8,1973],base:8.8,wall:'#d5cdb9',tile:'#6b554b'})
@@ -997,7 +1062,7 @@ const FOLK=[['231234',0,.3,'amah',60,-1,2.6],['231234',0,.7,'coolie',-20,-1,2.4]
 // ---- build
 export function build(ctx){
  const {engine,height,detail=1,signs}=ctx,own=new Set(Object.values(RING)),RIDGE=['176830','175933','176825','176385','103409'],t0=Date.now()
- const town={ctx,height,detail,signs:lettering(signs),sets:[],lamps:[],all:near(Object.keys(B).filter(id=>!own.has(ring(id))&&!RIDGE.includes(id)))}
+ const town={ctx,height,detail,signs:lettering(signs),sets:[],lamps:[],courts:[],plans:[],all:near(Object.keys(B).filter(id=>!own.has(ring(id))&&!RIDGE.includes(id)))}
  const south=new Quarter(town,'south row',701),hill=new Quarter(town,'hill road',702),back=new Quarter(town,'back streets',703),Q=[south,hill,back]
  cornerHouse(south);pinkTower(south);southRow(south);hillRoad(hill);plots(town,back,hill);before(town,south,hill,back)
  for(const [id,i,t,kind,turn,from,to] of FOLK){const e=edges(ring(id))[i],x=mix(e.a[0],e.b[0],t)+e.nx*1.7,y=mix(e.a[1],e.b[1],t)+e.ny*1.7;ctx.person?.(kind,x,y,height(x,y)+.15,{face:atan2(e.ny,e.nx)*180/PI+turn,from,to})}
@@ -1008,8 +1073,8 @@ export function build(ctx){
   tex.needsUpdate=true;for(const q of Q)if(q.dirty)q.pack()
  }
  update({p:8});const at=(x,y,z)=>[x,y,z]
- return {name:'neighbours',tris:Q.reduce((n,q)=>n+q.meshes.reduce((m,a)=>m+a.all.length/3,0),0),lights:town.lamps,update,group,sets,shown:()=>Q.reduce((n,q)=>n+q.shown,0),ms:Date.now()-t0,
-  // the platforms of the hillside terraces, where people and trees stand higher than the slope
-  level(x,y,p){if(p<.36)return undefined;const w=WHEN.lungTsim.out;if(p<w[0]&&inside(KNEE,x,y))return LEVELS.knee;if(inside(UPPER,x,y))return LEVELS.upper;if(inside(LOWER,x,y))return LEVELS.lower;return undefined},
+ return {name:'neighbours',blocks:(x,y,p)=>town.plans.some(q=>span(p,q.up)>.2&&!(q.down&&span(p,q.down)>.8)&&inside(q.r,x,y)),tris:Q.reduce((n,q)=>n+q.meshes.reduce((m,a)=>m+a.all.length/3,0),0),lights:town.lamps,update,group,sets,shown:()=>Q.reduce((n,q)=>n+q.shown,0),ms:Date.now()-t0,
+  // the flags before the houses on the tram road, and the platforms of the hillside terraces, where people and trees stand higher than the slope
+  level(x,y,p){for(const {a,L,nx,ny,at,to} of town.courts){const X=x-a[0],Y=y-a[1],v=X*nx+Y*ny,u=Y*nx-X*ny;if(v>0&&u>0&&u<L&&p<to){const s=at(u);if(s&&v<s[0])return s[1]}}if(p<.36)return undefined;const w=WHEN.lungTsim.out;if(p<w[0]&&inside(KNEE,x,y))return LEVELS.knee;if(inside(UPPER,x,y))return LEVELS.upper;if(inside(LOWER,x,y))return LEVELS.lower;return undefined},
   anchors:{corner:at(-8,-69,6),cowBoard:at(-7.4,-65.6,4.2),canopy:at(-8,-60,8),pinkTower:at(-38,-73,50),portholes:at(-9,-68,10),lungTsim:at(-33,20,28),fungFai:at(-86,10,18),blueOrange:at(-55,-107,24),shanKwongRoad:at(-60,-46,5)}}
 }

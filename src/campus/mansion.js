@@ -482,7 +482,7 @@ function balcony(k,left){
    k.use('paint',white,()=>{k.box(V(v0-.02),y-.03,z-.12,V(e+.01),y,z+.005,'');box(k,v0-.02,y,z-.12,v0+.01,-.01,z+.005,'');sheet(k,[[e,y,z-.12],[e,-.01,t-.12],[e,-.01,t+.05],[e,y,z+.05]].map(at),.004)
     for(const v of left?[E-.03]:[E-.09])for(const s of [0,.02])sheet(k,[[v+s,-O+.1,9.05],[v+s,0,9.05],[v+s,0,t-.12]].map(at))})
    crest(k,at([v0,y,z+.02]),at([v1,-.02,t+.02]),.066,3);k.use('limewash',RIDGE,()=>k.tube([at([v0,-.02,z+.03]),at([v1,-.02,t+.03]),at([e,-.02,t+.03])],.045,5))})
-  k.piece({birth:T.rail,style:'pop'},()=>k.use('paint',white,()=>{const r={h:.95,pitch:.13,t:.055}
+  k.piece({birth:T.rail,style:'pop'},()=>k.use('paint',white,()=>{const r={h:.95,pitch:.16,t:.055}
    for(let i=0;i<open;i++){const [a,b]=span(posts[i]+.052,posts[i+1]-.052);k.rail(a,b,6.54,{...r,y:-O+.087})}
    cross(P+.07,()=>{k.rail(-O+.14,-1.75,6.54,r);k.rail(-1.65,-.01,6.54,r)});if(!left)cross(E-.07,()=>k.rail(-O+.14,-.01,6.54,r))}))
   // split-bamboo blinds let down to different heights, the ends of their rolls closed
@@ -1143,7 +1143,7 @@ function dress(at,villaAt,plant,person,WHEN){
  for(let i=0;i<13;i++){const y=i<4?2.5+i*.75:9.4+(i-4)*.52;plant(i%3===1?'fern':'potted',...at(.48+i%2*.12,y,ROOFZ+.07),{s:[.62,.5,.75][i%3],rot:i*71%360,from:TIME.flat[1]+.02,to:gone})}
  for(let i=0;i<8;i++)plant(i%3===2?'fern':'shrub',...at(1.45+i*.4,1.8,ROOFZ+.34),{s:[.5,.4,.58,.45][i%4],rot:i*97%360,from:TIME.flat[1]+.03,to:gone});for(const [x,y,s] of [[14.8,2.3,.7],[15.35,2.2,.55],[15.9,2.35,.8],[16.5,2.25,.6],[10.2,2.5,.7],[12.5,2.4,.6]])plant('potted',...at(x,y,ROOFZ+.07),{s,rot:x*77%360,from:TIME.flat[1]+.03,to:gone})
  who('visitor1920',7.3,-.95,STAIR.top,8,-1,.02);who('visitor1920',10.7,-1.05,STAIR.top,-14,-1,.02);who('amah',2.3,.95,LOW.floor+.01,0,-1,1.1)
- who('doctor1920',9.3,-.9,STAIR.top,-10,.02,1.24);who('nurse1920',9.95,-.7,STAIR.top,24,.02,1.24);who('nurse1920',11.7,1.45,UPP.floor+.01,62,.02,1.24);who('patient',12.4,1.79,UPP.floor+.01,18,.02,2.5,seated);who('patient',2.4,.8,UPP.floor+.01,10,.02,2.5,{act:'railone'});who('porter',14.2,-2.7,-.176,170,.05,1.3)
+ who('doctor1920',9.3,-.9,STAIR.top,-10,.02,1.24);who('nurse1920',9.95,-.7,STAIR.top,24,.02,1.24);who('nurse1920',11.7,1.45,UPP.floor+.01,62,.02,1.24);who('patient',12.4,1.79,UPP.floor+.01,18,.02,2.5,seated);who('patient',2.4,.8,UPP.floor+.01,10,.02,2.5,{act:'stand'});who('porter',14.2,-2.7,-.176,170,.05,1.3)
  who('patient',13.35,1.79,LOW.floor+.01,-18,.02,2.5,reading);who('visitor1920',5.25,1.84,LOW.floor+.01,-22,-1,.9,reading);who('amah',19.7,13.2,PAV.f+.02,6,-1,early)
  who('nurse1930',8,-.85,STAIR.top,-6,1.26,2.5);who('nurse1930',4.9,.8,UPP.floor+.01,-8,1.26,2.5);who('doctor1920',10.4,1.5,LOW.floor+.01,20,1.26,2.5)
  // the wards of 1928

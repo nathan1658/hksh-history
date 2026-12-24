@@ -2,7 +2,7 @@
 // Site metres (x along the street toward the temple, y uphill, z up). Camera rows: [u, position, aim, focal length in mm].
 // Every period is lit as one part of a day, so that a hundred years pass from first light to night.
 // Hills stand east and west of the valley. On the longest day the sun reaches the hospital from 6.4 to 18.7 hours, in late September from 7 to 17.2.
-import {sat,mix,smooth,sin,PI,exp} from '../engine/util.js'
+import {mix,smooth,sin,PI,exp} from '../engine/util.js'
 import {fly,orbit,steps,drift} from './path.js'
 import {garden} from '../campus/site.js'
 import {Kit} from '../engine/kit.js'
@@ -98,22 +98,22 @@ export const FILM={
   {name:'the old house goes',near:3,t:[152,160],p:run(3.49,3.70,.6),grip:'drone',stop:10,speed:6,clouds:70,cam:fly([[0,-5.5,-56.2,18, -14.5,-10,13, 24],[1,1.5,-62,27, -13,-8,11.5, 24]]),
    look:{hour:8.9,day:285,cover:.42,cirrus:.4,haze:1.2,...FAR,veil:.1,fog:.0005,fall:.03,saturation:1.08,ev:.56,wind:.4},to:{hour:10.6,ev:.42},turn:u=>u},
   {name:'phase one',near:2,t:[160,168],p:run(3.70,3.935,.7),grip:'drone',lean:0,dissolve:.8,soft:[0,.5],stop:11,speed:8,clouds:110,cam:fly([[0,8,-60,20, -14,-16,16, 26],[.5,43,-106,16.5, -14,-15,29, 27],[1,57,-166,6, -8,-18,36, 27]]),
-   look:{hour:6.72,day:150,cover:.38,cirrus:.5,haze:1.4,fog:.0004,fall:.02,temperature:.03,wind:.4},to:{hour:7.7},turn:u=>u,grade(L,u,x){L.ev+=.4*(1-smooth(.8,3.2,x))}}, // the site begins in the shade of its neighbours
+   look:{hour:6.72,day:150,halation:.04,bloom:.045,cover:.38,cirrus:.5,haze:1.4,fog:.0004,fall:.02,temperature:.03,wind:.4},to:{hour:7.7},turn:u=>u,grade(L,u,x){L.ev+=.4*(1-smooth(.8,3.2,x))}}, // the site begins in the shade of its neighbours
   {name:'1993',near:2,t:[168,172],p:4,grip:'crane',soft:[.5,0],stop:7,cam:fly([[0,57,-166,6, -8,-18,36, 27],[1,51.6,-153,6.6, -6,-18,35.4, 27.6]]),
-   look:{hour:7.5,day:150,cover:.36,cirrus:.5,haze:1.4,...FAR,veil:.1,fog:.0006,fall:.03,temperature:.04,wind:.3}},
+   look:{hour:7.5,day:150,halation:.04,bloom:.045,cover:.36,cirrus:.5,haze:1.4,...FAR,veil:.1,fog:.0006,fall:.03,temperature:.04,wind:.3}},
   // ---- 1998-2000: Phase Two on the slope behind
   {name:'phase two',near:3,t:[172,184],p:run(4.70,5,.5),grip:'drone',stop:11,speed:6,clouds:80,cam:orbit(-38,16,[[0,110,114,69, -38,10,48, 26],[1,99,116,82, -37,8,58, 26]]),
-   look:{hour:8.9,day:300,cover:.36,cirrus:.6,haze:1.3,...FAR,veil:.1,fog:.0004,fall:.02,temperature:.02,contrast:1.26,wind:.3},to:{hour:10.8,temperature:.05},turn:u=>u},
+   look:{hour:8.9,day:300,halation:.04,bloom:.045,cover:.36,cirrus:.6,haze:1.3,...FAR,veil:.1,fog:.0004,fall:.02,temperature:.02,contrast:1.26,wind:.3},to:{hour:10.8,temperature:.05},turn:u=>u},
   // ---- 2005-08: twenty storeys of steel over a working hospital, then the glass
   {name:'first steel',near:3,t:[184,192],p:run(5.80,5.87,.6),grip:'drone',stop:3,speed:2,clouds:30,cam:orbit(-24,-10,[[0,40,64,86, -22,-12,77, 28],[1,32,58,70, -23,-11,82, 28]]),
    look:{hour:5.86,day:262,cover:.22,cirrus:.9,haze:1.9,fog:.0005,fall:.01,night:.8,sky:.12,lit:.5,moon:0,ev:.4,temperature:-.4,saturation:.86,wind:.4},to:{hour:6.24,night:.3,lit:.35,ev:.36,temperature:.02,saturation:1.06},turn:u=>1-(1-u)**1.7,
    grade(L,u){L.ev+=.62*smooth(.12,.5,u)}}, // the lens opens while the sky turns red, so that the steel is still to be seen
-  {name:'the climb',near:3,t:[192,204],p:run(5.87,6.264,.8),grip:'drone',stop:11,speed:8,clouds:120,cam:orbit(-24,-12,[[0,100,86,74, -24,-13,84, 25],[.34,128,92,100, -24,-12,104, 25],[.68,162,98,132, -24,-11,126, 25],[1,196,104,158, -23,-12,142, 25]]),
+  {name:'the climb',near:3,t:[192,204],p:run(5.87,6.264,.8),grip:'drone',stop:11,speed:8,clouds:120,lean:.12,cam:orbit(-24,-12,[[0,100,86,74, -24,-13,84, 25],[.34,128,92,100, -24,-12,104, 25],[.68,162,98,132, -24,-11,126, 25],[1,196,104,158, -23,-12,142, 25]]),
    look:{hour:6.8,day:262,cover:.45,cirrus:.5,haze:1.6,fog:.0003,fall:.01,temperature:.04,wind:.5},to:{hour:17.4,temperature:.09,ev:.52},turn:u=>u},
   // The camera climbs with the glass: the first storeys above the old roof in summer, the upper ones in the last weeks of the year.
   {name:'glass',near:3,t:[204,212],p:steps([[0,6.255],[.38,6.43],[.5,6.68],[1,6.865]]),grip:'drone',stop:7,speed:6,clouds:90,cam:fly([[0,7,-36,56, -30,-28,66, 24],[.5,8,-38,94, -30,-28,107, 24],[1,10,-42,132, -30,-28,146, 24]]),
    look:{hour:7.5,day:172,cover:.4,cirrus:.6,haze:1.6,...FAR,veil:.1,fog:.0003,fall:.01,temperature:.048,wind:.4},to:{hour:8.4},turn:u=>u},
-  {name:'last panels',near:3,t:[212,220],p:run(6.865,6.95,.6),grip:'drone',stop:14,speed:4,clouds:60,lean:.25,cam:orbit(-24,-12,[[0,316,234,46, -20,-15,91, 24],[.5,284,225,74, -20,-15,96, 26.5],[1,240,215,104, -22,-15,104, 28]]),
+  {name:'last panels',near:3,t:[212,220],p:run(6.865,6.95,.6),grip:'drone',stop:14,speed:4,clouds:60,lean:.05,cam:orbit(-24,-12,[[0,316,234,46, -20,-15,91, 24],[.5,284,225,74, -20,-15,96, 26.5],[1,240,215,104, -22,-15,104, 28]]),
    look:{hour:17.9,day:172,cover:.32,cirrus:.9,haze:1.5,fog:.0004,fall:.012,temperature:.072,wind:.3},to:{hour:18.78,temperature:.104},turn:u=>u},
   {name:'2008',near:3,t:[220,224],p:7,grip:'drone',stop:16,cam:orbit(-24,-12,[[0,194.5,222,121, -2,-26,107, 24],[1,189,226,124, 0,-26,107, 24]]), // the sun slides out from behind the tower
    look:{hour:18.77,day:172,cloud:0,cirrus:1,haze:1.3,fog:.0003,fall:.01,shaft:1.3,fogTint:[1.12,.95,.78],temperature:.12,tint:.7,bloom:.1,contrast:1.32,saturation:1.24,ev:.46,wind:.3}},
@@ -172,7 +172,7 @@ export const WORDS=[
  [53,59.6,'1925','六月，連日大雨。深夜，山上的擋土牆塌下，泥石湧進病房，直衝馬場。兩人喪生。','June. After days of rain a wall gave way on the hill above. Earth filled the wards and ran on to the racecourse. Two people died.'],
  [66,71.6,'1926','十月，病人重返。李樹芬醫生接掌醫院。','October. The patients came back, and Dr Li Shu-fan took charge.'],
  [73.5,80,'1931','經濟蕭條之中，花園旁搭起竹棚，中院漸漸成形。','In the middle of the Depression, bamboo went up beside the garden, and the Central Block grew behind it.'],
- [93,99.2,'1932','五月十八日，中院啟用。病床由廿八張增至九十四張。','18 May. The Central Block opened. Twenty-eight beds became ninety-four.'],
+ [94.6,99.4,'1932','五月十八日，中院啟用。病床由廿八張增至九十四張。','18 May. The Central Block opened. Twenty-eight beds became ninety-four.'],
  [101.5,107.6,'1941','十二月，香港保衞戰。醫院擠滿了人，是平日容量的六倍。','December. In the battle for Hong Kong, the hospital was packed to six times its capacity.'],
  [109,115,'1943','李樹芬逃離香港。留下來的人變賣財物，讓醫院繼續開門。','Li Shu-fan escaped from Hong Kong. Those who stayed sold their belongings to keep the hospital open.'],
  [117.5,123,'1953','和平日子重來，電車繼續繞着馬場走。','Peace had returned, and the trams went on circling the racecourse.'],

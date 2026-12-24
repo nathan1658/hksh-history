@@ -1,4 +1,4 @@
-import {$,$$,icon} from './ui.js'
+import {$} from './ui.js'
 import {chapters} from './history.js'
 import {views} from './views.js'
 // The earlier AI pictures, kept as a labelled picture book apart from the measured model.

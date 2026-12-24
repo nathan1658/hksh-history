@@ -1,7 +1,7 @@
 // Physically based sky. Transmittance, multiple scattering and sky-view tables are rebuilt on the GPU
 // whenever the sun moves, so a time-lapse can sweep a whole day without precomputed images.
-import {T,Pass,target,U,PI,sin,cos,exp,max,sqrt} from './util.js'
-import {COMMON,ATMOS,SKYMAP} from './glsl.js'
+import {T,Pass,target,U,exp,max,sqrt} from './util.js'
+import {COMMON,ATMOS} from './glsl.js'
 export class Atmosphere{
  constructor(renderer){
   this.r=renderer

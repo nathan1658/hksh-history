@@ -51,7 +51,7 @@ export const TOWER={soffit:16.1,floors:[...base,...Array.from({length:20},(_,i)=
  face:[[-36.7,-33.1],[-16.6,-16.4]],phase1Face:[[-36.7,-33.1],[3.4,2]]}
 // ---- When things stand, on the page's phase axis (0-8; see yearAt in history.js)
 export const WHEN={
- house:{in:[-2,-1],out:[3.5,3.64]},lodge:{in:[-2,-1],out:[3.36,3.5]},wards:{in:[1.03,1.26],out:[3.4,3.52]},white:{in:[2.31,2.43],out:[3.42,3.56]},garden:{in:[-2,-1],out:[3.54,3.68]},
+ house:{in:[-2,-1],out:[3.49,3.595]},lodge:{in:[-2,-1],out:[3.36,3.5]},wards:{in:[1.03,1.26],out:[3.4,3.52]},white:{in:[2.31,2.43],out:[3.42,3.56]},garden:{in:[-2,-1],out:[3.54,3.68]},
  oldFront:{in:[-2,-1],out:[2.52,2.62]}, // the old street wall: moved back with the ground works after the land purchase of 1952, an estimate
  central:{in:[1.4,1.97]},centralGlazed:{in:[3.3,3.6]},rightWing:{in:[2.5,2.62]},
  south:{in:[2.7,2.98]},north:{in:[3.08,3.17]},southGlazed:{in:[3.2,3.5]},front1950:{in:[2.68,2.97],out:[3.64,3.76]},
@@ -63,13 +63,16 @@ export const span=(p,[a,b])=>b<=a?(p>=a?1:0):sat((p-a)/(b-a))
 // How much of something stands at phase p: rises through its first window, comes down through the second.
 export const stands=(p,w)=>{const k=typeof w==='string'?WHEN[w]:w;return span(p,k.in)*(k.out?1-span(p,k.out):1)}
 // The ground has five plans: 1922, about 1930, 1932, 1956 and today. It changes from one to the next within these windows.
-export const TURN=[[1.03,1.2],[1.36,1.43],[2.54,2.63],[3.6,3.7]]
+export const TURN=[[1.03,1.2],[1.36,1.43],[2.54,2.63],[3.6,3.655]]
 export const stageAt=p=>{let s=0;while(s<4&&p>=(TURN[s][0]+TURN[s][1])/2)s++;return s}
-// The buildings one cannot walk through, by their outlines.
-const WALLS=[['central','central'],['south','south'],['temple','temple']]
+// The buildings one cannot walk through: when they stand, by the names above or with years of their own, and their outlines. What was built
+// in stages closes with its ground floor; the tower of the first phase never came down again, the later one was put on top of it.
+const outline=({x,y,deg},u0,v0,u1,v1)=>{const a=deg*Math.PI/180,c=Math.cos(a),s=Math.sin(a);return [[u0,v0],[u1,v0],[u1,v1],[u0,v1]].map(([u,v])=>[x+u*c-v*s,y+u*s+v*c])}
+const WALLS=[['central',RING.central],['south',RING.south],['temple',RING.temple],['lodge',outline(VILLA,0,0,VILLA.w,VILLA.d)],['white',outline(WHITE,0,0,WHITE.w,WHITE.d)],['wards',outline(OLD,-3.7,14.9,4.3,18.1)],
+ [{in:[3.68,3.75]},RING.tower],[{in:[3.76,3.84]},RING.podium],[{in:[4.72,4.8]},RING.phase2],[{in:[3.76,3.84]},RING.bastion],[{in:[4.84,4.9]},RING.hut],[{in:[3.86,3.9]},RING.stairhouse]]
 export function walled(x,y,p){
  const [u,v]=house(x,y);if(stands(p,'house')>.02&&u>0&&u<OLD.w&&v<0&&v>-OLD.d)return true
- return WALLS.some(([w,r])=>stands(p,w)>.02&&inside(RING[r],x,y))
+ return WALLS.some(([w,r])=>stands(p,w)>.02&&inside(r,x,y))
 }
 // The lot as it was at phase p.
 export const lotAt=p=>stageAt(p)<3?OLDLOT:LOT

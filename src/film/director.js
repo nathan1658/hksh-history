@@ -1,5 +1,5 @@
 // Plays the documentary: for any second of film time it sets the year, the light, the lens and the camera.
-import {T,S,sat,mix,smooth,max,min,abs,PI} from '../engine/util.js'
+import {T,S,sat,smooth,max,min,abs,PI} from '../engine/util.js'
 import {look,blend,LOOK} from '../stage.js'
 import {yearOf} from '../history.js'
 import {drift,weight} from './path.js'
