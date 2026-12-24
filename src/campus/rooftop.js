@@ -36,7 +36,7 @@ const around=(k,x0,y0,x1,y1,fn)=>[[x0,y0,x1,y0],[x1,y0,x1,y1],[x1,y1,x0,y1],[x0,
 // Angle iron standing at x,y with its corner towards sx,sy.
 const ell=(k,x,y,z0,z1,s,sx,sy,t=.009)=>{const p=[[0,0],[-s,0],[-s,-t],[-t,-t],[-t,-s],[0,-s]].map(([a,b])=>[x+sx*(s/2+a),y+sy*(s/2+b)]);k.prism(sx*sy>0?p:p.reverse(),z0,z1,{top:false})}
 // Soft surface from f(u,v) -> [x,y,z], u and v 0-1, seen from both sides.
-function cloth(k,f,nu,nv,both=true){
+export function cloth(k,f,nu,nv,both=true){
  const e=.004,g=(i,j)=>{const u=i/nu,v=j/nv,p=f(u,v),n=unit(cross(sub(f(u+e,v),f(u-e,v)),sub(f(u,v+e),f(u,v-e))));return [p,n]},G=Array.from({length:nu+1},(_,i)=>Array.from({length:nv+1},(_,j)=>g(i,j)))
  for(let i=0;i<nu;i++)for(let j=0;j<nv;j++){const q=[G[i][j],G[i+1][j],G[i+1][j+1],G[i][j+1]];k.face(q.map(a=>a[0]),{normals:q.map(a=>a[1])});if(both){[q[1],q[3]]=[q[3],q[1]];k.face(q.map(a=>a[0]),{normals:q.map(a=>a[1].map(c=>-c))})}}
 }
@@ -229,16 +229,6 @@ export function cowl(k,x,y,z,{kind='mushroom',r=kind==='h'?.085:.14,h=kind==='h'
   else paint(()=>{const e=r+.13,t=h-.16;k.use('concrete','#a19c91',()=>k.box(-r-.05,-r-.05,0,r+.05,r+.05,.14));k.box(-r,-r,.14,r,r,t,'bt');k.use('flat',DARK,()=>k.box(-r+.02,-r+.02,t-.0,r-.02,r-.02,t+.04,'bt'));const c=[[-e,-e],[e,-e],[e,e],[-e,e]];for(let i=0;i<4;i++){const A=c[i],B=c[(i+1)%4],g=.55;k.face([[...A,t-.05],[...B,t-.05],[...B,t+.03],[...A,t+.03]]);k.face([[...A,t+.03],[...B,t+.03],[B[0]*g,B[1]*g,h],[A[0]*g,A[1]*g,h]]);k.use('flat','#3a3f3e',()=>k.face([[...A,t-.05],[A[0]*r/e,A[1]*r/e,t-.02],[B[0]*r/e,B[1]*r/e,t-.02],[...B,t-.05]]))}k.face(c.map(p=>[p[0]*.55,p[1]*.55,h]));k.fine(()=>{for(const s of [-1,1])k.box(-.012+s*r*.9,-e*.55,h,.012+s*r*.9,e*.55,h+.02)},.5)})
  });return k
 }
-// Vent block over a shaft: solid foot, louvred sides between corner posts, concrete lid with a drip. 1930s-60s. brick: courses of bare brick instead of render. sides: which faces have louvres, 'fkrl' = all.
-// About 220 triangles, 550 in brick, 770 with its upright joints on strong devices.
-export function ventBlock(k,x,y,z,{w=1.3,d=.9,h=1.15,sill=.42,brick=false,sides='fkrl',mat='stucco',colour,slat='#7d8078',lid='#b1aa9c',...o}={}){
- const q=own(k),col=colour||(brick?q.pick(['#836f66','#7b675f','#88766c']):q.pick(['#d0c9b9','#cbc3b2','#d3cdc0'])),t=h-.1,pen=(q()-.5)*.02;stand(k,x,y,z,o,()=>{const W=w/2,D=d/2,P=.13,top=t-.09
-  k.use('flat',DARK,()=>around(k,-W+.11,-D+.11,W-.11,D-.11,L=>k.face([[0,0,h*sill],[L,0,h*sill],[L,0,top],[0,0,top]])));k.stained(.6,()=>k.use(mat,brick?'#a89d8d':col,()=>{k.box(-W,-D,0,W,D,h*sill,'b');for(const a of [-1,1])for(const b of [-1,1])k.box(a>0?W-P:-W,b>0?D-P:-D,h*sill,a>0?W:-W+P,b>0?D:-D+P,top,'bt');k.box(-W,-D,top,W,D,t,'t')}),.4)
-  if(brick)k.fine(()=>k.use(mat,col,()=>around(k,-W,-D,W,D,(L,g)=>{const shut=!sides.includes('frkl'[g]);for(let i=0;i*.075<t-.01;i++){const a=i*.075+.006,b=min(a+.063,t-.004),low=shut||b<h*sill+.03||a>top-.03;for(const [p,q] of low?[[-.006,L+.006]]:[[-.006,P],[L-P,L+.006]]){k.face([[p,-.006,a],[q,-.006,a],[q,-.006,b],[p,-.006,b]]);k.face([[p,-.006,b],[q,-.006,b],[q,0,b],[p,0,b]])}}})),.5)
-  if(brick)k.fine(()=>k.use(mat,'#a89d8d',()=>around(k,-W,-D,W,D,(L,g)=>{const end=sides.includes('frkl'[g])?h*sill:t;for(let i=0;i*.075<end-.05;i++){const a=i*.075+.006;for(let u=i%2?.225:.1125;u<L-.05;u+=.225)k.face([[u-.005,-.0105,a],[u+.005,-.0105,a],[u+.005,-.0105,a+.063],[u-.005,-.0105,a+.063]])}})),.8)
-  k.use('stucco',slat,()=>around(k,-W,-D,W,D,(L,i)=>{const s='frkl'[i],a=P,b=L-P;if(sides.includes(s))slats(k,a,h*sill,b,top,max(3,round((top-h*sill)/.105)),'stucco',slat,{y:.02,deep:.085,lip:.02});else k.use(mat,brick?'#a89d8d':col,()=>k.box(a,brick?0:.02,h*sill,b,.1,top,'lrbtk'))}))
-  k.stained(.8,()=>k.use('concrete',lid,()=>{const R=[[-W,-D],[W,-D],[W,D],[-W,D]];k.sweep([[0,0],[0,.012],[.045,.012],[.045,0],[.07,0],[.07,.075]],R,t,{closed:true});hip(k,-W-.07,-D-.07,W+.07,D+.07,t+.075,.03+pen)}))});return k
-}
 // Steel flue: base plate, flanged lengths, open or hatted top, wire stays. h high, r radius; stays: how many (0 none), spread: how far away they are tied; cap: 'open' | 'cone'; colour '#2f3133' = black boiler flue of
 // the 1930s-80s, '#bfc4c2' with mat 'satin' = insulated stainless flue of the 1990s on; rungs: climbing irons. About 530 triangles with three stays, 6 m.
 export function flue(k,x,y,z,h,{r=.22,stays=3,spread,cap='open',mat='iron',colour='#34373a',rungs=false,band=2.4,...o}={}){
@@ -333,19 +323,6 @@ export function chiller(k,x,y,z,{w=5.4,d=2.2,h=2.3,fans,colour,...o}={}){
   k.use('satin','#a5abaa',()=>{for(const [y,u] of [[.05,.5],[.42,.74]]){pipe(k,[[-W+.3,y,u],[-W-.45,y,u],[-W-.45,y,.1],[-W-.45,y,0]],.075,{n:8});collar(k,[-W-.008,y,u],[1,0,0],.15,.04)}});valve(k,[-W-.2,.05,.5],[1,0,0],.075,{up:[0,-1,0],body:'#3f5b70'})
  });return k
 }
-// Stand-by generator in a louvred, sound-proofed box: skid with tank, doors in front and behind, intake louvres at the left end, a discharge hood at the right, silencer and flapped tail pipe on the roof. 1980s on. About 1350 triangles.
-export function generatorSet(k,x,y,z,{w=4.2,d=1.6,h=2,colour,exhaust=true,...o}={}){
- const r=own(k),col=colour||r.pick(['#c9c6b6','#7f8d7c','#b9bfba']),W=w/2,D=d/2,b=.42,t=b+h-.42,n=max(2,round(w/1.35));r();stand(k,x,y,z,o,()=>{
-  k.use('concrete','#9b968b',()=>k.box(-W-.2,-D-.2,0,W+.2,D+.2,.14));k.use('iron','#3f4442',()=>{for(const s of [-1,1])k.box(-W+.02,s*(D-.09)-.07,.14,W-.02,s*(D-.09)+.07,b-.04,'');k.box(-W*.7,-D+.18,.18,W*.7,D-.18,b-.02,'t')})
-  k.use('panel',col,()=>{k.box(-W+.01,-D+.01,b-.04,W-.01,D-.01,t,'t');k.box(-W-.04,-D-.04,t,W+.04,D+.04,t+.03,'t');hip(k,-W-.04,-D-.04,W+.04,D+.04,t+.03,.04)
-   around(k,-W,-D,W,D,(L,s)=>{if(s%2===0){const p=L/n;for(let i=0;i<n;i++){const a=i*p+.05,c=(i+1)*p-.05;k.box(a,-.018,b+.04,c,.012,t-.06,'k');k.use('flat','#33393a',()=>k.face([[a+.16,-.026,b+.34],[c-.16,-.026,b+.34],[c-.16,-.026,t-.4],[a+.16,-.026,t-.4]]));{const x0=a+.16,x1=c-.16,z0=b+.34,z1=t-.4;for(const q of [[x0-.03,z0-.03,x1+.03,z0],[x0-.03,z1,x1+.03,z1+.03],[x0-.03,z0,x0,z1],[x1,z0,x1+.03,z1]])k.box(q[0],-.064,q[1],q[2],-.018,q[3],'k');slats(k,x0,z0,x1,z1,max(4,round((z1-z0)/.095)),'panel',col,{y:-.062,deep:.034,lip:.016})}
-      k.fine(()=>k.use('iron','#3c4140',()=>{const q=i%2?a+.05:c-.1;k.box(q,-.05,b+.5,q+.05,-.018,b+.72,'k');for(const u of [.2,min(1,t-b-.36)])k.box(i%2?c-.03:a-.01,-.034,b+u,i%2?c+.01:a+.03,-.018,b+u+.1,'k')}))}}
-    else if(s===3){k.use('flat','#33393a',()=>k.face([[.18,-.008,b+.2],[L-.18,-.008,b+.2],[L-.18,-.008,t-.25],[.18,-.008,t-.25]]));{for(const q of [[.13,b+.15,L-.13,b+.2],[.13,t-.25,L-.13,t-.2],[.13,b+.2,.18,t-.25],[L-.18,b+.2,L-.13,t-.25]])k.box(q[0],-.075,q[1],q[2],.012,q[3],'k');slats(k,.18,b+.2,L-.18,t-.25,max(5,round((t-b-.45)/.12)),'panel',col,{y:-.072,deep:.062,lip:.02})}}
-    else{const q=.5,a=b+.35,c=t-.12;k.face([[.12,-q,a],[L-.12,-q,a],[L-.12,-q,c-.1],[.12,-q,c-.1]]);k.face([[.12,-q,c-.1],[L-.12,-q,c-.1],[L-.12,.012,c],[.12,.012,c]]);for(const e of [0,1]){const u=e?L-.12:.12,T=[[u,.012,a],[u,-q,a],[u,-q,c-.1],[u,.012,c]];k.face(e?T.reverse():T)}k.use('flat',DARK,()=>k.face([[.12,.01,a+.004],[L-.12,.01,a+.004],[L-.12,-q,a+.004],[.12,-q,a+.004]]))}})
-   k.fine(()=>{for(const e of [-1,1])for(const s of [-1,1])k.tube([[e*(W-.3)-.06,s*(D-.12),t+.03],[e*(W-.3)-.05,s*(D-.12),t+.12],[e*(W-.3)+.05,s*(D-.12),t+.12],[e*(W-.3)+.06,s*(D-.12),t+.03]],.012,4)})})
-  if(exhaust)k.use('iron','#6b6a66',()=>{const u=t+.32,m=some(k,12),g=min(1,(W-.3)/1.2),X=v=>v*g;for(const e of [X(-.55),X(.45)])k.box(e-.03,-.24,t+.03,e+.03,.24,t+.14);rod(k,[X(-.85),0,u],[X(.75),0,u],.2,m);rod(k,[X(-.85)-.13,0,u],[X(-.85),0,u],.08,m,1,.2);pipe(k,[[X(-.85)-.1,0,u],[X(-1.2),0,u],[X(-1.2),0,t]],.07,{n:8});pipe(k,[[X(.74),0,u],[X(1.15),0,u],[X(1.15),0,t+1.05]],.07,{n:8,caps:2});k.use('flat',DARK,()=>disc(k,X(1.15),0,t+1.058,.06,8));k.frame(X(1.15),0,t+1.05,20,()=>{k.box(-.1,-.03,-.05,-.06,.03,.012);const A=[[-.1,-.08,.008],[.08,-.08,.07],[.08,.08,.07],[-.1,.08,.008]],B=A.map(p=>add(p,UP,.012));k.face(B);k.face([A[0],A[3],A[2],A[1]]);for(let i=0;i<4;i++){const j=(i+1)%4;k.face([A[i],A[j],B[j],B[i]])}})})
- });return k
-}
 // Centrifugal fan on a concrete foot with spring mounts: snail-shaped casing, motor, belts under a guard, square outlet up with a flange (out:'up') or to the left ('side'). r: radius of the casing. 1950s on; '#5f7466' was a usual green. About 490 triangles.
 export function fanBox(k,x,y,z,{r:R=.55,t=.5,out='up',colour,guard='#918869',...o}={}){
  const q=own(k),col=colour||q.pick(['#65776b','#8d9491','#7c8790']),T=t/2,c=R+.42,n=some(k,18);q();stand(k,x,y,z,o,()=>{
@@ -359,18 +336,6 @@ export function fanBox(k,x,y,z,{r:R=.55,t=.5,out='up',colour,guard='#918869',...
    k.use('satin','#8d9391',()=>{rod(k,[0,T,0],[0,T+.05,0],R*.5,some(k,14),2);k.use('flat','#24282a',()=>plug(k,[0,T+.054,0],[0,1,0],R*.44,some(k,14)));rod(k,[0,-T-.02,0],[0,-T,0],R*.36,10,1)})})
   // motor on its rails and the belt guard, a flat box with round ends
   const M=[R*.55,.34+.17];k.use('iron','#5d6b74',()=>{rod(k,[M[0],-T-.36,M[1]],[M[0],-T+.0,M[1]],.14,some(k,10));k.box(M[0]-.14,-T-.32,.34,M[0]+.14,-T-.06,.4,'');k.box(M[0]+.1,-T-.26,M[1]-.05,M[0]+.2,-T-.12,M[1]+.08,'')});k.use('panel',guard,()=>{const A=[0,c],B=M,d=[B[0]-A[0],B[1]-A[1]],a0=atan2(d[1],d[0]),pts=[];for(let i=0;i<=5;i++){const a=a0+PI/2+PI*i/5;pts.push([A[0]+.21*cos(a),A[1]+.21*sin(a)])}for(let i=0;i<=5;i++){const a=a0-PI/2+PI*i/5;pts.push([B[0]+.13*cos(a),B[1]+.13*sin(a)])}const v0=-T-.5,v1=-T-.4,m=pts.length;k.face(pts.map(p=>[p[0],v0,p[1]]));k.face(pts.map(p=>[p[0],v1,p[1]]).reverse());for(let i=0;i<m;i++){const p=pts[i],s=pts[(i+1)%m];k.face([[p[0],v0,p[1]],[p[0],v1,p[1]],[s[0],v1,s[1]],[s[0],v0,s[1]]])}})
- });return k
-}
-// Set of n pumps side by side on concrete feet: finned motor in front, coupling guard, casing, suction from the roof behind, each with a valve below the common pipe that runs to the right and down. gap: distance of their axes. 1950s on;
-// green or blue machine paint. About 620 triangles for each pump and 180 for the common pipe.
-export function pumpSet(k,x,y,z,n=2,{gap=1.05,r=.055,colour,pipe:tone='#8f9692',guard='#918869',...o}={}){
- const q=own(k),col=colour||q.pick(['#66786c','#5f7480','#77817c']),L=(n-1)*gap,hi=1.32,S=Array.from({length:8},()=>q());stand(k,x,y,z,o,()=>{for(let i=0;i<n;i++)k.frame(-L/2+i*gap,0,0,0,()=>{const c=.5,a=S[i%8]
-  k.use('concrete','#9b968b',()=>k.box(-.32,-.78,0,.32,.42,.16));k.use('iron','#4d5250',()=>{k.box(-.2,-.72,.16,.2,.34,.23);k.fine(()=>{for(const s of [-1,1])k.box(s*.1-.03,-.52,.23,s*.1+.03,-.16,c-.03,'bt')})})
-  k.use('panel',col,()=>{rod(k,[0,-.58,c],[0,-.12,c],.15,some(k,12),2);k.box(-.07,-.42,c+.13,.07,-.24,c+.23);k.fine(()=>{for(let j=0;j<8;j++){const t=j*PI/4+.2,u=cos(t),v=sin(t);if(abs(u)<.35&&v>0)continue;const p=[u*.17,0,v*.17],w=[-v*.006,0,u*.006],m=[u*.14,0,v*.14],A=(d,s,e)=>[d[0]+s*w[0],e,c+d[2]+s*w[2]];k.face([A(p,-1,-.56),A(p,1,-.56),A(p,1,-.14),A(p,-1,-.14)].reverse());for(const s of [-1,1]){const f=[A(m,s,-.56),A(p,s,-.56),A(p,s,-.14),A(m,s,-.14)];k.face(s>0?f:f.reverse())}}},.5)
-   rod(k,[0,.06,c],[0,.19,c],.2,some(k,14));rod(k,[0,.02,c],[0,.06,c],.12,8,1);rod(k,[.08,.125,c+.1],[.08,.125,c+.34],r*1.25,8,0);rod(k,[0,.19,c],[0,.33,c],r*1.4,8,0);k.box(-.1,.08,.23,.1,.17,c-.15,'bt')})
-  k.use('iron','#474d4b',()=>rod(k,[0,-.66,c],[0,-.58,c],.155,some(k,12),3));k.use('panel',guard,()=>rod(k,[0,-.12,c],[0,.02,c],.075,8,0))
-  k.use('iron',tone,()=>{collar(k,[.08,.125,c+.35],UP,r*1.9,.035);collar(k,[0,.34,c],[0,1,0],r*2.1,.035);pipe(k,[[0,.34,c],[0,.72,c],[0,.72,0]],r*1.2,{n:7});rod(k,[.08,.125,c+.35],[.08,.125,hi],r,7,0);k.fine(()=>{rod(k,[.08,.125,.93],[.2,.08,.95],.008,4,0);rod(k,[.2,.08,.95],[.205,.05,.952],.045,8)})});boot(k,0,.72,0,r*1.2);valve(k,[.08,.125,1.08+a*.04],UP,r,{up:[0,-1,0],body:shade(col,.8)})})
-  k.use('iron',tone,()=>{const a=-L/2-.14,b=L/2+.62;pipe(k,[[a,.125,hi],[b,.125,hi],[b,.125,0]],r*1.45,{n:8,caps:1});rod(k,[a-.012,.125,hi],[a+.012,.125,hi],r*2.2,8)});boot(k,L/2+.62,.125,0,r*1.45);k.use('satin','#7f8583',()=>{k.box(-L/2-.47,.1,0,-L/2-.42,.15,hi-r*1.5-.02,'bt');k.box(-L/2-.48,.09,hi-r*1.5-.05,-L/2+.08,.16,hi-r*1.5,'')})
  });return k
 }
 // ================================================================ edges and coverings
@@ -503,12 +468,6 @@ function cell(k,r,{h=3.6,n=3,colour}){
 export function beacon(k,x,y,z,{h=.9,n=1,led=false,colour='#e23a24',...o}={}){
  own(k);stand(k,x,y,z,o,()=>{k.use('satin','#8f9593',()=>{k.box(-.09,-.09,0,.09,.09,.014);rod(k,[0,0,.014],[0,0,h],.024,7,2);if(n>1)rod(k,[-.24,0,h-.02],[.24,0,h-.02],.02,6)});k.use('panel','#7f8583',()=>k.box(-.07,-.11,h*.42,.07,-.024,h*.42+.2,''));for(let i=0;i<n;i++){const u=n>1?(i?.24:-.24):0,b=h;k.use('iron','#454b4a',()=>{rod(k,[u,0,b],[u,0,b+.07],led?.1:.062,8);if(led)rod(k,[u,0,b+.13],[u,0,b+.15],.1,8);else{k.lathe([[.03,0],[.066,0],[.07,.012],[0,.03]],u,0,b+.24,8);k.fine(()=>{for(let j=0;j<4;j++){const t=j*PI/2+.4,c=cos(t),s=sin(t);k.tube([[u+c*.07,s*.07,b+.05],[u+c*.085,s*.085,b+.15],[u+c*.066,s*.066,b+.245]],.004,3)}})}})
   k.use('glow',colour,()=>led?rod(k,[u,0,b+.07],[u,0,b+.13],.092,10,0):k.lathe([[.052,0],[.058,.05],[.055,.12],[.04,.17]],u,0,b+.07,8));k.fine(()=>k.use('rubber','#2c2e2e',()=>k.tube([[u*.4,0,b-.03],[u*.4,-.03,b-.07],[.02-i*.04,-.04,h*.42+.18],[.03-i*.06,-.05,.004]],.008,4)))}});return k
-}
-// Horn loudspeakers on a post, n of them turned apart. 1950s-80s. About 220 triangles each.
-export function speaker(k,x,y,z,{h=2.2,n=2,r=.19,colour='#8d938d',post=true,...o}={}){
- const q=own(k),t0=q()*20;stand(k,x,y,z,o,()=>{if(post)k.use('iron','#6f7572',()=>{k.box(-.11,-.11,0,.11,.11,.015);rod(k,[0,0,.015],[0,0,h],.026,7,2)});for(let i=0;i<n;i++)k.frame(0,0,h-.14-i*.03,t0+i*(n>2?120:n>1?150:0),()=>{const m=some(k,10),P=[[.045,-.12],[.05,-.2],[.085,-.31],[r,-.46]],ring=(j,g=1)=>{const [e,v]=P[j];return Array.from({length:m+1},(_,a)=>[e*g*cos(a/m*TAU),v,e*g*sin(a/m*TAU)])};k.use('panel',colour,()=>{for(let j=0;j<3;j++){const A=ring(j),B=ring(j+1);for(let a=0;a<m;a++){k.face([A[a],A[a+1],B[a+1],B[a]])}}
-   const A=ring(3,.95),B=ring(3,1.06);for(let a=0;a<m;a++){const f=[B[a],B[a+1],A[a+1],A[a]].map(([u,v,w],g)=>[u,v-(g<2?.012:0),w]);k.face(f);k.face(f.slice().reverse())}for(let j=1;j<4;j++){const A=ring(j,.95),B=ring(j-1,.95);k.use('panel',j>1?'#6d736e':'#2c302f',()=>{for(let a=0;a<m;a++)k.face([A[a],A[a+1],B[a+1],B[a]])})}
-   rod(k,[0,-.21,0],[0,-.35,0],.045,8,2);rod(k,[0,-.12,0],[0,.02,0],.062,8)});k.use('iron','#6f7572',()=>k.box(-.02,-.09,-.07,.02,.03,.07,''))})});return k
 }
 // Flagpole h high: stepped steel or tapering timber pole in a steel foot, ball on top, halyard with cleat. flag: colour of a flag (null = bare pole), size its length, wind 0-1. All periods. About 210 triangles, 300 with a flag.
 export function flagpole(k,x,y,z,h=7,{r=.05,flag=null,size=1.5,wind=.7,mat='paint',colour='#d3cfc3',...o}={}){

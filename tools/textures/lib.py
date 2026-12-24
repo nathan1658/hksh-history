@@ -836,12 +836,6 @@ def _leaves(h, w, wrap, O, F, L, W, shape, prof, bend, fold, cup, wave, wfr, wph
                 NZ[iy, ix] = nz / m                              # sign tells front from back
 
 
-def leafbuf(h, w):
-    """[Z, ID, U, V, NX, NY, NZ, last id, number of leaves stacked]"""
-    return [np.full((h, w), -1e9, f32), np.full((h, w), -1, np.int32)] + [np.zeros((h, w), f32) for _ in range(5)] + [
-        np.full((h, w), -1, np.int32), np.zeros((h, w), f32)]
-
-
 def leaves(buf, O, F, L, W, shape, prof, bend=0.0, fold=0.0, cup=0.0, wave=0.0, wfr=2.0, wph=0.0, twist=0.0, base=0, step=0.62, wrap=False):
     """Rasterise curved leaves. O: n x 3 origin (px, y down, z towards the viewer), F: n x 3 x 3 rows
     (midrib, width, normal), prof: shapes x samples of half-width (0..1) along the midrib."""
@@ -852,51 +846,6 @@ def leaves(buf, O, F, L, W, shape, prof, bend=0.0, fold=0.0, cup=0.0, wave=0.0, 
     _leaves(h, w, wrap, O.astype(np.float64), F.astype(np.float64), d(L), d(W), np.broadcast_to(np.asarray(shape, np.int64), (n,)).copy(),
             np.asarray(prof, np.float64), d(bend), d(fold), d(cup), d(wave), d(wfr), d(wph), d(twist), base, step, *buf)
     return buf
-
-
-@nb.njit(fastmath=True, cache=True)
-def _tubes(h, w, P, start, R, base, step, Z, ID, U, V, NX, NY, NZ, LAST, CNT):
-    for i in range(len(start) - 1):
-        for s in range(start[i], start[i + 1] - 1):
-            x0, y0, z0 = P[s, 0], P[s, 1], P[s, 2]
-            x1, y1, z1 = P[s + 1, 0], P[s + 1, 1], P[s + 1, 2]
-            dx, dy = x1 - x0, y1 - y0
-            L = np.sqrt(dx * dx + dy * dy)
-            if L < 1e-6:
-                continue
-            bx, by = -dy / L, dx / L
-            nt = int(L / step) + 2
-            for a in range(nt):
-                t = a / (nt - 1)
-                r = R[s] * (1 - t) + R[s + 1] * t
-                nv = int(2 * r / step) + 2
-                for k in range(nv):
-                    v = 2 * k / (nv - 1) - 1
-                    c = np.sqrt(max(0.0, 1 - v * v))
-                    X, Y, zz = x0 + dx * t + bx * v * r, y0 + dy * t + by * v * r, z0 + (z1 - z0) * t + c * r
-                    ix, iy = int(np.floor(X)), int(np.floor(Y))
-                    if ix < 0 or iy < 0 or ix >= w or iy >= h:
-                        continue
-                    if LAST[iy, ix] != base + i:
-                        LAST[iy, ix] = base + i
-                        CNT[iy, ix] += 3
-                    if zz > Z[iy, ix]:
-                        Z[iy, ix] = zz
-                        ID[iy, ix] = base + i
-                        U[iy, ix] = s - start[i] + t
-                        V[iy, ix] = v
-                        NX[iy, ix] = bx * v
-                        NY[iy, ix] = by * v
-                        NZ[iy, ix] = max(c, 0.05)
-
-
-def tubes(buf, lines, base=0, step=0.6):
-    """Twigs and petioles: list of (k x 3 points, radius per point)."""
-    P = np.concatenate([p for p, _ in lines]).astype(np.float64)
-    R = np.concatenate([np.broadcast_to(r, (len(p),)) for p, r in lines]).astype(np.float64)
-    start = np.concatenate([[0], np.cumsum([len(p) for p, _ in lines])]).astype(np.int64)
-    h, w = buf[0].shape
-    _tubes(h, w, P, start, R, base, step, *buf)
 
 
 def bleed(rgb, a, thr=0.02):

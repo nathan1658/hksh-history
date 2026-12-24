@@ -9,6 +9,7 @@ import {MAT} from '../engine/surface.js'
 import {Puffs} from '../engine/fx.js'
 import {GL} from '../engine/facade.js'
 import {span} from '../campus/site.js'
+import {field} from './race.js'
 
 // ---- when (phases of the page axis): 1.39 = 1931, 2.87 = 1955, 3.014 = 1957, 3.07 = 1961, 3.154 = 1967, 3.248 = October 1973,
 // 3.357 = 1981, 4.143 = 1994, 4.414 = November 1995, 7.36 = 2013
@@ -69,6 +70,23 @@ const lerp2=(a,b,t)=>[mix(a[0],b[0],t),mix(a[1],b[1],t)]
 // ---- shaders shared by everything on the course
 const COURSE=`
 uniform vec4 uCo,uCo2;uniform vec3 uEye; // floodlight, ground dug up, phase, crowd | street lamps, wear, paths, era
+uniform vec4 uRun[12]; // the field: place, heading, step of each horse (0 = not there)
+// How much light of the masts reaches the turf between running horses. Every horse throws three shadows: trunk, neck, rider and four legs as thick lines in the way of the light.
+float passes(vec3 p,vec3 l,vec3 a,vec3 b,float r){vec3 d=b-a,q=p-a;float g=dot(l,d),t=clamp((dot(d,q)-g*dot(l,q))/(dot(d,d)-g*g),0.,1.);vec3 e=q-d*t;float f=length(cross(e,l)),w=.018+.045*max(0.,-dot(e,l));return smoothstep(r-w,r+w,f);}
+float herd(vec3 P){
+ if(uRun[0].w<=0.||uCo.x<=0.)return 1.;
+ vec2 a=vec2(60.,195.),d=vec2(420.,97.),o=normalize(a+d*clamp(dot(P.xz-a,d)/dot(d,d),0.,1.)-P.xz);vec3 L[3]=vec3[3](normalize(vec3(o.x+o.y*.75,.62,o.y-o.x*.75)),normalize(vec3(o.x-o.y*1.1,.50,o.y+o.x*1.1)),normalize(vec3(-o.x+o.y*.25,1.05,-o.y-o.x*.25))),A=vec3(1.);float under=1.;
+ for(int i=0;i<12;i++){
+  vec2 q=P.xz-uRun[i].xy;if(dot(q,q)>40.)continue;float c=cos(uRun[i].z),s=sin(uRun[i].z),f=uRun[i].w;vec3 p=vec3(q.x*c-q.y*s,0.,q.x*s+q.y*c);
+  under=min(under,1.-.55*exp(-(p.x*p.x*1.1+p.z*p.z*7.)));
+  for(int j=0;j<3;j++){
+   vec3 l=vec3(L[j].x*c-L[j].z*s,L[j].y,L[j].x*s+L[j].z*c);if(passes(p,l,vec3(-1.1,1.1,0.),vec3(1.5,1.4,0.),1.0)>=1.)continue;
+   float k=min(min(passes(p,l,vec3(-.68,1.33,0.),vec3(.44,1.31,0.),.27),passes(p,l,vec3(.55,1.42,0.),vec3(1.62,1.62,0.),.12)),passes(p,l,vec3(-.22,1.88,0.),vec3(.46,2.12,0.),.15));
+   for(int e=0;e<4;e++){float t=fract(f-(e==0?0.:e==1?.15:e==2?.38:.53)),u=max(0.,(t-.32)/.68),y=e==0||e==2?.13:-.13;vec2 h=vec2(t<.32?.52-3.4*t:mix(-.57,.52,smoothstep(0.,1.,u)),.42*sin(3.1416*u));k=min(k,passes(p,l,vec3(e<2?-.66:.50,1.05,y),vec3((e<2?-.58:.56)+h.x,.05+h.y,y*.8),.045));}
+   A[j]=min(A[j],k);}
+ }
+ return under*(.26+dot(A,vec3(.32,.20,.22)));
+}
 `
 const FLOOD=COURSE+`
 // Light of the masts. They ring the course and look inwards, so what counts is how far a surface turns to the oval.
@@ -209,14 +227,14 @@ vec3 masonry(vec2 q,float px,out float joint){
  joint=(1.-smoothstep(.010,.012+px,min(e.x,e.y)))*min(1.,.024/px);return mix(vec3(1.),vec3(1.10,1.,.86),h)*(.80+.36*fract(h*7.7));
 }
 void nullah(inout Surf s,vec3 tint){
- float hw=vTint.r*16.,dp=vTint.g*6.,B=vQ.z>50.?0.:mix(2.,4.6,sat(dp));vec3 V=normalize(vP-cameraPosition);mat3 F=tangentFrame(s.ng,vP,vUv);vec2 o=normalize(F[1].xz),l=normalize(F[0].xz);
+ float hw=vTint.r*16.,dp=vTint.g*6.,high=step(.85,dp),B=vQ.z>50.?0.:mix(2.,4.6,sat(dp))*high;vec3 V=normalize(vP-cameraPosition);mat3 F=tangentFrame(s.ng,vP,vUv);vec2 o=normalize(F[1].xz),l=normalize(F[0].xz);
  float up=F[1].y/max(length(F[1].xz),.2),a=dot(V.xz,o),g=-V.y,y=vUv.y,k=dp/max(2.*hw,.1),D=k*(y+hw),n=g+a*(up-k),edge=hw-B;
  float tw=a>1e-4?(hw-y)/a:1e6,t=n>1e-4?D/n:1e6;int hit=0;
  if(tw<t){t=tw;hit=1;}
  else if(B>0.&&y+a*t>edge){float td=n>1e-4?(D+1.5)/n:1e6,ti=a<-1e-4?(edge-y)/a:1e6;t=min(td,min(tw,ti));hit=t==tw?1:t==ti?2:3;}
  vec3 P=vP+V*t;float w=y+a*t,u=vUv.x+dot(V.xz,l)*t,la=dot(uSunDir.xz,o),rim=vP.y+up*(hw-y),foot=rim-dp,low=foot-P.y;
  // in the shadow of the wall, or of the drain's own edge
- float sun=1.;if(la>0.)sun=step(rim+1.9,P.y+(hw-w)/la*uSunDir.y);else if(low>.02)sun=step(foot,P.y+(w-edge)/max(-la,.001)*uSunDir.y);
+ float sun=1.;if(la>0.)sun=step(rim+1.9*high,P.y+(hw-w)/la*uSunDir.y);else if(B>0.&&w>edge&&low>.02)sun=step(foot,P.y+(w-edge)/max(-la,.001)*uSunDir.y);
  float far=hw-w;cover=0.;
  if(hit==0){
   vec2 g2=vec2(P.x,-P.z);cover=1.;s.ng=normalize(s.ng+vec3(0.,4.,0.));grass(s,g2,tint*mix(B>0.?.62:.9,1.,smoothstep(B,B+5.,far)),.4);
@@ -227,10 +245,10 @@ void nullah(inout Surf s,vec3 tint){
    vec3 pale=hit==2?vec3(.20,.18,.145):uCo.z<1.36?vec3(.40,.35,.27):vec3(.60,.565,.48),m=masonry(q,px,j);float weep=abs(fract(u/2.6)-.5)*2.6,h=P.y-foot;
    c=mix(vec3(1.),texA(3,q*.42)/vec3(.2342,.2015,.1643),.45)*pale*m*(1.-.62*j)*(.84+.28*fbm2(q*vec2(.35,.9)));
    // weep holes leave dark tongues; the foot stands in the damp
-   float wet=(exp(-sq(weep/.05))+.6*exp(-sq((weep+.05*sin(h*9.))/.13)))*step(h,.95)*step(.35,hash11(floor(u/2.6)+.5))+.8*(1.-smoothstep(-.2,1.1,h+.9*(fbm2(vec2(u*.8,h*.6))-.5)));
+   float wet=.75*(exp(-sq(weep/.05))+.6*exp(-sq((weep+.05*sin(h*9.))/.13)))*step(h,.95)*step(.35,hash11(floor(u/2.6)+.5))+.6*(1.-smoothstep(-.2,1.1,h+.9*(fbm2(vec2(u*.8,h*.6))-.5)));
    c*=mix(vec3(1.),vec3(.40,.44,.34),sat(wet));s.n=normalize(s.n+vec3(l.x,0.,l.y)*(hash12(floor(q*vec2(1.7,3.2)))-.5)*.16);
-  }else{float m=hw-B*.5,stream=1.-smoothstep(.7,1.1,abs(w-m+.3*sin(u*.13))+.25*(vnoise(vec2(u*1.3,w*2.))-.5));c=mix(texA(5,vec2(u,w)*.42)/vec3(.383,.375,.355)*vec3(.15,.145,.115)*(1.+lump),vec3(.03,.035,.025),stream*.8);s.n=stream>.5?normalize(s.n+vec3(vnoise(vec2(u,w)*3.+uTime)-.5,0.,vnoise(vec2(w,u)*3.-uTime)-.5)*.05):s.n;s.rough=mix(.92,.09,stream);s.f0=mix(.035,.02,stream);}
-  s.alb=c;if(hit<3){s.rough=.93;s.f0=.035;}s.ao=(low>.02?mix(.8,.38,sat(low/1.5)):mix(1.,.8,sat((rim-P.y)/2.6)))*(1.-.4*j);
+  }else{float m=hw-B*.5,stream=1.-smoothstep(.7,1.1,abs(w-m+.3*sin(u*.13))+.25*(vnoise(vec2(u*1.3,w*2.))-.5));c=mix(texA(5,vec2(u,w)*.42)/vec3(.383,.375,.355)*vec3(.21,.195,.15)*(1.+lump),vec3(.045,.05,.036),stream*.8);s.n=stream>.5?normalize(s.n+vec3(vnoise(vec2(u,w)*3.+uTime)-.5,0.,vnoise(vec2(w,u)*3.-uTime)-.5)*.05):s.n;s.rough=mix(.92,.09,stream);s.f0=mix(.035,.02,stream);}
+  s.alb=c;if(hit<3){s.rough=.93;s.f0=.035;}s.ao=(low>.02?mix(.85,.55,sat(low/1.5)):mix(1.,.8,sat((rim-P.y)/2.6)))*(1.-.4*j);
  }
  s.sun=sun;
 }
@@ -300,7 +318,10 @@ void surface(inout Surf s){
    float a=sat(m.r/px+.5),b=sat(m.g/px+.5),c=sat(m.b/px+.5);cover*=1.-max(max(a,b),c);
    if(c>0.){Surf t=s0;t.alb=vec3(.085,.066,.045)*soil(g)*(1.+lump);t.n=normalize(s0.ng+vec3(lump,0.,lump)*.5);t.rough=.96;over(s,t,c);}
    if(a>0.){Surf t=s0;tableSurface(t,${MAT.paver},g,vP,vec3(.33,.27,.225));t.alb=mix(t.alb,vec3(.42,.41,.38),sat((.16-m.r)/px+.5));t.alb*=1.-.35*line(m.r-.17,.012);over(s,t,a);}
-   if(b>0.){Surf t=s0;t.alb=vec3(.27,.095,.062)*(1.+.5*lump)*(.9+.2*fbm2(g*.2));t.rough=.9;t.alb=mix(t.alb,vec3(.6),line(m.g-.12,.03)*.8);over(s,t,b);}
+   if(b>0.){ // crumbs of rubber rolled out in strips, trodden pale in the middle, soil and leaf dust along the edges
+    Surf t=s0;vec3 crumb=texA(int(uMatA[${MAT.asphalt}].x),g*.62)/max(uMatC[${MAT.asphalt}].rgb,vec3(.02));float strip=line(m.g-1.18,.012)*(1.-smoothstep(.012,.03,px)),mid=smoothstep(.35,1.5,m.g+.3*(vnoise(g*.8)-.5));
+    t.alb=vec3(.262,.094,.063)*(1.+.13*lump)*(.84+.32*fbm2(g*.21))*mix(1.,dot(crumb,vec3(.3333)),.85)*mix(vec3(.90),vec3(1.10,1.13,1.15),mid);t.alb*=1.-.45*strip;t.alb=mix(t.alb,vec3(.20,.155,.10)*soil(g),.55*(1.-smoothstep(.0,.55,m.g+.5*(vnoise(g*2.7)-.5))));
+    t.rough=.93;t.alb=mix(t.alb,vec3(.56,.55,.52),line(m.g-.12,.04)*(.55+.35*vnoise(g*7.)));over(s,t,b);}
   }
  }else if(z==4){pitch(s,g,tint);tall=.045;}
  else if(z==5){tint=vQ.y<0.?vec3(.306,.279,.232):vec3(.133,.163,.0517);if(uCo.z<vQ.w){nullah(s,vec3(.115,.127,.05));green=false;}else if(vQ.y<0.){tableSurface(s,vM,vUv,vP,tint);green=false;}else{grass(s,g,tint,.4);tall=.12;}}
@@ -319,8 +340,8 @@ void surface(inout Surf s){
  if(z!=5)s.sun*=shade;
  if(green){float w=uScene.x;s.alb*=1.-.34*w;s.rough=mix(s.rough,z==6||raw>.5?.5:.72,w*.7);s.n=normalize(mix(s.n,s.ng,w*.35));float pd=smoothstep(.60,.70,fbm2(g*.3)+uRain.y*.16-.05)*uRain.y*(z==6||raw>.5?1.:.06);s.rough=mix(s.rough,.05,pd);s.n=normalize(mix(s.n,s.ng,pd*.9));}
  // The masts stand all round, so the share of their light is even; the relief still shows on the side away from the oval.
- vec2 o=vec2(270.,243.)-vP.xz;float relief=clamp(1.+.95*dot(s.n.xz-s.ng.xz,o/max(length(o),1.)),.45,1.7)*mix(1.,s.ao,.8);
- s.emit+=s.alb/PI*max(vec3(0.),flood(vP,vec3(0.,1.,0.),1.)*1.15*relief-lamps(vP,vec3(0.,1.,0.))-spill(vP,vec3(0.,1.,0.)));
+ float dim=herd(vP);s.alb*=mix(1.,dim,.55);vec2 o=vec2(270.,243.)-vP.xz;float relief=clamp(1.+.95*dot(s.n.xz-s.ng.xz,o/max(length(o),1.)),.45,1.7)*mix(1.,s.ao,.8);
+ s.emit+=s.alb/PI*max(vec3(0.),flood(vP,vec3(0.,1.,0.),1.)*1.15*relief*dim-lamps(vP,vec3(0.,1.,0.))-spill(vP,vec3(0.,1.,0.)));
 }
 `
 const GROUND_IN={attributes:'in vec4 aQ,aR;flat out vec4 vQ;out vec4 vR;',vmain:'vQ=aQ;vR=aR;'}
@@ -353,9 +374,15 @@ void surface(inout Surf s){
  tableSurface(s,vM,vUv,vP,tint);
  if(vM==${MAT.turf})leaves(s,vUv);
  else if(vM==${MAT.bark})matting(s,vUv,tint);
- else if(vM==${MAT.paint}){ // paint comes off wood in flakes
+ else if(vM==${MAT.paint}&&vUv.x<8192.){ // paint comes off wood in flakes
   float px=pxOf(vUv.x)+pxOf(vUv.y),p=uCo.z,old=p<1.36?.45:p<2.2?.0:p<2.6?1.:p<3.1?.15:.55,n=vnoise(vUv*vec2(31.,8.)+floor(vP.xz*.3)*3.1)*.62+vnoise(vUv*vec2(120.,47.))*.38,k=smoothstep(-.012,.014,n-.815+.105*old)*(1.-smoothstep(.006,.020,px));
   s.alb=mix(s.alb,vec3(.20,.17,.13)*(.7+.6*vnoise(vUv*vec2(190.,14.))),k);s.rough=mix(s.rough,.85,k);s.ao*=1.-.25*k;}
+ else if(vM==${MAT.plastic}){ // the rail beside the camera: soil thrown up by the hooves, the film that rain leaves of it, dull places where it has been rubbed
+  vec2 q=vec2(vP.x*.77+vP.z*.64,vP.y);float px=pxOf(q.x)+pxOf(q.y),f=1.-smoothstep(.004,.014,px);
+  s.alb*=1.-.20*smoothstep(.36,.78,fbm2(q*vec2(1.9,13.)))-.12*sat(-s.ng.y);
+  if(f>0.){float rub=f*smoothstep(.60,.82,vnoise(vec2(q.x*2.7,q.y*95.)));s.alb*=1.-.14*rub;s.rough=mix(s.rough,.62,rub);
+   for(int n=0;n<2;n++){vec2 u=q*(n==0?21.:57.)+float(n)*3.7,i=floor(u);vec3 z=hash32(i+5.);float r=.06+.25*z.x*z.x*z.x,d=length((fract(u)-.5-.4*(z.yz-.5))*vec2(.75+.6*z.z,1.)),k=f*step(n==0?.86:.80,hash12(i+3.))*(1.-smoothstep(r*.65,r,d+.13*(vnoise(u*7.)-.5)));
+    s.alb=mix(s.alb,vec3(.115,.090,.050)*(.7+.7*z.y),.82*k);s.rough=mix(s.rough,.92,k);}}}
  s.emit+=s.alb/PI*max(vec3(0.),flood(vP,s.n,0.)*.62-spill(vP,s.n));
 }
 `
@@ -372,7 +399,7 @@ const STAMP={attributes:'in vec2 aWin;'+COURSE,vertex:`void displace(inout vec3 
 // ---- blades of grass round the camera: a lattice that travels with it, each tuft keeping its own place in the world
 const BLADE_V=COURSE+`
 in vec4 aCell; // cell x, cell z, lattice step, reach
-uniform sampler2D tField;uniform vec4 uFieldA;uniform vec4 uWind;out vec4 vG; // site point, height up the blade, kind
+uniform sampler2D tField;uniform vec4 uFieldA;uniform vec4 uWind;out vec4 vG;out float vDim; // site point, height up the blade, kind | what the running horses leave of the light
 vec2 h2(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.xx+q.yz)*q.zy);}
 void displace(inout vec3 p,inout vec3 n){
  float st=aCell.z;vec2 c=floor(uEye.xz/st)+aCell.xy,r=h2(c+st*13.7),r2=h2(c*1.31+7.7),w=(c+r)*st;float d=distance(w,uEye.xz);
@@ -381,20 +408,20 @@ void displace(inout vec3 p,inout vec3 n){
  float in0=st<.3?1.:smoothstep(4.6,6.4,d),keep=(1.-smoothstep(aCell.w*.35,aCell.w,d))*in0;float k=smoothstep(r2.x*.8,r2.x*.8+.2,keep)*(1.-uCo.y);H*=k*(.7+.6*r2.y);
  vec2 e=normalize(uEye.xz-w+1e-4);float a=(r.y-.5)*1.9;e=mat2(cos(a),sin(a),-sin(a),cos(a))*e;vec2 t=vec2(e.y,-e.x),q=t*(.18+.13*st);
  if(H>.012)for(float i=-1.;i<2.;i+=2.){vec2 o=w+q*i;vec4 g=texture(tField,(vec2(o.x,-o.y)-uFieldA.xy)*uFieldA.zw);if(abs(uCo2.w<.5?g.g:uCo2.w<1.5?g.b:g.a)<.012)H=0.;}
- if(H<.012){p=vec3(w.x,-99.,w.y);vG=vec4(0.);return;}
+ if(H<.012){p=vec3(w.x,-99.,w.y);vG=vec4(0.);vDim=1.;return;}
  float up=p.y,sway=(sin(uTime*1.9+w.x*.55+w.y*.4)*.5+sin(uTime*3.7+w.x*1.9)*.2+.35)*uWind.z;
  vec2 b=w+t*p.x*(.42+.3*st)+e*(up*H*.35*(r.x-.5))+uWind.xy*sway*H*.55*up*up;
- p=vec3(b.x,f.r+.035+up*H,b.y);n=normalize(vec3(e.x*.45,1.,e.y*.45));vG=vec4(w.x,-w.y,up,r2.x);
+ p=vec3(b.x,f.r+.035+up*H,b.y);n=normalize(vec3(e.x*.45,1.,e.y*.45));vG=vec4(w.x,-w.y,up,r2.x);vDim=herd(vec3(w.x,f.r,w.y));
 }`
 const BLADE_F=FLOOD+`
-in vec4 vG;uniform sampler2D tBlade;
+in vec4 vG;in float vDim;uniform sampler2D tBlade;
 void surface(inout Surf s){
  vec4 t=texture(tBlade,vec2(vUv.x+floor(vG.w*8.)*.125,vUv.y),uBias);if(t.a<.42)discard;
  vec3 c=vTint.rgb;float w=fract(vG.w*7.3),far=smoothstep(3.5,11.,distance(vP,cameraPosition)),dry=uCo2.w<.5?.42:uCo2.w<1.5?.3:0.;
  if(w<2.*dry*smoothstep(.44,.70,fbm2(vG.xy*.075+11.)+.34*(fbm2(vG.xy*.62+3.)-.5)))discard; // the same bare patches as on the ground
  s.alb=mix(vec3(1.),t.rgb/vec3(.0709,.1224,.0301),.75)*vec3(.100,.146,.043)*turfTone(vG.xy)*mix(mix(.74,1.22,vG.z),1.12,far)*(w>.94?vec3(1.5,1.2,1.05):vec3(1.));s.ao=mix(mix(.82,1.,vG.z),1.,far);
- vec3 V=normalize(cameraPosition-vP);s.n=normalize(vec3(V.x*.35,1.,V.z*.35));s.ng=s.n;s.rough=.78;s.f0=.022;s.trans=.35;s.alb*=1.-.25*uScene.x;s.rough=mix(s.rough,.66,uScene.x);
- s.emit+=s.alb/PI*max(vec3(0.),flood(vP,vec3(0.,1.,0.),1.)*1.15-lamps(vP,vec3(0.,1.,0.))-spill(vP,vec3(0.,1.,0.)));
+ vec3 V=normalize(cameraPosition-vP);s.n=normalize(vec3(V.x*.35,1.,V.z*.35));s.ng=s.n;s.rough=.78;s.f0=.022;s.trans=.35;s.alb*=(1.-.25*uScene.x)*mix(1.,vDim,.55);s.rough=mix(s.rough,.66,uScene.x);
+ s.emit+=s.alb/PI*max(vec3(0.),flood(vP,vec3(0.,1.,0.),1.)*1.15*vDim-lamps(vP,vec3(0.,1.,0.))-spill(vP,vec3(0.,1.,0.)));
 }
 `
 // ---- people in the stands: rows of figures cut out of long strips
@@ -424,7 +451,6 @@ void surface(inout Surf s){
 `
 // ---- the ground: one sheet of quads and triangles per era
 const Z={turf:0,rough:1,paved:2,field:3,pitch:4,nullah:5,sand:6,ring:7}
-const PLAIN=[124,150,95,0] // square root of a neutral grass tint; the shader multiplies by the texture
 const GRASS=c=>[...tone(c),0],PAVE=(m,c)=>[...tone(c),MAT[m]]
 const UP=[0,1,0]
 class Sheet{
@@ -698,6 +724,14 @@ function sub(P,s0,s1){const L=lens(P),at=s=>{let i=1;while(i<P.length-1&&L[i]<s)
 function bays(k,P,step,fn,gap=0){let n=0;for(let i=0;i<P.length-1;i++)k.side(...P[i],...P[i+1],0,L=>{const m=max(1,Math.round((L-gap)/step)),w=(L-gap)/m;for(let b=0;b<m;b++)fn(gap/2+b*w,gap/2+(b+1)*w,n++,b===m-1)})}
 const rowsUp=(o,z,n,run,rise)=>{const p=[];for(let i=0;i<n;i++){p.push([o-i*run,z+i*rise],[o-i*run,z+(i+1)*rise])}return p}
 const flip=P=>[...P].reverse()
+// What makes stairs out of a slope of steps: flights with half a step between two rows, their edges painted white, a pipe to hold on to, and
+// the dirt that stays in the corner of every row. o, z: foot of the first riser; then rows, their depth and height; metres between two flights.
+function flights(k,P,o,z,n,run,rise,step,tone,at=.5){
+ k.mat('concrete',vary(k,tone,0).map(v=>v*.8));for(let r=1;r<n;r++)k.sweep([[o-r*run+.13,z+r*rise+.008],[o-r*run+.008,z+r*rise+.008],[o-r*run+.008,z+r*rise+.075]],P,0,{ends:false})
+ bays(k,shift(P,o),step,(a,b)=>{const x=mix(a,b,at)+.02;k.mat('concrete',vary(k,tone,.07));for(let r=0;r<n;r++)k.box(x-.55,(r-.5)*run,z+r*rise,x+.55,r*run+.01,z+(r+.5)*rise,'bk')
+  k.fine(()=>{k.mat('paint','#d2cec2');for(let r=0;r<n;r++)for(const q of [0,.5])k.box(x-.55,(r-.5+q)*run-.008,z+(r+.5+q)*rise-.045,x+.55,(r-.5+q)*run+.05,z+(r+.5+q)*rise+.006,'bklr')
+   k.mat('iron','#8d938f');const p=(r,h)=>[x,(r+.5)*run,z+(r+1)*rise+h];k.tube([p(0,.95),p(n-1,.95)],.026,5);for(let r=0;r<n;r+=r<n-3?3:max(1,n-1-r))k.cylinder(...p(r,0),z+(r+1)*rise+.95,.024,.024,5,{caps:false})})})
+}
 const fbm1=x=>.5+.28*sin(x)+.16*sin(x*2.7+1.3)+.09*sin(x*6.1+.4) // a slow wave between 0 and 1
 const vary=(k,c,a)=>{const f=1+(k.rand()-.5)*2*a;return tone(c).map(v=>min(255,v*f))} // no two clipped lengths have quite the same green
 
@@ -726,8 +760,8 @@ function matsheds(C){
 // 1919: a stand of masonry near the bend, three open storeys between piers with three small domed turrets on the front (postcard of the
 // twenties). It served until the stands of 1931 were begun.
 function stand19(C){
- const k=new Kit({name:'stand of 1919',seed:19,detail:C.detail,style:'grow',birth:(x,y,z)=>sat((z+2.6)/20)*.92}),wall='#cfc7b5',trim='#dcd5c5',S=lens(FRONT),P=sub(FRONT,S[3]+42,S[4]+18)
- k.mat('concrete','#a39c8e');k.sweep([[4.6,FLOOR],...rowsUp(4.6,FLOOR,5,.8,.34),[-.6,FLOOR+1.7]],P,0)
+ const k=new Kit({name:'stand of 1919',seed:19,detail:C.detail,style:'grow',birth:(x,y,z)=>sat((z+2.6)/20)*.92}),wall='#cfc7b5',trim='#dcd5c5',S=lens(FRONT),P=sub(FRONT,S[3]+42,S[4]+18);k.soil=[.5,.15] // rain has run down its cornices
+ k.mat('concrete','#a39c8e');k.sweep([[4.6,FLOOR],...rowsUp(4.6,FLOOR,5,.8,.34),[-.6,FLOOR+1.7]],P,0);flights(k,P,4.6,FLOOR,5,.8,.34,11,'#a39c8e')
  const z0=FLOOR+1.7,H=4.1,D=11
  for(let t=0;t<3;t++){const z=z0+t*H;k.mat('stucco',wall);k.sweep([[-D,z-.35],[0,z-.35],[0,z],[-D,z]],P,0);k.mat('timber','#6b5b47');k.sweep([[-1.6,z],...rowsUp(-1.6,z,5,.9,.3),[-6.2,z+1.5]],P,0);k.mat('stucco','#8a806f');k.sweep([[-6.2,z+1.5],[-6.2,z+H-.35]],P,0,{ends:false})
   k.mat('stucco',trim);k.sweep([[.12,z-.42],[.22,z-.3],[.22,z-.12],[.02,z]],P,0,{ends:false});bays(k,P,3.7,(a,b)=>{k.mat('stucco',wall);k.box(a-.3,0,z,a+.3,.55,z+H-.35,'tb');k.box(a+.3,.05,z+H-.95,b-.3,.4,z+H-.35,'t');k.mat('stucco',trim);k.box(a-.36,-.07,z+H-1.05,a+.36,.6,z+H-.9,'');k.box(a+.3,.08,z+.86,b-.3,.36,z+1,'');k.fine(()=>{const n=9;for(let i=0;i<n;i++){const x=mix(a+.3,b-.3,(i+.5)/n);k.box(x-.06,.16,z,x+.06,.28,z+.86,'tb')}})})}
@@ -744,13 +778,13 @@ function stand19(C){
 // the clock tower and the end beside it for the stand of 1955, the hospital end in 1960, the others in 1967-69.
 function stands31(C){
  const S=lens(FRONT),birth=(x,y,z)=>sat((z+2.6)/30)*.92,white='#ddd7c8',shade='#b9b2a2',RED='#9a5a44',FC=-1.55
- let k,crowd;const kit=(name,seed,b=birth)=>k=new Kit({name,seed,detail:C.detail,style:'grow',birth:b}),stands=(a,b,c)=>C.kits.push({b:C.raise(k,{probe:true}),set:p=>span(p,[1.326,1.392])*(1-span(p,[a,b])),lift:c||5})
+ let k,crowd;const kit=(name,seed,b=birth)=>{k=new Kit({name,seed,detail:C.detail,style:'grow',birth:b});k.soil=[.42,.12]},stands=(a,b,c)=>C.kits.push({b:C.raise(k,{probe:true}),set:p=>span(p,[1.326,1.392])*(1-span(p,[a,b])),lift:c||5})
  // The line of 1931 ran straight on where the later stands bend. at(s,b): s metres along it, b metres behind it
  const F0=FRONT[0],U=[.99547,.09509],at=(s,b)=>[F0[0]+U[0]*s-U[1]*b,F0[1]+U[1]*s+U[0]*b],run=(s0,s1,b)=>[at(s0,b),at(s1,b)]
  // A wall slab in the plane of an end: points [metres from its left end, z], seen from both sides
  const slab=(p,t=.3)=>k.one(()=>{k.face(p.map(([x,z])=>[x,0,z]));k.face(p.map(([x,z])=>[x,t,z]).reverse());p.forEach((a,i)=>{const b=p[(i+1)%p.length];k.face([[a[0],0,a[1]],[a[0],t,a[1]],[b[0],t,b[1]],[b[0],0,b[1]]])})})
  const BACK31=16.7,long=(s0,s1,ends)=>{const P=run(s0,s1,0),Q=flip(run(s0,s1,BACK31))
-  k.mat('concrete','#b5ae9f');k.sweep([[-3,FC-.4],...rowsUp(-3,FC,13,.577,.37),[-12.4,FC+4.81]],P,0)
+  k.mat('concrete','#b5ae9f');k.sweep([[-3,FC-.4],...rowsUp(-3,FC,13,.577,.37),[-12.4,FC+4.81]],P,0);flights(k,P,-3,FC,11,.577,.37,10,'#b5ae9f')
   k.mat('stucco','#6f675a');k.sweep([[-12.4,FC+4.81],[-12.4,8.5]],P,0,{ends:false});k.mat('stucco',white);bays(k,shift(P,-7.6),5,a=>{k.box(a-.2,0,FC+2.9,a+.2,.4,8.5,'tb');k.box(a-.2,4,FC+4.8,a+.2,4.3,8.5,'tb')})
   // lower gallery: white front, blinds above it that leave a slot open
   k.sweep([[-BACK31,8.45],[-7.1,8.45],[-7,8.6],[-7,10.35],[-7.18,10.35],[-7.18,8.9]],P,0);k.mat('timber','#6e5e4a');k.sweep([[-7.18,8.9],...rowsUp(-8.1,8.9,4,.95,.36),[-12.6,10.4]],P,0);k.mat('stucco','#857c6c');k.sweep([[-12.58,10.3],[-12.58,11.7]],P,0,{ends:false})
@@ -771,7 +805,7 @@ function stands31(C){
  const court=(s0,s1,a,b)=>{k.mat('concrete','#b9b2a4');const R=[at(s0,a),at(s1,b),at(s1,BACK31),at(s0,BACK31)];k.prism(R,FLOOR-.3,FC);k.mat('stucco',white);k.sweep([[.06,FLOOR-.3],[.06,FC+.12],[-.3,FC+.12],[-.3,FC]],[R[0],R[1]],0)}
  // The others: open lower steps, a hall behind columns, two or three raked tiers under a low tiled roof with a white edge
  const stand=(s0,s1,tiers,h,deep=13,awning)=>{const P=sub(FRONT,s0,s1)
-  k.mat('concrete','#a49d8f');k.sweep([[5.6,FLOOR],...rowsUp(5.6,FLOOR,6,.8,.36),[.2,FLOOR+2.16]],P,0)
+  k.mat('concrete','#a49d8f');k.sweep([[5.6,FLOOR],...rowsUp(5.6,FLOOR,6,.8,.36),[.2,FLOOR+2.16]],P,0);flights(k,P,5.6,FLOOR,6,.8,.36,12,'#a49d8f')
   k.mat('stucco',white);const z0=FLOOR+4.6,step=(h-z0-1.4)/tiers
   k.sweep([[-5.2,FLOOR],[-5.2,z0-.3]],P,0,{ends:false})
   for(let t=0;t<tiers;t++){const z=z0+t*step,o=.6-t*1.1,n=min(8,floor((step+1.2)/.44));k.sweep([[-9,z-.35],[o,z-.35],[o,z+.95],[o-.16,z+.95],[o-.16,z]],P,0)
@@ -850,9 +884,9 @@ function stands57(C){
  const birth=(x,y,z)=>sat((z+2.6)/31)*.9
  for(const [group,list] of [['stand of 1955',[0]],['stand of 1961',[1,2]],['stands of 1967 and 1969',[3,4,5]]]){
   const k=new Kit({name:group,seed:57,detail:C.detail,style:'grow'}),cream='#cfc6b2',conc='#a89f90',lo=min(...list.map(i=>BLOCKS57[i][2])),hi=max(...list.map(i=>BLOCKS57[i][3]))
-  for(const i of list){const [s0,s1,a,b]=BLOCKS57[i],name='block'+i,P=sub(FRONT,s0+.15,s1-.15),B0=BACK,q=shift(P,-14.5),n=i?7:9,H=3.75,z0=FLOOR+4.3,share=(b-a)/(hi-lo),off=(a-lo)/(hi-lo);k.auto=(x,y,z)=>min(.95,off+share*birth(x,y,z)*.95)
+  for(const i of list){const [s0,s1,a,b]=BLOCKS57[i],name='block'+i,P=sub(FRONT,s0+.15,s1-.15),B0=BACK,q=shift(P,-14.5),n=i?7:9,H=3.75,z0=FLOOR+4.3,share=(b-a)/(hi-lo),off=(a-lo)/(hi-lo);k.soil=[.62,.15];k.auto=(x,y,z)=>min(.95,off+share*birth(x,y,z)*.95)
    const top=z0+n*H
-   k.mat('concrete',conc);k.sweep([[9.5,FLOOR],...rowsUp(9.5,FLOOR,10,.85,.36),[.6,FLOOR+3.6]],P,0)
+   k.mat('concrete',conc);k.sweep([[9.5,FLOOR],...rowsUp(9.5,FLOOR,10,.85,.36),[.6,FLOOR+3.6]],P,0);flights(k,P,9.5,FLOOR,10,.85,.36,14.4,conc,0)
    for(let r=0;r<10;r++){const A=shift(P,9.1-r*.85);for(let e=0;e<P.length-1;e++)C.row(name,()=>[...A[e],FLOOR+(r+1)*.36],()=>[...A[e+1],FLOOR+(r+1)*.36])}
    for(let t=0;t<n;t++){const z=z0+t*H,o=1.6-t*.35,m=5;k.mat('concrete',t%2?cream:conc)
     k.sweep([[-14.5,z-.32],[-1.5,z-.32],[o,z-.2],[o,z+.55],[o-.14,z+.55],[o-.14,z],...rowsUp(o-1,z,m,.8,.34),[-14.5,z+m*.34]],P,0)
@@ -881,17 +915,35 @@ function stands57(C){
  k.mat('stucco','#c9c1b0');for(const [A,B] of [[Q[Q.length-1],P[0]],[P[P.length-1],Q[0]]])k.side(...A,...B,FLOOR,L=>k.box(0,-.1,0,L,.25,top-FLOOR+1.1,''));k.prism([...shift(P,.1),...flip(shift(BENDBACK,-.1))],top-.3,top,{sides:false});k.sweep([[.12,top-.3],[.12,top+1.1],[-.15,top+1.1],[-.15,top]],[...P,...Q],0,{closed:true});k.mat('panel','#9b9c97');for(let i=0;i<4;i++)k.frame(...lerp2(P[1+i%4],Q[4-i%4],.5),top,i*17,()=>{k.box(-3,-2,0,3,2,2.6);k.cylinder(4.4,0,0,1.8,.7,.7,12)})
  C.kits.push({b:C.raise(k,{probe:true}),set:p=>span(p,[3.292,3.357])*(1-span(p,[4.165,4.24])),lift:4})
 }
+// The low building at the hospital's end of the stands, a hand's breadth outside the plain block of the survey: windows under the coping, steel doors and
+// louvres below, a canopy to the street, rain pipes. Its ground falls from the street to the track.
+const LODGE=[[209.65,-58.1],[205.35,-58.1],[205.35,-49.35],[191.5,-53.2],[190.6,-72.65],[209.65,-73.35]]
+function lodge(k,wall,trim,late){
+ for(let e=0;e<5;e++)k.side(...LODGE[e],...LODGE[e+1],FLOOR,L=>{
+  const n=max(1,Math.round(L/3.15)),w=L/n,at=i=>(i+.5)*w,ground=x=>e<3?1.62:e===3?1.62-1.15*x/L:.34,kind=i=>e<2?0:e===2?i===1?1:late&&i>1?3:0:[2,0,1,2,0,2][i%6],H=[]
+  for(let i=0;i<n;i++){const x=at(i),g=ground(x),t=kind(i);H.push({x:x-1.05,z:6.4,w:2.1,h:1.4,depth:.2});if(t===1)H.push({x:x-.8,z:g+.12,w:1.6,h:2.3,depth:.16});if(t===2)H.push({x:x-.95,z:3.3,w:1.9,h:1.15,depth:.16});if(t===3)H.push({x:x-1.3,z:g+.12,w:2.6,h:2.9,depth:.16})}
+  k.mat(...wall);k.stained(.55,()=>k.wall(0,-.3,L,9.2,H),.6)
+  k.mat('concrete','#9a9488');k.box(-.12,-.14,9.2,L+.12,.45,9.5,'');k.box(-.05,-.05,9.11,L+.05,.02,9.2,'k');k.mat(...trim);k.box(0,-.05,5.92,L,0,6.14,'');k.box(0,-.06,8.3,L,0,8.42,'')
+  for(let i=0;i<n;i++){const x=at(i),g=ground(x),t=kind(i)
+   k.window(x-1.05,6.4,2.1,1.4,{y:.1,cols:3,rows:late?1:2,type:late?'curtain':'old',colour:late?'#7d827f':'#b9b5a8',v0:5.2})
+   if(t===1){k.mat('panel',late?'#5d6a64':'#4d6152');k.box(x-.8,.1,g+.12,x+.8,.16,g+2.42,'k');k.mat('iron','#2c2f2c');k.box(x-.012,.088,g+.14,x+.012,.1,g+2.4,'k');k.fine(()=>{for(const u of [-.12,.09])k.box(x+u,.05,g+1.1,x+u+.03,.09,g+1.28,'k');for(const u of [-.62,.2])k.box(x+u,.085,g+.3,x+u+.42,.1,g+.75,'k')});k.mat('concrete','#8f8a7e');k.box(x-1,-.35,g-.3,x+1,.1,g+.12,'b')}
+   if(t===2){k.mat('panel','#1b1d1b');k.box(x-.95,.13,3.3,x+.95,.16,4.45,'k');k.mat('panel',late?'#8b908d':'#7c8278');k.louvre(x-.95,3.3,1.9,1.15,{y:.02,deep:.09,pitch:.14})}
+   if(t===3){k.glass(x-1.3,g+.12,x+1.3,g+3.02,{y:.13,type:'lobby',v0:g});k.mat('alu','#9a9d9b');for(const u of [-1.3,-.03,1.24])k.box(x+u,.06,g+.12,x+u+.06,.13,g+3.02,'tbk');k.box(x-1.3,.06,g+2.35,x+1.3,.13,g+2.41,'k')}}
+  if(e===2){k.mat('concrete','#a39c8e');k.box(w*(late?0:1)-.2,-1.5,4.85,late?L-.2:w*2+.2,0,5.03,'')}
+  k.mat('iron','#8b887d');for(const x of e<2?[]:[w+.02,L-w-.02]){const g=ground(x);k.box(x-.13,-.19,8.45,x+.13,0,8.75,'');k.tube([[x,-.10,8.45],[x,-.10,8.2],[x,-.10,g+.15],[x,-.24,g+.03]],.05,6)}})
+ k.mat('concrete','#8d877b');for(const [a,b,c,d] of [[191.2,-73,209.3,-58.4],[192,-58.4,205.1,-53.3]])k.box(a,b,FLOOR+8.2,c,d,FLOOR+8.3,'')
+}
 // 1995: the same frames extended toward the track and closed with glass. Curved ends, green-grey balcony bands, a long cantilever roof.
 function stands95(C){
  const frame=new Kit({name:'stands of 1995, frame',seed:94,detail:C.detail,style:'grow',birth:(x,y,z)=>sat((z+2.6)/44)*.72+.2*sat((x-205)/400)}),skin=new Kit({name:'stands of 1995',seed:95,detail:C.detail,style:'pop',birth:(x,y,z)=>sat((z+2.6)/44)*.5+.42*sat((x-205)/400)})
- const band='#8fa097',white='#dcd8cd',cream='#cfc7b4',grey='#8d8f8c'
+ const band='#8fa097',white='#dcd8cd',cream='#cfc7b4',grey='#8d8f8c';skin.soil=[.3,0]
  const one=(P,B,base,levels,top,deep,ends)=>{
   const H=levels[1]-levels[0],k=frame,s=skin,fine=(fn,l=.5)=>s.fine(fn,l),Q=flip(B),glassLine=-5.8,inner=shift(P,glassLine),L=lens(P),len=L[L.length-1]
   // Frame: columns, floors, lift cores
   k.mat('concrete','#a59d90');for(const z of [base,...levels])k.prism([...inner,...Q],z-.42,z-.02,{bottom:true});for(const o of [glassLine-.5,-11.5])bays(k,shift(P,o),7.2,x0=>k.box(x0-.32,-.32,FLOOR,x0+.32,.32,top-1,'tb'))
   bays(k,shift(P,-10),50,(a,b)=>{const m=(a+b)/2;k.box(m-4,0,FLOOR,m+4,5.6,top+2.2,'b')})
   // Lower tier: open steps from the lawn to the first floor, with aisles
-  k.mat('concrete','#b0a99b');const n=14,low=FLOOR+2.4,rise=(levels[1]-.4-low)/n,run=10.8/n;k.sweep([[5,FLOOR],[5,low],...rowsUp(5,low,n,run,rise),[glassLine,levels[1]-.4]],P,0)
+  k.mat('concrete','#b0a99b');const n=14,low=FLOOR+2.4,rise=(levels[1]-.4-low)/n,run=10.8/n;k.sweep([[5,FLOOR],[5,low],...rowsUp(5,low,n,run,rise),[glassLine,levels[1]-.4]],P,0);flights(k,P,5,low,n,run,rise,14.4,'#b0a99b',0)
   s.mat('stonepanel',cream);s.sweep([[5.06,FLOOR],[5.06,low+1],[4.9,low+1.02],[4.9,low]],P,0)
   const seats=(o,z,rows,ru,ri,colour)=>{for(let r=0;r<rows;r++){const y=o-r*ru-ru*.62,h=z+(r+1)*ri,A=shift(P,y);fine(()=>{s.mat('plastic',colour);bays(s,A,7.2,(a,b)=>{const u=a+.62,v=b-.62;s.face([[u,-.2,h+.38],[v,-.2,h+.38],[v,.22,h+.38],[u,.22,h+.38]]);s.face([[u,.2,h+.38],[v,.2,h+.38],[v,.24,h+.8],[u,.24,h+.8]])},.6)},.7);for(let i=0;i<P.length-1;i++)C.row(3,()=>[...A[i],h],()=>[...A[i+1],h])}}
   seats(5,low,n,run,rise,'#6f8387')
@@ -906,7 +958,8 @@ function stands95(C){
   s.mat('paintwall',white);bays(s,shift(P,.05),14.4,(a,b,c,end)=>{for(let t=2;t<levels.length;t++){const z=levels[t];s.box(a-.12,.1,z-.45,a+.12,5.8,z+2.4,'kb')}})
   // Roof
   k.mat('steel','#9da1a1');bays(k,P,7.2,a=>k.one(()=>{for(const [x,f] of [[a-.14,0],[a+.14,1]]){const q=[[x,-4.9,top-.45],[x,5.8,top-1.1],[x,11,top-1.3],[x,11,top-.5],[x,-4.9,top-.3]];k.face(f?q:flip(q))}k.face([[a-.14,-4.9,top-.45],[a-.14,5.8,top-1.1],[a+.14,5.8,top-1.1],[a+.14,-4.9,top-.45]])}))
-  s.mat('panel','#c9cbc7');s.sweep([[-17,top-.7],[-5.8,top-.62],[5,top-.3],[5.2,top-.22],[5.2,top+.1],[5,top+.2],[-6,top+.35],[-17,top+.1]],P,0)
+  s.mat('panel','#c9cbc7');s.sweep([[-17,top-.7],[-5.8,top-.62],[5,top-.3],[5.2,top-.22],[5.2,top+.1],[5,top+.2]],P,0)
+  s.mat('panel','#a4a7a2');s.sweep([[5,top+.2],[-6,top+.35],[-17,top+.1]],P,0,{ends:false});s.fine(()=>{s.mat('panel','#969a95');for(const [o,z0,z1] of [[-.5,.22,.36],[-11.5,.36,.11]])bays(s,shift(P,o),1.2,a=>s.face([[a,-5.45,top+z0],[a+.09,-5.45,top+z0],[a+.09,5.45,top+z1],[a,5.45,top+z1]]))},.6)
   s.fine(()=>{s.mat('panel','#5d6265');bays(s,shift(P,4.4),7.2,(a,b)=>{for(const u of [.3,.7]){const x=mix(a,b,u);s.box(x-.35,-.2,top-.72,x+.35,.35,top-.34,'')}});s.mat('lamp','#fff6e6');bays(s,shift(P,4.4),7.2,(a,b)=>{for(const u of [.3,.7]){const x=mix(a,b,u);s.face([[x-.3,-.21,top-.68],[x+.3,-.21,top-.68],[x+.3,-.21,top-.4],[x-.3,-.21,top-.4]])}})})
   // Street side: offices with ribbon windows, piers, louvred plant floors
   const lv=[base,...levels];for(let t=0;t<lv.length;t++){const z=lv[t],z1=t<lv.length-1?lv[t+1]:top-.8,plant=t===lv.length-1;s.mat('paintwall',t%3===2?band:cream);s.sweep([[0,z-.44],[0,z+1.05],[-.18,z+1.08]],Q,0,{ends:false});bays(s,Q,3.6,(a,b,c)=>{if(plant||t===0&&c%3){s.mat('panel',grey);fine(()=>{for(let h=z+1.1;h<z1-.5;h+=.42)s.face([[a,.02,h],[b,.02,h],[b,.16,h+.36],[a,.16,h+.36]])});s.box(a,.17,z+1.05,b,.2,z1-.44,'kb')}else{s.glass(a+.04,z+1.06,b-.04,z1-.44,{y:.16,type:'curtain',tint:'#7d9393',v0:z,seed:((c*29+t*7)%83)/83});fine(()=>{s.mat('alu','#8e9291');s.box(a-.04,.02,z+1.06,a+.04,.18,z1-.44,'tb')})}})}
@@ -921,8 +974,7 @@ function stands95(C){
  one(FRONT,BACK,FLOOR+.4,lv(2.2,8,4.3),39.2,17,[1,0]);one(BEND,BENDBACK,FLOOR+.4,lv(2.6,8,4.45),40.7,15,[2,2])
  // The slot between the two stands is closed by a glazed stair hall
  skin.side(...FRONT[5],...BEND[0],0,L=>{skin.mat('paintwall',white);skin.box(0,5,FLOOR,L,16,34,'');for(let i=0;i<8;i++)skin.glass(.4,1+i*4.1,L-.4,4.4+i*4.1,{y:4.94,type:'curtain',tint:'#8ba09f'})})
- // Low entrance building at the Wong Nai Chung Road end
- skin.frame(200,-62.8,FLOOR+1.6,5.4,()=>{skin.mat('paintwall',cream);skin.box(-5.5,-4.5,0,5.5,6.5,6.7);skin.mat('panel',band);skin.box(-6.2,-5.2,5.7,6.2,7,6.1,'');for(let i=0;i<3;i++)skin.glass(-4.8+i*3.3,.5,-1.9+i*3.3,4.6,{y:-4.53,type:'lobby'})})
+ lodge(skin,['paintwall',cream],['panel',band],true)
  C.kits.push({b:C.raise(frame,{probe:true}),set:p=>span(p,[4.18,4.32]),lift:3},{b:C.raise(skin,{probe:true}),set:p=>span(p,[4.25,4.41]),lift:2})
 }
 
@@ -1071,6 +1123,7 @@ function furniture(C){
   m.mat('panel','#35523f');m.box(-2.05,-2.05,10.75,2.05,2.05,10.87,'');m.box(-1.98,-1.98,10.87,1.98,1.98,10.92,'b');m.mat('iron','#1f2a23');m.box(-2.09,-2.09,10.70,-2.03,2.09,10.80,'');m.box(-2.08,-2.0,.2,-2.02,-1.94,10.7,'tb')
   // ship's ladder inside the legs with its hatch, lamp, aerial, number
   m.mat('iron',G);m.box(.52,-.6,.1,.56,-.54,8.3,'tb');m.box(1.0,-.6,.1,1.04,-.54,8.3,'tb');for(let z=.4;z<8.2;z+=.31)m.box(.56,-.59,z,1.0,-.55,z+.03,'lrb');m.mat('panel','#565b5e');m.box(-.2,-2.3,10.45,.2,-2.05,10.72,'');m.mat('iron','#7f8580');m.box(1.3,1.3,10.9,1.33,1.33,13.4,'b');for(const z of [12.4,13])m.box(1.0,1.305,z,1.63,1.325,z+.02,'');m.mat('paint','#d9d5c8');m.box(-.55,-1.64,8.55,.55,-1.627,9.05,'k')})
+ lodge(m,['stucco','#d3ccbc'],['concrete','#a8a193'],false)
  m.frame(...today(37,-150.6),43,()=>{m.mat('concrete','#9d978a');m.box(-.3,-.9,-.1,7.9,2.9,.10,'b');m.mat('panel','#234b36');m.stained(.5,()=>m.box(0,0,.10,7.6,2.6,2.5,'b'),.5);m.fine(()=>{for(let i=1;i<19;i++)m.box(i*.4-.025,-.02,.12,i*.4+.025,0,2.48,'kb')});m.mat('panel','#3a6450');m.box(-.35,-.75,2.5,7.95,2.95,2.60,'');m.box(-.35,-.78,2.42,7.95,-.72,2.62,'');m.mat('panel','#1c3227');m.box(.6,-.045,.12,1.5,-.02,2.1,'k');m.mat('satin','#1d2523');for(const x of [2.2,3.9,5.6])m.box(x,-.04,1.1,x+1.2,-.02,2.0,'k');m.mat('paint','#d9d5c8');for(const x of [2.2,3.9,5.6]){m.box(x-.05,-.055,1.05,x+1.25,-.02,1.1,'k');m.box(x+.57,-.05,1.1,x+.63,-.02,2.0,'ktb')}m.mat('timber','#6b563a');m.box(6.9,-.32,.10,7.5,-.04,.62,'b')})
  {const at=(x,y,d,fn)=>m.frame(x,y,FLOOR+.055,d,fn),pits=(k,step)=>{const n=Math.round(loops.now.L/step);for(let i=0;i<n;i++){const q=loops.now.at((i+.37)*step,-.95);k.frame(q[0],q[1],level(q[0],q[1]),q[2]*180/PI,()=>{k.mat('concrete','#a39d90');k.box(-.42,-.27,-.05,.42,.27,.02);k.mat('iron','#26241f');k.box(-.34,-.19,.02,.34,.19,.024);k.mat('iron','#5e5a50');k.fine(()=>{for(let j=0;j<6;j++)k.box(-.33+j*.115,-.19,.024,-.27+j*.115,.19,.036,'')})})}};pits(m,34)
   // water tank on blocks with its stand pipe, garden taps with a coil of hose, benches along the fence, a roller and the bucket trolley for the white lines
@@ -1078,7 +1131,7 @@ function furniture(C){
    m.fine(()=>{m.mat('iron','#6a5b48');for(const s of [-1,1]){for(const u of [-1.38,-.47,.47,1.38])m.box(u-.025,s<0?-.75:.70,.46,u+.025,s<0?-.70:.75,1.74,'tb');m.box(-1.4,s<0?-.74:.70,1.08,1.4,s<0?-.70:.74,1.12,'b');m.mat('panel','#7f857c');for(const u of [-.93,0,.93])for(const z of [.52,1.18])m.box(u-.30,s<0?-.725:.70,z+.05,u+.30,s<0?-.70:.725,z+.46,'b');m.mat('iron','#6a5b48')}})},.25);m.mat('iron','#5b5348');m.box(-1.45,-.75,1.75,1.45,.75,1.79,'');m.box(.7,-.3,1.79,1.25,.3,1.84,'b');m.mat('paint','#d9d5c8');m.box(-.93-.2,-.735,1.36,-.93+.2,-.727,1.50,'b')
    m.mat('iron','#4c5450');m.tube([[1.5,0,1.4],[1.72,0,1.4],[1.72,0,.7],[1.72,0,.1]],.035,6)})
   for(const [x,y] of [[60,-139.6],[92,-131.6],[128,-131.4],[164,-133],[33,-166],[27,-190]])at(x,y,x*3,()=>{m.mat('iron','#5c645f');m.box(-.03,-.03,0,.03,.03,.95,'b');m.box(-.02,-.16,.86,.02,0,.90,'');m.mat('rubber','#2f6a48');for(const r of [.22,.27])m.tube(Array.from({length:10},(_,i)=>[r*cos(i*.628),.09+r*.1,.5+r*sin(i*.628)]),.018,5,true)})
-  m.frame(...SPRINKLER,level(...SPRINKLER),150,()=>{m.mat('iron','#59625c');for(const a of [90,210,330])m.tube([[.34*cos(a*PI/180),.34*sin(a*PI/180),0],[0,0,.56]],.012,4);m.cylinder(0,0,.40,.66,.028,.028,6);m.mat('gold','#8d7a44');m.tube([[-.05,0,.62],[.06,0,.68],[.24,0,.84]],.020,6);m.mat('rubber','#2f6a48');m.tube([[0,0,.42],[-.2,.05,.06],[-.7,.3,.03],[-1.6,.2,.03],[-2.8,.9,.03]],.022,5)})
+  m.frame(...SPRINKLER,level(...SPRINKLER),150,()=>{m.mat('iron','#59625c');for(const a of [90,210,330])m.tube([[.34*cos(a*PI/180),.34*sin(a*PI/180),0],[0,0,.56]],.012,4);m.cylinder(0,0,.40,.66,.028,.028,6);m.mat('gold','#8d7a44');m.tube([[-.05,0,.62],[.06,0,.68],[.24,0,.84]],.020,6);m.mat('rubber','#2f6a48');m.tube([[0,0,.42],[-.05,.01,.19],[-.16,.05,.06],[-.38,.15,.03],[-.70,.25,.03],[-1.08,.25,.03],[-1.45,.21,.03],[-1.83,.27,.03],[-2.18,.45,.03],[-2.50,.68,.03],[-2.8,.78,.03]],.022,5)})
   m.mat('timber','#6f5b41');for(const [x,y,d] of [[72,-136,16],[84,-134,8],[104,-133,2],[118,-133,0],[140,-134.4,-4],[176,-136.5,-6],[40,-154,52],[31,-172,68]])at(x,y,d,()=>{m.mat('concrete','#a39d90');for(const u of [-.75,.6])m.box(u,-.2,0,u+.14,.24,.42,'b');m.mat('timber','#6f5b41');m.fine(()=>{for(const v of [-.2,-.05,.1])m.box(-.95,v,.42,.95,v+.12,.465,'')})})
   at(55.5,-146,30,()=>{m.mat('iron','#7a5236');m.frame(0,0,.38,0,()=>m.one(()=>{for(let i=0;i<14;i++){const a=i/14*2*PI,e=(i+1)/14*2*PI,p=(g,z)=>[.38*cos(g),z,.38*sin(g)];m.face([p(a,-.6),p(e,-.6),p(e,.6),p(a,.6)].reverse());m.face([[0,-.6,0],p(a,-.6),p(e,-.6)]);m.face([[0,.6,0],p(e,.6),p(a,.6)])}}));m.mat('iron','#39382f');m.tube([[0,-.68,.38],[1.5,-.3,.95],[1.5,.3,.95],[0,.68,.38]],.025,5)})
   // clipped bushes along the fence, as in the photograph
@@ -1120,258 +1173,11 @@ function life(C){
  some([[-31.4,-148.4,40],[-30.8,-144,250],[-41.5,-146,120],[-43,-143,300],[30.7,-84,180],[54,-88,20]],'worker1950',2.98,3.1);some([[60,-122],[64,-119],[150,-113],[42,-131]],'coolie',-9,1.3);some([[70,-104],[71.4,-105]],'worker1930',1.4,2.9)
  for(const [x,y,n] of [[113,-161,12],[92,-230,14],[184,-259,12],[231,-285,10],[283,-310,12],[420,-276,12]])for(let i=0;i<n;i++)person(R.pick(['worker2000','visitor2000','visitor2000']),x+R.range(-24,24),y+R.range(-18,18),FLOOR+.055,{face:R()*360,from:4.45,to:99})
  const jog=pairs(city.course.other.find(o=>/jogging/.test(o.name)).pts);jog.forEach((p,i)=>{if(i%5===0)person('visitor2000',p[0]+.6,p[1],FLOOR+.055,{face:R()*360,from:4.45,to:99})})
+ // Race nights: along the outer rail of the bend they stand two and three deep, in groups with gaps between them, and look toward the field that comes out of it
+ {const l=loops.now,q=[0,0,0],T1=rng(406),acts=['scopes','cheer','stand','phone','photograph','cheerone','point','talk','fold','listen','stand','cheer','bag','behind'];for(let row=0;row<3;row++)for(let s=-1126;s<-986;s+=.50+.30*T1()){
+  const crowd=.5+.5*sin(s*.31+1.2)*sin(s*.083+.4);if(T1()>[.58+.40*crowd,.16+.60*crowd,.34*crowd][row])continue;l.at(s,WIDE+.62+row*.66+.24*T1(),q);if(!free(q[0],q[1],1.1))continue
+  person('street',q[0],q[1],level(q[0],q[1])+.01,{face:q[2]*180/PI-90+(T1()-.5)*46-12,act:acts[floor(T1()*acts.length)],night:1,from:4.45,to:99,seed:T1()})}}
  for(let i=0;i<30;i++){const s=8+R()*300,q=sub(FRONT,s,s+.4)[0];person('visitor2000',q[0],q[1]-7-R()*5,level(q[0],q[1]-8)+.01,{face:R()*360,from:4.45,to:99});if(i<16)person(i%3?'visitor1920':'coolie',q[0],q[1]-3-R()*3,level(q[0],q[1]-4)+.01,{face:R()*360,from:-9,to:1.3})}
-}
-// ---- horses and riders. Legs are tubes round chains of joints that the vertex shader folds; tables hold one stride of a gallop
-// in eight steps, starting where the hoof meets the ground (degrees; forward and folded are positive).
-const GAIT={fore:[30,-8,-40,-44,-20,12,38,44],knee:[0,0,8,54,90,78,32,5],fetlock:[-8,-35,-5,38,34,18,6,0],hip:[40,2,-32,-40,-14,22,48,52],stifle:[8,14,4,30,58,62,40,14],hock:[12,26,4,40,78,80,46,14]}
-const FORE=[.47,.32,.22],HIND=[.36,.44,.36,.2],FALL=[0,.15,.38,.53],STRIDE=6.8 // hind left, hind right, fore left, fore right
-const cyc=(a,f)=>{const x=(f-floor(f))*8,k=floor(x),t=x-k,p=a[(k+7)&7],q=a[k&7],r=a[(k+1)&7],s=a[(k+2)&7];return q+.5*t*(r-p+t*(2*p-5*q+4*r-s+t*(3*(q-r)+s-p)))}
-function hoofDepth(i,f){ // how far the hoof hangs below the ground line when the body stands at rest height
- const D=PI/180,q=f-FALL[i];if(i<2){const a=cyc(GAIT.hip,q)*.62+14,b=a-34-cyc(GAIT.stifle,q),h=cyc(GAIT.hock,q),c=b+26+h,d=c+18-h*.5;return 1.22-HIND[0]*cos(a*D)-HIND[1]*cos(b*D)-HIND[2]*cos(c*D)-HIND[3]*cos(d*D)}
- const a=cyc(GAIT.fore,q),b=a-cyc(GAIT.knee,q),c=b-cyc(GAIT.fetlock,q);return 1.02-FORE[0]*cos(a*D)-FORE[1]*cos(b*D)-FORE[2]*cos(c*D)
-}
-// Body height through the stride: whichever hoof is lowest stands on the ground, smoothed, with a little flight after the fore legs
-function bobTable(){let b=Array.from({length:16},(_,k)=>-min(...[0,1,2,3].map(i=>hoofDepth(i,k/16))));for(let n=0;n<3;n++)b=b.map((v,k)=>(b[(k+15)&15]+2*v+b[(k+1)&15])/4);return b}
-const HORSE_V=COURSE+`
-in vec4 aBone;in vec3 aCoat,aSilk,aTrim,aBy;in vec2 aGait; // part, colour, place along the leg or stiffness, open sky (2-3: hair by its freedom, 4-5: cloth) | place in the stride, number
-uniform float uBob[16];flat out vec3 vCoat,vSilk,vTrim;flat out float vNo;flat out int vSlot;out vec4 vPart;out vec3 vRest;
-float cyc(float a[8],float f){float x=fract(f)*8.,i=floor(x),t=x-i;int k=int(i);float p=a[(k+7)&7],q=a[k&7],r=a[(k+1)&7],s=a[(k+2)&7];return q+.5*t*(r-p+t*(2.*p-5.*q+4.*r-s+t*(3.*(q-r)+s-p)));}
-${Object.entries(GAIT).map(([k,v])=>`const float ${k.toUpperCase()}[8]=float[8](${v.map(x=>x.toFixed(1)).join(',')});`).join('\n')}
-vec2 dirOf(float a){return vec2(sin(a),-cos(a));}
-void displace(inout vec3 p,inout vec3 n){
- float f=aGait.x,x=fract(f)*16.;int k=int(x);float bob=mix(uBob[k&15],uBob[(k+1)&15],fract(x))-.02,pitch=.075*sin(6.2832*(f-.20));int part=int(aBone.x+.5);const float D=.0174533;vRest=p;
- if(part>2&&part<7){
-  int i=part-3;bool hind=i<2;float q=f-(i==0?${FALL[0].toFixed(2)}:i==1?${FALL[1].toFixed(2)}:i==2?${FALL[2].toFixed(2)}:${FALL[3].toFixed(2)});float A[4],L[4];vec2 j;
-  if(hind){float h=cyc(HOCK,q);A[0]=cyc(HIP,q)*.62+14.;A[1]=A[0]-34.-cyc(STIFLE,q);A[2]=A[1]+26.+h;A[3]=A[2]+18.-h*.5;L=float[4](${HIND.map(v=>v.toFixed(2)).join(',')});j=vec2(-.62+.05*sin(A[0]*D),1.22);}
-  else{A[0]=cyc(FORE,q);A[1]=A[0]-cyc(KNEE,q);A[2]=A[1]-cyc(FETLOCK,q);A[3]=A[2];L=float[4](${FORE.map(v=>v.toFixed(2)).join(',')},0.);j=vec2(.52+.13*sin(A[0]*D),1.02);}
-  float m=hind?4.:3.,t=min(aBone.z,m-.0001);int g=max(0,int(floor(t)));float r=t-float(g);for(int e=0;e<g;e++)j+=dirOf(A[e]*D)*L[e];
-  float a=r<0.?A[0]*mix(1.,.3,smoothstep(0.,-.35,r)):A[g];if(r>.7&&float(g)<m-1.)a+=(A[g+1]-A[g])*.5*smoothstep(.7,1.,r);if(r<.3&&g>0)a+=(A[g-1]-A[g])*.5*smoothstep(.3,0.,r);
-  vec2 c=j+dirOf((r<0.?A[0]*.3:A[g])*D)*L[g]*r;a*=D;vec2 u=vec2(cos(a),sin(a)),w=dirOf(a);vec3 o=vec3(c.x+u.x*p.x,c.y+u.y*p.x,p.z),N=vec3(u.x*n.x+w.x*n.y,u.y*n.x+w.y*n.y,n.z);p=o;n=N;
-  // The top of a leg moves with the body
-  float s=sin(pitch),z=cos(pitch);vec2 b=vec2(p.x*z-(p.y-1.2)*s,p.x*s+(p.y-1.2)*z+1.2);p.xy=mix(b,p.xy,smoothstep(.0,1.4,aBone.z));
- }else if(part==8){
-  // Clods fly from the hind hooves: thrown up and back, overtaken by the field, gone where they fall
-  float e=aBone.z,g=fract(f+e*.37),t=g*.62,go=fract(sin((floor(f+e*.37)+e*7.)*12.9898+aGait.y*78.233)*43758.5453),v=2.4+2.2*go;
-  vec3 o=vec3(-.95-t*(9.5+4.*go),.06+v*t-4.9*t*t,(e-.5)*.5+(go-.5)*2.*t);float w=t*(14.+9.*go),s=sin(w),c=cos(w);p.xy=mat2(c,s,-s,c)*p.xy;p*=step(.0,o.y)*(.6+1.1*go);n=vec3(0.,1.,0.);
-  p+=o;vPart=vec4(aBone.y,0.,aBone.x,1.);vSlot=int(aBone.y+.5);vCoat=aCoat;vSilk=aSilk;vTrim=aTrim;vNo=aGait.y;return;
- }else{
-  float free=aBone.w>1.5?aBone.w-(aBone.w>3.5?4.:2.):0.,beat=6.2832*f;
-  if(part==1){if(free>0.){p.x-=free*free*.02;p.y+=free*free*(.028*sin(beat-p.x*9.)+.012*sin(uTime*31.+p.x*23.));p.z+=free*.018*sin(uTime*23.+p.x*17.+aGait.y);}float a=(.10*sin(6.2832*(f-.06))-.05)*aBone.z,s=sin(a),c=cos(a);vec2 o=p.xy-vec2(.68,1.42);p.xy=vec2(o.x*c-o.y*s,o.x*s+o.y*c)+vec2(.68,1.42);n.xy=vec2(n.x*c-n.y*s,n.x*s+n.y*c);}
-  if(part==2){float w=aBone.z*aBone.z;p.y+=.13*w*sin(6.2832*(f-.35)-aBone.z*2.);p.z+=.10*w*sin(6.2832*f*.5+aGait.y)+free*w*.03*sin(uTime*19.+p.x*11.+p.y*31.);}
-  if(part==0&&free>0.){float w=free*sin(uTime*37.+p.x*21.+aGait.y*2.);p.z+=sign(p.z)*.012*max(w,-.3*free);}
-  if(part==9){ // reins: one end goes with the hands, the other with the head
-   float a=(.10*sin(6.2832*(f-.06))-.05),s=sin(a),c=cos(a);vec2 o=p.xy-vec2(.68,1.42),b=vec2(o.x*c-o.y*s,o.x*s+o.y*c)+vec2(.68,1.42),h=p.xy+vec2(.045*sin(6.2832*(f+.1)),-bob*.55-.02);
-   s=sin(pitch);c=cos(pitch);b=vec2(b.x*c-(b.y-1.2)*s,b.x*s+(b.y-1.2)*c+1.2);s=sin(pitch*.4);c=cos(pitch*.4);h=vec2(h.x*c-(h.y-1.2)*s,h.x*s+(h.y-1.2)*c+1.2);
-   p.xy=mix(h,b,aBone.z);p.y+=bob+.010*sin(beat*2.+p.x*5.)*sin(3.1416*aBone.z);vPart=vec4(aBone.y,aBone.z,aBone.x,1.);vSlot=int(aBone.y+.5);vCoat=aCoat;vSilk=aSilk;vTrim=aTrim;vNo=aGait.y;return;}
-  if(part==7){p.y-=bob*.55+.02;p.x+=.045*sin(6.2832*(f+.1))*aBone.z;if(free>0.)p+=n*free*(.009*sin(uTime*41.+p.x*34.+p.z*27.+aGait.y)+.005*sin(uTime*67.-p.x*71.));}
-  float s=sin(pitch)*(part==7?.4:1.),c=cos(pitch);p.xy=vec2(p.x*c-(p.y-1.2)*s,p.x*s+(p.y-1.2)*c+1.2);n.xy=vec2(n.x*c-n.y*s,n.x*s+n.y*c);
- }
- p.y+=bob;vPart=vec4(aBone.y,aBone.z,aBone.x,aBone.w);vSlot=int(aBone.y+.5);vCoat=aCoat;vSilk=aSilk;vTrim=aTrim;vNo=aGait.y;
-}`
-// Slots of colour: 0 coat, 1 hair, 2 silks, 3 cap, 4 white cloth, 5 leather, 6 skin, 7 saddle cloth, 8 hoof, 9 steel, 10 goggles, 11 eye, 12 sleeves, 13 turf
-const HORSE_F=FLOOD+`
-flat in vec3 vCoat,vSilk,vTrim;flat in float vNo;flat in int vSlot;in vec4 vPart;in vec3 vRest;uniform sampler2D tNo;
-// A soft furrow from a to b that runs out at both ends
-float cut(vec2 p,vec2 a,vec2 b,float w){vec2 q=p-a,d=b-a;float t=sat(dot(q,d)/dot(d,d));return exp(-sq(length(q-d*t)/w))*(.15+.85*sin(3.1416*t));}
-// What moves under the skin, seen from the side in metres: x forwards, y up. Shoulder and its blade, ribs, flank, thigh, neck, jaw and the veins.
-float sinews(vec2 p){
- vec2 e=p+.05*vec2(vnoise(p*4.)-.5,vnoise(p*4.+7.)-.5);
- float h=-.012*cut(e,vec2(.19,1.52),vec2(.30,1.02),.040)-.007*cut(e,vec2(.42,1.58),vec2(.63,1.20),.036)-.008*cut(e,vec2(.16,1.10),vec2(.52,1.04),.034)-.004*cut(e,vec2(.33,1.42),vec2(.28,1.14),.022);
- h+=-.011*cut(e,vec2(.66,1.22),vec2(1.27,1.62),.036)-.006*cut(e,vec2(.52,1.56),vec2(1.16,1.75),.034)-.004*cut(e,vec2(.70,1.42),vec2(1.18,1.69),.024);
- h+=-.012*cut(e,vec2(-.90,1.52),vec2(-.80,.98),.030)-.008*cut(e,vec2(-.72,1.56),vec2(-.62,1.08),.034)-.007*cut(e,vec2(-.40,1.06),vec2(-.52,1.36),.036)-.005*cut(e,vec2(-.50,1.52),vec2(.14,1.50),.030);
- h+=.0026*sin((e.x+.30*(e.y-1.2))*62.)*smoothstep(-.42,-.28,e.x)*(1.-smoothstep(-.04,.12,e.x))*smoothstep(1.04,1.16,e.y)*(1.-smoothstep(1.28,1.44,e.y));
- h+=.0024*cut(e,vec2(.10,1.06),vec2(-.34,1.11),.008)+.004*cut(p,vec2(1.505,1.69),vec2(1.65,1.565),.010)-.006*cut(p,vec2(1.40,1.60),vec2(1.53,1.575),.016)-.004*cut(p,vec2(1.38,1.76),vec2(1.40,1.62),.016);
- // veins branch over shoulder and face
- vec2 q=vec2(dot(p,vec2(.80,.60)),dot(p,vec2(-.60,.80)))*vec2(5.5,13.)+1.1*vec2(vnoise(p*7.),vnoise(p*7.+9.));return h+.0011*(1.-smoothstep(.0,.07,abs(vnoise(q)-.5)))*smoothstep(.18,.40,p.x)*smoothstep(.35,.6,vnoise(p*3.1+4.));
-}
-void surface(inout Surf s){
- int k=vSlot,no=int(vNo+.5);float px=max(pxOf(vRest.x),pxOf(vRest.y)),px2=length(fwidth(vP))*exp2(uBias),id=hash11(vNo*3.7),up=vP.y-(${FLOOR.toFixed(1)}),relief=0.,amount=1.;vec3 c=vCoat;s.rough=.58;s.f0=.036;s.ao=1.;float gl=1.;
- // bays have black points, chestnuts manes of their own colour, greys are dappled
- int kind=vCoat.r<vCoat.b*1.25?2:id>.62?1:0;bool limb=vPart.z>2.5&&vPart.z<6.5;float t=vPart.y,hindleg=step(vPart.z,4.5);
- if(k==0){
-  gl=.72;vec2 p=vRest.xy;float join=0.,around=1.;
-  if(limb){
-   // its top sinks into the trunk and takes the light of the skin around it
-   float round0=clamp((up-(hindleg>.5?1.33:1.32))/(hindleg>.5?.285:.33),-.92,.25),melt=mix(1.,hindleg>.5?smoothstep(1.40,1.13,up):smoothstep(1.50,1.18,up),smoothstep(.30,.66,abs(sin(vUv.x*6.2832))));if(melt<fract(ign(gl_FragCoord.xy)+uScene.w*.61803399)*.98+.01)discard;
-   {vec2 e=normalize(s.n.xz+1e-5)*sqrt(1.-round0*round0);join=1.-(hindleg>.5?smoothstep(.10,.90,t):smoothstep(-.35,.50,t));s.n=normalize(mix(s.n,vec3(e.x,round0,e.y),join*.92));around=mix(.42,1.,1.-.62*smoothstep(.15,.95,-round0))*mix(.75,1.,smoothstep(1.0,1.25,up));}
-   c*=mix(.95,1.,smoothstep(.2,.9,t));
-   float low=smoothstep(hindleg>.5?1.55:.75,hindleg>.5?2.1:1.15,t),sock=step(.55,hash11(vNo*7.1+vPart.z*3.3))*(1.-smoothstep(.0,.05,(hindleg>.5?2.75:1.75)+.25*id-t+.05*sin(vUv.x*25.)));
-   c=mix(c,kind==0?vec3(.017,.013,.011):c*.72,low*(kind==2?.5:.92));c=mix(c,vec3(.56,.53,.48),1.-sock>.5?0.:1.);
-   // tendons behind the cannon bone, muscles of forearm and gaskin
-   float g=(vUv.x-.5)*6.2832,cannon=hindleg>.5?smoothstep(2.05,2.2,t)*(1.-smoothstep(2.8,2.95,t)):smoothstep(1.1,1.25,t)*(1.-smoothstep(1.8,1.95,t)),fore=1.-smoothstep(hindleg>.5?1.5:.7,hindleg>.5?1.9:1.,t);
-   relief=-.0045*exp(-sq((abs(g)-.95)/.24))*cannon-.0055*fore*(exp(-sq((abs(g)-1.25+.35*t)/.16))+.7*exp(-sq((abs(g)-2.1)/.18)));relief+=.0010*(vnoise(vec2(vUv.x*22.,t*9.))-.5);
-  }else{
-   float deep=sinews(p);relief=1.35*deep+.0011*(vnoise(p*vec2(15.,34.)+3.*vnoise(p*5.))-.5);amount=smoothstep(.02,.10,abs(vRest.z)); // nothing of this shows on back and belly
-   vec2 h=vec2(dot(p-vec2(1.373,1.815),vec2(.776,-.631)),dot(p-vec2(1.373,1.815),vec2(.631,.776)));float side=abs(vRest.z);
-   if(p.x>1.25){ // head: blaze or star, dark muzzle, nostril, lips
-    float blaze=id<.35?(1.-smoothstep(.012,.022,side+.008*sin(h.x*40.)))*smoothstep(.10,.13,h.x)*(1.-smoothstep(.50,.56,h.x))*step(.0,h.y):id<.6?1.-smoothstep(.020,.030,length(vec2(h.x-.15,side))):0.;c=mix(c,vec3(.58,.55,.50),blaze*step(.03,h.y));
-    c=mix(c,c*vec3(.30,.27,.27)+.010,smoothstep(.44,.60,h.x)*.85);float nose=length((h-vec2(.585,.018))/vec2(.021,.013));c=mix(c,vec3(.010,.007,.006),(1.-smoothstep(.75,1.1,nose))*step(.02,side));relief+=.004*exp(-sq((nose-1.35)/.3));
-    relief-=.004*exp(-sq((h.y+.026)/.004))*smoothstep(.52,.57,h.x);c*=1.-.5*exp(-sq((h.y+.026)/.004))*smoothstep(.52,.57,h.x);}
-   c=mix(c,vec3(.016,.012,.011),.85*smoothstep(.034,.008,side)*smoothstep(-.86,-.93,p.x)*smoothstep(1.50,1.45,p.y));
-   if(kind==2){float a=vnoise(p*vec2(15.,17.)+2.*vnoise(p*7.)),d=smoothstep(.38,.72,a);c*=mix(.62,1.22,d*smoothstep(1.75,1.2,p.x));}
-   else c*=mix(1.,kind==0?.46:.72,smoothstep(1.36,1.66,p.y))*(.86+.26*fbm2(p*5.+vNo));c*=1.+clamp(deep*30.,-.38,.10)*smoothstep(.04,.12,side)*(1.-smoothstep(.008,.024,px2)); // darker along the back
-   // sweat darkens neck, shoulder and flank and dries white at the edge of the cloth
-   float wet=smoothstep(.45,.75,fbm2(p*3.+vNo*1.7))*max(smoothstep(.55,.85,p.x)*(1.-smoothstep(1.2,1.4,p.x)),1.-smoothstep(.05,.3,abs(p.x+.42)));c*=1.-.35*wet;s.rough=mix(s.rough,.42,wet);
-   s.ao=mix(.42,1.,sat(vPart.w))*mix(.75,1.,smoothstep(1.0,1.25,p.y));
-  }
-  // short hair lies along the body and catches the light in streaks
-  {vec2 h=limb?vec2(vUv.y*9.,vUv.x*46.):vec2(dot(vRest.xy,vec2(.97,-.24)),dot(vRest.xy,vec2(.24,.97)))*vec2(11.,150.);h.x+=2.*vnoise(vRest.xy*6.);float a=vnoise(h),b=vnoise(h*vec2(2.7,2.9)),f=1.-smoothstep(.0020,.0060,px),g=1.-smoothstep(.0008,.0022,px);
-  relief+=.00040*(a-.5)*f+.00020*(b-.5)*g;c*=1.+.11*(a-.5)*f+.13*(b-.5)*g;s.rough*=mix(1.,.86+.30*a,f);}
-  if(limb)s.ao=mix(mix(.55,1.,smoothstep(.1,.7,up))*mix(.72,1.,smoothstep(.0,.13,abs(vRest.z)-.06)),around,join);
- }else if(k==1){
-  // Hair in strands: some end early, none has a hard edge; the light runs along them
-  float n=vPart.z>1.5?26.:9.,u=vUv.x*n+.35*sin(vUv.y*7.+vNo),q=vUv.y,edge=vnoise(vec2(u*3.,vNo*3.1+floor(vPart.z)))*.65+vnoise(vec2(u*9.,5.))*.35,ends=vPart.w>1.5?step(q,.50+.56*edge)*step(.10+.35*q*q,vnoise(vec2(u*5.,q*1.5+vNo))+.14):1.;if(ends<.5)discard;
-  c=kind==1?vCoat*vec3(1.15,1.05,.9):kind==2?vec3(.16,.155,.15):vec3(.020,.016,.014);c*=.62+.8*vnoise(vec2(u*7.,q*2.));s.rough=.40;s.f0=.05;s.trans=.12;s.ao=mix(.6,1.,q);
- }else if(k==2||k==12){
-  // Racing colours: hoops, sash, halves, spots, chevrons, diamonds; sleeves plain or ringed
-  vec2 q=vUv;int st=no%6;float a=abs(q.x-.5)*2.,f=max(pxOf(q.y),1e-4),fx=pxOf(q.x*.9),e=0.;c=vSilk; // a: 1 along the spine, 0 under the chest
-  if(k==12){c=st==1||st==4?vTrim:vSilk;if(st==0||st==3)e=sat((abs(fract(q.y*5.5)-.5)-.25)/(f*5.5)+.5);c=mix(c,st==1||st==4?vSilk:vTrim,e);}
-  else if(st==0)e=sat((abs(fract(q.y*5.5)-.5)-.25)/(f*5.5)+.5);
-  else if(st==1)e=sat((.10-abs(abs(q.x-.0-step(.5,q.x))*.9-(q.y-.30)*.8))/fx+.5);
-  else if(st==2)e=step(.0,sin(q.x*6.2832));
-  else if(st==3){vec2 g=vec2(q.x*7.,q.y*7.2);g.x+=.5*floor(mod(g.y,2.));e=sat((.30-length(fract(g)-.5))/(f*7.2)+.5);}
-  else if(st==4)e=sat((.055-abs(q.y-.16-.35*(1.-a)))/f+.5);
-  else{vec2 g=abs(fract(vec2(q.x*5.,q.y*4.5))-.5);e=sat((.36-g.x-g.y)/(f*4.5)+.5);}
-  if(k==2)c=mix(c,vTrim,e);
-  // thin cloth full of wind: long folds run back from the shoulders, creases gather where an arm bends, and the light follows the waves that shake back and sleeves
-  vec2 w=vec2(q.x*(k==12?.36:1.02),q.y);float fr=max(0.,vPart.w-4.),g0=vnoise(vec2(w.x*(k==12?17.:12.)+1.8*vnoise(w*vec2(6.,9.)+vNo),w.y*4.-uTime*1.3+vNo)),g1=vnoise(vec2(w.x*21.+w.y*9.+2.*g0,w.y*(k==12?31.:15.)+uTime*2.6)),l0=1.-abs(2.*g0-1.),l1=1.-abs(2.*g1-1.);
-  relief=(k==12?.0105:.0150)*l0*l0+(k==12?.0060:.0065)*l1*l1+fr*(.009*sin(uTime*41.+vRest.x*34.+vRest.z*27.+vNo)+.005*sin(uTime*67.-vRest.x*71.));
-  c*=(.72+.33*l0)*(.86+.17*l1);s.rough=.74;s.f0=.030;gl=.55;s.trans=.14;s.ao=mix(.55,1.,smoothstep(.0,.35,a))*mix(.72,1.,smoothstep(.05,.55,l0));
- }else if(k==3){c=no%3==1?mix(vTrim,vSilk,step(.5,fract(atan(vRest.z,vRest.x-.465)*.955+.25))):no%3==2?vSilk:vTrim;relief=.0010*(vnoise(vRest.xz*70.)-.5);s.rough=.55;s.f0=.04;gl=.7;float seam=exp(-sq(vRest.z/.0022));c*=1.-.35*seam;}
- else if(k==4){
-  c=vec3(.50,.49,.455);s.rough=.70;s.trans=.05;
-  if(vPart.z>6.5){float y=vUv.y,q=vUv.x*6.2832,z=vnoise(vec2(vUv.x*5.,y*13.)),k0=exp(-sq((y-.05)/.10))+1.1*exp(-sq((y-.53)/.085)),w=sin(y*118.+2.4*cos(q+.6)+5.*z);
-   relief=.0050*k0*w*smoothstep(.25,.6,vnoise(vec2(vUv.x*4.+3.,y*21.)))+.0040*(vnoise(vec2(vUv.x*7.,y*8.)+vNo)-.5)+.0012*(vnoise(vec2(vUv.x*26.,y*60.))-.5);s.ao=1.-.30*k0*sat(-w)-.18*smoothstep(.5,.2,z);
-   c=mix(c,vec3(.27,.215,.14),.45*smoothstep(.42,.80,fbm2(vRest.xy*8.+vNo))*smoothstep(2.0,1.66,vRest.y));
-   vec2 m=(vRest.xy+.02*vec2(vnoise(vRest.xy*31.),vnoise(vRest.xy*31.+7.)))*26.+vNo*7.,i=floor(m);float r=hash12(i);r*=r;float d=length((fract(m)-.5-(hash22(i+3.)-.5)*.7)*vec2(1.,.6+.8*r));c=mix(c,vec3(.15,.115,.070),(1.-smoothstep(.03+.16*r,.07+.20*r,d))*step(.90,hash12(i+9.))*smoothstep(1.95,1.72,vRest.y)*.6);}
-  else{relief=.0006*sin(vUv.x*60.);c*=.80+.25*vnoise(vRest.xy*30.);}
- }
- else if(k==5){c=id>.5?vec3(.030,.018,.012):vec3(.016,.014,.013);s.rough=vPart.z>6.5&&vPart.z<7.5?.24:.38;s.f0=.05;float st=vPart.z>6.5&&vPart.z<7.5?0.:exp(-sq((abs(vUv.x-.5)-.40)/.035))*step(.45,fract(vUv.y*130.))*(1.-smoothstep(.001,.004,px));c=mix(c,vec3(.30,.26,.20),st*.6);relief=.0008*(vnoise(vRest.xy*140.)-.5)+(vPart.z>6.5&&vPart.z<7.5?.0035*sin(vUv.y*95.+3.*vnoise(vRest.xy*17.))*exp(-sq((vRest.y-1.36)/.035)):0.);}
- else if(k==6){c=vec3(.40,.255,.18)*(.9+.2*vnoise(vRest.xy*60.));c=mix(c,vec3(.30,.13,.10),exp(-dot((vRest.xy-vec2(.585,2.098))/vec2(.012,.006),(vRest.xy-vec2(.585,2.098))/vec2(.012,.006)))*.7);s.rough=.5;s.f0=.035;s.trans=.1;}
- else if(k==7){
-  vec2 q=vUv;c=vec3(.72,.71,.67);vec2 d=vec2(mod(vNo-1.,4.),floor((vNo-1.)*.25));vec2 e=vec2(q.x+sign(vRest.z)*.265,1.-q.y);if(e.x>.02&&e.x<.98&&q.y>.02&&q.y<.98){float m=texture(tNo,(d+e)*vec2(.25,1./3.),uBias).r;c=mix(c,vec3(.018,.018,.022),m);}
-  float rim=min(min(q.x,1.-q.x)*.60,q.y*.46);c=mix(c,vSilk*.9,sat((.010-abs(rim-.018))/max(px,.0015)+.5)*.9);relief=.0040*sin(vRest.x*31.+vRest.y*17.+3.*vnoise(vRest.xy*13.))+.0009*(vnoise(vRest.xy*vec2(240.,240.))-.5);s.rough=.78;s.ao=.95;c*=1.-.25*smoothstep(.5,.75,fbm2(vRest.xy*7.+vNo*2.))*(1.-q.y);
- }else if(k==8){c=mix(vec3(.055,.045,.038),vec3(.22,.18,.13),step(.55,hash11(vNo*7.1+vPart.z*3.3))*.8)*(.8+.4*vnoise(vec2(vUv.x*3.,t*60.)));c=mix(c,vec3(.10,.085,.045),.5*smoothstep(.12,.0,up));s.rough=.5;relief=.001*sin(t*190.);}
- else if(k==9){c=vec3(.55,.56,.57);s.metal=1.;s.rough=.28;}
- else if(k==10){c=mix(vec3(.012),vec3(.05,.025,.01),.5);s.rough=.07;s.f0=.06;gl=1.6;}
- else if(k==11){c=vec3(.012,.007,.004);s.rough=.06;s.f0=.05;gl=1.8;}
- else {vec3 q=normalize(cross(dFdx(vP),dFdy(vP)));s.n=q*sign(dot(q,cameraPosition-vP));c=mix(vec3(.075,.054,.030),vec3(.050,.082,.024),step(.42,fract(vPart.y*7.3)))*(.6+.8*vnoise(vP.xy*90.+vP.z*70.));s.rough=.95;s.f0=.02;gl=0.;}
- if(relief!=0.){
-  // the slope of that relief from its change on the screen, let go where one pixel covers a fold
-  vec3 dx=dFdx(vP),dy=dFdy(vP),r1=cross(dy,s.ng),r2=cross(s.ng,dx);float det=dot(dx,r1),hx=dFdx(relief),hy=dFdy(relief);vec3 g=(hx*r1+hy*r2)*sign(det)/max(abs(det),1e-9);g*=min(1.,.9/max(length(g),1e-4));s.n=normalize(s.n-g*amount*(1.-smoothstep(.006,.020,px2))*smoothstep(.10,.38,abs(dot(s.ng,normalize(cameraPosition-vP)))));
- }
- s.alb=c;s.emit+=s.alb/PI*flood(vP,s.n,.18)*mix(.45,1.,s.ao)*1.05*(1.-s.metal)+gloss(vP,s.n,s.rough,mix(vec3(s.f0),c,s.metal))*gl*s.ao;
-}`
-// ---- the shape of a horse. The trunk is a row of rings along a line in the plane of the horse, with cubic curves through the measured ones:
-// x, up, reach upwards and downwards, half the width, how much narrower the top is, how far it goes along with the neck.
-const TRUNK=[[-.992,1.400,.003,.003,.003,0,0],[-.972,1.400,.085,.092,.092,0,0],[-.90,1.372,.185,.192,.172,.12,0],[-.79,1.335,.265,.256,.226,.19,0],[-.63,1.325,.312,.292,.252,.19,0],[-.46,1.335,.300,.255,.250,.16,0],[-.28,1.32,.272,.278,.260,.08,0],[-.08,1.29,.268,.300,.268,.06,0],[.12,1.275,.290,.322,.266,.08,0],[.29,1.285,.335,.335,.248,.16,0],[.43,1.31,.335,.325,.230,.22,0],[.56,1.345,.300,.290,.212,.22,0],[.70,1.405,.255,.262,.180,.20,.2],[.84,1.48,.205,.230,.140,.16,.5],[.98,1.565,.168,.195,.110,.12,.85],[1.12,1.65,.138,.165,.092,.10,1],[1.25,1.725,.112,.138,.080,.06,1],[1.355,1.775,.095,.120,.077,.02,1],[1.445,1.785,.088,.128,.088,-.05,1],[1.53,1.735,.080,.140,.095,-.10,1],[1.615,1.665,.070,.120,.080,-.10,1],[1.70,1.595,.063,.086,.061,-.08,1],[1.785,1.525,.058,.070,.052,-.05,1],[1.862,1.461,.059,.066,.058,-.02,1],[1.915,1.417,.050,.054,.052,0,1],[1.940,1.396,.004,.005,.005,0,1]].map(([x,...r])=>[x>.7?.7+(x-.7)*.935:x,...r])
-const HILLS=[[.30,1.17,.15,.15,.024],[.50,1.20,.09,.12,.015],[.41,1.46,.06,.10,.009],[-.66,1.45,.20,.13,.022],[-.84,1.30,.10,.15,.018],[-.47,1.53,.055,.055,.024],[-.36,1.43,.10,.11,-.020],[-.40,1.25,.09,.11,-.026],[-.70,1.47,.13,.07,-.012],[-.90,1.47,.05,.06,-.010],[.13,1.26,.045,.22,-.012],[-.10,1.21,.20,.13,.010],[.934,1.61,.16,.06,.009],[1.453,1.672,.066,.062,.013],[1.497,1.750,.032,.026,.009],[1.635,1.60,.065,.030,-.005]]
-const curve=(K,s)=>{const i=max(0,min(K.length-2,floor(s))),t=s-i,a=K[max(0,i-1)],b=K[i],c=K[i+1],d=K[min(K.length-1,i+2)];return b.map((v,k)=>v+.5*t*(c[k]-a[k]+t*(2*a[k]-5*v+4*c[k]-d[k]+t*(3*(v-c[k])+d[k]-a[k]))))}
-// A point on the trunk: s = place in the row, a = angle from the spine round the left side, off = metres above the skin
-const ROWS=new Map(),ringAt=s=>{let o=ROWS.get(s);if(!o){const p=curve(TRUNK,max(0,s-.08)),q=curve(TRUNK,min(TRUNK.length-1,s+.08)),x=q[0]-p[0],z=q[1]-p[1];ROWS.set(s,o=[curve(TRUNK,s),x,z,hypot(x,z)||1])}return o}
-function flank(s,a,off=0){
- const [r,x,z,l]=ringAt(s),c=cos(a),d=sin(a),u=c*(c>0?r[2]:r[3])+off*c,X=r[0]-z/l*u,Z=r[1]+x/l*u
- let w=max(.001,r[4])*Math.sign(d)*abs(d)**.88*(1-r[5]*c);for(const [hx,hz,rx,rz,h] of HILLS)w+=h*d*Math.exp(-(((X-hx)/rx)**2)-((Z-hz)/rz)**2);return [X,Z,w+off*d]
-}
-const along0=x=>{let a=0,b=11;for(let i=0;i<24;i++){const m=(a+b)/2;curve(TRUNK,m)[0]<x?a=m:b=m}return (a+b)/2}
-function horseGeometry(){
- const pos=[],nor=[],uv=[],bone=[],ix=[];let n=0
- // A net of points, rows by columns, shaded smoothly from its own shape. tag gives part, colour, place and freedom of each; a leg is
- // shaped as if it hung straight down (Q) and folded later.
- const net=(P,tag,{ring=false,Q=P,tex,out=0,lean}={})=>{
-  const R=P.length,C=P[0].length,g=(i,j)=>Q[max(0,min(R-1,i))][ring?(j+C-1)%(C-1):max(0,min(C-1,j))],d=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],x=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],N=[],base=n;let sum=0
-  for(let i=0;i<R;i++){const m=[0,1,2].map(k=>Q[i].reduce((t,p)=>t+p[k],0)/C);for(let j=0;j<C;j++){let v=x(d(g(i+1,j),g(i-1,j)),d(g(i,j+1),g(i,j-1)));const l=hypot(...v)||1;v=v.map(e=>e/l);N.push(v);sum+=out?v[2]*out:dot(v,d(Q[i][j],m))}}
-  const f=sum<0?-1:1;for(let i=0;i<R;i++)for(let j=0;j<C;j++){let v=N[i*C+j];const p=P[i][j],leg=Q!==P;if(lean){const k=lean(i),w=k*smooth(-.1,.7,v[2]*f*Math.sign(k));v=[v[0]*(1-abs(w)),v[1]*(1-abs(w)),v[2]*(1-abs(w))+w*f];const l=hypot(...v);v=v.map(e=>e/l)}pos.push(...p);nor.push(v[0]*f,v[1]*f*(leg?-1:1),v[2]*f);uv.push(...(tex?tex(i,j):[j/(C-1),i/(R-1)]));bone.push(...tag(i,j));n++}
-  for(let i=0;i<R-1;i++)for(let j=0;j<C-1;j++){const a=base+i*C+j,b=a+C;f>0?ix.push(a,b,b+1,a,b+1,a+1):ix.push(a,b+1,b,a,a+1,b+1)}
- }
- const turn=(m,fn)=>Array.from({length:m+1},(_,j)=>fn(j===m?0:j/m*2*PI)),steps=(a,b,k)=>Array.from({length:k+1},(_,i)=>a+(b-a)*i/k)
- // ---- trunk, neck and head
- const last=TRUNK.length-1,row=[0,.25,.5,.75,1,1.25,1.5,...steps(2,17,30).filter(s=>s!==2),17.5,18,18.5,19,19.5,20,20.5,21,21.6,22.2,22.8,23.4,24,24.6,last],stiff=s=>max(0,min(1,curve(TRUNK,s)[6]))
- net(row.map(s=>turn(20,a=>flank(s,a))),(i,j)=>{const w=stiff(row[i]),c=cos(j/20*2*PI);return [w>.001?1:0,0,w,1-.62*smooth(-.15,-.95,c)]},{ring:true})
- const skull=(s,a,off)=>{const p=flank(s,a,off);return p}
- for(const y of [-1,1]){
-  // ears: a leaf rolled into a cone, open to the front
-  const e=[1.359,1.862,.045*y],E=[[0,.022],[.045,.027],[.09,.018],[.128,.003]];net(E.map(([h,r])=>turn(6,a=>[e[0]-h*.30+r*.55*cos(a),e[1]+h*.93,e[2]+y*h*.22+r*sin(a)])),()=>[1,0,1,.9],{ring:true})
-  net(E.slice(0,3).map(([h,r])=>[-1,0,1].map(q=>[e[0]-h*.30+r*(.60-.28*abs(q)),e[1]+h*.93+.004,e[2]+y*h*.22+r*.55*q])),()=>[1,5,1,.4])
-  // eyes: small glossy domes under the brow
-  const c=flank(18.95,1.02*y,.001);net([[.0,.0065],[.6,.0045],[1,0]].map(([r,h])=>turn(7,a=>[c[0]+.019*r*cos(a)*.86+.011*r*sin(a),c[1]-.019*r*cos(a)*.5+.013*r*sin(a),c[2]+y*(h-.001)])),()=>[1,11,1,1],{ring:true,out:y})
- }
- // Straps lie on the skin along a row of places; both sides at once
- const strap=(L,w,off,slot,both=true)=>{for(const y of both?[-1,1]:[1]){const p=L.map(([s,a])=>flank(s,a*y,off)),o=L.map(([s,a])=>flank(s,a*y,off+.02).map((v,i)=>v-p[L.findIndex(q=>q[0]===s&&q[1]===a)][i]))
-  net(p.map((c,i)=>{const a=p[max(0,i-1)],b=p[min(p.length-1,i+1)],t=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],m=o[i],x=[t[1]*m[2]-t[2]*m[1],t[2]*m[0]-t[0]*m[2],t[0]*m[1]-t[1]*m[0]],l=hypot(...x)||1;return [-1,1].map(e=>c.map((v,k)=>v+x[k]/l*w*e))}),i=>{const w0=stiff(L[i][0]);return [w0>.001?1:0,slot,w0,.9]},{out:y,tex:(i,j)=>[j,i*.04]})}}
- const arc=(s,a,b,k)=>steps(a,b,k).map(t=>[s,t])
- strap(arc(21.05,0,PI,6),.011,.004,5);strap(arc(18.55,0,1.45,4),.009,.004,5);strap([[17.75,0],[17.75,.7],[18.2,1.3],[19.2,1.75],[20.4,1.95],[21.6,2.05],[22.35,2.1]],.007,.005,5);strap(arc(17.7,.2,PI,6),.006,.004,5)
- // Mane: short, along the crest, blown back; forelock between the ears
- const crest=steps(12.1,17.6,13);for(const y of [-1,1]){const R0=crest.map(s=>flank(s,.10*y));net([0,.5,1].map(h=>R0.map((p,i)=>{const L=.115+.02*sin(i*2.3+y);return [p[0]-h*L*.72,p[1]+h*L*(.62-.55*h)-.006,p[2]+y*(.010+h*.045+.012*sin(i*1.7)*h)]})),(i,j)=>[1,1,stiff(crest[j]),2+i/2],{tex:(i,j)=>[j*.42+(y>0?3.3:0),i/2]})}
- net([[1.378,1.873],[1.411,1.862],[1.448,1.825]].map(([x,z],i)=>[-1,0,1].map(e=>[x+.012,z+.008,e*(.020+.008*i)])),i=>[1,1,1,2+i*.25],{tex:(i,j)=>[j*.35,i/2]})
- // Tail: the dock, then hair that streams behind in sheets which cross each other
- const T0=[[-.95,1.475,.020],[-1.06,1.488,.030],[-1.16,1.468,.026],[-1.26,1.425,.010]];net(T0.map(([x,z,r],i)=>turn(6,a=>[x-r*.25*cos(a),z+r*cos(a),r*sin(a)])),i=>[2,1,i*.10,.9],{ring:true})
- const stream=[[-.955,1.486,.036],[-1.04,1.492,.052],[-1.18,1.462,.070],[-1.36,1.385,.086],[-1.56,1.275,.092],[-1.76,1.155,.082],[-1.94,1.045,.060],[-2.08,.965,.030]];for(let q=0;q<5;q++){const f=q/5*PI,c=cos(f),d=sin(f);net(stream.map(([x,z,r],i)=>[-1,0,1].map(e=>[x-.5*r*c*e,z+r*c*e*.9+.012*sin(q*2.1+i),r*d*e*.95])),i=>[2,1,max(0,i-1)/6,2.12+i/7*.83],{tex:(i,j)=>[j/2+q*.37,i/7*.96]})}
- // ---- saddle, cloth and girth
- const X0=along0(-.44),X1=along0(.15);for(const y of [-1,1]){
-  net(steps(0,1,8).map(f=>steps(.05,1.46,5).map(a=>{const p=flank(mix(X0,X1,f),(a+.05*sin(f*7)*a)*y,.014+.004*sin(f*13+a*4));return p})),(i,j)=>[0,7,0,j>2?4+.33*(j-2)*(1-i/12):.95],{out:y,tex:(i,j)=>[y>0?i/8:1-i/8,1-j/5]})
-  net(steps(0,1,8).map(f=>[.014,.001].map(o=>flank(mix(X0,X1,f),(1.46+.05*sin(f*7)*1.46)*y,o))),()=>[0,4,0,.5],{out:y});for(const f of [0,1])net(steps(.05,1.46,5).map(a=>[.014,.001].map(o=>flank(mix(X0,X1,f),(a+.05*sin(f*7)*a)*y,o))),()=>[0,4,0,.6],{out:y})
-  net(steps(-.19,.10,3).map(x=>steps(.34,1.02,3).map(a=>flank(along0(x+(a-.6)*.10),a*y,.026))),()=>[0,5,0,.9],{out:y,tex:(i,j)=>[i/3,j*.1]})
-  net(steps(1.0,PI,7).map(a=>[-.035,.035].map(e=>flank(along0(.055+e),a*y,.012+.014*smooth(1.6,1.0,a)))),(i)=>[0,4,0,1-.5*smooth(2,7,i)],{out:y})}
- const loft=(S,m,part,slot,{y=0,tip=1,wave=0,free=0,fine=0}={})=>{ // rings of x, up, half height, half width, side
-  if(fine){const K=S.map(s=>[s[0],s[1],s[2],s[3],s[4]||0,s[5]??tip,s[6]??.95]);S=steps(0,K.length-1,(K.length-1)*fine).map(s=>curve(K,min(s,K.length-1-1e-6)))}
-  const L=[0];for(let i=1;i<S.length;i++)L.push(L[i-1]+hypot(S[i][0]-S[i-1][0],S[i][1]-S[i-1][1],(S[i][4]||0)-(S[i-1][4]||0)))
-  net(S.map((s,i)=>{const a=S[max(0,i-1)],b=S[min(S.length-1,i+1)],x=b[0]-a[0],z=b[1]-a[1],l=hypot(x,z)||1;return turn(m,q=>{const c=cos(q),d=sin(q),r=1+wave*sin(i*2.7+3*q)*min(1,i,S.length-1-i);return [s[0]-z/l*s[2]*c*r,s[1]+x/l*s[2]*c*r,y+(s[4]||0)+s[3]*d*r]})}),(i,j)=>[part,slot,S[i][5]??tip,free?4+free*min(1,i,S.length-1-i):S[i][6]??.95],{ring:true,tex:(i,j)=>[j/m,L[i]]})
- }
- loft([[-.31,1.600,.006,.03],[-.27,1.612,.026,.105],[-.12,1.592,.024,.128],[.03,1.598,.032,.118],[.10,1.622,.042,.070],[.13,1.630,.008,.02]],8,0,5)
- // ---- legs: rings along the chain of joints: place, half depth, half width, how far forward
- const hang=(part,y,R,slot,m=10)=>net(R.map(([t,a,b,o=0])=>turn(m,g=>[o+a*cos(g),0,y+b*sin(g)])),(i)=>[part,slot,R[i][0],.9],{ring:true,lean:i=>Math.sign(y)*.85*(1-smooth(.15,.85,R[i][0])),Q:R.map(([t,a,b,o=0])=>turn(m,g=>[o+a*cos(g),-t*.37,b*sin(g)])),tex:(i,j)=>[((j/m)+.5)%1.0001,R[i][0]*.37]})
- const hind=[[-.42,.17,.055,-.02],[-.2,.236,.088,-.035],[.05,.262,.108,-.045],[.3,.256,.117,-.040],[.55,.222,.116,-.028],[.8,.174,.104,-.010],[1,.132,.089,.012],[1.2,.106,.074,.006],[1.45,.076,.058],[1.7,.054,.043,-.006],[1.88,.055,.040,-.014],[2,.060,.043,-.018],[2.14,.050,.039,-.010],[2.35,.037,.031],[2.7,.033,.028],[2.92,.040,.034],[3.1,.045,.037,-.002],[3.28,.038,.033],[3.5,.036,.033]],fore=[[-1.0,.075,.045],[-.8,.115,.086],[-.6,.142,.098],[-.4,.152,.094],[-.2,.140,.084],[0,.122,.074],[.25,.098,.071],[.5,.074,.056],[.75,.053,.043],[.92,.050,.043,.003],[1.02,.052,.046,.004],[1.14,.043,.038],[1.35,.034,.029],[1.7,.031,.027],[1.88,.038,.033],[2,.043,.036,-.003],[2.16,.037,.032],[2.42,.034,.031]]
- const foot=(part,y,t0,t1)=>{const t=f=>mix(t0,t1,f),R=[[t(0),.038,.036,.004],[t(.12),.045,.042,.006],[t(1),.064,.056,.020]];hang(part,y,R,8);const z=R[2];net([1,.72,0].map(f=>turn(10,g=>[z[3]+z[1]*f*cos(g),0,y+z[2]*f*sin(g)])),i=>[part,i?8:9,z[0]+(i?.0:.0),.5],{ring:true,Q:[1,.72,0].map((f,i)=>turn(10,g=>[z[3]+z[1]*f*cos(g),-9-i*.001,z[2]*f*sin(g)]))})}
- for(const [p,y] of [[3,.155],[4,-.155]]){hang(p,y,hind,0);foot(p,y,3.5,4)}for(const [p,y] of [[5,.14],[6,-.14]]){hang(p,y,fore,0);foot(p,y,2.42,3)}
- // ---- the rider crouches over the withers, seat clear of the saddle
- loft([[-.366,1.930,.001,.001],[-.345,1.935,.082,.110],[-.275,1.962,.118,.140],[-.19,1.985,.122,.143],[-.12,2.01,.112,.138]],14,7,4,{fine:2})
- loft([[-.165,1.985,.104,.136],[-.140,2.0,.128,.156],[-.06,2.032,.140,.166],[.03,2.06,.142,.176],[.12,2.085,.138,.184],[.195,2.103,.120,.182],[.255,2.115,.092,.150],[.30,2.123,.062,.084],[.325,2.128,.054,.060]],14,7,2,{wave:.028,free:1})
- loft([[.315,2.126,.057,.062],[.34,2.133,.055,.060],[.365,2.138,.050,.052],[.43,2.12,.044,.046]],10,7,4) // stock
- {// head: face with nose, lips and chin, goggles, skull cap with its peak and strap
-  const E=(cx,cz,rx,rz,ry,a,h,k=0)=>{const c=cos(h),x=rx*c*cos(a),z=rz*sin(h);return [cx+x*cos(k)-z*sin(k),cz+x*sin(k)+z*cos(k),ry*c*sin(a)]},T1=-.10,G=(x,m,w)=>Math.exp(-(((x-m)/w)**2)),side=[-PI,-2.35,-1.65,-1.05,-.60,-.27,-.10,.10,.27,.60,1.05,1.65,2.35,PI]
-  net([-1.45,-1.12,-.86,-.68,-.57,-.46,-.36,-.15,.10,.5].map(h=>side.map(a=>{const p=E(.480,2.140,.090,.105,.073,a,h);p[0]+=.027*G(a,0,.20)*(h>-.36?smooth(.14,-.36,h):1-smooth(-.36,-.48,h))+.005*G(a,0,.4)*(G(h,-.60,.05)+G(h,-.72,.05))+.014*G(a,0,.5)*G(h,-.98,.2)+.005*G(abs(a),.75,.3)*G(h,-.25,.2);p[2]*=1-.18*smooth(-.35,-1.15,h);return p})),()=>[7,6,1,.75],{ring:true})
-  net(steps(-.10,1.5,5).map(h=>turn(14,a=>E(.462,2.192,.123,.113,.101,a,h,T1))),()=>[7,3,1,.95],{ring:true});net(steps(-.95,.95,6).map(a=>[E(.462,2.192,.123,.113,.101,a,-.08,T1),E(.462,2.180,.123+.050*cos(a*1.35),.113,.107,a,-.10,T1)]),()=>[7,3,1,.6])
-  net(steps(-1.2,1.2,8).map(a=>[-.23,-.02,.17].map((h,i)=>E(.480,2.140,.101+(i===1?.006:0)-.006*G(a,0,.15),.110,.079,a,h))),()=>[7,10,1,.8],{tex:(i,j)=>[i/8,j/2]});net(steps(1.05,2*PI-1.05,9).map(a=>[-.02,.10].map(h=>E(.462,2.188,.126,.116,.104,a,h,T1))),()=>[7,5,1,.8])}
- for(const y of [-1,1]){
-  loft([[.185,2.075,.046,.040,.150],[.215,2.045,.066,.060,.182],[.27,1.985,.066,.062,.205],[.325,1.925,.060,.057,.212],[.385,1.885,.054,.050,.180],[.46,1.848,.049,.045,.135],[.525,1.818,.041,.038,.096],[.555,1.806,.030,.028,.080]].map(s=>[...s.slice(0,4),s[4]*y]),9,7,12,{wave:.05,free:.8})
-  loft([[.550,1.808,.026,.024,.082],[.585,1.797,.036,.028,.066],[.625,1.782,.034,.026,.056],[.650,1.772,.012,.012,.052]].map(s=>[...s.slice(0,4),s[4]*y]),7,7,6)
-  loft([[-.27,1.935,.094,.078,.085],[-.17,1.872,.092,.077,.150],[-.03,1.792,.080,.069,.222],[.09,1.725,.066,.059,.262],[.15,1.690,.058,.055,.272],[.145,1.640,.052,.052,.276],[.120,1.605,.040,.040,.280],[.095,1.565,.030,.030,.283]].map(s=>[...s.slice(0,4),s[4]*y,.4]),12,7,4,{fine:2})
-  loft([[.128,1.612,.044,.043,.279],[.134,1.622,.057,.056,.278],[.112,1.590,.0575,.0565,.281],[.110,1.587,.054,.053,.2815],[.085,1.553,.055,.054,.284],[.035,1.490,.048,.046,.288],[-.035,1.410,.038,.036,.291],[-.075,1.365,.036,.034,.293],[-.095,1.335,.034,.032,.294]].map(s=>[...s.slice(0,4),s[4]*y,.15]),8,7,5)
-  loft([[-.135,1.345,.012,.016,.294],[-.120,1.342,.034,.031,.294],[-.055,1.335,.034,.032,.296],[.02,1.322,.024,.038,.299],[.075,1.315,.017,.030,.301],[.098,1.314,.005,.010,.302]].map(s=>[...s.slice(0,4),s[4]*y,0]),8,7,5)
-  // stirrup iron with its leather, reins to the bit
-  const I=[[-.0,1.418,0],[.0,1.385,.034],[.0,1.302,.046],[.0,1.290,0],[.0,1.302,-.046],[.0,1.385,-.034],[-.0,1.418,0]];net(I.map(([x,z,d])=>[-1,1].map(e=>[x+.010+.011*e,z,y*.299+d])),()=>[7,9,0,1],{out:y});net([[.02,1.615,.262],[.012,1.50,.290],[.006,1.42,.298]].map(([x,z,d])=>[-1,1].map(e=>[x+.009*e,z,d*y])),()=>[7,5,0,1],{out:y})
-  net(steps(0,1,6).map(f=>[-1,1].map(e=>{const a=[1.764,1.432,.062*y],b=[.62,1.782,.060*y];return [mix(b[0],a[0],f),mix(b[1],a[1],f)-.045*sin(PI*f)+.0085*e,mix(b[2],a[2],f)+y*.055*sin(PI*min(1,f*1.15))]})),i=>[9,5,i/6,1],{out:y,tex:(i,j)=>[j,i*.05]})
- }
- net([0,1].map(f=>turn(4,a=>[mix(.66,.20,f)+.004*cos(a),mix(1.775,1.925,f)+.005*cos(a),mix(-.055,-.335,f)+.005*sin(a)])),()=>[7,5,1,1],{ring:true}) // whip
- for(let i=0;i<9;i++){const r=.007+.012*((i*.618)%1)**2,e=(i+.5)/9,h=q=>.65+.7*((i*3.7+q*2.31)%1),v=[[1,0,0],[0,0,1],[-1,0,0],[0,0,-1],[0,.8,0],[0,-.7,0]].map((p,q)=>p.map(c=>c*r*h(q)))
-  for(const f of [[4,1,0],[4,2,1],[4,3,2],[4,0,3],[5,0,1],[5,1,2],[5,2,3],[5,3,0]])for(const k of f){pos.push(...v[k]);nor.push(0,1,0);uv.push(0,0);bone.push(8,13,e,1);ix.push(n++)}}
- const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array(pos),3));g.setAttribute('normal',new T.BufferAttribute(new Float32Array(nor),3));g.setAttribute('uv',new T.BufferAttribute(new Float32Array(uv),2));g.setAttribute('aBone',new T.BufferAttribute(new Float32Array(bone),4));g.setIndex(ix);return g
-}
-// The numbers on the saddle cloths, four to a row
-function numbers(){
- const c=document.createElement('canvas'),w=256,h=192;c.width=w*4;c.height=h*3;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle'
- for(let i=0;i<12;i++){const x=(i%4+.5)*w,y=(floor(i/4)+.5)*h;g.font="800 112px 'Helvetica Neue',Helvetica,Arial,sans-serif";g.save();g.translate(x,y+8);g.scale(i>8?.74:1.1,1.12);g.fillText(i+1,0,0);g.restore()}
- const t=new T.CanvasTexture(c);t.flipY=false;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.anisotropy=8;return t
-}
-const COATS=['#5a2f1a','#6b3a1f','#3a2115','#7a4a28','#2a1c16','#6e6a66','#5b3320','#472818','#80502c','#35231b','#643a22','#8a867f'],SILKS=[['#b3261e','#e6e0d2'],['#1f3f8a','#e8c43a'],['#e2ddd0','#1f6b3c'],['#e0b52c','#1c1b1a'],['#1d6b45','#e6e0d2'],['#5b2a7a','#e8c43a'],['#d9631e','#1f3f8a'],['#e3a3b4','#6b1f3a'],['#1c1b1a','#c9302a'],['#3f9ac4','#e6e0d2'],['#8a1f2f','#d9c06a'],['#6fae3d','#1f3f8a']]
-function field(C){
- const g=horseGeometry(),n=12,at=(k,s,f)=>{const a=new T.InstancedBufferAttribute(new Float32Array(n*s),s);for(let i=0;i<n;i++)a.array.set(f(i),i*s);g.setAttribute(k,a);return a},linear=c=>tone(c).map(v=>(v/255)**2)
- at('aCoat',3,i=>linear(COATS[i]));at('aSilk',3,i=>linear(SILKS[i][0]));at('aTrim',3,i=>linear(SILKS[i][1]));const gait=at('aGait',2,i=>[i*.37,i+1]),by=at('aBy',3,()=>[0,0,0]),mover=C.engine.mover();gait.setUsage(T.DynamicDrawUsage);by.setUsage(T.DynamicDrawUsage)
- const m=new T.InstancedMesh(g,undefined,n);m.name='race';m.frustumCulled=false;m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.visible=false
- C.engine.add(m,C.engine.material({name:'horses',mover,vmain:'\n#ifdef MOVES\nmovedBy=aBy;\n#endif\n',tinted:false,side:T.DoubleSide,uniforms:{...C.U,uBob:U(new Float32Array(bobTable())),tNo:U(numbers())},attributes:HORSE_V.slice(0,HORSE_V.indexOf('float cyc(')),vertex:HORSE_V.slice(HORSE_V.indexOf('float cyc(')),varyings:'',surface:HORSE_F}),{cast:true})
- // Each horse keeps its own lane and drifts through the field; the bunch is some thirty metres long
- const R=rng(12),form=Array.from({length:n},(_,i)=>({gap:i*2.35+R()*1.2,lane:1.5+[0,2.1,.4,3.5,1.2,2.8,4.6,.2,1.9,3.3,.8,5.4][i]*1.05,a:R()*6.28,b:R()*6.28})),q=[0,0,0]
- return {mesh:m,tris:g.index.count/3*n,
-  // k = share of one circuit from the winning post round to it again, clockwise
-  place(k,era){
-   if(k===null||k===undefined){m.visible=false;return}m.visible=true;const l=era===2?C.loops.now:C.loops.old,w0=era===2?0:SAND,M=m.instanceMatrix.array,D=k*l.L
-   for(let i=0;i<n;i++){const f=form[i],gap=f.gap*(.7+.5*sin(k*5+1))+2.2*sin(k*9+f.a),lane=w0+max(1.3,f.lane+.7*sin(k*7+f.b)),d=D-gap;l.at(-d,lane,q);const a=q[2],c=cos(a),s=sin(a),e=C.field.level(q[0],q[1])??FLOOR,j=i*16,x=q[0]-M[j+12],y=e-M[j+13],z=-q[1]-M[j+14],ok=mover.fresh(mover.at)&&x*x+y*y+z*z<9;if(mover.at!==C.engine.post.frame)by.array.set(ok?[x,y,z]:[0,0,0],i*3)
-    M[j]=c;M[j+1]=0;M[j+2]=-s;M[j+3]=0;M[j+4]=0;M[j+5]=1;M[j+6]=0;M[j+7]=0;M[j+8]=s;M[j+9]=0;M[j+10]=c;M[j+11]=0;M[j+12]=q[0];M[j+13]=e;M[j+14]=-q[1];M[j+15]=1;gait.array[i*2]=d/STRIDE+i*.37}
-   m.instanceMatrix.needsUpdate=true;gait.needsUpdate=by.needsUpdate=true;mover.now()
-  },
-  leader(k,era,o){const l=era===2?C.loops.now:C.loops.old;l.at(-k*l.L,(era===2?0:SAND)+3.5,q);o[0]=q[0];o[1]=q[1];o[2]=C.field.level(q[0],q[1])??FLOOR;o[3]=q[2]*180/PI;return o}}
 }
 // ---- the crowd: one strip per row of seats
 // When people sit in which stand; the numbers are the two older eras and today's stands
@@ -1388,7 +1194,7 @@ function blades(C,tex){
  for(let i=cells.length-1;i>0;i--){const j=floor(R()*(i+1));[cells[i],cells[j]]=[cells[j],cells[i]]}
  const g=new T.InstancedBufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array([-.5,0,0,.5,0,0,.5,1,0,-.5,1,0]),3));g.setAttribute('normal',new T.BufferAttribute(new Float32Array([0,1,0,0,1,0,0,1,0,0,1,0]),3));g.setAttribute('uv',new T.BufferAttribute(new Float32Array([0,.985,.8,.985,.8,.02,0,.02]),2));g.setIndex([0,1,2,0,2,3])
  g.setAttribute('aCell',new T.InstancedBufferAttribute(new Float32Array(cells.flat()),4));g.instanceCount=cells.length
- const m=new T.Mesh(g,undefined);m.name='turf blades';m.frustumCulled=false;const cut=BLADE_V.indexOf('vec2 h2(');C.engine.add(m,C.engine.material({name:'turf blades',tinted:false,side:T.DoubleSide,uniforms:{...C.U,tField:U(C.field.tex),uFieldA:U(C.field.at),tBlade:U(tex),uWind:C.engine.shared.uWind},attributes:BLADE_V.slice(0,cut),vertex:BLADE_V.slice(cut),varyings:'in vec4 vG;',surface:BLADE_F.replace('in vec4 vG;','')}),{cast:false});return {mesh:m,tris:cells.length*2}
+ const m=new T.Mesh(g,undefined);m.name='turf blades';m.frustumCulled=false;const cut=BLADE_V.indexOf('vec2 h2(');C.engine.add(m,C.engine.material({name:'turf blades',tinted:false,side:T.DoubleSide,uniforms:{...C.U,tField:U(C.field.tex),uFieldA:U(C.field.at),tBlade:U(tex),uWind:C.engine.shared.uWind},attributes:BLADE_V.slice(0,cut),vertex:BLADE_V.slice(cut),varyings:'in vec4 vG;in float vDim;',surface:BLADE_F.replace('in vec4 vG;in float vDim;','')}),{cast:false});return {mesh:m,tris:cells.length*2}
 }
 // How much of the floodlight is on. Races are run on Wednesday nights; the film can set s.race itself.
 const isLit=(p,s)=>p>=LIT?(s.night||0)*(s.race??1):0
@@ -1402,7 +1208,7 @@ function evening(time,L){
 
 export async function build(ctx){
  const {engine,city,height,detail=1,plant,person}=ctx,loops={old:new Loop(OLD,14),sand58:new Loop(SAND58),now:new Loop(pairs(city.course.track[1]))}
- const UN={uCo:U(new T.Vector4(0,0,8,.1)),uCo2:U(new T.Vector4(0,.5,1,2)),uEye:U(new T.Vector3())}
+ const UN={uCo:U(new T.Vector4(0,0,8,.1)),uCo2:U(new T.Vector4(0,.5,1,2)),uEye:U(new T.Vector3()),uRun:U(Array.from({length:12},()=>new T.Vector4()))}
  const sheets=groundSheets(ctx,loops),pitches=pitchesToday(city.course),rings=pitches.map(p=>rect(p.at)),paths=pathTexture(city,loops,rings)
  const C={engine,city,height,detail,plant,person,loops,U:UN,level:sheets.level,
   // the footway beside a wall: walls and fences stand as high as they look from the street
@@ -1419,12 +1225,14 @@ export async function build(ctx){
  const under=engine.material({name:'course ground',uniforms:{...UN,tPath:U(paths.tex),tBlade:U(tuft),uPathA:U(new T.Vector4(FIELD.x0,FIELD.y0,1/(FIELD.w*FIELD.s),1/(FIELD.h*FIELD.s)))},surface:GROUND.replace('flat in vec4 vQ;in vec4 vR;',''),varyings:'flat in vec4 vQ;in vec4 vR;',defines:{FINS:detail>.7?6:4},extra:{polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-6},...GROUND_IN})
  const floor3=sheets.sheets.map((s,i)=>{const m=new T.Mesh(s.geometry(),undefined);m.name='course ground '+i;engine.add(m,under,{cast:false,probe:true});return m})
  rails(C);masts(C);matsheds(C);stand19(C);stands31(C);stands57(C);stands95(C);boundary(C);furniture(C);life(C)
- const people=crowd(C),race=field(C);let turf=null
+ const people=crowd(C),race=field(C,FLOOD,FLOOR,SAND);let turf=null
  turf=blades(C,tuft)
  // The sprinkler of the photograph of 1993: a jet from a stand on the turf that breaks into drops, thins out and drifts away
  const spray=new Puffs(engine,{name:'sprinkler',count:1400,from:[SPRINKLER[0]-.04,SPRINKLER[1]-.04,C.level(...SPRINKLER)+.80],to:[SPRINKLER[0]+.04,SPRINKLER[1]+.04,C.level(...SPRINKLER)+.86],velocity:[-9,5.2,8],spread:2.3,gravity:9.8,life:1.7,size:[.009,.0135],colour:'#f6f9fb',alpha:.17,stretch:.030,soft:.3,swirl:0,seed:21});spray.strength=0
  // ---- light for the street map: wide, cool, moderate, because the course surfaces add their own share
  const L=C.lights;{const l=loops.now,n=26;for(let i=0;i<n;i++){const q=l.at(i*l.L/n,WIDE/2);L.push({at:[q[0],q[1],C.level(q[0],q[1])+17],colour:[.94,1,1.04],power:.034,radius:46,from:LIT,to:99,race:true})}for(const [x,y] of [[120,-170],[200,-200],[90,-230],[190,-255],[270,-200],[260,-290]])L.push({at:[x,y,FLOOR+17],colour:[.94,1,1.04],power:.014,radius:44,from:REBUILT,to:99,race:true})}
+ // and the edge of the light over the people at the outer rail of the bend
+ {const l=loops.now;for(let s=-1120;s<=-988;s+=16.5){const q=l.at(s,WIDE-2.5);L.push({at:[q[0],q[1],C.level(q[0],q[1])+9],colour:[.94,1,1.04],power:.075,radius:19,from:4.45,to:99,race:true})}}
  // The glare that reaches the hospital, the houses and the trees round the course
  const glare=[[36,-216,62,430,1000],[170,-190,62,430,760],[24,-126,34,175,400]].map(([x,y,z,radius,k])=>({k,at:{x,y:z,z:-y},radius,color:[0,0,0],haze:0}))
  let forced=ctx.opts?.race??null,crowdTo=ctx.opts?.crowd??null,era=2
@@ -1432,7 +1240,7 @@ export async function build(ctx){
   anchors:{winningPost:[...loops.now.off(0,-1.3),FLOOR],railAtHospital:[60,-109.6,FLOOR+1.6],homeStraight:[250,-104,FLOOR],finish:[360,-112,FLOOR],bend:[4,-180,FLOOR],stands:[330,-60,20],screen:[256,-134,3],infield:[250,-230,FLOOR],mast:[10.7,-85.8,36],crescentGarden:[-34,-160,C.level(-34,-160)],clockTower:[360.8,-38.7,31]},
   // On race nights the field runs by the clock of the world. The film can place it itself with race(k): 0-1 is one circuit from the
   // winning post, false hides it, null gives it back to the clock. crowd(d) fills the stands.
-  race(k){forced=k;if(k!==null)race.place(k===false?null:k,era)},crowd(d){crowdTo=d},
+  race(k){forced=k;if(k!==null)race.place(k===false?null:k,era,engine.camera)},crowd(d){crowdTo=d},
   // Where the leaders are: [x,y,z,heading in degrees]
   leader(k,p=8,out=[0,0,0,0]){return race.leader(k,p<FIFTIES?0:p<SEVENTIES?1:2,out)},
   circuit:{old:loops.old.L,now:loops.now.L},pitches:pitches.map(p=>p.at),
@@ -1455,7 +1263,7 @@ export async function build(ctx){
     w.mesh.count=n;w.mesh.visible=n>0;if(n){w.mesh.instanceMatrix.needsUpdate=true;tris+=n*w.tris}}
    turf.mesh.visible=e.y<7.5&&e.x>-60&&e.x<620&&e.z>50&&e.z<480;if(turf.mesh.visible)tris+=turf.tris
    {const v=p>SEVENTIES+.06&&p<4.12&&(s.night||0)<.35&&!running?1:0;if(spray.strength!==v)spray.strength=v}
-   race.place(running?k:null,era);if(running&&k!==null)tris+=race.tris
+   race.place(running?k:null,era,cam);tris+=race.tris
    part.tris=Math.round(tris)
   }}
  part.tris=C.kits.reduce((a,c)=>a+c.b.tris,0)

@@ -61,7 +61,7 @@ export const FILM={
     fly([[0,-1.4,-33.6,10.2, -16,-21,15.2, 31],[.36,-1.2,-33.2,10.2, -15.2,-20.6,14.9, 30],[.52,-1.2,-33.4,10.2, 3.2,-9,12.2, 24],[.72,-1.6,-33.8,10.2, 8,-15,11.2, 24],[.87,-2,-34.2,10.1, 12,-24,10.3, 24],[1,-2.4,-34.6,10, 15,-29,9.7, 24]])),
    look:{hour:5.2,day:166,cover:1,cloudBase:.55,cloudThick:2.4,cirrus:0,haze:2.4,fog:.0022,fall:.012,ambient:.4,shaft:.5,night:.8,moon:3,moonAz:5.2,moonEl:.9,lit:.1,lamps:0,emit:0,wet:1,rain:1,puddles:.9,wind:1.7,ev:-.85,saturation:1,temperature:-.62,contrast:1.34,lift:[0,.003,.014],halation:.1},
    grade(L,u,x){L.flash=.025+.02*smooth(3.4,4.2,x)+.03*(stroke(x-3)+stroke(x-7.9)); // a trace of it always, or the rain would not show
-    L.ev+=.3*smooth(3.4,4.2,x)},
+    L.ev+=.68*smooth(3.4,4.2,x)},
    fx(stage,u,x){slide(stage,SLIP(x));bolt(stage,x,STORM,2.6);lamp(stage,1.5,x)},leave(stage){slide(stage,1);dark(stage)}},
   {name:'last lamp',near:1,t:[60,64],p:.68,grip:'hand',unrest:1.1,stop:1.8,cam:fly([[0,...at(15.4,14.4,10.8), ...at(9.9,-1,16.7), 50],[1,...at(15,13.2,10.8), ...at(9.9,-1,16.8), 54]]),
    look:{hour:5.2,day:166,cover:1,cloudBase:.55,cloudThick:2.4,cirrus:0,haze:2.2,fog:.0024,fall:.012,ambient:.4,shaft:.4,night:.9,moon:3,moonAz:5.2,moonEl:.9,lit:0,lamps:0,emit:0,wet:1,rain:1,puddles:1,wind:1.7,ev:.1,saturation:.95,temperature:-.4,contrast:1.24,lift:[0,.003,.012]},
@@ -95,7 +95,7 @@ export const FILM={
   // ---- 1956-93: the city closes in, Phase One
   {name:'city grows',near:3,t:[144,152],p:run(3,3.62,.8,1),grip:'drone',stop:14,speed:8,clouds:150,traffic:.8,cam:fly([[0,46,-26,56, -10,-300,34, 24],[1,50,-46,88, 0,-300,40, 24]]),
    look:{hour:14.5,day:160,cover:.45,cirrus:.5,haze:1.35,fog:.0003,fall:.02,temperature:.024,wind:.4},to:{hour:18.8,temperature:.05},turn:u=>u},
-  {name:'the old house goes',near:3,t:[152,160],p:run(3.48,3.70,.6),grip:'drone',stop:10,speed:6,clouds:70,cam:fly([[0,-5.5,-56.2,18, -14.5,-10,13, 24],[1,1.5,-62,27, -13,-8,11.5, 24]]),
+  {name:'the old house goes',near:3,t:[152,160],p:run(3.49,3.70,.6),grip:'drone',stop:10,speed:6,clouds:70,cam:fly([[0,-5.5,-56.2,18, -14.5,-10,13, 24],[1,1.5,-62,27, -13,-8,11.5, 24]]),
    look:{hour:8.9,day:285,cover:.42,cirrus:.4,haze:1.2,...FAR,veil:.1,fog:.0005,fall:.03,saturation:1.08,ev:.56,wind:.4},to:{hour:10.6,ev:.42},turn:u=>u},
   {name:'phase one',near:2,t:[160,168],p:run(3.70,3.935,.7),grip:'drone',lean:0,dissolve:.8,soft:[0,.5],stop:11,speed:8,clouds:110,cam:fly([[0,8,-60,20, -14,-16,16, 26],[.5,43,-106,16.5, -14,-15,29, 27],[1,57,-166,6, -8,-18,36, 27]]),
    look:{hour:6.72,day:150,cover:.38,cirrus:.5,haze:1.4,fog:.0004,fall:.02,temperature:.03,wind:.4},to:{hour:7.7},turn:u=>u,grade(L,u,x){L.ev+=.4*(1-smooth(.8,3.2,x))}}, // the site begins in the shade of its neighbours
@@ -131,7 +131,7 @@ export const FILM={
   {name:'the lamp',near:.85,t:[252,260],p:8,grip:'crane',stop:2.2,dissolve:1.2,cam:fly([[0,2,-54,15, -18,-23,15.4, 32],[.5,-3,-43.5,16, -17.4,-22.4,16.2, 38],[1,-6.5,-35,16.8, -17.2,-22.4,16.1, 44]]),
    look:{...NIGHT,hour:18.36,cover:.25,cirrus:.5,haze:1.7,fog:.0012,fall:.03,lit:.46,glow:.5,sky:.14,lamps:1,ev:-.45,stars:.6,wind:.15},fx(stage,u,x,d){d.ghost?.set(1,1.1,1);lamp(stage,1,x);watch(stage)}},
   {name:'epilogue',near:3,t:[260,280],p:8,grip:'drone',lean:.2,stop:9,dissolve:1.6,cam:orbit(-18.6,-19.8,[[0,297,28,18.4, -18.6,-19.8,17, 36],[.1,296.5,50,29, -19.5,-19.5,20.2, 32],[.2,296,84,43, -20,-19,28.8, 29],[.38,295,212,96, -19,-18,68, 26],[.5,293.9,345,148, -18,-17,114, 22.2],[.62,292.6,425,183, -17,-16.6,137, 20.6],[.78,291.5,490,209, -16,-16.5,149, 20],[1,290.5,530,226, -16,-16.5,154, 20]]),
-   look:{...NIGHT,halation:.04,hour:18.12,cover:.03,cirrus:.2,haze:2,fog:.0006,fall:.016,lit:.46,glow:.5,sky:.14,lamps:1,ev:-.45,stars:2,wind:.15},to:{hour:18.24,glow:1.2,sky:.25,lamps:1.5,ev:-.4},turn:u=>smooth(.1,.5,u),grade(L,u){const k=smooth(.6,.84,u);L.lit*=1-k;L.lamps*=1-k;L.glow*=1-.7*k;L.sky*=1-.6*k;L.emit*=1-k},fx(stage,u,x,d){d.ghost?.set(1,1.1*(1-smooth(.15,.55,u)),1+34*smooth(.12,.5,u)**2+30*smooth(.62,.9,u));lamp(stage,1+2*smooth(.2,.5,u),x);watch(stage)
+   look:{...NIGHT,halation:.04,hour:18.12,cover:.03,cirrus:.2,haze:2,fog:.0006,fall:.016,lit:.46,glow:.5,sky:.14,lamps:1,ev:-.45,stars:2,wind:.15},to:{hour:18.24,glow:1.2,sky:.25,lamps:1.5,ev:-.4},turn:u=>smooth(.1,.5,u),grade(L,u){const k=smooth(.6,.84,u);L.lit*=1-k;L.lamps*=1-k;L.glow*=1-.7*k;L.sky*=1-.6*k;L.emit*=1-k;L.vignette=mix(L.vignette,.9,smooth(.7,.92,u))},fx(stage,u,x,d){d.ghost?.set(1,1.1*(1-smooth(.15,.55,u)),1+34*smooth(.12,.5,u)**2+30*smooth(.62,.9,u));lamp(stage,1+2*smooth(.2,.5,u),x);watch(stage)
     const q=stage.engine.state.points.at(-1);q.haze=1.4*(1-smooth(.05,.22,u));q.radius=16+10*smooth(.2,.5,u)}} // from afar the lamp itself has to shine: the haze is too coarse there. It is the last light to leave the picture
  ]
 }

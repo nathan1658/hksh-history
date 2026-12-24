@@ -481,7 +481,7 @@ void displace(inout vec3 p,inout vec3 n){
  // colours: c1 upper, c2 lower, c3 shoes, c4 accent, c5 hat or bag, skin, hair
  int st=int(f6.w+.5),face=int(f7.y+.5);vec3 c1=unp(f5.x),c2=unp(f5.y),c3=unp(f5.z),c4=unp(f5.w),sk=unp(f6.x),hr=unp(f6.y),c5=unp(f6.z);
  { // two people may have the same cut of clothes, but not the same cloth: its shade is their own, in later years its colour as well
-  int hu=(face>>13)&3;if(hu>0){bool one=distance(c1,c2)<.004;vec3 h=fract(abs(gSeed)*vec3(37.7,61.3,93.1)+.17),k=vec3(.57735);float a=(h.x-.5)*(hu==1?.45:6.2);c1=max(vec3(.004),c1*cos(a)+cross(k,c1)*sin(a)+k*dot(k,c1)*(1.-cos(a)));c1*=min(mix(.76,1.18,h.y),.80/max(c1.r,max(c1.g,c1.b)));if(!one&&hu==2&&((st>>14)&1)==1){a=(h.z-.5)*2.6;c2=max(vec3(.004),c2*cos(a)+cross(k,c2)*sin(a)+k*dot(k,c2)*(1.-cos(a)));}c2=one?c1:c2*mix(.74,1.24,fract(h.z*7.));}}
+  int hu=(face>>13)&3;if(hu>0){bool one=distance(c1,c2)<.004;vec3 h=fract(abs(gSeed)*vec3(37.7,61.3,93.1)+.17),k=vec3(.57735);float a=(h.x-.5)*(hu==1?.45:6.2);c1=max(vec3(.004),c1*cos(a)+cross(k,c1)*sin(a)+k*dot(k,c1)*(1.-cos(a)));float m=max(c1.r,max(c1.g,c1.b));c1=max(mix(vec3(dot(c1,vec3(.2126,.7152,.0722))),c1,.84),vec3(.13*m));c1*=min(mix(.76,1.18,h.y),.80/m);if(!one&&hu==2&&((st>>14)&1)==1){a=(h.z-.5)*2.6;c2=max(vec3(.004),c2*cos(a)+cross(k,c2)*sin(a)+k*dot(k,c2)*(1.-cos(a)));}c2=one?c1:c2*mix(.74,1.24,fract(h.z*7.));}}
  float up=float(st&31),pat=float((st>>5)&15),low=float((st>>9)&31);
  vA=vec4(c1,float(slot));vB=vec4(c2,up);vC=vec4(sk,pat);vD=vec4(c4,f3.w<0.?0.:floor(f7.w)*.5);vE=vec4(abs(gSeed),f7.x,float(face),fract(f7.w)*1.002);
  if(slot==0){vA.rgb=sk;vB=vec4(hr,up);vD.rgb=c4;}
@@ -633,7 +633,7 @@ void trunk(inout Surf s){
  s.ao*=1.-.40*smoothstep(.105,.165,abs(y))*smoothstep(1.36,1.27,z)*smoothstep(.84,1.00,z);s.ao*=mix(.58,1.,smoothstep(1.462,1.400,z+.02*f)); // in the shade of the arms, and of the chin
 }
 void surface(inout Surf s){
- float fade=vE.w;if(fade<1.&&ign(gl_FragCoord.xy+fract(uScene.w*.618)*61.)>fade)discard;
+ float fade=vE.w;if(fade<1.&&fract(ign(gl_FragCoord.xy)+uScene.w*.61803399)>fade)discard;
  int slot=int(vA.w+.5),kind=int(vB.w+.5);float nr=vD.w,sd=vE.x;PX=clamp(length(pxOf(vR.xyz))*.55,1.5e-4,.05);HH=HL=0.;DT=smoothstep(.0090,.0030,PX);vec3 p=vR.xyz;RG=p.xy/max(length(p.xy),1e-4);s.ao=vS.z;s.rough=.87;s.alb=vA.rgb;
  if(slot==0)face(s);
  else if(slot==2)trunk(s);
@@ -690,7 +690,13 @@ void surface(inout Surf s){
   else if(kind==3){c=vec3(.50,.51,.52);s.metal=.85;s.rough=.34;}
   else if(kind==4){c=vec3(.016);s.rough=.5;}
   else if(kind==5)c=vec3(.68,.66,.62);
-  else if(kind==6){float t=step(.45,vnoise(vec2(p.y*620.,floor(p.z*150.)*7.)))*step(.35,fract(p.z*150.))*step(.012,abs(p.y))*step(.03,abs(p.z-.10));c=mix(vec3(.52,.49,.43),vec3(.06),t*.75*smoothstep(.004,.001,PX));c=mix(c,vec3(.10),.5*bx(vec2(abs(p.y)-.14,p.z-.06),vec2(.07,.045)));}
+  else if(kind==6){ // newsprint: five columns to the page, headings between them, a title over the right page, one picture on the left, the fold
+   vec2 q=vec2(abs(p.y),p.z);float in1=step(.013,q.x)*step(q.x,.256)*step(abs(q.y),.187),cx=(q.x-.013)/.0486,row=floor(q.y/.047),h=hash12(vec2(floor(cx*.5)+7.*step(0.,p.y),row)+sd*31.),near=smoothstep(.0030,.0008,PX);
+   float ink=step(.07,fract(cx))*step(fract(cx),.93)*mix(.30,step(.42,vnoise(vec2(p.y*640.,floor(q.y*240.)*7.)))*step(.34,fract(q.y*240.)),near);
+   if(h<.30&&fract(q.y/.047)>.62)ink=step(.10,fract(cx*.5))*mix(.52,step(.38,vnoise(vec2(p.y*150.,row*9.+3.))),near);
+   float t=bx(vec2(p.y-.135,q.y-.166),vec2(.118,.021)),im=bx(vec2(p.y+.150,q.y-.075),vec2(.071,.050));
+   ink=mix(ink,bx(vec2(p.y-.135,q.y-.167),vec2(.080,.011))*mix(.6,step(.34,vnoise(vec2(p.y*95.,3.))),near),t);ink=mix(ink,.30+.55*vnoise(p.yz*38.+sd*9.),im);
+   c=mix(vec3(.61,.575,.495),vec3(.075,.072,.068),ink*in1);c*=1.-.30*exp(-abs(p.y)*190.);s.trans=.20;s.rough=.85;HH+=.0006*vnoise(p.yz*24.);}
   else if(kind==7){float a=atan(p.y,p.x);c=vec3(.36,.25,.11)*(.62+.5*vnoise(vec2(a*30.,p.z*160.)))*(.75+.25*sin(a*44.)*sin(p.z*420.));HH+=.0016*sin(a*44.)*sin(p.z*420.);}
   else if(kind==8){c=vec3(.012);s.rough=.18;float t=step(.0245,abs(p.y))*bx(vec2(p.x,p.z+.105),vec2(.032,.069));s.emit+=vec3(.50,.62,.85)*t*(.05+.5*uScene.y)*uEmit;}
   else if(kind==10){float r=length(p-vec3(.19,0.,-.085)),k=pow(sat(1.-r/.05),1.4)*(.45+.55*step(.25,hash11(floor(uTime*24.)+sd*70.)));s.emit+=vec3(14.,18.,30.)*k;if(ign(gl_FragCoord.xy)>k)discard;}
@@ -901,14 +907,14 @@ class Path{
 const stride=(v,s)=>s*min(1.40,max(.62,.545+.54*v/s)) // length of a double step
 const hash=(a,b=0,c=0)=>{let h=Math.imul(a+1,374761393)^Math.imul(b+7,668265263)^Math.imul(c+13,1274126177);h=Math.imul(h^h>>>13,1274126177);return ((h^h>>>16)>>>0)/4294967296}
 // ---- footways. Lanes are [metres to the right of the line, direction, speed]; one speed in a lane keeps people apart.
-const SLID=[.655,.84] // while the mud of June 1925 lies on footways and road nobody gets through
+const SLID=[.655,.84],HOARDED=[2.46,2.68,3.65,3.96] // while the mud of June 1925 lies on footways and road nobody gets through, nor along the wall while the hoardings of 1952 and 1988-91 stand on its footway
 function ROUTES(walk,line){
  const lane=n=>LANES.find(l=>l.name===n).pts,back=l=>[...l].reverse(),west=l=>l.filter(q=>q[0]<-141),east=l=>l.filter(q=>q[0]>258)
  // Hospital side, from far up Shan Kwong Road across the mouth of Village Road to the temple and on toward the stands; until 1952 round the
  // garden wall, where the footway is so narrow that two can just pass
  const uphill=[...offset(west(lane('from Shan Kwong Road')),-3.9),...line('Shan Kwong Road north side')],stands=offset(east(lane('from Shan Kwong Road')),-4.4)
- walk([...uphill,...line('hospital footway'),...stands],{lanes:[[.52,1,1.27],[-.12,-1,1.16]],gap:9,spread:.16,from:WIDENED})
- walk([...uphill,...line('hospital footway, before the widening'),...stands],{lanes:[[.36,1,1.22],[-.2,-1,1.13]],gap:9,spread:.06,pairs:.08,to:WIDENED,shut:SLID})
+ walk([...uphill,...line('hospital footway'),...stands],{lanes:[[.52,1,1.27],[-.12,-1,1.16]],gap:9,spread:.16,from:WIDENED,shut:HOARDED})
+ walk([...uphill,...line('hospital footway, before the widening'),...stands],{lanes:[[.36,1,1.22],[-.2,-1,1.13]],gap:9,spread:.06,pairs:.08,to:WIDENED,shut:[...SLID,...HOARDED]})
  // the other side of Shan Kwong Road, round the corner building and south along the shops; round the garden of two houses until 1946
  const down=back(offset(west(lane('to Shan Kwong Road')),-3.9)),south=[[-68,-172],[-67,-196],[-63,-216],[-57,-236],[-46,-252]],two={lanes:[[.45,1,1.22],[-.42,-1,1.13]],gap:7.5,spread:.18}
  walk([...down,...line('Shan Kwong Road south side').filter(q=>q[0]<-15),[-10.5,-57],[-7.2,-60.2],[-6.3,-64.8],[-7.6,-69.2],[-12,-72.4],...back(line('town side of the south road')).filter(q=>q[0]<-15),...south],{...two,from:2.36})
@@ -921,13 +927,13 @@ function ROUTES(walk,line){
 // green figure at each kerb. Before the junction was rebuilt people crossed where they liked, looking about them at the kerb first.
 function CROSSINGS(trip,line){
  const back=l=>[...l].reverse(),part=(name,off,a,b)=>offset(line(name),off).filter(q=>q[0]>a&&q[0]<b)
- const east=part('racecourse footway',1.4,46,215),south=offset(line('racecourse footway').filter(q=>q[0]<-16),.22),kwong=part('Shan Kwong Road south side',1.05,-150,-22),side=part('hospital footway',-.62,3,29),round=part('hospital footway, before the widening',-.1,-4,25),town=part('Shan Kwong Road south side',.3,-150,-22),flats=part('town side of the south road',.95,-80,-22).filter(q=>q[1]<-79)
+ const east=part('racecourse footway',1.4,46,215),south=offset(line('racecourse footway').filter(q=>q[0]<-16),.22),kwong=part('Shan Kwong Road south side',1.05,-150,-22),side=part('hospital footway',-.62,3,29),round=part('hospital footway, before the widening',-.1,-4,25),town=part('Shan Kwong Road south side',.3,-150,-22),flats=part('town side of the south road',-.45,-80,-22).filter(q=>q[1]<-79)
  const door=[[32.15,-47.3],[32.15,-49.3]],now={from:3.99,signals:1,door0:1},link=[[24,-75.6],[31,-73],[38,-71.3]]
  // each way on its own half of the striped crossings, keeping left
  trip([...door,[31.3,-50.15],[31.3,-56.4],[29.5,-57.1],[25,-57.6],[20.5,-57],[17,-56.5],[16,-63],[16,-64.4],[16.1,-65.9],[18.7,-76.4],...link,...east],[[31.3,-50.15],[17,-56.5],[16.1,-65.9]],{...now,n:3})
  trip([...back(east),...back(link),[16.2,-77.1],[13.9,-66.9],[13.7,-65.5],[14.2,-63.7],[15.1,-56.2],[19,-56.1],[25,-56.7],[29.4,-56.5],[29.4,-50.25],[31,-50.2],[32.15,-49.5],[32.15,-47.3]],[[16.2,-77.1],[14.2,-63.7],[29.4,-56.5]],{...now,door0:0,door1:1,n:3})
  trip([...kwong,[-10,-58.4],[-6.6,-62.4],[-5.6,-64.5],[1.8,-64.5],[8,-64.6],[14.5,-64.9],[16.1,-66],[18.7,-76.4],...link,...east],[[-5.6,-64.5],[16.1,-66]],{from:3.35,signals:1,n:2,slot:9})
- trip([...south,[-6,-88.2],[8,-80.6],[15.6,-77.2],[13.9,-66.9],[12.5,-65.9],[6,-66],[1.7,-66.1],[-5.6,-66.1],[-8.8,-70],[-12.5,-73.6],[-21,-77.6],...back(flats)],[[15.6,-77.2],[1.7,-66.1]],{from:3.35,signals:1,n:2,slot:9})
+ trip([...south,[-6,-88.2],[8,-80.6],[15.6,-77.2],[13.9,-66.9],[12.5,-65.9],[6,-66],[1.7,-66.1],[-5.6,-66.1],[-7.9,-69.6],[-10.1,-70.8],[-13,-71.9],[-20.3,-75.6],...back(flats)],[[15.6,-77.2],[1.7,-66.1]],{from:3.35,signals:1,n:2,slot:9})
  // until 1980: from the hospital's own gate and door, from the town along Shan Kwong Road and up from the flats in the south. The gate of the first
  // thirty years stood five metres farther out than the door of 1956.
  const old={cycle:58,n:3},first=[[27.5,-53.9],[27.6,-54.95]],door56=[[33.1,-47.3],[33.1,-49]]
@@ -935,8 +941,8 @@ function CROSSINGS(trip,line){
   trip([...d,kerb,[31,-62],[30.5,-69.5],[34.5,-71.6],...east],[kerb],{...o,door0:1});trip([...back(east),[46,-70.6],[43,-69],[37,-59],near,...back(d)],[[43,-69]],{...o,door1:1})
   trip([...come,[-13,-56.6],...ring,...back(d)],[ring[0]],{...o,door1:1,n:4})}
  // from the flats; until 1946 round the low wall of the two houses in the corner
- trip([...part('round the south corner, before 1946',-.3,-80,-22).filter(q=>q[1]<-79).reverse(),[-20.8,-77.7],[-13.8,-75.5],[-9.3,-73.9],[2,-81.5],[13,-78.2],[22,-75.4],...link,...east],[[-9.3,-73.9]],{...old,to:2.36,shut:SLID})
- trip([...flats,[-20,-77],[-13.4,-73.2],[-9.6,-71.6],[2,-81.5],[13,-78.2],[22,-75.4],...link,...east],[[-9.6,-71.6]],{...old,from:2.36,to:3.35})
+ trip([...part('round the south corner, before 1946',-.3,-80,-22).filter(q=>q[1]<-79).reverse(),[-20.8,-77.7],[-13.8,-75.5],[-9.3,-73.9],[2,-83],[13,-78.9],[22,-75.9],...link,...east],[[-9.3,-73.9]],{...old,to:2.36,shut:SLID})
+ trip([...flats,[-20.3,-75.6],[-13.6,-72.8],[-9.6,-71.6],[2,-83],[13,-78.9],[22,-75.9],...link,...east],[[-9.6,-71.6]],{...old,from:2.36,to:3.35})
 }
 // ---- standing about: a hawker, a sweeper, people waiting. No level is given, so they stand on the footway of the day.
 const STREETLIFE=[
@@ -977,13 +983,15 @@ const STREETIN=[...[[88,-51.2],[80,-50],[64,-49.5],[47,-49.2],[43.9,-49.4],[41.2
 const WAYIN=[[22,25.4],[20.3,23.9],[18.9,22.3],[18.5,20.3],[17.4,18.3],[15.2,16.8],[13.5,15.9],[13.15,14.2],[12.3,12.4],[11.3,11.2],[11.25,9.6],[11.8,7.9],[12.4,6.2]],toSteps=(side,v)=>[...(side>0?[[13.9,4.4],[16.4,3.5]]:[[11.8,4.7],[8.6,4.1],[3.6,3.5]]),...flight(side,v)]
 // Round the fountain on the tiles, up to the yard, along the front of the house and back.
 const ROUND=[...[-68,-95,-125,-155,175,145,115,90,65,40,12,-15,-42].map(a=>[9.2+3.92*cos(a*RAD),14.9+3.92*sin(a*RAD)]),[11.5,10.6],[11.6,9.2],[12.1,7.6],[12.7,6],[13.1,4.2],[11.6,3.1],[7.6,2.95],[3.9,3.15],[3.7,3.75],[7.2,3.8],[10.6,4.3],[11.9,5.8],[11.3,7.7],[10.8,9.4],[10.67,11.27]]
-const LAWN32=()=>{const o={from:1.98,to:2.09,night:-1,page:1},late={...o,from:2.36,to:2.47},DRIVE=[[3.1,-23.9],[-3.3,-27.3],[-7.6,-29.0],[-8.2,-30.0],[-3.9,-28.2],[2.2,-24.9],[3.1,-23.9]],car=garden(4.4,9.6)
+const LAWN32=()=>{const o={from:1.98,to:2.09,night:-1,dry:1,page:1},late={...o,from:2.36,to:2.47},DRIVE=[[3.1,-23.9],[-3.3,-27.3],[-7.6,-29.0],[-8.2,-30.0],[-3.9,-28.2],[2.2,-24.9],[3.1,-23.9]],car=garden(4.4,9.6)
  return [
   {...o,kind:'gardener',act:'squatwork',x:-2.72,y:-38.1,face:112,seed:.33},{...o,kind:'gardener',act:'water',x:.2,y:-40.1,face:-58,seed:.71},{...o,kind:'gardener',act:'squatwork',x:4.4,y:-41.9,face:118,seed:.12},{...o,kind:'coolie',act:'sweep',x:-9.6,y:-34.4,face:-20,seed:.52},
   {...o,kind:'porter',act:'behind',x:car[0]+.2,y:car[1]-1.5,face:-150,seed:.44},
   {...o,kind:'amah',act:'pram',x:0,y:0,path:DRIVE,speed:.66,seed:.23,start:4,loop:1},{...o,kind:'kid',act:'stand',x:0,y:0,path:DRIVE,speed:.66,seed:.83,start:4.4,beside:.75,loop:1},
   {...o,kind:'visitor1920',act:'talk',x:0,y:0,path:DRIVE,speed:.72,seed:.36,start:24,beside:-.3,loop:1},{...o,kind:'guestF1930',act:'parasol',x:0,y:0,path:DRIVE,speed:.72,seed:.94,start:24,beside:.42,loop:1},
   {...o,kind:'nurse1930',act:'help',x:9.0,y:-33.2,face:98,seed:.41},{...o,kind:'patient',act:'cane',x:9.62,y:-33.1,face:98,seed:.66},
+  // the working yard behind the fence: washing done in basins, blankets hung out, coal dust swept up
+  {...o,kind:'amah',act:'squatwork',x:23.35,y:-1.72,face:96,seed:.47},{...o,kind:'amah',act:'reach',x:33.9,y:-24.35,face:84,seed:.15},{...o,kind:'coolie',act:'sweep',x:36.2,y:-4.6,face:35,seed:.77},{...late,kind:'amah',act:'reach',x:32.6,y:-26.9,face:80,seed:.61},
   {...late,kind:'gardener',act:'squatwork',x:4.4,y:-41.9,face:118,seed:.27},{...late,kind:'gardener',act:'water',x:-6.4,y:-39.2,face:62,seed:.58},{...late,kind:'nurse1950',act:'help',x:9.0,y:-33.2,face:98,seed:.24},{...late,kind:'patient',act:'cane',x:9.62,y:-33.1,face:98,seed:.38}]}
 // The raising gang of April 2007, where the page comes to rest: on the girders of the eleventh storey, on the bundles of deck and the planks
 // that lie there, and on the finished deck below. u along the front of the tower, v into it.
@@ -1003,15 +1011,15 @@ const FORECOURT=()=>{const always={from:3.97,to:9,night:-1,page:1},then={...alwa
   {...always,kind:'visitor2000',act:'phone',x:22.4,y:-41.5,face:75,seed:.83},{...always,kind:'visitor2000',act:'bag',x:23.2,y:-41.15,face:155,seed:.28},{...always,kind:'porter',act:'trolley',x:0,y:0,path:EAST,speed:.82,seed:.74,start:5,loop:1},
   // on the terrace of 2008; before that a hedge stood along its rail
   {...always,from:7.9,kind:'visitor2000',act:'elbows',x:-3.2,y:-24.62,z:13.56,face:-92,rail:1.02,exact:1,seed:.41},{...always,from:7.9,kind:'nurse2000',act:'railone',x:-2.5,y:-24.6,z:13.56,face:-120,rail:1.02,exact:1,seed:.15}]}
-const seat=(x,y,deg,o)=>({x:x-.24*sin(deg*RAD),y:y+.24*cos(deg*RAD),face:deg-90,seat:.455,act:'sit',night:-1,...o}),slide=(x,y,deg,d)=>[x+d*cos(deg*RAD),y+d*sin(deg*RAD),deg]
+const seat=(x,y,deg,o)=>({x:x-.24*sin(deg*RAD),y:y+.24*cos(deg*RAD),face:deg-90,seat:.455,act:'sit',night:-1,dry:1,...o}),slide=(x,y,deg,d)=>[x+d*cos(deg*RAD),y+d*sin(deg*RAD),deg]
 const GARDEN=()=>[
  // on the benches of estate.js: two under the garden wall before the entrance of 1932, two at the west court, one beside the second house until the yard was dug
  seat(...slide(2.75,-13.9,111,-.4),{kind:'patient',from:2.1,to:3.4,seed:.18}),seat(...slide(2.75,-13.9,111,.42),{kind:'visitor1920',act:'sittalk',from:2.1,to:3.4,seed:.46}),seat(...slide(7.1,-29.4,96,.1),{kind:'patient',act:'sitread',from:2.1,to:3.4,seed:.77}),
  seat(...slide(...garden(-7.4,-4.6),142.6,-.4),{kind:'visitor1920',act:'sitread',from:-1,to:3.4,seed:.35}),seat(...slide(...garden(-6.6,-10.4),130.6,-.35),{kind:'amah',from:-1,to:2.9,seed:.52}),seat(...slide(...garden(-6.6,-10.4),130.6,.3),{kind:'kid',from:-1,to:2.9,seed:.61}),
  seat(...slide(...garden(23.4,9.6),14.6,.35),{kind:'patient',from:-1,to:1.38,seed:.41}),
  // the forecourt of 1956: a nurse takes a patient out in a wheelchair
- {kind:'nurse1950',act:'wheelchair',x:0,y:0,path:[[45.6,-40.95],[45,-41.4],[31.4,-41.4],[30.7,-40.95],[31.4,-40.5],[45,-40.5],[45.6,-40.95]],from:2.99,to:3.6,speed:.62,seed:.29,start:12,loop:1,night:-1},
- at(4.5,17.6,{kind:'gardener',act:'sweep',from:-1,to:1.05,seed:.21,face:20,night:-1}),at(17.0,19.6,{kind:'gardener',act:'water',from:-1,to:1.38,seed:.62,face:130,night:-1}),
+ {kind:'nurse1950',act:'wheelchair',x:0,y:0,path:[[45.6,-40.95],[45,-41.4],[31.4,-41.4],[30.7,-40.95],[31.4,-40.5],[45,-40.5],[45.6,-40.95]],from:2.99,to:3.6,speed:.62,seed:.29,start:12,loop:1,night:-1,dry:1},
+ at(4.5,17.6,{kind:'gardener',act:'sweep',from:-1,to:1.05,seed:.21,face:20,night:-1,dry:1}),at(17.0,19.6,{kind:'gardener',act:'water',from:-1,to:1.38,seed:.62,face:130,night:-1,dry:1}),
  // a nurse takes a patient round the fountain and along the front of the house
  ...[[0,'nurse1920','help',.33,0],[.62,'patient','stand',.12,-.35]].map(([o,kind,act,seed,late])=>line(ROUND,{kind,act,from:-1,to:1.03,speed:.60,seed,film:'fountain',start:.6+late,beside:o-.3,loop:1,night:-1})),
  // the photograph of about 1920: a boy on the landing between the woman and the man, two servants on the west lawn
@@ -1033,7 +1041,7 @@ const ROWS32=[[[-4.13,'F',0],[-3.48,'F',1],[-2.92,'S',0],[-2.37,'F',2],[-1.87,'W
 // How they sit and stand there: hats, books, purses and a fan on their knees, some with one leg over the other; behind them hands at the back, at the lapel, in front.
 const SAT=['sitbook','sithands','sithat','sitbook','sitfolded','sitbag','sitcross','sitbook','sitwait','sitbag','sitpaper','sitbook','sithatknee','sitbook','sitcross','sitfan','sitwait'],STOOD=['behind','clasp','back','stand','behind','stand','back','under','clasp','behind','stand','behind','back','stand','behind']
 const OPENING=()=>{
- const at=(u,v)=>({x:FRONTDOOR[0]+ALONG[0]*u+ALONG[1]*v,y:FRONTDOOR[1]+ALONG[1]*u-ALONG[0]*v,from:1.975,to:2.09})
+ const at=(u,v)=>({x:FRONTDOOR[0]+ALONG[0]*u+ALONG[1]*v,y:FRONTDOOR[1]+ALONG[1]*u-ALONG[0]*v,from:1.975,to:2.09,night:-1,dry:1})
  return [...ROWS32.flatMap((row,j)=>row.map(([u,c,i],k)=>{const n=KINDS['guest'+c+'1930'][1];return {...at(u+(hash(k,j,9)-.5)*.07,(j?1.10:1.62)+(hash(k,j,8)-.5)*(j?.20:.10)),exact:1,kind:'guest'+c+'1930',seed:(i+n*floor(hash(k,j)*7900/n)+.5)/7919,face:206.5-(j?0:u*2.6)+(hash(k,j,3)-.5)*(j?20:15),act:(j?STOOD:SAT)[k]}})),
   ...[[-6.0,1.35,-20,'clasp'],[-6.55,1.05,-34,'talk'],[-7.05,1.6,8,'listen'],[-8.3,2.2,-40,'fold'],[5.9,1.3,22,'clasp'],[6.5,.95,40,'under'],[7.15,1.5,2,'talk']].map(([u,v,turn,act],i)=>({...at(u,v),kind:'nurse1930',face:206.5-turn,act,seed:(i*.217+.08)%1})),
   {...at(0,9.9),kind:'guestS1930',seed:(2+7*400+.5)/7919,face:26.5,act:'photograph'},{...at(1.15,10.5),kind:'porter',seed:.4,face:32,act:'case'}]}
@@ -1097,7 +1105,8 @@ export function build(ctx){
  pool.police2=pool.police
  // ---- one table of figures and one list of patches per grid
  const ROWS=1024,WIDE=36,fig=new Float32Array(ROWS*WIDE),figT=new T.DataTexture(fig,WIDE/4,ROWS,T.RGBAFormat,T.FloatType);figT.needsUpdate=true
- const races=U(0),mover=engine.mover(),mat=engine.material({name:'people',mover,tinted:false,side:T.DoubleSide,uniforms:{tShape:U(shape.texture(AIM.flat())),tFig:U(figT),uRaces:races},vertex:MOVE.replaceAll('AIM0',''+shape.n*3),surface:PAINT}),lists={}
+ // The shadow of somebody who dissolves goes with him
+ const races=U(0),mover=engine.mover(),mat=engine.material({name:'people',mover,tinted:false,side:T.DoubleSide,cut:'flat in vec4 vE;uniform vec4 uScene;void cut(){if(vE.w<1.&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+uScene.w*.61803399)>vE.w)discard;}',uniforms:{tShape:U(shape.texture(AIM.flat())),tFig:U(figT),uRaces:races},vertex:MOVE.replaceAll('AIM0',''+shape.n*3),surface:PAINT}),lists={}
  const list=(key,g,size,cast=true)=>{const [nu,nv]=GRID[g],c=nu+1,geo=new T.InstancedBufferGeometry(),id=new Float32Array(c*(nv+1)*3),ix=[];for(let i=0;i<c*(nv+1);i++)id[i*3]=i;for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){const a=j*c+i;ix.push(a,a+1,a+c+1,a,a+c+1,a+c)}
   geo.setAttribute('position',new T.BufferAttribute(id,3));geo.setIndex(ix);const a=new T.InstancedBufferAttribute(new Float32Array(size*2),2);a.setUsage(T.DynamicDrawUsage);geo.setAttribute('aPart',a);geo.instanceCount=0
   const m=new T.Mesh(geo);m.frustumCulled=false;m.visible=false;m.name='people '+key;m.userData.size=1.8;engine.add(m,mat,{cast,probe:false});return lists[key]={a:a.array,at:a,geo,m,n:0,max:size,tris:nu*nv*2}}
@@ -1122,7 +1131,7 @@ export function build(ctx){
  const streetPool=(p,h)=>p>7.72+h*.1?'masked':p>5.075&&p<5.16?'sars':'street'+eraOf(p,h)
  const person=(q,name)=>{ // {kind,x,y,z or pos,face,act,from,to,s,seed,seat,rail,path,speed,start,shift,beside: metres to the left of the path}
   const g=group(q.group||name),i=still.length,[x,y,z]=q.pos||[q.x,q.y,q.z],base=q.kind.replace(/\d+$/,''),h=q.seed??hash(i,round(x*3),round(y*3)),acts0=base==='worker'&&z>60?RIGGERS:HABIT[base]||['stand']
-  const e={kind:q.kind,x,y,z,yaw:(q.face??h*360)*RAD,free:q.face===undefined,act:q.act,def:acts0,from:q.from??-9,to:q.to??99,h,s:q.s??1,seat:q.seat??q.rail??-1,g,gait:q.gait||0,phase:q.phase||0,night:q.night,k:1,vary:easy&&!q.path&&!q.exact,job:/^(nurse|doctor|surgeon|police|worker)/.test(q.kind)?3:/^patient/.test(q.kind)?4:-1,zp:-99,zv:z,shift:q.shift||0,speed:q.speed||1.15,beside:q.beside||0,page:q.page}
+  const e={kind:q.kind,x,y,z,yaw:(q.face??h*360)*RAD,free:q.face===undefined,act:q.act,def:acts0,from:q.from??-9,to:q.to??99,h,s:q.s??1,seat:q.seat??q.rail??-1,g,gait:q.gait||0,phase:q.phase||0,night:q.night,dry:q.dry,k:1,vary:easy&&!q.path&&!q.exact,job:/^(nurse|doctor|surgeon|police|worker)/.test(q.kind)?3:/^patient/.test(q.kind)?4:-1,zp:-99,zv:z,shift:q.shift||0,speed:q.speed||1.15,beside:q.beside||0,page:q.page}
   if(q.act!==undefined&&!(q.act in ACT)){console.warn('People do not know how to '+q.act+'; they know '+NAMES.join(' '));e.act=undefined}
   if(q.path){const mid=(max(-.5,q.from??0)+min(9,q.to??9))/2;e.path=new Path(q.path,(px,py)=>{let b=1e9,zz;for(let j=1;j<q.path.length;j++){const a=q.path[j-1],c=q.path[j],dx=c[0]-a[0],dy=c[1]-a[1],t=sat(((px-a[0])*dx+(py-a[1])*dy)/(dx*dx+dy*dy||1)),d=hypot(px-a[0]-dx*t,py-a[1]-dy*t);if(d<b-1e-6){b=d;zz=a[2]===undefined&&c[2]===undefined?undefined:mix(a[2]??floorAt(a[0],a[1],mid),c[2]??floorAt(c[0],c[1],mid),t)}}return zz??floorAt(px,py,mid)},{step:.4,round:q.sharp?0:q.round??3});e.path.walk(e.speed);e.start=q.start||0;if(q.pass){let b=1e9,k=0;const P=e.path;for(let i=0;i<=P.n;i++){const d=hypot(P.x[i]-q.pass[0],P.y[i]-q.pass[1]);if(d<b){b=d;k=i}}e.start=P.t[k]-(q.cue||0)}e.once=(q.once||q.loop)??false;e.film=q.film}
   // Not everybody comes and goes at the same moment, only within a small part of their time, and at a stop nobody is missing or half there.
@@ -1189,7 +1198,7 @@ export function build(ctx){
   const curfew=(p>2.19&&p<2.38?1-smooth(.47,.53,night):1)*(1-smooth(.47,.53,gale)) // nobody is out of doors in a typhoon, or at night during the occupation
   const py=s.film==='gate'?0:p,slow=hurry(s) // the first shot passes 1922 in one look: whoever is there stays
   for(const q of still){
-   if(!q.g.on||q.page&&s.film||py<q.from-FADE||py>q.to+FADE)continue;const soft=max(FADE,min(slow,(q.to-q.from)*.35));let f=q.g.on*(q.out||q.g.out?curfew:1)*min(1,(py-q.from+FADE)/soft,(q.to+FADE-py)/soft)*q.k;if(q.night){const k=held?held[0]:sat((night-.4-.2*q.h)/.004);f*=q.night===1?k:1-k}
+   if(!q.g.on||q.page&&s.film||py<q.from-FADE||py>q.to+FADE)continue;const soft=max(FADE,min(slow,(q.to-q.from)*.35));let f=q.g.on*(q.out||q.g.out?curfew:1)*min(1,(py-q.from+FADE)/soft,(q.to+FADE-py)/soft)*q.k;if(q.night){const k=held?held[0]:sat((night-.4-.2*q.h)/.004);f*=q.night===1?k:1-k}if(q.dry)f*=1-smooth(.2,.45,rain) // who sits or works in the open goes in when it rains
    if(f<=.01||s.film&&q.g===guests&&hypot(q.x-ex,q.y-ey,(q.zv??ez)+1.2-ez)<3.7)continue // the film keeps its lens clear
    const c=castOf(q.kind,p,q.h),T0=cast[c];let a=ACT[rain>.3&&q.act==='stand'&&q.z===undefined?'umbrella':q.act]??0;const W=q.vary&&CHOICE[a];if(W){const l=W[q.job>=0?q.job:T0.kid?2:T0.f?1:0];a=l[floor(q.h*991)%l.length];if(p>3.62)a=NOW[a]??a}const A=move[a]
    if(q.path){const P=q.path;let u=q.start+(q.film?s.film===q.film&&s.cue!==undefined?s.cue:t-(CUE[q.film]||0):t);const lap=floor(u/P.time);u-=lap*P.time;const d=P.when(u,w),e=q.once?1:min(1,d/.7,(P.len-d)/.7);P.at(d,w);const o=q.ahead||0,go=q.beside+aside(q.S||q.with.S,d,q.beside-(q.side?.3:0),q.beside+(q.side?.3:0),1,p),h=w.h+step[1],x=w.x-sin(w.h)*go,y=w.y+cos(w.h)*go;put(c,a,x+cos(h)*o,y+sin(h)*o,w.z+w.s*o,h,lap*P.steps+w.c,o?0:1,w.st/T0.tall,w.s,0,q.h,f*e,q.seat>=0?q.seat/T0.tall:A.h,0,t+q.h*90)}
@@ -1197,7 +1206,7 @@ export function build(ctx){
     else if(q.z!==undefined&&q.zp!==p){q.zp=p;const z=ctx.level?.(q.x,q.y,p);const up=z===undefined||z===null?9:z-q.z;q.zv=inside(lotAt(p),q.x,q.y)?abs(up)<.16?z:q.z:up<.9&&up>-.4?z:q.z} // in the street some were asked for on the bare ground, below the paving
     const o=q.ahead||0;put(c,a,q.x+cos(q.yaw)*o,q.y+sin(q.yaw)*o,q.zv,q.yaw,q.phase,q.gait,1.19,0,0,q.h,f,q.seat>=0?q.seat/T0.tall:A.h,0,t+q.h*90)}
   }
-  const shut=S=>!S.g.on||p<S.from||p>=S.to||S.shut&&p>S.shut[0]&&p<S.shut[1]
+  const shut=S=>!S.g.on||p<S.from||p>=S.to||S.shut&&S.shut.some((a,i)=>i%2===0&&p>a&&p<S.shut[i+1])
   for(const S of streams){const i=S.id;if(shut(S))continue;const dens=busy*S.share*S.g.on
    for(let j=0;j<S.m;j++){
     const h0=hash(j,i,S.seed),J=floor(j/3),near3=hash(J,i,S.seed+21);let d=(J*3+1.5+(hash(J,i,S.seed+23)-.5)*1.05+(j%3-1)*(near3<.55?.15+.10*near3:.55+.35*near3)+(h0-.5)*(near3<.55?.05:.30))*S.gap+S.v*t;const lap=floor(d/S.path.len);d-=lap*S.path.len;const h=hash(j+lap*977,i,S.seed+5),f=h<dens?min(1,d/6,(S.path.len-d)/6):0;if(f<=0)continue

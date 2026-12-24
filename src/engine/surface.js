@@ -5,8 +5,8 @@ import {LIGHT,GBUF} from './light.js'
 export const LAYERS=['lime','render','mosaic','granite','stoneclad','concrete','asphalt','paver','turf','ground','rooftile','gravelroof','timber','bark','metal','weather']
 // name: [texture, roughness, metal, normal strength, mottling, streaking, wet response, texture contrast, emissive]
 export const MATS={
- limewash:['lime',1,0,1,.55,.5,.8,1,0],stucco:['render',1,0,.8,.4,.42,.8,.9,0],paintwall:['render',.86,0,.35,.22,.3,.55,.5,0],
- mosaic:['mosaic',1,0,.8,.18,.35,.3,1.12,0],granite:['granite',1,0,1,.25,.3,.7,1,0],ashlar:['stoneclad',1,0,1,.25,.35,.7,1,0],
+ limewash:['lime',1,0,1,.55,.5,.8,1,0],stucco:['render',1,0,.8,.4,.42,.8,.9,0],paintwall:['render',.86,0,.35,.32,.5,.55,.5,0],
+ mosaic:['mosaic',1,0,.8,.18,.35,.3,1.12,0],granite:['granite',1,0,1,.38,.5,.7,1,0],ashlar:['stoneclad',1,0,1,.4,.55,.7,1,0],
  stonepanel:['stoneclad',.7,0,.45,.12,.14,.45,.7,0],polished:['granite',.32,0,.08,.06,.04,.2,.8,0],
  concrete:['concrete',1,0,1,.4,.55,.9,1,0],asphalt:['asphalt',1,0,1,.4,0,1,1,0],paver:['paver',1,0,1,.35,0,.9,1,0],
  turf:['turf',1,0,1,.5,0,.4,1,0],ground:['ground',1,0,1,.5,0,1,1,0],rooftile:['rooftile',1,0,1,.4,.12,.7,1,0],
@@ -60,29 +60,44 @@ vec3 texA(int layer,vec2 uv){return texture(tAlb,vec3(uv,float(layer)),uBias).rg
 vec3 texN(int layer,vec2 uv){vec3 q=texture(tNrm,vec3(uv,float(layer)),uBias).rgb;return vec3(q.xy*2.-1.,q.z);}
 vec3 bump(mat3 F,vec2 n,float k){n*=k;return normalize(F*vec3(n,sqrt(max(.05,1.-dot(n,n)))));}
 // Wall and roof surfaces from the material table, with weather, dirt and damp.
-const int WALLTILE=${MAT.walltile},WEATHER=${LAYERS.indexOf('weather')};
+const int GRANITE=${MAT.granite},ASHLAR=${MAT.ashlar},WALLTILE=${MAT.walltile},PAINTED=${MAT.paint},TIMBER=${MAT.timber},WEATHER=${LAYERS.indexOf('weather')};
+// Share of the interval a..b of every period that a pixel of width w at x covers
+float upTo(float x,float a,float b){return floor(x)*(b-a)+clamp(fract(x),a,b)-a;}
+float part(float x,float w,float a,float b){return mix((upTo(x+w*.5,a,b)-upTo(x-w*.5,a,b))/w,b-a,smoothstep(.8,2.,w));}
 void tableSurface(inout Surf s,int id,vec2 uv,vec3 P,vec3 tint){
  vec4 a=uMatA[id],b=uMatB[id],c=uMatC[id];float e=floor(c.w*.25+.001),con=c.w-floor(c.w*.25+.0001)*4.;
- int layer=int(a.x);vec3 col=tint;float rough=a.z;mat3 F=tangentFrame(s.ng,P,uv);
+ vec2 g=uv; // how the material itself lies
+ if(uv.x>8192.){ // The slats of a louvre, numbered in uv.y (slats() in kit.js). The one above throws a dark line on each. Slats finer than a pixel become the mean
+  float k=floor(uv.x/16384.+.5),f=uv.y,px=max(pxOf(f)*1.4,1e-3),n=floor(f); // of lip, blade and shadow, so that a louvre far away is an even field and not a crowd of dots.
+  vec2 d=k<1.5?vec2(.72,.52):k<2.5?vec2(.80,.30):vec2(.58,.30);tint*=mix(1.,d.y,part(f,px,d.x,1.));
+  if(k>1.5&&k<2.5){float lip=part(f,px,0.,.26);s.ng=normalize(normalize(vec3(s.ng.x+1e-6,0.,s.ng.z))*(.74+.26*lip)+vec3(0.,.67*(1.-lip),0.));s.n=s.ng;}
+  uv=vec2(dot(P.xz,normalize(vec2(-s.ng.z,s.ng.x)+1e-6)),P.y);g=id==PAINTED||id==TIMBER?vec2(.012+.125*n+.1*(f-n),uv.x+.37*n):uv;
+ }
+ int layer=int(a.x);vec3 col=tint;float rough=a.z;mat3 F=tangentFrame(s.ng,P,g);
  vec2 w;float up=s.ng.y,gy=uHeightA.w>0.?max(0.,P.y-groundY(P.xz)):8.;
  if(layer>=0){
-  vec2 t=uv*a.y;vec3 q=texA(layer,t)/max(c.rgb,vec3(.02));vec3 n=texN(layer,t);
+  vec2 t=g*a.y;vec3 q=texA(layer,t)/max(c.rgb,vec3(.02));vec3 n=texN(layer,t);
   col*=mix(vec3(1.),q,con*mix(.55,1.,gAge));
-  if(id==WALLTILE){vec2 u=uv*20.,w=pxOf(u)+1e-4,j=vec2(.095,.18),l=mix(clamp((j*.5-abs(fract(u+.5)-.5))/w+.5,0.,1.)*min(vec2(1.),j/w),j,smoothstep(vec2(.45),vec2(1.2),w));col*=1.24*(1.-.93*max(l.x,l.y));} // tiles of 100 x 50 mm with joints of nine millimetres, which turn into an even grey from afar
+  if(id==WALLTILE){vec2 u=uv*20.,w=pxOf(u)+1e-4,j=vec2(.095,.18),l=mix(clamp((j*.5-abs(fract(u+.5)-.5))/w+.5,0.,1.)*min(vec2(1.),j/w),j,smoothstep(vec2(.45),vec2(1.2),w));col*=1.22*(1.-.86*max(l.x,l.y));} // tiles of 100 x 50 mm with joints of nine millimetres, which turn into an even grey from afar
   // Weather is read from one picture of an old wall twelve metres wide, twice at different sizes so that it does not repeat:
   // clouds and touched-up patches, rain tracks, hairline cracks and mould, and the waves a float leaves in plaster.
   w=abs(up)>.7?P.xz:uv;vec3 A=texA(WEATHER,w*(1./12.)),B=texA(WEATHER,w*vec2(1./31.,1./37.)+.37),D=texN(WEATHER,w*(1./12.));
-  float tone=(A.r-.5)*.9+(B.r-.5)*1.1,dirt;col*=(1.+b.y*tone*.62)*(1.-min(.8,A.b*b.y*1.2*gAge));
+  float tone=(A.r-.5)*.9+(B.r-.5)*1.1,dirt;bool hewn=id==GRANITE||id==ASHLAR;
+  if(hewn){ // hammered granite: grain of three centimetres and of one, and pits that keep the soot
+   vec2 q=g*vec2(31.,29.);float px=max(pxOf(q.x),pxOf(q.y)),h=vnoise(q),i=vnoise(q*2.7+11.),a=1.-smoothstep(.35,1.1,px),e=1.-smoothstep(.35,1.1,px*2.7);
+   col*=(1.+gAge*((h-.5)*.58*a+(i-.5)*.6*e+(vnoise(q*.23+5.)-.5)*.34))*(1.-gAge*a*.5*smoothstep(.62,.84,h*.55+i*.45));}
+  col*=(1.+b.y*tone*.62)*(1.-min(.8,A.b*b.y*1.2*gAge));
   if(abs(up)<.5){
    float run=D.z*smoothstep(.50,.76,B.r)*.7+A.g*.8*smoothstep(.54,.32,B.r),q=.62*D.z+.5*A.g;
    dirt=b.z*(.34*run+1.25*smoothstep(1.02-gSoil,1.45-gSoil,q+.22)*step(.01,gSoil));
-   col=mix(col,col*vec3(.60,.56,.48),b.z*exp(-max(0.,gy+(A.r-.5)*1.3)*1.5)*.55*mix(.35,1.,gAge));
+   col=mix(col,col*(hewn?vec3(.58,.57,.52):vec3(.60,.56,.48)),b.z*exp(-max(0.,gy+(A.r-.5)*1.3)*1.5)*.55*mix(.35,1.,gAge));
   }else dirt=up>.5?b.z*(.10+.75*smoothstep(.42,.60,A.r*.55+B.r*.45)):b.z*.22*A.g;
-  col*=mix(vec3(1.),vec3(.45,.43,.375),min(.82,dirt*gAge));n.xy=n.xy*b.x+D.xy*b.y*.5;
+  col*=mix(vec3(1.),hewn?vec3(.36,.36,.335):vec3(.45,.43,.375),min(.82,dirt*gAge));n.xy=n.xy*b.x+D.xy*b.y*.5;
   rough=clamp(n.z*a.z+dirt*.12,.04,1.);s.n=bump(F,n.xy,1.);
  }else rough=clamp(a.z,.04,1.);
  s.ao*=mix(.72,1.,smoothstep(0.,.5,gy+step(.5,up)));
- float wet=uScene.x*b.w;if(wet>0.){float sh=smoothstep(-.35,.45,up);wet*=mix(.62,1.,sh);col*=mix(1.,.56,wet);rough=mix(rough,.24,wet*.85);
+ float wet=uScene.x*b.w;if(wet>0.){float sh=smoothstep(-.35,.45,up);wet*=mix(.40,1.,sh);col*=mix(1.,.47,wet); // what lies flat soaks and turns dark, a painted wall sheds most of it
+  rough=mix(rough,.24,wet*.85);
   if(up>.92){float pd=smoothstep(.52,.62,fbm2(P.xz*.33)+uRain.y*.22-.08)*uRain.y*b.w;rough=mix(rough,.045,pd);s.n=normalize(mix(s.n,s.ng,pd*.95));col*=mix(1.,.72,pd);s.f0=mix(s.f0,.022,pd);}}
  s.alb=clamp(col,vec3(.008),vec3(.92));s.rough=rough;s.metal=a.w;
  if(e>0.)s.emit+=tint*e*uEmit;

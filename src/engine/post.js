@@ -13,6 +13,9 @@ vec3 viewPos(vec2 uv){float d=textureLod(tDepth,uv,0.).r;vec4 q=uInvP*vec4(vec3(
 const WORLD=`uniform mat4 uInvVP;uniform vec3 uEye;
 vec3 worldPos(vec2 uv,float d){vec4 q=uInvVP*vec4(vec3(uv,d)*2.-1.,1.);return q.xyz/q.w;}
 `
+// Sky seen below the horizon is a hair crack between two surfaces, and at dusk it shines. Such a point takes on what lies beside it.
+const BESIDE=`vec2 beside(vec2 uv){vec2 px=1./vec2(textureSize(tDepth,0));for(int i=0;i<12;i++){int k=i%4;vec2 q=uv+vec2(k==0?1:k==1?-1:0,k==2?1:k==3?-1:0)*float(1+i/4)*px;if(textureLod(tDepth,q,0.).r<1.)return q;}return uv;}
+`
 export const FOG=`
 uniform vec4 uFog,uFog2;uniform vec3 uFogCol; // ground density, falloff, base height, forward g | air density, ambient gain, sun gain, flash
 float fogAt(float y){return uFog.x*exp(-max(0.,y-uFog.z)*uFog.y);}
@@ -66,9 +69,9 @@ export class Post{
    for(int y=-2;y<2;y++)for(int x=-2;x<2;x++){vec2 u=vUv+(vec2(x,y)+.5)*uPx;float d=linDepth(textureLod(tDepth,u,0.).r,uClip),k=exp(-abs(d-c)/(c*.012+.05));s+=textureLod(tA,u,0.).r*k;w+=k;}oColor=vec4(w>.001?s/w:textureLod(tA,vUv,0.).r);}`,{tA:U(this.aoA.texture),tDepth,uPx:U(new T.Vector2()),uClip:U(new T.Vector2())})
   this.volA=target(4,4);this.volB=target(4,4)
   this.vol=new Pass('haze',COMMON+HG+WORLD+CLOUD_SHADOW+SHADOW+FOG+`uniform sampler2D tDepth,tBlue,tIrr;uniform vec3 uSunDir,uSunCol;uniform vec4 uPt[4],uPc[4];uniform float uFr;
-   vec3 irr(vec3 n){return textureLod(tIrr,octEnc(n)*(22./24.)+1./24.,0.).rgb;}
+   ${BESIDE}vec3 irr(vec3 n){return textureLod(tIrr,octEnc(n)*(22./24.)+1./24.,0.).rgb;}
    void main(){
-    float d=textureLod(tDepth,vUv,0.).r;vec3 P=worldPos(vUv,min(d,.9999999)),v=P-uEye;float T1=length(v);v/=T1;bool sky=d>=1.;if(sky)T1=6500.;T1=min(T1,9000.);
+    float d=textureLod(tDepth,vUv,0.).r;vec3 P=worldPos(vUv,min(d,.9999999)),v=P-uEye;float T1=length(v);v/=T1;if(d>=1.&&v.y<-.05){d=textureLod(tDepth,beside(vUv),0.).r;if(d<1.){P=worldPos(vUv,d);T1=length(P-uEye);}}bool sky=d>=1.;if(sky)T1=6500.;T1=min(T1,9000.);
     float j=fract(texelFetch(tBlue,ivec2(gl_FragCoord.xy)&127,0).r+uFr*.61803399),c=dot(v,uSunDir);
     float ph=mix(hg(c,uFog.w),hg(c,-.18),.38)*4.*PI*.85+.42; // the constant is light that has bounced from drop to drop and comes from everywhere
     vec3 up=irr(vec3(0,1,0)),sd=irr(normalize(vec3(v.x,.35,v.z)));
@@ -97,18 +100,20 @@ export class Post{
     float L=min(260.,max(24.,-P.z*2.5));vec3 o=P+N*(-P.z)*.002;float t0=0.;bool hit=false;vec2 uv=vUv;float dt=0.;
     for(int i=0;i<30;i++){float f=(float(i)+bn.x)/30.;float tt=L*f*f+.02;vec3 q=o+R*tt;if(q.z>-.05)break;vec4 c=uP*vec4(q,1.);vec2 u=c.xy/c.w*.5+.5;if(any(lessThan(u,vec2(0.)))||any(greaterThan(u,vec2(1.))))break;
      float z=-viewPos(u).z;float gap=-q.z-z;if(gap>0.&&gap<max(.4,(tt-t0)*1.6)){float lo=t0,hi=tt;for(int k=0;k<5;k++){float m=(lo+hi)*.5;vec3 qq=o+R*m;vec4 cc=uP*vec4(qq,1.);vec2 uu=cc.xy/cc.w*.5+.5;if(-qq.z-(-viewPos(uu).z)>0.)hi=m;else lo=m;uv=uu;}hit=true;break;}t0=tt;}
-    if(!hit)return;float hd=textureLod(tDepth,uv,0.).r;if(hd>=1.)return;vec4 q=uReproj*vec4(vec3(uv,hd)*2.-1.,1.);vec2 h=q.xy/q.w*.5+.5;if(any(lessThan(h,vec2(0.)))||any(greaterThan(h,vec2(1.))))return;
+    if(!hit||dot(normalize(mat3(uV)*octDec(textureLod(tG,uv,0.).xy)),R)>.12)return; // a ray that comes from behind would see the other side, which is not in the picture
+    float hd=textureLod(tDepth,uv,0.).r;if(hd>=1.)return;vec4 q=uReproj*vec4(vec3(uv,hd)*2.-1.,1.);vec2 h=q.xy/q.w*.5+.5;if(any(lessThan(h,vec2(0.)))||any(greaterThan(h,vec2(1.))))return;
     vec2 e=smoothstep(vec2(0.),vec2(.09),uv)*(1.-smoothstep(vec2(.91),vec2(1.),uv));float k=e.x*e.y*(1.-smoothstep(.26,.42,g.z));
     vec3 W=worldPos(vUv,d),Rw=reflect(normalize(W-uEye),Nw);vec3 s=min(textureLod(tHist,h,0.).rgb,vec3(400.));oColor=vec4((s-envSpec(W,Rw,g.z))*k,k);
    }`,{...shared,...view,...world,tC,tHist:U(null),uReproj:this.reproj,uFr:U(0),uClip:this.aoBlur.u.uClip},{defines:{SHTAPS:4,SHSIZE:shadows.size}})
   this.hdr=target(4,4)
   this.comp=new Pass('composite',SKYBACK+WORLD+`uniform sampler2D tC,tG,tDepth,tAO,tVol,tSsr,tCloud;uniform vec4 uSunDisc,uMoon;uniform vec3 uMoonCol;uniform float uHasCloud,uFlash;
-   vec3 moon(vec3 d){float c=dot(d,uMoon.xyz);float r=.0062;float a=acos(min(c,1.));if(a>r*1.02||uMoon.w<=0.)return uMoonCol*uMoon.w*exp(-a*26.)*.004;vec3 t,b;basis(uMoon.xyz,t,b);vec2 p=vec2(dot(d,t),dot(d,b))/r;float m=fbm2(p*2.3+4.);return uMoonCol*uMoon.w*mix(.55,1.1,smoothstep(.35,.62,m))*(1.-smoothstep(r*.94,r*1.02,a));}
+   ${BESIDE}vec3 moon(vec3 d){float c=dot(d,uMoon.xyz);float r=.0062;float a=acos(min(c,1.));if(a>r*1.02||uMoon.w<=0.)return uMoonCol*uMoon.w*exp(-a*26.)*.004;vec3 t,b;basis(uMoon.xyz,t,b);vec2 p=vec2(dot(d,t),dot(d,b))/r;float m=fbm2(p*2.3+4.);return uMoonCol*uMoon.w*mix(.55,1.1,smoothstep(.35,.62,m))*(1.-smoothstep(r*.94,r*1.02,a));}
    void main(){
-    float d=textureLod(tDepth,vUv,0.).r;vec4 v=textureLod(tVol,vUv,0.);vec3 c;
-    if(d<1.){vec4 q=textureLod(tC,vUv,0.);float amb=textureLod(tG,vUv,0.).a,ao=textureLod(tAO,vUv,0.).r;c=q.rgb;
+    vec2 at=vUv;float d=textureLod(tDepth,at,0.).r;if(d>=1.){vec3 r=worldPos(vUv,1.)-uEye;if(r.y<-.05*length(r)){at=beside(vUv);d=textureLod(tDepth,at,0.).r;}}
+    vec4 v=textureLod(tVol,at,0.);vec3 c;
+    if(d<1.){vec4 q=textureLod(tC,at,0.);float amb=textureLod(tG,at,0.).a,ao=textureLod(tAO,at,0.).r;c=q.rgb;
      #ifdef HAS_SSR
-     vec4 s=textureLod(tSsr,vUv,0.);c=max(c+s.rgb*q.a,c*(1.-s.a*.9*amb));
+     vec4 s=textureLod(tSsr,at,0.);c=max(c+s.rgb*q.a,c*(1.-s.a*.9*amb));
      #endif
      c*=mix(1.,ao,amb)*mix(1.,ao*.35+.65,1.-amb);
     }else{
@@ -186,9 +191,9 @@ export class Post{
   this.flare=new Pass('flare-visibility',COMMON+`uniform sampler2D tDepth,tCloud,tDome;uniform vec4 uAt;uniform vec3 uDir;uniform float uHas;void main(){float v=0.;for(int i=0;i<16;i++){float a=float(i)*2.4,r=sqrt(float(i)/16.)*.011;vec2 u=uAt.xy+vec2(cos(a)*uAt.w,sin(a))*r;if(all(greaterThan(u,vec2(0.)))&&all(lessThan(u,vec2(1.)))){float o=step(1.,textureLod(tDepth,u,0.).r);if(uHas>.5)o*=textureLod(tCloud,u,0.).a;v+=o;}}oColor=vec4(v/16.*uAt.z);}`,{tDepth,tCloud:this.comp.u.tCloud,tDome:U(clouds.domeRT.texture),uAt:U(new T.Vector4()),uDir:U(new T.Vector3()),uHas:this.comp.u.uHasCloud})
   // The eye gets used to shade and to glare: a slow meter over what is built, the sky hardly counts. Only where the look asks for it.
   this.eyeA=target(1,1,{type:T.HalfFloatType,filter:T.NearestFilter});this.eyeB=target(1,1,{type:T.HalfFloatType,filter:T.NearestFilter})
-  this.meter=new Pass('eye',COMMON+`uniform sampler2D tC,tDepth,tOld;uniform vec4 uEye; // exposure, wanted mean, speed
+  this.meter=new Pass('eye',COMMON+`uniform sampler2D tC,tDepth,tOld;uniform vec4 uEye; // exposure, wanted mean, speed, most stops
    void main(){float a=0.,w=0.;for(int j=0;j<8;j++)for(int i=0;i<12;i++){vec2 u=(vec2(i,j)+.5)/vec2(12.,8.);float k=mix(1.,.3,smoothstep(.15,.7,length((u-vec2(.5,.45))*vec2(1.3,1.))));if(textureLod(tDepth,u,0.).r>=1.)k*=.1;a+=k*log2(max(lum(textureLod(tC,u,0.).rgb)*uEye.x,1e-4));w+=k;}
-    a/=w;float v=clamp((uEye.y-a)*.62,-.3,1.35),o=texelFetch(tOld,ivec2(0),0).r;oColor=vec4(uEye.z>=1.?v:mix(o,v,uEye.z),a,0.,1.);}`,{tC:U(null),tDepth,tOld:U(null),uEye:U(new T.Vector4())})
+    a/=w;float v=clamp((uEye.y-a)*.62,-.3,uEye.w),o=texelFetch(tOld,ivec2(0),0).r;oColor=vec4(uEye.z>=1.?v:mix(o,v,uEye.z),a,0.,1.);}`,{tC:U(null),tDepth,tOld:U(null),uEye:U(new T.Vector4())})
   this.ldr=target(4,4,{type:T.UnsignedByteType})
   this.finish=new Pass('film',COMMON+LDR+`uniform sampler2D tC,tBloom,tStreak,tHal,tFlare,tDepth;uniform vec4 uLook,uLook2,uFl;uniform vec3 uBal,uLift,uGamma,uGain,uSunC;uniform vec2 uAspect;uniform float uFade,uMono,uAdapt;uniform sampler2D tEye;
    // exposure, contrast, saturation, black fade | bloom, streak, halation, vignette | sun uv, flare, aspect
@@ -260,7 +265,8 @@ export class Post{
   r.setRenderTarget(this.gRT);r.setClearColor(0,0);r.clear(true,true,false);r.render(scene,cam)
   const half=.5*h/Math.tan(cam.fov*Math.PI/360)
   if(t.ao){this.ao.u.uAO.value.set(s.aoRadius??2.4,s.aoPower??1.3,half*.5,f%64);this.ao.render(r,this.aoA);this.aoBlur.render(r,this.aoB)}else{r.setRenderTarget(this.aoB);r.setClearColor(0xffffff,1);r.clear(true,false,false);r.setClearColor(0,0)}
-  const g=s.fog;this.fog.value.set(g.density,g.falloff,g.base,g.g??.72);this.fog2.value.set(g.air,g.ambient??.30,g.sun??1,s.flash*2.2);this.fogCol.value.set(...(g.tint||[1,1,1]))
+  const g=s.fog;this.fog.value.set(g.density,g.falloff,g.falloff<0?Math.max(g.base,cam.position.y-60):g.base,g.g??.72); // mist that thickens upward is a cloud on the hill: it stays above the camera, or a view from high up would show nothing else
+  this.fog2.value.set(g.air,g.ambient??.30,g.sun??1,s.flash*2.2);this.fogCol.value.set(...(g.tint||[1,1,1]))
   this.vol.u.uFr.value=f%64;this.vol.render(r,this.volA);this.volBlur.render(r,this.volB)
   // Mirrors show the picture before. After a cut there is none, and what they last held belongs to another place.
   if(this.ssr){if(this.valid||this.same){this.ssr.u.tHist.value=this.hA.texture;this.ssr.u.uFr.value=f%64;this.ssr.render(r,this.ssrRT)}else{r.setRenderTarget(this.ssrRT);r.clear(true,false,false)}}
@@ -282,7 +288,7 @@ export class Post{
   for(let i=n-2;i>=0;i--){const q=i===n-2?this.bl[n-1]:this.bu[i+1];this.up.u.tC.value=q.texture;this.up.u.tL.value=this.bl[i].texture;this.up.u.uPx.value.set(1/q.width,1/q.height);this.up.u.uK.value=s.look.spread??.62;this.up.render(r,this.bu[i])}
   if(s.look.streak>0){const k=this.streak.u;k.tC.value=this.bl[2].texture;k.uS.value.set(2.2/this.stA.width,5/s.exposure,0);this.streak.render(r,this.stA);k.tC.value=this.stA.texture;k.uS.value.set(9/this.stA.width,0,0);this.streak.render(r,this.stB)}
   const v=this.finish.u,L=s.look
-  if(L.adapt>0){const k=this.meter.u;k.tC.value=this.bl[min(3,n-1)].texture;k.tOld.value=this.eyeA.texture;k.uEye.value.set(s.exposure*(L.gain??1),L.key??-3.3,!this.seen||!this.valid?1:this.still?.3:1-Math.exp(-dt*1.7),0);this.meter.render(r,this.eyeB);[this.eyeA,this.eyeB]=[this.eyeB,this.eyeA];v.tEye.value=this.eyeA.texture;this.seen=true}else this.seen=false
+  if(L.adapt>0){const k=this.meter.u;k.tC.value=this.bl[min(3,n-1)].texture;k.tOld.value=this.eyeA.texture;k.uEye.value.set(s.exposure*(L.gain??1),L.key??-3.3,!this.seen||!this.valid?1:this.still?.3:1-Math.exp(-dt*1.7),L.most??1.35);this.meter.render(r,this.eyeB);[this.eyeA,this.eyeB]=[this.eyeB,this.eyeA];v.tEye.value=this.eyeA.texture;this.seen=true}else this.seen=false
   v.uAdapt.value=L.adapt||0
   const at=AT.copy(this.eye.value).addScaledVector(s.sun,1e4).applyMatrix4(VP),front=s.sun.dot(FW.set(0,0,-1).applyQuaternion(cam.quaternion))>0&&s.sun.y>-.02
   this.flare.u.uAt.value.set(at.x*.5+.5,at.y*.5+.5,front?1:0,h/w);this.flare.render(r,this.flareRT)

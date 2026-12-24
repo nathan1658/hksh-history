@@ -698,18 +698,31 @@ function landmarks({B,height,special,blocks,recs,crown}){
  {const r=soft(flat('176830')),o=boxOf(r),s=o.ux>0?1:-1,z0=blocks['176830'][1]-8.1,top=blocks['176830'][2]-8.1,pod=flat('175933'),p0=blocks['175933'][1]-8.1,body=top-18,n=r.length
   special(0,{x:o.cx,y:o.cy,foot:z0,base:z0,top:body,born:1999.6,gone:NEVER+9,st:ST.curtain,tint:tone('#93b9cc'),fh:3.35,seed:.31,box:o,pale:120},(m,b)=>{
    start(m,b);curve(m,b,r,z0+6.5,body,z0);m.paint(tone('#4b565c'),ST.blank);curve(m,b,about(r,o.cx,o.cy,.94),z0,z0+6.5,z0)
+   // balconies one above the other up its left end
+   {const Q=about(r,o.cx,o.cy,1.045),l=[],left=i=>((Q[i]-o.cx)*o.ux+(Q[i+1]-o.cy)*o.uy)*s<-.27*o.w;let i=0;while(left(i))i=(i+2)%n;while(!left(i))i=(i+2)%n;for(;left(i);i=(i+2)%n)l.push([Q[i],Q[i+1]])
+    const f=l.flat(),up=(a,b,q=1)=>{for(let j=0;j+1<l.length;j++){const c=v=>[mix(o.cx,v[0],q),mix(o.cy,v[1],q)];m.side(...c(l[j]),...c(l[j+1]),a,b,a)}};m.paint(tone('#39444a'),ST.blank);up(z0+6.5,body,.961)
+    m.paint(tone('#c4c8c9'),ST.blank);for(let z=z0+6.5;z<body-1.2;z+=3.35){up(z-.28,z+.85);m.flat(f,z-.28,-1);m.flat(f,z)}}
    const rake=i=>{const t=sat((((r[i]-o.cx)*o.ux+(r[i+1]-o.cy)*o.uy)/(o.w/2)*s+.96)/1.9);return 18*sqrt(max(0,1-(1-t)*(1-t)))*(1-.08*sat((t-.85)/.15))},at=(i,k)=>[r[i],r[i+1],body+rake(i)*k]
    for(let i=0;i<n;i+=2){const j=(i+2)%n;if(rake(i)+rake(j)<.05)continue;m.size(hypot(r[j]-r[i],r[j+1]-r[i+1]),18,b.fh,b.seed);m.paint(b.tint,ST.curtain);m.face([at(i,0),at(j,0),at(j,.5),at(i,.5)]);m.paint(tone('#a2a9b4'),ST.ribbon);m.size(hypot(r[j]-r[i],r[j+1]-r[i+1]),18,1.5,b.seed);m.face([at(i,.5),at(j,.5),at(j,1),at(i,1)]);m.paint(tone('#7e8b94'),ST.blank);m.face([at(j,0),at(i,0),at(i,1),at(j,1)])}
    m.paint(tone('#8d979c'),ST.blank);m.flat(r,body);m.box(o.cx-o.ux*o.w*.3*s,o.cy-o.uy*o.w*.3*s,o.ux,o.uy,5,4,body,body+5);m.paint(tone('#7d6a68'),ST.blank);for(const f of [.384,.73])curve(m,b,about(r,o.cx,o.cy,1.008),z0+(top-z0)*f,z0+(top-z0)*f+2.6,z0)
   })
   special(0,{x:o.cx,y:o.cy,foot:p0-14,base:p0,top:z0,born:1998.1,gone:NEVER+8,st:ST.ribbon,tint:tone('#b9bebe'),fh:4.2,seed:.4046,box:boxOf(pod)},(m,b)=>{start(m,b);curve(m,b,pod,b.foot,b.top,b.base);m.paint(b.tint,ST.blank);m.flat(pod,b.top)})
  }
- // The Summit, 2001: teal glass behind pale wavy slabs at every second floor, a louvred crown over a green glass band
- {const r=flat('176825'),o=boxOf(r),z0=blocks['176825'][1]-8.1,top=blocks['176825'][2]-8.1
-  special(0,{x:o.cx,y:o.cy,foot:z0,base:z0,top:top-11,born:1997.6,gone:NEVER+9,st:ST.curtain,tint:tone('#5f8488'),fh:3.1,seed:.57,box:o,pale:28},(m,b)=>{
-   start(m,b);curve(m,b,about(r,o.cx,o.cy,.94),z0,b.top,z0);m.paint(tone('#a9aab3'),ST.blank)
-   for(let z=z0+6.2;z<b.top-3;z+=6.2){curve(m,b,r,z-.4,z+.45,z);m.flat(r,z+.45);m.flat(r,z-.4,-1)}
-   m.paint(tone('#6da39f'),ST.curtain);curve(m,b,about(r,o.cx,o.cy,.99),b.top,b.top+3.4,b.top);m.paint(tone('#a4a4ae'),ST.ribbon);const fh=b.fh;b.fh=1.5;curve(m,b,r,b.top+3.4,b.top+11,b.top+3.4);b.fh=fh;m.paint(tone('#a9a9b0'),ST.blank);m.flat(r,b.top+11);m.flat(r,b.top+3.4,-1);m.box(o.cx,o.cy,o.ux,o.uy,8,6,b.top+11,b.top+14)
+ // The Summit, 2001: flats of two storeys. Dark glass behind a pale wavy slab at every second floor, balconies with solid fronts on every floor
+ // round both ends, two pairs of pale piers beside a strip of green glass up the middle, a louvred crown over a green glass band.
+ {const q=flat('176825'),o=boxOf(q),z0=blocks['176825'][1]-8.1,top=blocks['176825'][2]-8.1,turn=o.cx*o.uy-o.cy*o.ux>0?-1:1,ux=o.ux*turn,uy=o.uy*turn // u to the right as seen from the course, v into the hill
+  const U=(x,y)=>(x-o.cx)*ux+(y-o.cy)*uy,V=(x,y)=>(y-o.cy)*ux-(x-o.cx)*uy,P=(u,v)=>[o.cx+ux*u-uy*v,o.cy+uy*u+ux*v],r=[]
+  for(let i=0;i<q.length;i+=2){const j=(i+2)%q.length,a=U(q[i],q[i+1]),b=U(q[j],q[j+1]);r.push(q[i],q[i+1]);for(const c of a<b?[-9.9,9.9]:[9.9,-9.9])if((a-c)*(b-c)<-.01){const t=(c-a)/(b-a);r.push(q[i]+(q[j]-q[i])*t,q[i+1]+(q[j+1]-q[i+1])*t)}}
+  const n=r.length/2,at=i=>[r[i%n*2],r[i%n*2+1]],end=s=>{let k=0;while(U(...at(k))*s>9.8)k++;while(U(...at(k))*s<9.8)k++;const l=[];while(U(...at(k))*s>9.8)l.push(at(k++));return l},ENDS=[end(-1),end(1)]
+  const lip=u=>{let v=0;for(let i=0;i<n;i++){const [a,b]=at(i),[c,d]=at(i+1),p=U(a,b),t=U(c,d);if(V(a,b)<-4&&p<=u&&t>=u&&t>p)v=mix(V(a,b),V(c,d),(u-p)/(t-p))}return v} // where the front stands
+  special(0,{x:o.cx,y:o.cy,foot:z0,base:z0,top:top-11,born:1997.6,gone:NEVER+9,st:ST.curtain,tint:tone('#3d5054'),fh:3.1,seed:.57,box:o,pale:0},(m,b)=>{
+   const PALE=tone('#bdbab3'),line=l=>{for(let i=0;i+1<l.length;i++)m.side(...l[i],...l[i+1],line.a,line.b)}
+   start(m,b);curve(m,b,about(r,o.cx,o.cy,.93),z0,b.top,z0)
+   {const l=[-2.5,-1.4,-.4,.7,1.7].map(u=>P(u,lip(u)-.12));m.paint(tone('#57a39c'),ST.ribbon);for(let i=0;i<4;i++)m.side(...l[i],...l[i+1],z0,b.top,z0,i*1.05);m.paint(tone('#5f8f8b'),ST.blank);m.side(...P(-2.5,lip(-2.5)+1.4),...l[0],z0,b.top);m.side(...l[4],...P(1.7,lip(1.7)+1.4),z0,b.top)}
+   m.paint(PALE,ST.blank);for(const u of [-5.7,-3.5,2.7,4.9]){const [x,y]=P(u,lip(u)+.45);m.box(x,y,ux,uy,.95,1.5,z0,b.top)}
+   for(let z=z0+3.1,k=1;z<b.top-2;z+=3.1,k++){if(k%2<1){curve(m,b,r,z-.35,z+.35,z);m.flat(r,z+.35);m.flat(r,z-.35,-1)}for(const l of ENDS){line.a=z-.25;line.b=z+.95;line(l);const f=l.flat();m.flat(f,z-.25,-1);m.flat(f,z)}}
+   m.paint(tone('#4fa39a'),ST.curtain);curve(m,b,about(r,o.cx,o.cy,.985),b.top,b.top+3.4,b.top);m.paint(tone('#a4a4ae'),ST.ribbon);const fh=b.fh;b.fh=.85;curve(m,b,about(r,o.cx,o.cy,.985),b.top+3.4,b.top+11,b.top+3.4);b.fh=fh
+   m.paint(PALE,ST.blank);for(const h of [3.4,5.9,8.4,10.7]){curve(m,b,r,b.top+h,b.top+h+.4,b.top+h);m.flat(r,b.top+h+.4);m.flat(r,b.top+h,-1)}m.box(o.cx,o.cy,o.ux,o.uy,8,6,b.top+11,b.top+14)
   })
   for(const id of ['176385','103409']){const q=flat(id),z=blocks[id][1]-8.1,t=blocks[id][2]-8.1;special(0,{x:o.cx,y:o.cy,foot:z-(id==='176385'?16:0),base:z,top:t,born:1996.1,gone:NEVER+8,st:ST.ribbon,tint:tone('#aeb0a8'),fh:4,seed:.5203,box:boxOf(q)},(m,b)=>{start(m,b);curve(m,b,q,b.foot,b.top,b.base);m.paint(b.tint,ST.blank);m.flat(q,b.top)})}
  }

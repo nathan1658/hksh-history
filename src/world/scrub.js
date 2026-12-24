@@ -8,6 +8,8 @@ export const SWARD_M=19.2,LEAF_M=2.4 // sizes of the two tiles below
 const hs=(i,j,k)=>{let h=Math.imul(i,374761393)+Math.imul(j,668265263)+Math.imul(k,1442695041)|0;h=Math.imul(h^h>>>13,1274126177);return ((h^h>>>16)>>>0)/4294967296}
 const vn=(x,y,k)=>{const i=floor(x),j=floor(y),f=x-i,g=y-j,u=f*f*(3-2*f),v=g*g*(3-2*g);return mix(mix(hs(i,j,k),hs(i+1,j,k),u),mix(hs(i,j+1,k),hs(i+1,j+1,k),u),v)}
 const fb=(x,y,k)=>vn(x,y,k)*.52+vn(x*2.03+7,y*2.03,k+1)*.29+vn(x*4.1,y*4.1+3,k+2)*.19
+// No bush is a ball: its stems lean apart and reach further on some sides than on others. (c,d) = direction from its foot, x to the east and z to the south; s = which bush
+const lobe=(c,d,s)=>.88+.26*(2*c*d*cos(s*97)+(c*c-d*d)*sin(s*97))+.14*(d*(3*c*c-d*d)*cos(s*53)+c*(c*c-3*d*d)*sin(s*53))
 // ---- Foot paths trodden into the slope before the woods closed: from the back of the garden up to Stubbs Road, along the hill to the graves
 // behind the temple, and between the plots. That there were such paths the photographs of 1924 and 1947 show; where they ran is a guess.
 const PATHS=[
@@ -38,7 +40,7 @@ export function grow({city,ground,roads,out,kept,rings,inside,edge,size,detail,p
  const bare=out.map(([u,v,r])=>[u,v,r,min(...r.map(p=>p[0])),max(...r.map(p=>p[0])),min(...r.map(p=>p[1])),max(...r.map(p=>p[1]))]),lies=(o,x,y)=>x>o[3]&&x<o[4]&&y>o[5]&&y<o[6]&&inside(o[2],x,y)
  // Red = height of what stands there, green = the year it came, blue = bare earth, alpha = which of the leaf colours, 255 for stone
  new Uint32Array(map.buffer).fill(150*2**24)
- const put=(x,y,R,f)=>{const i0=max(0,ceil((x-R-MAP[0])/cell-.5)),i1=min(N-1,floor((x+R-MAP[0])/cell-.5)),j0=max(0,ceil((MAP[1]-y-R)/cell-.5)),j1=min(N-1,floor((MAP[1]-y+R)/cell-.5));for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const u=((i+.5)*cell+MAP[0]-x)/R,v=(MAP[1]-(j+.5)*cell-y)/R,d=u*u+v*v;if(d<1)f((j*N+i)*4,d)}}
+ const put=(x,y,R,f)=>{const i0=max(0,ceil((x-R-MAP[0])/cell-.5)),i1=min(N-1,floor((x+R-MAP[0])/cell-.5)),j0=max(0,ceil((MAP[1]-y-R)/cell-.5)),j1=min(N-1,floor((MAP[1]-y+R)/cell-.5));for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const u=((i+.5)*cell+MAP[0]-x)/R,v=(MAP[1]-(j+.5)*cell-y)/R,d=u*u+v*v;if(d<1)f((j*N+i)*4,d,u,v)}}
  const earth=(x,y,R,soil)=>put(x,y,R,(k,d)=>{const b=255*soil*min(1,(1-d)*1.5);if(b>map[k+2])map[k+2]=b})
  for(const [w,...P] of PATHS){let u=0;for(let i=1;i<P.length;i++){
   const a=P[i-1],b=P[i],o=P[i-2]||a,e=P[i+1]||b,n=ceil(norm(b[0]-a[0],b[1]-a[1])/.4),on=(t,k)=>.5*(2*a[k]+(b[k]-o[k])*t+(2*o[k]-5*a[k]+4*b[k]-e[k])*t*t+(3*a[k]-o[k]-3*b[k]+e[k])*t*t*t) // a bend, not a corner
@@ -50,7 +52,7 @@ export function grow({city,ground,roads,out,kept,rings,inside,edge,size,detail,p
   if(P.length<14)continue;made++;const L=P.length*.5;for(const [a,b,u] of P){const t=u/L,w=wide*(.55+.9*smooth(0,.12,t)*(1-smooth(.12,.42,t))+.35*vn(u/2.3,turn,42)),k=smooth(0,.05,t)*(1-smooth(.62,1,t));earth(a,b,w*1.25,.35+.65*k)}
   if(r()<.7)for(let k=0;k<7;k++){const [a,b]=P[floor(r()*P.length*.3)];earth(a+r.range(-2.2,2.2),b+r.range(-1.5,1.8),r.range(.5,1.7),r.range(.4,.8))}
  }
- // ---- Plants and stones. kind: 0 dark shrub, 1 fine grey one, 2 fern, 3 half dry, 4 stone; hue: which of the leaf colours
+ // ---- Plants and stones. kind: 0 dark shrub, 1 fine grey one, 2 fern, 3 half dry, 4 stone, 5 greens of the gardens; hue: which of the leaf colours
  const list=[],add=(x,y,R,h,kind,hue,y0,y1,tau)=>{
   const w=W(x,y);if(!w||road(x,y)<R*.6+.7)return false
   let since=y0;for(const o of bare)if(y0<o[1]&&y1>o[0]&&lies(o,x,y)){const [u,v]=o;if(y0<u){if(v<2100&&y1>v){const z=v+hs(floor(x*9),floor(y*9),3)*7;if(u<1930)since=z;add(x+.3,y+.2,R*.9,h,kind,hue,z,y1,5)}y1=u}else since=y0=v+hs(floor(x*9),floor(y*9),4)*7}
@@ -62,14 +64,14 @@ export function grow({city,ground,roads,out,kept,rings,inside,edge,size,detail,p
  const step=2.05/sqrt(.45+.55*detail),R0=rng(61);let row=0
  for(let gy=-34;gy<330;gy+=step*.866,row++)for(let gx=-222;gx<262;gx+=step){
   const x=gx+(row&1)*step/2+R0.range(-.48,.48)*step,y=gy+R0.range(-.48,.48)*step,u=R0(),v=R0(),q=R0(),w=R0(),k=R0();if(!W(x,y))continue
-  const hol=hollow(x,y),th=smooth(.46,.62,thick(x,y)+hol*.10),soil=map[(floor((MAP[1]-y)/cell)*N+floor((x-MAP[0])/cell))*4+2]/255
+  const hol=hollow(x,y),th=smooth(.46,.62,thick(x,y)+hol*.10),tn=tint(x,y),soil=map[(floor((MAP[1]-y)/cell)*N+floor((x-MAP[0])/cell))*4+2]/255
   if(soil>.35&&u>.12)continue
-  // Heath of the open years: singles on the grass, thickets in the hollows; fern spreads low between them
-  if(u<.11+.84*th){
-   const fern=w<.20+.25*sat(hol*2)&&th>.2,R=fern?mix(.5,1.25,v):.26+.38*v+.95*v*v*v*(.35+.65*th)+.16*th,kind=fern?(q<.72?1:2):w<.58?0:w<.80?1:3,h=R*(fern?.46+.22*k:kind===3?1.25+.5*k:.80+.5*k),early=k<.66
-   const hue=sat((fern?.44+.22*k:kind===3?.86+.1*q:kind?.36+.26*q:.02+.34*q)+tint(x,y)*.3)*.97
+  // Heath of the open years: singles in loose groups on the grass, thickets in the hollows; fern spreads low between them, long grass keeps to the dry places
+  if(u<.11*(.2+1.7*smooth(-.14,.18,tn))+.84*th){
+   const fern=w<.20+.25*sat(hol*2)&&th>.2,dry=w>.94-.40*smooth(0,.16,tn),R=fern?mix(.42,1.05,v):dry?.30+.42*v:.26+.38*v+.95*v*v*v*(.35+.65*th)+.16*th,kind=fern?(q<.72?1:2):dry?3:w<.62?0:1,h=R*(fern?.46+.22*k:kind===3?1.45+.6*k:.72+.6*k),early=k<.66
+   const hue=sat((fern?.44+.22*k:kind===3?.86+.1*q:kind?.36+.26*q:.02+.34*q)+tn*.3)*.97
    const since=add(x,y,R,h,kind,hue,early?1e3:1922+q*26,green(x,y)>.5||y>60?1951+q*15:v<.55?1e4:1962+q*24,early?0:5);if(since&&since<1948){ // The year reaches a little beyond the leaves: read between two points of the map it would else be earlier at the rim, and leave a ring
-   const c=since<1922.1?0:max(1,round((since-1919.5)/28*254)),w=R+cell*1.5,e=(w/R)**2;put(x,y,w,(j,d)=>{d*=e;if(d<1){const t=h*(kind===3?.42:1)*sqrt(1-d)*100;if(t>map[j]){map[j]=t;map[j+1]=c;map[j+3]=hue*255}}else if(!map[j]&&c>map[j+1])map[j+1]=c})}
+   const c=since<1922.1?0:max(1,round((since-1919.5)/28*254)),w=R*(kind<2?1.28:1)+cell*1.5,e=(w/R)**2,s=list.at(-1).s;put(x,y,w,(j,d,u,v)=>{d*=e;if(kind<2){const l=norm(u,v)+1e-6;d/=lobe(u/l,-v/l,s)**2}if(d<1){const t=h*(kind===3?.42:1)*sqrt(1-d)*100;if(t>map[j]){map[j]=t;map[j+1]=c;map[j+3]=hue*255}}else if(!map[j]&&c>map[j+1])map[j+1]=c})}
   }
   // and the undergrowth of the woods that closed over it: fern and young trees in the half shade
   else if(u>.62-.12*th&&v<.40){const n=list.length;add(x,y,.42+.55*q,(.42+.55*q)*(w<.5?.55:1.05),w<.5?2:0,w<.5?.55+.2*k:.05+.3*k,1949+k*13,1e4,5);if(list.length>n)list.at(-1).under=true}
@@ -131,6 +133,7 @@ vec4 stone(vec3 d,float s){vec4 o=vec4(0.);for(int i=0;i<8;i++){vec3 r=h3(s*977.
  return vec4(normalize(o.xyz+1e-5),min(1.25,pow(max(o.w,1e-4),-1./7.)));}
 `
 const VERTEX=`
+float lobe(vec2 c,float s){vec2 a=vec2(cos(s*97.),sin(s*97.)),b=vec2(cos(s*53.),sin(s*53.));return .88+.26*(2.*c.x*c.y*a.x+(c.x*c.x-c.y*c.y)*a.y)+.14*(c.y*(3.*c.x*c.x-c.y*c.y)*b.x+c.x*(c.x*c.x-3.*c.y*c.y)*b.y);}
 uniform highp sampler2D tLow;uniform sampler2DArray tMap;uniform vec4 uLow,uSee,uCover; // uSee: width of a pixel at one metre, smallest plant worth drawing in pixels, year
 in float aId;out vec4 vLow,vAt,vLeaf;${STONE}
 void displace(inout vec3 p,inout vec3 n){
@@ -140,15 +143,17 @@ void displace(inout vec3 p,inout vec3 n){
  float px=A.w*2./(distance(A.xyz,cameraPosition)*uSee.x);g*=smoothstep(uSee.y,uSee.y*1.5,px);
  vLow=vec4(kind,s,0.,C.w);vAt=vec4(A.xz,1.,1.);vLeaf=vec4(0.);if(g<.01){p=vec3(0.,-1e4,0.);return;}
  float a=s*61.,R=A.w*g,h=B.x*g;vec2 cs=vec2(cos(a),sin(a));vec3 k;
- if(n.x<1.5&&n.x>-1.5&&kind>3.5){vec3 S=vec3(R*(1.+.22*cs.x),h,R*(1.-.22*cs.x));vec4 q=stone(normalize(p),s);k=p*q.w*S-vec3(0.,.18*h,0.);n=normalize(q.xyz/S);vLeaf=vec4(p,0.);vUv=k.xz+k.y*vec2(.7,1.1)+s*vec2(19.,37.);}
+ if(n.x<1.5&&n.x>-1.5){vec3 S=vec3(R*(1.+.22*cs.x),h,R*(1.-.22*cs.x));vec4 q=stone(normalize(p),s);k=p*q.w*S-vec3(0.,.18*h,0.);n=normalize(q.xyz/S);vLeaf=vec4(p,0.);vUv=k.xz+k.y*vec2(.7,1.1)+s*vec2(19.,37.);}
  else{
   float N=n.x,j=p.x,x=p.y,t=p.z,few=N<10.?1.:0.;vec3 r=h3(j*7.31+s*811.);float f=j*2.39996+a+r.x*.8;vec2 c=vec2(cos(f),sin(f));
-  if(kind<1.5){ // twigs of a bush: every spray at its own depth, the lower ones hanging a little
-   float e=mix(.04,1.,pow((j+.15+.7*r.y)/N,.85)),q=sqrt(max(0.,1.-e*e)),deep=.60+.38*r.z,w=mix(R,h,.4)*mix(.50,.68,few)*(.72+.56*r.x);vec3 d=vec3(c.x*q,e,c.y*q);
-   n=normalize(vec3(d.x/R,d.y/h,d.z/R));vec3 u=normalize(cross(vec3(r.x-.5,1.3,r.y-.5),n)),v=cross(n,u);v=normalize(v+n*(r.z*1.1-.75));
+  if(kind<1.5){ // twigs of a bush: every spray at its own depth and height and turned a little its own way, the lower ones hanging; the crown leans to one side
+   float e=mix(.04,1.,pow((j+.15+.7*r.y)/N,.85)),q=sqrt(max(0.,1.-e*e)),deep=.62+.38*r.z,w=mix(R,h,.4)*mix(.46,.62,few)*(.62+.66*r.x);vec3 d=vec3(c.x*q,e*(.80+.36*r.x)*(1.+.28*q*sin(f+s*31.)),c.y*q);d.xz=d.xz*lobe(c,s)+.28*e*vec2(cos(s*173.),sin(s*173.));
+   n=normalize(normalize(vec3(d.x/R,d.y/h,d.z/R))+(r.yzx-.5)*.85);vec3 u=normalize(cross(vec3(r.x-.5,1.3,r.y-.5),n)),v=cross(n,u);v=normalize(v+n*(r.z*1.1-.75));
    k=vec3(d.x*R,d.y*h,d.z*R)*deep+u*x*w+v*(t*2.-1.)*w*.86+n*w*(few>0.?.0:.34*(1.-(t*2.-1.)*(t*2.-1.)));vUv=vec2(x,t*2.-1.)*w+r.xz*7.;vLeaf=vec4(x,t*2.-1.,j+s,deep);
   }else if(kind<2.5){ // fronds: up from the root, out and over
    float L=R*(.45+.75*r.y);k=vec3(c.x*L*t,h*(1.5-.8*r.y)*t*(2.3-1.6*t),c.y*L*t)+vec3(-c.y,0.,c.x)*x*L*mix(.17,.30,few);n=normalize(vec3(c.x*t*.8,1.,c.y*t*.8));vUv=vec2(x*L*.2,t*L)+r.xz*7.;vLeaf=vec4(x,t,j+s,1.);
+  }else if(kind>4.5){ // greens in a bed: broad leaves on stalks, the young ones upright in the middle
+   float o=mix(.30,1.,fract(j*.618+r.x*.2));k=vec3(c.x,0.,c.y)*R*1.1*o*t+vec3(0.,h*mix(1.15,.60,o)*t*(1.9-.9*t)*(.8+.4*r.z),0.)+vec3(-c.y,0.,c.x)*x*R*mix(.36,.50,few);n=normalize(vec3(c.x*(t-.3)*.9,1.,c.y*(t-.3)*.9));vUv=vec2(x*.4,t)*R+r.xz*7.;vLeaf=vec4(x,t,j+s,1.);
   }else{ // long grass: a sheaf that opens toward the top
    float L=R*(.25+.70*r.y);k=vec3(c.x,0.,c.y)*(R*.22*r.x+L*t*t)+vec3(0.,h*(.72+.45*r.z)*t*(1.12-.12*t),0.)+vec3(-c.y,0.,c.x)*x*R*mix(.30,.46,few)*(.7+.5*t);n=normalize(vec3(c.x*.7,.9,c.y*.7));vUv=vec2(x,t)*R+r.xz*7.;vLeaf=vec4(x,t,j+s,1.);
   }
@@ -162,7 +167,7 @@ void surface(inout Surf s){
  float kind=vLow.x,seed=vLow.y,z=vLow.z,top=max(vAt.z,.05),up=sat(z/top);vec3 N=normalize(vN),alb;float ao,rough;
  vec3 X=normalize(vec3(1.,0.,0.)-N*N.x+1e-4),Z=normalize(vec3(0.,0.,1.)-N*N.z+1e-4);
  vec2 dx=dFdx(vP.xz)*exp2(uBias),dy=dFdy(vP.xz)*exp2(uBias),k=uSunDir.xz;float l=max(length(k),.05),shade=lowShade(vP.xz,z+(kind>3.5?.12:.18+top*.30),k/l,uSunDir.y/l,1.,dx,dy);
- if(kind>3.5){
+ if(kind>3.5&&kind<4.5){
   // Granite: a dark skin of lichen on top, pale where it has flaked, stained toward the ground
   vec4 q=stone(normalize(vLeaf.xyz),seed);N=normalize(q.xyz/vec3(vAt.w*(1.+.22*cos(seed*61.)),vAt.z,vAt.w*(1.-.22*cos(seed*61.))));vec2 u=vUv;vec3 g=texture(tAlb,vec3(u/2.2,3.),uBias).rgb,j=texture(tNrm,vec3(u/2.2,3.),uBias).rgb;
   vec4 c=texture(tTile,vec3(u.yx/5.1,3.),uBias),r=texture(tTile,vec3(u/7.3,2.),uBias);float skin=smoothstep(.40,.60,c.g*.6+c.a*.4+.12*N.y);
@@ -171,15 +176,27 @@ void surface(inout Surf s){
  }else{
   vec4 a=texture(tTile,vec3(vUv/${LEAF_M},6.),uBias);float r1=fract(vLeaf.z*.618),r2=fract(vLeaf.z*7.31),leaf=a.r;
   if(kind<1.5){ // the outline is leaves, not a line
-   vec4 b=texture(tTile,vec3(vUv.yx/6.3+seed,6.),uBias);leaf=a.r*.64+b.r*.42;if(leaf<mix(.13,.80,smoothstep(.20,1.05,dot(vLeaf.xy,vLeaf.xy))))discard;
-   ao=mix(.34,1.,smoothstep(0.,.85,up))*mix(.45,1.,smoothstep(.58,.95,vLeaf.w))*mix(.5,1.,smoothstep(.10,.50,leaf));alb=leafHue(vLow.w)*(.70+.40*fract(seed*7.3)+.28*r1);
-   alb*=mix(vec3(.88,1.,.84),vec3(1.16,1.06,.94),a.a)*mix(.55,1.40,smoothstep(.12,.70,leaf));N=normalize(N+(X*(a.g*2.-1.)+Z*(a.b*2.-1.))*.8+(X*(b.g*2.-1.)+Z*(b.b*2.-1.))*.8);rough=.70;s.trans=.24;
+   vec4 b=texture(tTile,vec3(vUv.yx/4.3+seed,6.),uBias);leaf=a.r*.64+b.r*.42;
+   // Five shoots to a spray: they still show from where the single leaves have become too small to be seen
+   float th=atan(vLeaf.y,vLeaf.x+1e-4),out2=dot(vLeaf.xy,vLeaf.xy),shoot=.5+.5*cos(th*5.+r2*6.28+.9*sin(th*2.+r1*6.28));
+    // Close by single leaves take the place of the painted ones: two layers, every leaf with its own lie, colour and midrib
+    float close=1.-smoothstep(.005,.014,max(length(dFdx(vUv)),length(dFdy(vUv)))),own=.05,rib=0.;vec2 lie=vec2(0.);
+    if(close>0.)for(int i=0;i<2;i++){
+     vec2 g=vUv/.095+vec2(.5,.37)*float(i)+seed*9.,c=floor(g);vec3 r=hash32(c+float(i)*61.7);vec2 d=normalize(vLeaf.xy*1.3+r.xy*2.-1.+1e-3),f=g-c-.5-(r.yz-.5)*.14;float m=dot(f,d)/.47,e=(f.x*d.y-f.y*d.x)/(mix(.15,.24,r.z)*sqrt(max(1.-m*m,0.))*(1.-.35*m)+1e-4);
+     if(abs(m)<1.&&abs(e)<1.){own=.36+.48*r.y;rib=1.-smoothstep(.04,.18,abs(e));lie=vec2(d.y,-d.x)*sign(e)*.32+(r.xz-.5)*.9;}
+    }
+    leaf=mix(leaf,own,close);if(leaf<mix(.13,.80,smoothstep(.20,1.05,out2*mix(1.75,.85,shoot))))discard;
+   ao=mix(.48,1.,smoothstep(0.,.75,up))*mix(.60,1.,smoothstep(.62,.94,vLeaf.w))*mix(.60,1.,smoothstep(.10,.50,leaf))*mix(.78,1.,shoot);alb=leafHue(vLow.w)*(.42+.44*fract(seed*7.3)+.34*r1*r1)*mix(1.,mix(.56,1.30,shoot),smoothstep(.04,.45,out2));
+   alb*=mix(vec3(1.),vec3(1.42,1.02,.82),step(.88,fract(seed*41.3)))*mix(vec3(.88,1.,.84),vec3(1.16,1.06,.94),a.a)*mix(.50,1.45,smoothstep(.12,.70,leaf))*(1.+.35*rib*close);N=normalize(N+((X*(a.g*2.-1.)+Z*(a.b*2.-1.))*.8+(X*(b.g*2.-1.)+Z*(b.b*2.-1.))*.6)*(1.-.75*close)+(X*lie.x+Z*lie.y)*close);rough=mix(.66,.52,close);s.trans=.18;
   }else if(kind<2.5){ // pinnae on both sides of a rib, shorter toward the tip; the oldest fronds are brown
-   float t=vLeaf.y,x=abs(vLeaf.x),q=t*13.-x*2.2,w=pxOf(q),wide=(1.02-t)*smoothstep(-.02,.16,t),cut=smoothstep(.50,.30,abs(fract(q)-.5))+smoothstep(.25,.6,w);if(x>wide*mix(.62,1.,min(cut,1.)))discard;
-   ao=mix(.32,1.,smoothstep(.05,.8,up));alb=mix(leafHue(vLow.w),${lin('#6b573c')},step(.88,r2)*.7)*(.58+.42*r1)*mix(1.15,.72,smoothstep(.0,.5,x)*(1.-w*.6))*mix(vec3(.62,.62,.52),vec3(1.05),smoothstep(.05,.6,t));N=normalize(N+X*vLeaf.x*.35);rough=.74;s.trans=.20;
+   float t=vLeaf.y,x=abs(vLeaf.x),q=t*13.-x*2.2,w=pxOf(q),wide=(1.02-t)*smoothstep(-.02,.16,t),cut=smoothstep(.50,.28,abs(fract(q)-.5));if(x>wide*mix(mix(.14,1.,min(cut,1.)),.62,smoothstep(.25,.6,w)))discard;
+   ao=mix(.32,1.,smoothstep(.05,.8,up));alb=mix(leafHue(vLow.w),${lin('#5f5038')},step(.90,r2)*.55)*(.58+.42*r1)*mix(1.15,.72,smoothstep(.0,.5,x)*(1.-w*.6))*mix(vec3(.62,.62,.52),vec3(1.05),smoothstep(.05,.6,t));N=normalize(N+X*vLeaf.x*.35);rough=.74;s.trans=.20;
+  }else if(kind>4.5){ // a crinkled blade with a pale rib, its stalk bare
+   float t=vLeaf.y,x=abs(vLeaf.x),blade=smoothstep(.12,.44,t)*sqrt(max(0.,1.-pow(abs(t-.58)/.42,2.4)))*(.88+.07*sin(t*23.+r1*40.));if(x>max(blade,.11*step(t,.5)))discard;
+   ao=mix(.42,1.,smoothstep(0.,.7,up));alb=leafHue(vLow.w)*vec3(.92,1.10,.86)*(.66+.44*r1)*mix(.74,1.22,leaf)*mix(.8,1.08,t);alb=mix(alb,${lin('#87906a')},(1.-smoothstep(.02,.09,x))*(.60-.45*t));N=normalize(N+X*vLeaf.x*.5+(X*(a.g*2.-1.)+Z*(a.b*2.-1.))*.6);rough=.55;s.trans=.22;
   }else{ // blades of different length, dry at the tips, pale plumes on some
    float t=vLeaf.y,q=vLeaf.x*7.5+r1*3.,w=pxOf(q),id=floor(q),b=hash12(vec2(id,floor(vLeaf.z*37.))),H=.50+.50*b,f=abs(fract(q)-.5),tip=sat(t/H);if(t>H||f>mix(.5*(1.-tip*tip),.5,smoothstep(.4,.9,w)))discard;
-   float plume=step(.66,b)*smoothstep(.74,.82,tip);ao=mix(.46,1.,smoothstep(0.,.7,t));alb=mix(${lin('#4c5232')},${lin('#756c49')},smoothstep(.25,1.,t*.7+b*.45+.25*(r2-.5)));alb=mix(alb,${lin('#8b7d61')},plume*.8)*(.62+.45*r1);N=normalize(N+X*(fract(q)-.5)*.8);rough=.78;s.trans=.18;
+   float plume=step(.66,b)*smoothstep(.74,.82,tip);ao=mix(.46,1.,smoothstep(0.,.7,t));alb=mix(${lin('#484f2f')},${lin('#6b6643')},smoothstep(.25,1.,t*.7+b*.45+.25*(r2-.5)));alb=mix(alb,${lin('#85785d')},plume*.6)*(.58+.42*r1);N=normalize(N+X*(fract(q)-.5)*.8);rough=.78;s.trans=.18;
   }
  }
  if(uScene.x>0.){alb*=mix(1.,.76,uScene.x);rough=mix(rough,.5,uScene.x);}
@@ -214,7 +231,7 @@ export class Low{
   // How small a bush may get before it is left to the paint: more at once than the budget allows raises that for all
   let least=3.2;for(let t=0;t<6;t++){let n=0;for(let c=0;c<cells.length;c++)if(shown[c]){const q=cells[c],R=least*q.d*pix*.5/q.worth;let a=0,b=q.n;while(a<b){const m=(a+b)>>1;if(D[(q.from+m)*12+3]>=R)a=m+1;else b=m}q.k=a;n+=a}if(n<=this.cap)break;least*=max(1.06,sqrt(n/this.cap)*1.01)}
   see.y=least;near.n=far.n=rock.n=0
-  for(let c=0;c<cells.length;c++)if(shown[c]){const q=cells[c];for(let i=q.from,b=q.from+q.k;i<b;i++){const k=i*12;if(year<D[k+6]||year>D[k+7])continue;const x=D[k]-e[12],y=D[k+1]-e[13],z=D[k+2]-e[14],R=D[k+3],o=D[k+5]%8>=4?rock:R*2/(sqrt(x*x+y*y+z*z)*pix)>22&&near.n<near.cap?near:far;if(o.n<o.cap)o.id.array[o.n++]=i}}
+  for(let c=0;c<cells.length;c++)if(shown[c]){const q=cells[c];for(let i=q.from,b=q.from+q.k;i<b;i++){const k=i*12;if(year<D[k+6]||year>D[k+7])continue;const x=D[k]-e[12],y=D[k+1]-e[13],z=D[k+2]-e[14],R=D[k+3],o=(D[k+5]%8|0)===4?rock:R*2/(sqrt(x*x+y*y+z*z)*pix)>22&&near.n<near.cap?near:far;if(o.n<o.cap)o.id.array[o.n++]=i}}
   let tris=0;for(const o of this.sheets){o.m.visible=o.n>0;o.g.instanceCount=o.n;if(o.n){o.id.clearUpdateRanges();o.id.addUpdateRange(0,o.n);o.id.needsUpdate=true}tris+=o.n*o.tris}
   this.stats={near:near.n,far:far.n,rock:rock.n,tris,least:+least.toFixed(2)}
  }

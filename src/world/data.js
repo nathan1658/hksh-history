@@ -137,13 +137,3 @@ function dense(p,z,max,ground){
  }
  return {pts:new Float32Array(pts),z:new Float32Array(up)}
 }
-// Only for a scene that still draws map.json's own heights inside +-700 m: bends the middle grid so that it meets them.
-// (city.near covers the same 201 x 201 points and is the better ground: see the notes in ATTRIBUTION.md.)
-export function matchBorder(city,heights,band=210){
- const {mid}=city,n=heights.length,E=(n-1)*3.5,old={nx:n,ny:n,x0:-E,y0:-E,step:7,h:Float32Array.from(heights.flat())},h=mid.h.slice()
- for(let j=0,k=0;j<mid.ny;j++)for(let i=0;i<mid.nx;i++,k++){
-  const x=mid.x0+i*mid.step,y=mid.y0+j*mid.step,a=Math.max(-E,Math.min(E,x)),b=Math.max(-E,Math.min(E,y)),t=Math.max(0,1-Math.hypot(x-a,y-b)/band)
-  if(t)h[k]+=(sample(old,a,b)-sample(mid,a,b))*t*t*(3-2*t)
- }
- return {...mid,h}
-}

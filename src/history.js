@@ -47,7 +47,7 @@ export const references=[
 ]
 export const milestones=chapters.map(c=>c.year)
 // Room is reserved for the actual construction transitions, keeping the displayed years monotonic.
-const knots=[[0,1922],[1,1927],[1.26,1928],[1.39,1931],[1.5,1931],[2,1932],[2.45,1950],[2.52,1952],[2.62,1953],[3,1956],[3.32,1979],[3.45,1986],[3.94,1991],[4,1993],[5,2000],[5.1,2003],[5.24,2005],[5.64,2006],[5.94,2007],[6.92,2007],[7,2008],[8,2022]]
+const knots=[[0,1922],[1,1927],[1.14,1928],[1.28,1930],[1.45,1931],[2,1932],[2.45,1950],[2.52,1952],[2.62,1953],[3,1956],[3.32,1979],[3.45,1986],[3.94,1991],[4,1993],[5,2000],[5.1,2003],[5.24,2005],[5.64,2006],[5.94,2007],[6.92,2007],[7,2008],[8,2022]]
 // The year as a running number, for things that grow smoothly; yearAt is what the page prints.
 export function yearOf(t){
  if(t<=0)return 1922

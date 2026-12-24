@@ -4,7 +4,7 @@
 // order, all runs of a shape with one call where the browser can.
 import {T,max,min,abs,floor,sqrt} from './util.js'
 const WIDE=[1.5,.5,.25,.12,.05],LEAST=150,CELL=800,DENSE=.06 // widths in metres that part the classes; triangles worth cutting; triangles for one place; share of a surface
-const UP=new T.Vector3(0,1,0),ONE=new T.Matrix4(),NONE=new T.Sphere(new T.Vector3(),-1e9)
+const ONE=new T.Matrix4(),NONE=new T.Sphere(new T.Vector3(),-1e9)
 // Shapes that move in their shader: how far they may go down and up from where they are stored, and whether their walls keep facing the same
 // way. Of all others only the place is known: a wire, for instance, is never drawn thinner than a pixel.
 const MOVES=[[/^(land|crowns)/,0,76],[/^city/,2,2,1],[/^neighbours/,0,6.5,1],[/./,6,6]]

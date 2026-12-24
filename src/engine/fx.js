@@ -72,17 +72,3 @@ void main(){vec3 b=uRainBox.xyx,v=uSlant*(8.6+aSeed.w*2.6),c=cameraPosition;vec3
  }
  set strength(v){this.u.uRainBox.value.z=v;this.mesh.visible=v>.001}
 }
-// Edges of a model drawn as light: the memory of a building that is no longer there.
-export class GlowLines{
- constructor(engine,geometry,{colour=[1,.62,.28],angle=28,parent=engine.fx}={}){
-  const e=geometry.isEdges?geometry:new T.EdgesGeometry(geometry,angle),n=e.attributes.position.count,s=new Float32Array(n),r=rng(5);for(let i=0;i<n;i+=2)s[i]=s[i+1]=r()
-  e.setAttribute('aSeed',new T.BufferAttribute(s,1));e.computeBoundingBox();const b=e.boundingBox
-  this.u={uGlowA:U(new T.Vector4(b.min.y,b.max.y,0,0)),uGlowC:U(new T.Vector3(...colour)),uThrough:U(.18)}
-  this.mesh=new T.LineSegments(e,fxMaterial(engine,{name:'glow-lines',add:true,uniforms:this.u,vertexShader:`in float aSeed;out vec3 vP;out float vS,vD;void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vS=aSeed;vec4 v=viewMatrix*w;vD=-v.z;gl_Position=projectionMatrix*v;}`,
-   fragmentShader:`in vec3 vP;in float vS,vD;uniform vec4 uGlowA;uniform vec3 uGlowC;uniform float uThrough;void main(){float h=(vP.y-uGlowA.x)/max(uGlowA.y-uGlowA.x,.1),f=uGlowA.z*1.35-h-vS*.3,a=smoothstep(0.,.08,f);if(a<=0.)discard;
-   float edge=exp(-f*f*90.)*3.,tw=.82+.18*sin(uTime*1.7+vS*40.);a*=mix(uThrough,1.,ahead(vD*.997,.05))*uGlowA.w*tw;oColor=vec4(uGlowC*(1.+edge)*a*hazeLeft(vP),0.);}`}))
-  this.mesh.name='glow-lines';this.mesh.frustumCulled=false;this.mesh.visible=false;parent.add(this.mesh)
- }
- // reveal 0-1 draws the lines from the ground up; power is their brightness in scene light.
- set(reveal,power){this.u.uGlowA.value.z=reveal;this.u.uGlowA.value.w=power;this.mesh.visible=reveal>0&&power>0}
-}

@@ -58,7 +58,7 @@ runs the page in the installed Google Chrome: a desktop, a street comparison, th
 | | |
 | --- | --- |
 | `src/engine/` | Renderer on three.js: sky, volumetric clouds, sun shadows, light probe, haze, lens and film stock, façade shaders, walls that weather with the years, a small modelling kit |
-| `src/campus/` | The hospital, one file per building, in site metres. `site.js` holds the plan, the levels and the dates |
+| `src/campus/` | The hospital, one file per building, in site metres. `site.js` holds the plan, the levels and the dates; `fittings.js`, `furnish.js` and `rooftop.js` the pipes, lamps, windows, furniture and roof plant that the buildings share |
 | `src/world/` | Terrain, streets, racecourse, city, neighbours, plants, vehicles and people, each for any year from 1922 to 2022 |
 | `src/stage.js` | Puts all parts at one moment in time and turns an hour, a date and a weather into light |
 | `src/film/` | The documentary: `shots.js` is the whole film as data (cameras, lenses, light, words) |

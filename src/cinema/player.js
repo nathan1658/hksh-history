@@ -144,7 +144,7 @@ export function theatre({photos,release,inspect,full,available}){
  function toSite(){
   const t=at(),s=frameAt(t)
   // The interactive model has its own time scale. Carry over the exact displayed year.
-  s.timeline=t>=10&&t<12.1?1.394:s.phase
+  s.timeline=t>=10&&t<12.1?1.34:s.phase
   close();inspect(s)
  }
  function open(time=null,auto=true){

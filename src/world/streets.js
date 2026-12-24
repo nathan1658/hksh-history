@@ -13,7 +13,7 @@ import {TRACK,SIDING,KERB_FRONT,KERB_FRONT_OLD,WIDENED,KERB_TOWN,KERB_COURSE,KER
 const {round,ceil,sign}=Math
 
 // ---- when. The page's axis p runs 0-8; most dates here are known as years.
-const KNOTS=[[-1,1921],[0,1922],[1,1927],[1.26,1928],[1.39,1931],[2,1932],[2.45,1950],[2.62,1953],[3,1956],[3.15,1967],[3.32,1979],[3.45,1986],[3.65,1988],[3.94,1991],[4,1993],[4.71,1998],[5,2000],[5.1,2003],[5.64,2006],[6.25,2007.3],[7,2008.4],[8,2022],[9,2036]]
+const KNOTS=[[-1,1921],[0,1922],[1,1927],[1.14,1928],[1.28,1930],[1.45,1931],[2,1932],[2.45,1950],[2.62,1953],[3,1956],[3.15,1967],[3.32,1979],[3.45,1986],[3.65,1988],[3.94,1991],[4,1993],[4.71,1998],[5,2000],[5.1,2003],[5.64,2006],[6.25,2007.3],[7,2008.4],[8,2022],[9,2036]]
 const P=year=>{let i=1;while(i<KNOTS.length-1&&year>KNOTS[i][1])i++;const [a,u]=KNOTS[i-1],[b,v]=KNOTS[i];return a+(b-a)*sat((year-u)/(v-u))}
 const BEFORE=-1,ALWAYS=9,ONEWAY=P(1980.4) // the junction as it is today came with the one-way system
 const byte=p=>max(0,min(250,round((p+1)*25))) // a phase in eight bits
@@ -179,8 +179,10 @@ void dent(inout Surf s,float h){vec3 a=dFdx(vP),b=dFdy(vP),r=cross(b,s.ng),t=cro
 void lean(inout Surf s,float h,float k){s.n=normalize(s.n+k*(vec3(h,fract(h*7.31),fract(h*17.7))-.5));}
 // Rain: darker, smoother, and standing water along the kerb and in hollows (low: 0 to 1). In a downpour the wheel ruts run full first.
 void rain(inout Surf s,float F,float low){
- float wet=uScene.x;if(wet<=0.)return;s.alb*=mix(1.,.56-.10*low,wet);s.rough=mix(s.rough,.25-.12*low,wet*(.85+.1*low));
+ float wet=uScene.x;if(wet<=0.)return;s.alb*=mix(1.,.49-.08*low,wet);s.rough=mix(s.rough,.25-.12*low,wet*(.85+.1*low));
  float pd=smoothstep(.52,.62,fbm2(vP.xz*.33)+exp(-sq((F+.28)/.22))*.16+low*.10+uRain.y*.22-.08)*uRain.y;pd=max(pd,.9*smoothstep(.5,1.,wet)*smoothstep(.30,.46,low*(.55+.9*fbm2(vP.xz*.8))));s.rough=mix(s.rough,.045,pd);s.n=normalize(mix(s.n,s.ng,pd*.95));s.alb*=mix(1.,.72,pd);s.f0=mix(s.f0,.022,pd);
+ if(pd>.05&&uRain.x>.01){float f=1.-smoothstep(.010,.025,pxOf(vP.xz).x);if(f>0.)for(int i=0;i<2;i++){ // drops draw rings on it
+  vec2 c=vP.xz*6.+float(i)*.5;vec3 h=hash32(floor(c)+float(i)*31.);float t=fract(uRain.z*1.4+h.z*9.);vec2 d=fract(c)-.3-.4*h.xy;float r=length(d),e=(r-.03-.3*t)/.035;s.n=normalize(s.n+vec3(d.x,0.,d.y)/max(r,.02)*.6*f*pd*min(1.,uRain.x*2.)*(1.-t)*e*exp(-e*e));}}
 }
 // What traffic and road works have left here: r wheels, g oil and dirt, b metres inside a mended patch (below zero: outside), a its age from black to bleached.
 // Near the hospital it comes from the map that belongs to the year, farther out from a formula.
@@ -199,11 +201,17 @@ void road(inout Surf s,vec2 q,float F,float S,float D,float conc,float px){
  vec4 m=used(q,F,S);vec2 w=pxOf(vec2(D,S))+1e-4,lt=vec2(S,F)*.25,lx=dFdx(lt)*exp2(uBias),ly=dFdy(lt)*exp2(uBias);float fw=pxOf(F)+1e-4,mw=max(pxOf(m.b),.002); // the widths of a pixel across what is drawn
  // Clouds, streaks, cracks and drops come from the weather picture of the walls, laid along the street, and once more at another size.
  vec3 A=texA(WEATHER,vec2(D,S)*(1./12.)),B=texA(WEATHER,q*vec2(1./31.,1./37.)+.37),g=grain(s,STONE,q,mix(.7,1.,tar),1.),c=vec3(0.);
- float cloud=(A.r-.508)*.5+(B.r-.508)*.9,run=min(1.,A.g*2.2),wheel=m.r*(.55+.75*run),oil=m.g*(.45+1.2*run),crack=smoothstep(.03,.14,A.b),R=s.rough,k=tar*sat((conc-.5)/max(pxOf(conc),1e-4)+.5);
+ float cloud=(A.r-.508)*.5+(B.r-.508)*.9,run=min(1.,A.g*2.2),wheel=m.r*(.55+.75*run),oil=1.-exp(-1.2*m.g*(.45+1.2*run)*(.5+mix(.5,vnoise(q*9.)*.6+vnoise(q*31.)*.4,near))),crack=smoothstep(mix(.03,.080,fine),mix(.14,.112,fine),A.b+.045*fine*(vnoise(q*47.)-.5)),R=s.rough,k=tar*sat((conc-.5)/max(pxOf(conc),1e-4)+.5),low=m.r*.7;
  if(tar<1.){
-  // Water-bound macadam: iron tyres leave pale smooth ruts, hooves a darker path between them, and the rest is loose.
-  float rut=smoothstep(.16,.62,m.r*(.7+.5*run)),rim=smoothstep(.04,.2,m.r)*(1.-rut);vec3 e=texA(int(uMatA[STONE].x),q.yx*.093+.31)/max(uMatC[STONE].rgb,vec3(.02)); // the same picture larger: the broken stone in it
-  c=${C('#998d79')}*(1.+.7*cloud)*(1.-.16*run)*mix(vec3(1.),e,.62*(1.-.6*rut));c=mix(c,${C('#b9ae9a')}*(1.+.4*cloud)*(.86+.14*e.g),.8*rut)*(1.-.17*rim);c=mix(c,${C('#776a55')},.6*oil);c*=g;s.rough=mix(.97,.84,rut);H=.010*(A.r-.5)+.012*rim-.026*rut+.006*e.g*(1.-rut);
+  // Water-bound macadam. Iron tyres have ground it down in many narrow lines that weave along the street, never in one broad band; hooves keep the
+  // middle rough and darker, and what is loose lies between the lines.
+  float way=smoothstep(.06,.50,m.r),b0=D+.13*sin(S*.13)+.05*sin(S*.47+2.),one=smoothstep(.02,.07,w.x),line=mix(vnoise(vec2(b0*8.,S*.09))*.55+vnoise(vec2(b0*21.+9.,S*.21+5.))*.45,.5,one),rut=mix(.22,1.,way)*smoothstep(.40,.64,line+.10*(run-.4));
+  vec3 e=texA(int(uMatA[STONE].x),q.yx*.21+.31)/max(uMatC[STONE].rgb,vec3(.02)); // the same picture larger: grit
+  c=${C('#978b77')}*(1.+.8*cloud)*(1.-.14*run)*(1.-.10*way)*mix(vec3(1.),e,.5);c*=mix(vec3(1.),vec3(1.24,1.22,1.18),rut);c=mix(c,${C('#6f624d')},.55*oil+.16*way*(1.-rut));c*=g;s.rough=mix(.97,.86,rut);H=.010*(A.r-.5)-.007*rut*way+.004*e.g*(1.-rut);low=mix(way*(.35+.75*smoothstep(.36,.60,line)),low,tar);
+  // the broken stone that was rolled in: each its own tone, some still under the dust
+  float seen=1.-smoothstep(.006,.022,px);if(seen>0.){vec2 u=q*15.+1.5*vec2(vnoise(q*3.7),vnoise(q*3.7+19.)),i=floor(u);vec3 z=hash32(i+11.);float a=z.z*40.;vec2 o=fract(u)-.5-.2*(z.xy-.5);o=mat2(cos(a),-sin(a),sin(a),cos(a))*o;
+   float in1=.17+.21*z.x*z.y-max(max(abs(o.x),abs(o.y)*(1.15+.5*z.y)),dot(abs(o),vec2(.74,.74))),on=seen*step(vnoise(q*1.7)*.55+.25*(1.-way),fract(z.x*31.7)),stone=sat(in1/(15.*max(px,.0025))+.5)*on;
+   c=mix(c,c*mix(vec3(.62,.63,.66),vec3(1.34,1.32,1.27),z.y),.8*stone);c*=1.-.30*on*sat(1.-abs(in1)*14.)*step(in1,0.);H+=.005*stone*sat(in1*9.);}
   // fresh tracks of carts and rickshaws, a hand wide, that wander across the old ruts
   float tr=0.;for(int i=0;i<3;i++){float k=float(i),o=D-vec3(5.4,3.0,-4.6)[i]-1.0*sin(S*.041+k*2.3)-.4*sin(S*.127+k*4.1),b=max(.035,4.*w.x);tr=max(tr,smoothstep(b,0.,abs(abs(o)-(.42+.12*k))-.02-.01*k)*min(1.,.1/b)*smoothstep(.36,.56,vnoise(vec2(S*.33+k*17.,k*5.))));} // (crumbled edges, never sharper than four pixels: the relief needs them)
   c*=1.-.26*tr;H-=.012*tr*(1.-smoothstep(.010,.025,px));
@@ -225,8 +233,12 @@ void road(inout Surf s,vec2 q,float F,float S,float D,float conc,float px){
   if(k>0.){
    // Concrete slabs: some cast anew, some cracked, their joints run out with bitumen
    vec2 v=vec2(S/5.714,D/4.7),id=floor(v);float z=hash12(id+7.),j=max(seam(every(S,5.714)+.05*(A.r-.5),.03+.05*step(.6,hash12(id+3.)),w.y),seam(every(D,4.7)+.04*(A.r-.5),.035,w.x)),cc=crack*step(.45,hash12(id+61.));
-   vec3 t=${C('#918b80')}*mix(.80+.30*z+.14*step(.86,z),.97,smoothstep(1.,3.,max(w.x,w.y)))*mix(vec3(1.),g,.55)*(1.+.62*cloud)*(1.-.32*wheel)*(1.-.62*oil)*(1.-.45*cc);t=mix(t,${C('#2b2a28')},.85*j);b=mix(b,t,k*(1.-p));R=mix(R,.86-.2*wheel,k*(1.-p));H=mix(H,-fine*.003*cc,k*(1.-p));
+   vec3 gc=k>.5?grain(s,${MAT.concrete},vec2(D,S)*.8,.75,.7):g,t=${C('#918b80')}*mix(.80+.30*z+.14*step(.86,z),.97,smoothstep(1.,3.,max(w.x,w.y)))*gc*mix(vec3(1.),g,.18)*(1.+.75*cloud)*(1.-.32*wheel)*(1.-.62*oil)*(1.-.45*cc);
+   t*=1.+.10*(1.-smoothstep(.004,.010,w.y))*(vnoise(vec2(S*140.,D*3.))-.5); // brushed across while it was wet
+   {float a=S+.35*sin(D*1.1+z*40.)+.12*(A.r-.5)*4.-(id.x+.35+.3*hash12(id+17.))*5.714,b=step(.62,hash12(id+29.));t=mix(t,${C('#34322e')},.75*b*seam(a,.007+.012*vnoise(q*2.),w.y));} // a slab that broke across
+   t=mix(t,${C('#2b2a28')},.85*j);b=mix(b,t,k*(1.-p));R=mix(R,.86-.2*wheel,k*(1.-p));H=mix(H,-fine*.003*cc,k*(1.-p));
   }
+  {float x=(conc-.5)/.22;b=mix(b,${C('#2a2926')},.8*(1.-p)*seam(x+.02*(B.r-.5),.022+.034*drip,pxOf(x)+1e-4));} // the cut between asphalt and concrete, run out with bitumen
   c=mix(c,b,tar);s.rough=mix(s.rough,R,tar);
  }
  // The channel along the kerb: two courses of granite, later concrete with the ragged edge of the asphalt over it
@@ -241,7 +253,7 @@ void road(inout Surf s,vec2 q,float F,float S,float D,float conc,float px){
   // and what people drop: tram tickets, matchboxes, cigarette packets
   vec3 z=hash32(vec2(floor(S/1.7),5.));vec2 o=vec2((fract(S/1.7)-.08-.84*z.x)*1.7,F+.04+.36*z.y*z.y);o=mat2(cos(z.z*50.),-sin(z.z*50.),sin(z.z*50.),cos(z.z*50.))*o;
   f=near*sat(.5-max(abs(o.x)-.026-.02*z.y,abs(o.y)-.017-.012*z.x)/max(px,.006))*step(z.z,.7)*sat(uP*2.-2.)*sat(8.8-uP*2.);c=mix(c,(z.z>.56?${C('#8f3a2b')}:z.z>.46?${C('#4f6a58')}:${C('#cbc3b0')})*(.8+.4*g.g),f*.92);}
- s.alb=c;dent(s,H);rain(s,F,m.r*mix(1.,.7,tar));
+ s.alb=c;dent(s,H);rain(s,F,low);if(tar<1.)s.alb=mix(s.alb,${C('#5c4c35')}*.55,(1.-tar)*.75*(1.-smoothstep(.06,.12,s.rough))); // the water in the ruts of an unpaved road is brown
 }
 // Bricks of 200 x 100 mm in running bond: joint cover in x, course and number in yz.
 vec3 bond(vec2 u,vec2 w){float r=floor(u.y*10.);vec2 b=vec2(u.x*5.+.5*mod(r,2.),u.y*10.),j=sat2((.0035-(.5-abs(fract(b)-.5))*vec2(.2,.1))/w+.5)*min(vec2(1.),.007/w);return vec3(max(j.x,j.y),floor(b));}
@@ -341,20 +353,21 @@ void surface(inout Surf s){
  else if(k==${RAIL}){vec3 g=grain(s,${MAT.steel},vUv*vec2(4.,.7),.6,.3);s.alb=st==1?groove()*(.6+.8*vnoise(vUv*vec2(9.,3.))):vec3(.20,.17,.15)*g;s.metal=st==1?0.:.6;s.rough=.85;if(st==0){float e=smoothstep(.017,.026,abs(abs(vUv.x)-.5615)+.006*vnoise(vUv*vec2(30.,2.)));s.rough=mix(.32+.12*vnoise(vUv*vec2(60.,1.)),.85,e);s.alb=mix(vec3(.60,.58,.56)*g,${C('#5e5144')}*g,e);s.metal=mix(.65,.1,e);} // bright where the wheels run, brown beside it
   rain(s,-3.,0.);}
  else if(k==${SIDE}){s.alb=${C('#8b857a')}*grain(s,${MAT.concrete},vUv,.8,.8)*(.8+.3*fbm2(vUv*.4));rain(s,3.,0.);}
- else if(k==${FAR}){float e=abs(vUv.x),n=vnoise(q*.02);vec3 a=mix(mix(${C('#8a7b66')},${C('#75706a')},smoothstep(1.25,1.4,uP)),${C('#5a5a59')},smoothstep(3.1,3.24,uP))*(.85+.3*n);s.alb=mix(a,${C('#8e8a81')},smoothstep(.72,.80,e));s.rough=.85;rain(s,3.,0.);s.emit+=s.alb*lampColour()*uScene.y*vL.x*exp(-sq(every(vUv.y,34.)/11.))*(uP<3.?mix(.05,.25,uP/3.):mix(.25,1.,sat((uP-3.)*2.5)));}
+ else if(k==${FAR}){float e=abs(vUv.x),n=vnoise(q*.02);vec3 a=mix(mix(${C('#8a7b66')},${C('#75706a')},smoothstep(1.25,1.4,uP)),${C('#5a5a59')},smoothstep(3.1,3.24,uP))*(.85+.3*n);s.alb=mix(a,${C('#8e8a81')},smoothstep(.72,.80,e));s.rough=.85;rain(s,3.,0.);s.emit+=s.alb*lampColour()*uLampA.w*vL.x*.7*exp(-sq(every(vUv.y,34.)/11.))*(uP<3.?mix(.05,.25,uP/3.):mix(.25,1.,sat((uP-3.)*2.5)));}
  else if(k==${IRON}){if(st==6)channel(s,vUv,px);else iron(s,vUv,st,px);}
  else{
   // Paint: white, yellow, bitumen, new asphalt, red. Worn where tyres run; the road shows through.
   int c=st%8;float wear=float(st/8)/31.,a=1.,d=9.,S=vUv.y;
-  if(k==${LETTER}){a=texture(tSign,vUv,uBias).a;c=0;S=q.x+uS0;}else d=vUv.x;
-  if(vL.w>0.)d=(vL.w-.5)*6.;if(abs(abs(d)-.5345)<.058)discard; // no paint on the rails
-  vec3 A=texA(WEATHER,vec2(D,S)*(1./12.)),g=texA(int(uMatA[STONE].x),q*uMatA[STONE].y)/max(uMatC[STONE].rgb,vec3(.02));vec4 m=used(q,-3.,S);wear=min(1.,wear*(.8+.7*m.r)); // tyres wear it off, cracks of the road run through it
+  if(k==${LETTER}){a=texture(tSign,vUv,uBias).a;c=0;S=q.x+uS0;}  if(vL.w>0.)d=(vL.w-.5)*6.;if(abs(abs(d)-.5345)<.058)discard; // no paint on the rails
+  vec3 A=texA(WEATHER,vec2(D,S)*(1./12.)),g=texA(int(uMatA[STONE].x),q*uMatA[STONE].y)/max(uMatC[STONE].rgb,vec3(.02));vec4 m=used(q,-3.,S);float gone=wear*(.60+1.7*m.r)+.75*(fbm2(q*.9)*.6+vnoise(q*3.1)*.4-.5),E=k==${LETTER}?1.:(.5-abs(vUv.x-20.))/max(pxOf(vUv.x),1e-5)*px; // tyres wear it off, here more, there less; E: metres to the edge of the line
   if(abs(d)<1.1)track(s,q,d,S,0,px);else road(s,q,-3.,S,D,vL.z,px);
   vec3 p=c==0?${C('#d6d4cc')}:c==1?${C('#d3b061')}:c==2?vec3(.018):c==3?${C('#444547')}:${C('#8e4438')};
-  float n=vnoise(q*23.)*.42+vnoise(q*7.)*.34+fbm2(q*1.3)*.24,hold=smoothstep(wear-.13,wear+.13,n+.10)*(1.-smoothstep(.02,.08,px))+(1.-wear*.75)*smoothstep(.02,.08,px);
-  a*=c==2?.85:hold*(1.-.8*smoothstep(.04,.14,A.b)*smoothstep(.10,.03,px));p*=(.86+.2*vnoise(q*3.))*(1.-.25*smoothstep(.25,.6,A.g))*(1.-.42*m.r*(.35+.65*sat(A.g*3.))-.40*m.g)*mix(vec3(1.),g,.35);s.alb=mix(s.alb,p*mix(1.,.62,uScene.x*.6),a);s.rough=mix(s.rough,mix(.62,.2,uScene.x),a*.8);s.n=normalize(mix(s.n,s.ng,a*.5));
+  // It lets go of the tops of the stones first, crumbles along its edges, and tyres leave it grey with long dark strokes.
+  float far=smoothstep(.007,.03,px),grit=mix(.5+1.1*(vnoise(q*67.)*.6+vnoise(q*23.)*.4-.5)+.35*(g.g-1.),.5,far),hold=mix(smoothstep(gone-.13,gone+.13,grit),1.-smoothstep(.10,.92,gone),far),scuff=smoothstep(.50,.78,vnoise(vec2(D*13.,S*.35)))*smoothstep(.10,.40,m.r+.15);
+  a*=c==2?.85:hold*mix(sat((E-.016*vnoise(q*41.))/max(px,.003)+.5),1.,far)*(1.-.85*smoothstep(.04,.14,A.b)*smoothstep(.10,.03,px));
+  if(c<2)p=mix(p,dot(p,vec3(.3,.6,.1))*vec3(.80,.77,.71),.20+.30*sat(gone));p*=(.80+.26*vnoise(q*3.))*(1.-.25*smoothstep(.25,.6,A.g))*(1.-.34*scuff-.22*m.r-.40*m.g)*mix(vec3(1.),g,.5);s.alb=mix(s.alb,p*mix(1.,.62,uScene.x*.6),a);s.rough=mix(s.rough,mix(.62,.2,uScene.x),a*.8);s.n=normalize(mix(s.n,s.ng,a*.5));
  }
- if(vL.x>0.&&(k==${ROAD}?st==0:k<${PAINT}&&k!=${FAR})&&uScene.y>0.)s.emit+=s.alb*lampColour()*mix(vL.y,vL.x,smoothstep(3.1,3.2,uP))*uScene.y*1.6;
+ if(vL.x>0.&&(k==${ROAD}?st==0:k<${PAINT}&&k!=${FAR})&&uLampA.w>0.){vec3 l=lampColour()*mix(vL.y,vL.x,smoothstep(3.1,3.2,uP))*5.04*uLampA.w;s.emit+=s.alb*l/(PI+PI*.28*lum(l));} // as strong as the engine's own lamps nearer by
 }
 `
 // Parts that do not exist in the year uP wait under the ground. Lines lie on the road: they are moved a little toward the eye, along the line of sight.
@@ -503,7 +516,8 @@ function island(sh,z,pts,{pave,from,to=ALWAYS}){
  lay(r,1.5,(a,b,c)=>sh.t(v(a),v(b),v(c)))
 }
 // Tram track: a slab with grooved rails, 1.067 m between them. fine draws the rails as steel, otherwise the shader does.
-const SECTION=[[-1.125,0,-.5895,0,SLAB,0],[-.5895,.003,-.5335,.003,RAIL,0],[-.5335,-.030,-.4975,-.030,RAIL,1],[-.4975,.002,-.4795,.002,RAIL,2],[-.4795,0,.4795,0,SLAB,0],[.4795,.002,.4975,.002,RAIL,2],[.4975,-.030,.5335,-.030,RAIL,1],[.5335,.003,.5895,.003,RAIL,0],[.5895,0,1.125,0,SLAB,0]]
+// The heads of the rails rise from the slab without a step: at a flat angle one would look under it.
+const SECTION=[[-1.125,0,-.5895,0,SLAB,0],[-.5895,0,-.5335,.003,RAIL,0],[-.5335,-.030,-.4975,-.030,RAIL,1],[-.4975,.002,-.4795,0,RAIL,2],[-.4795,0,.4795,0,SLAB,0],[.4795,0,.4975,.002,RAIL,2],[.4975,-.030,.5335,-.030,RAIL,1],[.5335,.003,.5895,0,RAIL,0],[.5895,0,1.125,0,SLAB,0]]
 const CHEEKS=[[-.5335,.003,-.030,1],[-.4975,.002,-.030,-1],[.4975,.002,-.030,1],[.5335,.003,-.030,-1]]
 function track(sh,z,line,{fine,lift=.004,from=BEFORE,to=ALWAYS}){
  const S=lengths(line),n=line.length,f=byte(from),t=byte(to),rows=[]
@@ -529,12 +543,12 @@ function channel(sh,z,line,from,to){
 }
 
 // ---- paint on the road
-const WHITE=0,YELLOW=1,TAR=2,PATCH=3,RED=4
+const WHITE=0,YELLOW=1,TAR=2
 class Marks{
  constructor(sh,z){this.sh=sh;this.z=z;this.from=BEFORE;this.to=ALWAYS;this.wear=.25;this.rail=false;this.lift=.010}
  // Everything drawn in fn exists between two phases.
  when(from,to,fn){const a=this.from,b=this.to;this.from=from;this.to=to;fn();this.from=a;this.to=b;return this}
- v(x,y,u,w,c,kind=PAINT){const s=this.sh,own=kind===PAINT,[S,D]=frame(x,y),k=across(D),n=s.v(x,y,this.z(x,y)+this.lift+(this.rail?.004:0),0,0,1,own?(this.rail?this.side(x,y):9):u,own?S:w,kind,c+8*round(sat(this.wear)*31),byte(this.from),byte(this.to),k>>8,k&255,round(255*sat(.5+(x>-100&&x<112&&y>-164&&y<-20?concrete(x,y):-9)*.22)));if(this.rail)s.l[n*4+3]=round((.5+max(-2.95,min(2.95,this.side(x,y)))/6)*255);return n}
+ v(x,y,u,w,c,kind=PAINT){const s=this.sh,own=kind===PAINT,[S,D]=frame(x,y),k=across(D),n=s.v(x,y,this.z(x,y)+this.lift+(this.rail?.004:0),0,0,1,own?20+.5*sign(u):u,own?S:w,kind,c+8*round(sat(this.wear)*31),byte(this.from),byte(this.to),k>>8,k&255,round(255*sat(.5+(x>-100&&x<112&&y>-164&&y<-20?concrete(x,y):-9)*.22)));if(this.rail)s.l[n*4+3]=round((.5+max(-2.95,min(2.95,this.side(x,y)))/6)*255);return n}
  side(x,y){let m=1e9,o=9;for(let i=1;i<NEARTRACK.length;i++){const a=NEARTRACK[i-1],b=NEARTRACK[i],dx=b[0]-a[0],dy=b[1]-a[1],L=hypot(dx,dy)||1,t=sat(((x-a[0])*dx+(y-a[1])*dy)/(L*L)),d=(x-a[0]-dx*t)**2+(y-a[1]-dy*t)**2;if(d<m){m=d;o=((y-a[1])*dx-(x-a[0])*dy)/L}}return o}
  // How many pieces a stretch needs so that the road never comes through the paint
  pieces(f,a,b){let n=max(1,ceil((b-a)/1.6));for(;n<8;n*=2){let m=0;for(let i=0;i<n;i++)for(const o of [0,1])m=max(m,f(mix(a,b,(i+.5)/n),o)-(f(mix(a,b,i/n),o)+f(mix(a,b,(i+1)/n),o))/2);if(m<.004)break}return n}
@@ -646,28 +660,28 @@ function ironwork(m,gullies){
 
 // ---- things that stand in the street
 const GREY='#989c9d',STEEL='#a2acb1',BLACK='#26292a',IRONWORK='#2f3533'
-// Posts stand in a stone or a square of concrete, a hand's breadth wider than their foot
-const plinth=(k,r,t='#8f8a80')=>k.mat('asphalt',t).box(-r,-r,0,r,r,.028)
+// The older posts stand in a stone, little wider than their foot; round the foot of the later ones the paving closes again
+const plinth=(k,r,t='#8d877b')=>k.mat('concrete',t).box(-r,-r,0,r,r,.028)
 // Models face -y: arms and signal heads point that way. Heights in metres above the paving. Those far from the hospital are drawn coarser (c).
 const MODELS={
  gas(k,c){
   if(c){const q=(r,z)=>[[-r,-r,z],[r,-r,z],[r,r,z],[-r,r,z]],a=q(.10,2.9),b=q(.2,3.33),d=q(.05,3.56);k.mat('iron',IRONWORK).lathe([[.14,0],[.10,.8],[.055,.92],[.045,2.9]],0,0,0,5);for(let i=0;i<4;i++){const j=(i+1)%4;k.mat('glow','#ffd9a0').face([a[i],a[j],b[j],b[i]]);k.mat('iron',IRONWORK).face([b[i],b[j],d[j],d[i]])}return}
-  plinth(k,.24).mat('iron',IRONWORK).lathe([[.17,0],[.17,.14],[.12,.22],[.10,.8],[.065,.92],[.045,2.72],[.075,2.78],[.03,2.9]],0,0,0,8);k.tube([[-.33,0,2.52],[.33,0,2.52]],.013,5)
+  plinth(k,.2).mat('iron',IRONWORK).lathe([[.17,0],[.17,.14],[.12,.22],[.10,.8],[.065,.92],[.045,2.72],[.075,2.78],[.03,2.9]],0,0,0,8);k.tube([[-.33,0,2.52],[.33,0,2.52]],.013,5)
   const q=(r,z)=>[[-r,-r,z],[r,-r,z],[r,r,z],[-r,r,z]],a=q(.10,2.92),b=q(.185,3.32),e=q(.225,3.34),d=q(.07,3.52);for(let i=0;i<4;i++){const j=(i+1)%4;k.mat('glow','#ffd9a0').face([a[i],a[j],b[j],b[i]]);k.mat('iron',IRONWORK).face([e[i],e[j],d[j],d[i]]).tube([a[i],b[i]],.012,4)}
   k.face([e[3],e[2],e[1],e[0]]).lathe([[.075,0],[.085,.07],[.05,.12],[.02,.2],[0,.27]],0,0,3.5,8)
  },
  swan(k,c){
   if(c){k.mat('iron','#555b58').lathe([[.10,0],[.06,1.05],[.042,5.3]],0,0,0,5);k.tube([[0,0,5.2],[0,-.3,5.86],[0,-.8,5.88],[0,-1.12,5.5]],.024,3);k.mat('paint','#4c5a50').lathe([[.235,0],[.06,.15],[0,.24]],0,-1.12,5.28,7);k.mat('glow','#ffd6a0').lathe([[0,-.07],[.2,.035]],0,-1.12,5.27,7);return}
-  plinth(k,.2).mat('iron','#555b58').lathe([[.10,0],[.10,1],[.06,1.08],[.042,5.3]],0,0,0,8);k.tube([[0,0,5.2],[0,-.05,5.6],[0,-.3,5.86],[0,-.7,5.9],[0,-1.02,5.76],[0,-1.12,5.5]],.022,6)
+  plinth(k,.15).mat('iron','#555b58').lathe([[.10,0],[.10,1],[.06,1.08],[.042,5.3]],0,0,0,8);k.tube([[0,0,5.2],[0,-.05,5.6],[0,-.3,5.86],[0,-.7,5.9],[0,-1.02,5.76],[0,-1.12,5.5]],.022,6)
   k.mat('paint','#4c5a50').lathe([[.235,0],[.16,.09],[.06,.15],[.05,.24]],0,-1.12,5.28,12);k.mat('glow','#ffd6a0').lathe([[0,-.09],[.055,-.05],[.05,.03],[.2,.035]],0,-1.12,5.27,10)
  },
  // Slim steel column with a goose-neck, from the street photograph of 1957
  fifties(k,c){
   if(c){k.mat('iron','#a9a99f').lathe([[.115,0],[.098,1.6],[.058,9.3]],0,0,0,5);k.tube([[0,0,9.2],[0,-.1,10.0],[0,-.7,10.25],[0,-2.2,10.06]],.036,3);k.mat('iron','#7f827c').lathe([[.31,0],[.17,.15],[0,.3]],0,-2.32,9.84,7);k.mat('glow','#fff0cf').lathe([[0,-.17],[.2,-.1],[.29,0]],0,-2.32,9.84,7);return}
-  plinth(k,.25).mat('iron','#a9a99f').lathe([[.13,0],[.13,.1],[.105,.14],[.098,1.6],[.082,1.66],[.058,9.3]],0,0,0,8);k.tube([[0,0,9.2],[0,0,9.75],[0,-.1,10.05],[0,-.33,10.22],[0,-.7,10.25],[0,-1.5,10.16],[0,-2.2,10.06]],.036,6)
+  plinth(k,.17).mat('iron','#a9a99f').lathe([[.13,0],[.13,.1],[.105,.14],[.098,1.6],[.082,1.66],[.058,9.3]],0,0,0,8);k.tube([[0,0,9.2],[0,0,9.75],[0,-.1,10.05],[0,-.33,10.22],[0,-.7,10.25],[0,-1.5,10.16],[0,-2.2,10.06]],.036,6)
   k.mat('iron','#7f827c').lathe([[.31,0],[.29,.07],[.17,.15],[.07,.2],[.05,.3],[0,.33]],0,-2.32,9.84,12);k.mat('glow','#fff0cf').lathe([[0,-.17],[.13,-.14],[.24,-.06],[.29,.0]],0,-2.32,9.84,12)
  },
- column(k,c){if(c){k.mat('panel','#868c8e').lathe([[.13,0],[.112,2.15],[.046,9.2]],0,0,0,5);k.tube([[0,0,9.05],[0,-.5,9.6],[0,-1.75,9.8]],.034,3);return}plinth(k,.27).mat('panel','#868c8e').lathe([[.18,0],[.18,.036],[.102,.055],[.097,2.15],[.071,2.27],[.044,9.2]],0,0,0,10);k.tube([[0,0,9.05],[0,-.35,9.5],[0,-1.0,9.72],[0,-1.75,9.8]],.03,6);k.mat('panel','#8b9092').box(-.07,-.115,.45,.07,-.09,1.05,'k')},
+ column(k,c){if(c){k.mat('panel','#868c8e').lathe([[.13,0],[.112,2.15],[.046,9.2]],0,0,0,5);k.tube([[0,0,9.05],[0,-.5,9.6],[0,-1.75,9.8]],.034,3);return}k.mat('concrete','#8d877b').box(-.215,-.215,-.02,.215,.215,.012);k.mat('panel','#767b7c').box(-.18,-.18,.012,.18,.18,.034);k.mat('iron','#6b6962');for(const u of [-.135,.135])for(const v of [-.135,.135])k.box(u-.019,v-.019,.034,u+.019,v+.019,.06).box(u-.009,v-.009,.06,u+.009,v+.009,.085);k.mat('panel','#868c8e').lathe([[.118,.034],[.118,.052],[.102,.058],[.097,2.15],[.071,2.27],[.044,9.2]],0,0,0,10);k.tube([[0,0,9.05],[0,-.35,9.5],[0,-1.0,9.72],[0,-1.75,9.8]],.03,6);k.mat('panel','#8b9092').box(-.07,-.115,.45,.07,-.09,1.05,'k')},
  sodium(k){k.mat('panel','#a3a7a6').prism([[-.09,-1.62],[-.15,-2.0],[-.13,-2.42],[.13,-2.42],[.15,-2.0],[.09,-1.62]],9.78,9.9,{bottom:true});k.mat('glow','#ffb45e').prism([[-.12,-2.38],[.12,-2.38],[.13,-1.95],[-.13,-1.95]],9.68,9.78,{bottom:true,top:false})},
  led(k){k.mat('panel','#7f8587').box(-.16,-2.35,9.8,.16,-1.65,9.87,'');k.mat('glow','#f4f6ff').face([[-.13,-1.72,9.795],[.13,-1.72,9.795],[.13,-2.3,9.795],[-.13,-2.3,9.795]])},
  // Column with an arm to either side, on the racecourse footway
@@ -681,10 +695,10 @@ const MODELS={
  },
  // far away a lamp is a stick and a head
  lampfar(k){k.mat('panel',GREY).lathe([[.10,0],[.055,9.7]],0,0,0,3);k.face([[0,0,9.6],[0,-1.9,9.74],[0,-1.9,9.84],[0,0,9.72]]).face([[0,0,9.72],[0,-1.9,9.84],[0,-1.9,9.74],[0,0,9.6]]);k.mat('panel','#8f9496').box(-.16,-2.4,9.78,.16,-1.7,9.9,'bk');k.mat('glow','#fff3e2').face([[-.2,-1.6,9.775],[.2,-1.6,9.775],[.2,-2.5,9.775],[-.2,-2.5,9.775]])},
- tramold(k,c){if(c){k.mat('iron',BLACK).lathe([[.17,0],[.15,1.05]],0,0,0,6);k.mat('iron','#b4b2a6').lathe([[.12,1.05],[.095,3.96],[.08,6.6],[.09,6.8],[0,7.2]],0,0,0,6);return}plinth(k,.28).mat('iron',BLACK).lathe([[.19,0],[.19,.1],[.155,.2],[.15,1.05],[.12,1.12]],0,0,0,10);k.mat('iron','#b4b2a6').lathe([[.12,1.12],[.112,3.9],[.095,3.96],[.08,6.55],[.115,6.62],[.05,6.7],[.085,6.8],[.03,6.9],[0,7.2]],0,0,0,10)},
- tramnew(k,c){if(c){k.mat('panel',STEEL).lathe([[.13,0],[.095,6.95],[0,7.05]],0,0,0,6);return}plinth(k,.29).mat('panel',STEEL).lathe([[.2,0],[.2,.036],[.115,.055],[.095,6.95],[.1,7.0],[0,7.05]],0,0,0,10);k.box(-.1,-.03,6.2,.1,.13,6.3,'')},
+ tramold(k,c){if(c){k.mat('iron',BLACK).lathe([[.17,0],[.15,1.05]],0,0,0,6);k.mat('iron','#b4b2a6').lathe([[.12,1.05],[.095,3.96],[.08,6.6],[.09,6.8],[0,7.2]],0,0,0,6);return}plinth(k,.215).mat('iron',BLACK).lathe([[.19,0],[.19,.1],[.155,.2],[.15,1.05],[.12,1.12]],0,0,0,10);k.mat('iron','#b4b2a6').lathe([[.12,1.12],[.112,3.9],[.095,3.96],[.08,6.55],[.115,6.62],[.05,6.7],[.085,6.8],[.03,6.9],[0,7.2]],0,0,0,10)},
+ tramnew(k,c){if(c){k.mat('panel',STEEL).lathe([[.13,0],[.095,6.95],[0,7.05]],0,0,0,6);return}k.mat('panel',STEEL).lathe([[.2,0],[.2,.036],[.115,.055],[.095,6.95],[.1,7.0],[0,7.05]],0,0,0,10);k.box(-.1,-.03,6.2,.1,.13,6.3,'')},
  telegraph(k){k.mat('timber','#6b5f50').lathe([[.15,0],[.10,8.6],[0,8.7]],0,0,0,7);for(const z of [7.7,8.25]){k.box(-.85,-.16,z-.05,.85,-.07,z+.05,'');k.mat('stonepanel','#d9d6cc');for(const x of [-.75,-.4,.4,.75])k.lathe([[.03,0],[.045,.05],[.03,.1],[0,.13]],x,-.115,z+.05,5);k.mat('timber','#6b5f50')}},
- sigpost(k){plinth(k,.2).mat('panel','#a4a9aa').lathe([[.13,0],[.13,.036],[.057,.046],[.057,3.42],[.03,3.46],[0,3.46]],0,0,0,8);k.mat('panel','#3a3e40').box(-.09,-.075,1.02,.09,.075,1.34,'')},
+ sigpost(k){k.mat('panel','#a4a9aa').lathe([[.13,0],[.13,.036],[.057,.046],[.057,3.42],[.03,3.46],[0,3.46]],0,0,0,8);k.mat('panel','#3a3e40').box(-.09,-.075,1.02,.09,.075,1.34,'')},
  // Three lamps of 200 mm under long hoods
  signal(k){
   k.mat('panel','#1d2021');for(const z of [2.3,2.92])k.box(-.02,-.19,z-.02,.02,0,z+.02,'k');k.box(-.15,-.4,2.13,.15,-.19,3.07,'');for(let i=0;i<3;i++)lens(k,0,-.402,2.91-i*.31,.1,i,['#ff2a12','#ffab1a','#1fe08a'][i])
@@ -697,6 +711,7 @@ const MODELS={
  bow(k){k.mat('panel','#a2a7a9');bow(k,.88,.97,.17,.03)},
  railing(k,c){const n=c||k.detail<.6?7:13,w=c?.011:.009;k.mat('panel',GREY).box(-1.03,-.03,0,-.97,.03,1.12).box(-.97,-.02,1.02,.97,.02,1.07,'').box(-.97,-.015,.12,.97,.015,.16,'');for(let i=1;i<=n;i++){const x=-1+2*i/(n+1),a=[x-w,-w],b=[x+w,-w],d=[x,w];for(const [u,v] of [[a,b],[b,d],[d,a]])k.face([[...u,.16],[...v,.16],[...v,1.02],[...u,1.02]])}},
  railold(k){k.mat('iron','#dcdccf').cylinder(-1,0,0,1.05,.035,.035,6);k.tube([[-1,0,1],[1,0,1]],.024,5);k.tube([[-1,0,.55],[1,0,.55]],.02,5)},
+ railend(k){k.mat('panel',GREY).box(-.03,-.03,0,.03,.03,1.12)},railoldend(k){k.mat('iron','#dcdccf').cylinder(0,0,0,1.05,.035,.035,6)}, // the post after the last panel
  // Bendable black bollard with a round top and one reflecting band, faded to cream on the tram island
  post(k){bollard(k,'#c9c2a6')},postvillage(k){bollard(k,'#cf8f34')},
  // Bendable orange post with a small blue disc: keep left
@@ -706,11 +721,11 @@ const MODELS={
  shield(k){const q=(w,h,y)=>{const o=[];for(let i=0;i<=8;i++){const a=PI*i/8;o.push([w*cos(a),y,2.6+h-w+w*sin(a)])}for(let i=0;i<=8;i++){const a=PI+PI*i/8;o.push([w*cos(a),y,2.6-h+w+w*sin(a)])}return o};k.mat('paintwall','#d6d7d1').face(q(.36,.67,-.235));k.mat('panel','#17191a').face(q(.325,.635,-.245)).face(q(.36,.67,-.22).reverse())},
  // White lantern on a yellow foot
  keepleft(k){k.mat('plastic','#d3a32e').lathe([[.2,0],[.19,.05],[.175,.6],[.17,.62]],0,0,0,12);k.mat('glow','#fff1d0').lathe([[.17,.62],[.18,.66],[.18,1.08],[.14,1.15],[0,1.17]],0,0,0,12)},
- bin(k){k.mat('plastic','#94633f').prism([[-.24,-.21],[.24,-.21],[.24,.21],[-.24,.21]],.06,.92);k.mat('plastic','#3a3d3e').box(-.25,-.22,0,.25,.22,.06).box(-.26,-.23,.92,.26,.23,.99,'').box(-.16,-.222,.68,.16,-.21,.8,'k')},
+ bin(k){k.mat('plastic','#94633f').prism([[-.24,-.21],[.24,-.21],[.24,.21],[-.24,.21]],.06,.92);k.mat('plastic','#3a3d3e').box(-.25,-.22,0,.25,.22,.06).box(-.26,-.23,.92,.26,.23,.99,'').box(-.16,-.222,.68,.16,-.21,.8,'k').box(-.16,.21,.68,.16,.222,.8,'bf').box(-.215,-.219,.115,-.209,-.21,.64,'k').box(-.215,.21,.115,-.209,.219,.64,'f');k.mat('panel','#a9aaa5').box(-.19,-.15,.99,.19,.15,.998);k.mat('paint','#cfc9b8').box(-.075,-.2185,.43,.075,-.21,.56,'k').box(-.075,.21,.43,.075,.2185,.56,'f')},
  litter(k){k.mat('concrete','#a39e92').box(-.42,-.25,0,.42,.25,.82);k.mat('timber','#3e4a41').box(-.45,-.28,.82,.45,.28,.9,'').box(-.25,-.26,.5,.25,-.25,.7,'k')},
  // Pillar hydrant: flange with bolts, ribbed barrel, two outlets under caps, the square of the spindle on top
  hydrant(k){
-  plinth(k,.25).mat('iron','#7d2d24').lathe([[.185,0],[.185,.04],[.15,.05],[.122,.09],[.108,.15],[.102,.30],[.112,.31],[.112,.33],[.102,.34],[.10,.50],[.125,.535],[.132,.60],[.125,.665],[.146,.68],[.146,.71],[.122,.755],[.075,.83],[.034,.865],[0,.87]],0,0,0,14).box(-.022,-.022,.865,.022,.022,.925,'')
+  plinth(k,.2).mat('iron','#7d2d24').lathe([[.185,0],[.185,.04],[.15,.05],[.122,.09],[.108,.15],[.102,.30],[.112,.31],[.112,.33],[.102,.34],[.10,.50],[.125,.535],[.132,.60],[.125,.665],[.146,.68],[.146,.71],[.122,.755],[.075,.83],[.034,.865],[0,.87]],0,0,0,14).box(-.022,-.022,.865,.022,.022,.925,'')
   for(const s of [-1,1]){k.mat('iron','#7d2d24').tube([[s*.09,0,.6],[s*.185,0,.6]],.043,8);k.mat('iron','#6d6a60').tube([[s*.18,0,.6],[s*.215,0,.6]],.054,8).box(s*.212,-.014,.586,s*.236,.014,.614,'')}
   k.mat('iron','#55504a');for(let i=0;i<6;i++){const a=i*PI/3+.3;k.box(.165*cos(a)-.012,.165*sin(a)-.012,.03,.165*cos(a)+.012,.165*sin(a)+.012,.058)}
  },
@@ -759,7 +774,7 @@ const LIVE=`void displace(inout vec3 p,inout vec3 n){float a=aLife.x,b=aLife.y,k
 const LOOK=`in vec4 vG;uniform float uP;
 void surface(inout Surf s){
  vec3 t=vTint.rgb*vTint.rgb;float night=uScene.y;
- if(vM==${MAT.glow}){float d=length(dFdx(vP)+dFdy(vP))*exp2(uBias);s.alb=t*.55;s.rough=.3;if(vG.y<2.5)t*=vec3(1.,.74,.46);if(vG.y>5.5)t=uP<3.2?vec3(1.,.72,.42):uP<7.66?vec3(1.,.48,.13):vec3(.92,.93,1.);s.emit=t*night*(5.+min(d*60.,9.))*uEmit;return;}
+ if(vM==${MAT.glow}){float d=length(dFdx(vP)+dFdy(vP))*exp2(uBias);s.alb=t*.55;s.rough=.3;if(vG.y<2.5)t*=vec3(1.,.74,.46);if(vG.y>5.5)t=uP<3.2?vec3(1.,.72,.42):uP<7.66?vec3(1.,.48,.13):vec3(.92,.93,1.);s.emit=t*max(night,min(uLampA.w,1.))*(5.+min(d*60.,9.))*uEmit;return;}
  if(vM==${MAT.sign}){vec2 u=vec2(fract(vUv.x*.5)*2.-.5,mod(vUv.y,2.)-.5);float d=length(u),m=1.-.55*smoothstep(.1,.5,d),f=max(length(pxOf(u)),.02);
   if(vUv.y>1.5){vec2 q=vec2(abs(u.x),u.y);float a=length(u-vec2(0.,.31))-.075,b=max(abs(u.x)-.085,abs(u.y-.08)-.14),l=max(abs(q.x-.045-.10*sat(-u.y*2.2)*step(3.,vUv.x))-.04,abs(u.y+.21)-.17);m=1.15*smoothstep(f,-f,min(a,min(b,l)));}
   s.alb=t*.055+.006;s.rough=.25;s.emit=t*vG.x*m*mix(6.,1.6,night);return;}
@@ -812,7 +827,7 @@ class Wires{
  // Near by a wire is never thinner than a pixel, farther off it may be: eight wires side by side would otherwise close up to a rope
  build(engine,uniforms){
   const g=new T.BufferGeometry(),f=(k,a,s)=>g.setAttribute(k,new T.BufferAttribute(new Float32Array(a),s));f('position',this.p,3);f('normal',this.n,3);f('uv',this.u,2);f('aLife',this.l,2);g.setIndex(this.i);g.computeBoundingSphere()
-  const mat=engine.material({name:'overhead wires',tinted:false,uniforms,side:T.DoubleSide,attributes:'in vec2 aLife;uniform float uP,uPix;',vertex:'void displace(inout vec3 p,inout vec3 n){if(uP<aLife.x||uP>=aLife.y){p=vec3(0.,-90.,0.);return;}float d=distance(p,cameraPosition);p+=n*max(uv.x,d*uPix*.5)*(1.-smoothstep(300.,460.,d));}',surface:'uniform float uPix;void surface(inout Surf s){float c=vUv.x/max(distance(vP,cameraPosition)*uPix*.5,1e-4);if(c<1.&&fract(texelFetch(tBlue,ivec2(gl_FragCoord.xy)&127,0).r+uScene.w*.61803399)>max(c*1.6,.22))discard;s.alb=vec3(.045,.043,.04);s.rough=.55;s.metal=.3;}'}) // a wire thinner than a pixel covers only its share of it
+  const mat=engine.material({name:'overhead wires',tinted:false,uniforms,side:T.DoubleSide,attributes:'in vec2 aLife;uniform float uP,uPix;',vertex:'void displace(inout vec3 p,inout vec3 n){if(uP<aLife.x||uP>=aLife.y){p=vec3(0.,-90.,0.);return;}float d=distance(p,cameraPosition);p+=n*max(uv.x,d*uPix*.5)*(1.-smoothstep(300.,460.,d));}',surface:'uniform float uPix;void surface(inout Surf s){float c=vUv.x/max(distance(vP,cameraPosition)*uPix*.5,1e-4);if(c<1.&&fract(texelFetch(tBlue,ivec2(gl_FragCoord.xy)&127,0).r+uScene.w*.61803399)>max(c*1.6,.22))discard;c=min(c,1.);s.alb=vec3(.045,.043,.04);s.rough=mix(.95,.55,c*c);s.metal=.3*c;s.f0=mix(.012,.04,c);}'}) // a wire thinner than a pixel covers only its share of it, and its glints would dance from pixel to pixel
   const m=new T.Mesh(g,mat.main);m.name='overhead wires';m.matrixAutoUpdate=false;engine.add(m,mat,{cast:false});return this.i.length/3
  }
 }
@@ -931,7 +946,7 @@ function furnish(ctx,things,pieces,wires,net,z,lights){
  const beside=(name,x,y,d,...q)=>on(name,...kerbside(x,y,.6),d,...q)
  // Railings: hoops round the islands and corners, upright bars along the racecourse
  const run=(q,name,off,from,to,step,test,o)=>{
-  const C=lengths(q),L=C[C.length-1];let old=null,turned=0;const end=(p,s)=>{if(name!=='hoop'||!p)return;const u=p[0]+p[2]*s*1.5,v=p[1]+p[3]*s*1.5;if(net.at(u,v)>.1||ISLANDS.some(i=>inside(i.pts,u,v)))on('hoopend',p[0]+p[2]*s*1.055,p[1]+p[3]*s*1.055,p[6]+(s>0?0:180),from,to)}
+  const C=lengths(q),L=C[C.length-1];let old=null,turned=0;const end=(p,s)=>{if(!p)return;if(name==='railing'||name==='railold'){if(s>0)on(name==='railing'?'railend':'railoldend',p[0]+p[2]*step/2,p[1]+p[3]*step/2,p[6],from,to);return}if(name!=='hoop')return;const u=p[0]+p[2]*s*1.5,v=p[1]+p[3]*s*1.5;if(net.at(u,v)>.1||ISLANDS.some(i=>inside(i.pts,u,v)))on('hoopend',p[0]+p[2]*s*1.055,p[1]+p[3]*s*1.055,p[6]+(s>0?0:180),from,to)}
   for(let s=step/2+.2;s<L+step;s+=step){let ok=s<L-step/2,X=0,Y=0,p=null;if(ok){const [x,y,ux,uy,nx,ny]=along(q,C,s);X=x+nx*off;Y=y+ny*off;p=[X,Y,ux,uy,nx,ny,atan2(-ux,uy)*180/PI];ok=!DROPS.some(([a,b,r])=>hypot(X-a,Y-b)<r+1.15)&&hypot(X-DRIVE[0],Y-DRIVE[1])>=DRIVE[2]+1&&(!test||test(X,Y));if(ok){const f=net.at(X,Y);ok=f<=net.w&&(f>=.12||ISLANDS.some(i=>inside(i.pts,X,Y))||to<=ONEWAY)}}
    if(ok){on(name,X,Y,p[6],from,to,o?.b?{...o,b:1+(turned++&1)}:o);if(!old)end(p,-1)}else if(old)end(old,1);old=ok?p:null}
  }
@@ -1025,6 +1040,7 @@ function lettering(ctx,pieces,top){
   k.mat('timber','#4a5f50');for(const x of [-2,-.67,.67,2])for(const y of [-.75,.75]){k.box(x-.06,y-.06,0,x+.06,y+.06,2.42);k.tube([[x,y,1.95],[x+(x<0?.4:-.4),y,2.36]],.028,5)}
   k.box(-2.08,-.83,2.4,2.08,-.69,2.54,'').box(-2.08,.69,2.4,2.08,.83,2.54,'').box(-2.08,-.69,2.4,-1.94,.69,2.54,'').box(1.94,-.69,2.4,2.08,.69,2.54,'');k.roof(-2.05,-.8,2.05,.8,2.54,.78,{over:.42,colour:'#7d4533'})
   k.mat('timber','#6d5a45');for(let i=0;i<4;i++)k.box(-1.85,-.66+i*.115,.44,1.85,-.57+i*.115,.475,'');k.mat('iron','#2d3331');for(const x of [-1.6,0,1.6])k.box(x-.03,-.64,0,x+.03,-.24,.44);k.mat('timber','#59705f');for(let i=0;i<22;i++)k.box(-1.92+i*.176,-.77,.3,-1.79+i*.176,-.745,1.25,'')
+  k.mat('timber','#4a5f50').box(-1.42,.8,2,1.42,.846,2.4,'')
   k.sign(signs.text('TRAMS STOP HERE\n電車站',{font:'grotesk',weight:700,size:40,colour:'#e8e4d4',back:'#33483d',border:'#e8e4d4',padX:.4,padY:.15}),1.4,2.02,-2.8,.36,{y:.85})
  }))
  // Enamel discs on the tram poles at the stop: where the cars stopped, in black on white

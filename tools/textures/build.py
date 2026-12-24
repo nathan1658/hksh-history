@@ -21,7 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.environ.get('TEX_OUT', os.path.join(os.path.dirname(os.path.dirname(HERE)), 'docs', 'textures'))
 SURFACES = ['lime', 'render', 'mosaic', 'granite', 'stoneclad', 'concrete', 'asphalt', 'paver', 'turf', 'ground', 'rooftile', 'gravelroof', 'timber', 'bark', 'metal', 'weather']
 JOBS = {k: [k] for k in SURFACES}
-JOBS.update(leaves=None, foliage=['foliage'], noise=['noise shape detail', 'noise weather', 'noise blue'])
+JOBS.update(foliage=['foliage'], noise=['noise shape detail', 'noise weather', 'noise blue'])
 LIMIT = 11e6
 # 0.35 ... 0.60 for light materials; dark ones keep their real value
 LIGHT = {'lime', 'render', 'mosaic', 'stoneclad', 'concrete', 'timber', 'metal'}
@@ -42,13 +42,8 @@ def run(cmd):
 
 def build(names):
     os.makedirs(OUT, exist_ok=True)
-    first = [c for n in names if JOBS[n] for c in JOBS[n]]
-    if 'leaves' in names:
-        first += ['leaves broad', 'leaves fine', 'leaves bauhinia', 'leaves hedge']
     with ThreadPoolExecutor(2) as ex:
-        list(ex.map(run, first))
-    if 'leaves' in names:
-        run('leaves atlas')
+        list(ex.map(run, [c for n in names for c in JOBS[n]]))
 
 
 def manifest():
@@ -57,7 +52,7 @@ def manifest():
     old = json.load(open(path)) if os.path.exists(path) else {}
     parts = os.environ.get('TEX_PARTS') or os.path.join(os.environ.get('TEX_TMP') or os.path.join(tempfile.gettempdir(), 'hksh-textures'), 'parts')
     new = {os.path.basename(f)[:-5]: json.load(open(f)) for f in glob.glob(os.path.join(parts, '*.json'))}
-    order = SURFACES + ['leaves', 'grassblades', 'palm', 'noise_shape', 'noise_detail', 'noise_weather', 'noise_blue']
+    order = SURFACES + ['grassblades', 'palm', 'noise_shape', 'noise_detail', 'noise_weather', 'noise_blue']
     m = {}
     for k in order:
         e = new.get(k) or old.get(k)
@@ -129,7 +124,7 @@ def check():
             return False
         bad.append('/'.join(path) + ' missing')
         return True
-    for k, size, mode in (('leaves', (2048, 2048), 'RGBA'), ('leaves_n', (2048, 2048), 'RGB'), ('grassblades', (1024, 512), 'RGBA'), ('palm', (1024, 1024), 'RGBA')):
+    for k, size, mode in (('grassblades', (1024, 512), 'RGBA'), ('palm', (1024, 1024), 'RGBA')):
         if missing(k + '.webp'):
             continue
         im = Image.open(os.path.join(OUT, k + '.webp'))
@@ -140,11 +135,6 @@ def check():
             al = q[..., 3] / 255
             print(f'{k:11s} alpha coverage {al.mean():.3f}, half transparent {((al > .05) & (al < .95)).mean():.3f}, darkest colour under alpha 0: '
                   f'{int(q[..., :3][q[..., 3] == 0].max(-1).min())}')
-            if k == 'leaves':
-                c = [al[y:y + 1024, x:x + 1024].mean() for y in (0, 1024) for x in (0, 1024)]
-                print('            per cell (0,0) (1,0) (0,1) (1,1):', ' '.join(f'{v:.3f}' for v in c))
-                if min(c) < 0.45 or max(c) > 0.60:
-                    bad.append(f'leaves: coverage {c}')
     for f, n in (('cloud_shape_64', 64), ('cloud_detail_32', 32)):
         if missing('noise', f + '.bin.gz'):
             continue

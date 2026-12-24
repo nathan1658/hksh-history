@@ -1,5 +1,5 @@
 // Things on walls, from the cast iron of the 1920s to the cameras of today: pipes, gutters, cables, air conditioners, vents, lamps, sills and hoods, window bars,
-// boxes and bells, ladders, laundry and blinds. Everything is drawn in the current local frame of the kit k.
+// boxes and bells, ladders and blinds. Everything is drawn in the current local frame of the kit k.
 //  x runs right, z up, the wall face is y=0 and the outside is negative y. What takes w as an argument has (x,z) at its lower left corner, as kit.window has;
 //  for all others the comment says where (x,z) lies.
 //  Every function also takes birth and style, its turn and way of arriving (left out: the kit decides), and y: how deep the wall face lies that it stands on (0),
@@ -166,14 +166,6 @@ export function conduit(k,pts,{n=1,r=.0075,colour='#8b8981',mat='plastic',gap=r*
 export function wires(k,a,b,{n=1,sag=.25,r=.005,gap=.09,colour='#33332f',mat='rubber',steps=10,birth,style}={}){
  const d=sub(b,a),l=hypot(d[0],d[1])||1,u=[d[1]/l,-d[0]/l,0],q=own(k),S=Array.from({length:n},()=>[q(),q()])
  put(k,{birth,style},()=>{k.mat(mat,colour);const m=low(k)?6:steps;k.fine(()=>S.forEach(([e,f],i)=>{const o=(i-(n-1)/2)*gap,c=sag*(.88+.3*e);rod(k,Array.from({length:m+1},(_,j)=>{const t=j/m,p=go(go(a,d,t),u,o);p[2]-=4*c*t*(1-t)+(n>1?.012*f*sin(t*PI):0);return p}),r,3,0)}))})
-}
-// Iron bracket with n porcelain insulators for open wiring (1920s-50s). (x,z) middle of the wall plate; out: length of the arm. Returns the necks of the insulators,
-// where `wires` can start. 226 triangles with two, 99 for each further one.
-export function insulator(k,x,z,{n=2,out=.42,colour='#43443f',china='#d8d3c4',...o}={}){
- const at=Array.from({length:n},(_,i)=>[x,-out*(n>1?.42+.53*i/(n-1):.9),z+.02]),q=own(k),L=at.map(()=>q())
- put(k,o,()=>{k.mat('iron',colour);k.box(x-.026,-.012,z-.26,x+.026,0,z+.06,'k');k.box(x-.017,-out-.02,z-.017,x+.017,-.01,z+.017,'k');rod(k,[[x,-out*.72,z-.01],[x,-.012,z-.22]],.0085,4,0)
-  for(const [i,p] of at.entries()){k.cylinder(p[0],p[1],p[2]-.06,p[2]+.02,.007,.007,4,{caps:false});k.use('polished',dye(china,.9+.12*L[i]),()=>k.lathe([[.006,.012],[.026,.008],[.036,.013],[.032,.052],[.019,.064],[.03,.082],[.024,.107],[0,.112]],...p,low(k)?6:7))}})
- return at.map(p=>[p[0]-.024,p[1]+(o.y||0),p[2]+.063])
 }
 
 // ================================================================ air conditioners and ventilation
@@ -369,12 +361,6 @@ export function grille(k,x,z,w,h,{kind='bars',gap=.03,pitch,colour='#5c625c',mat
    k.fine(()=>{for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){const u=x+cx*(i+.5),v=z+cz*(j+.5),r=min(cx,cz)/2;if((i+j)%2){ribbon(k,arc(u,v,r*.6,0,360,s*2).slice(0,-1),.009,Y-.006,Y,{...o,closed:true});for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]])ribbon(k,[[u+a*r*.6,v+b*r*.6],[u+a*cx/2,v+b*cz/2]],.008,Y-.006,Y,o)}
      else for(const [a,b,t] of [[1,1,180],[-1,1,270],[-1,-1,0],[1,-1,90]])ribbon(k,arc(u+a*cx/2,v+b*cz/2,r*.98,t,t+90,min(s,4)),.009,Y-.006,Y,o)}})}})
 }
-// Fly screen: thin frame with a middle rail and a mesh of fine lines that reads as a grey veil from afar. Stands before an opening w by h; open: degrees its leaf stands open
-// (hinge at the left; negative: at the right). pitch: spacing of the mesh. 1920s on. 156 triangles (38 on weak devices), open 284.
-export function flyscreen(k,x,z,w,h,{pitch=.028,open=0,colour='#8e9187',mesh='#5b6059',mat='paint',...o}={}){
- const a=own(k)(),s=open<0?-1:1,f=.034;put(k,o,()=>k.frame(s>0?x-.01:x+w+.01,-.012,z-.01,s>0?-open:-open,()=>{const W=w+.02,H=h+.02,X=s>0?0:-W,Y=X+W;k.mat(mat,dye(colour,.95+.08*a));for(const [l,r] of [[X,X+f],[Y-f,Y]])k.box(l,-.012,0,r,.01,H,open?'':'k');for(const c of [0,H*.46,H-f])k.box(X+f,-.012,c,Y-f,.01,c+f,open?'lr':'klr')
-  k.fine(()=>k.use('flat',mesh,()=>{const g=.0026,p=low(k)?pitch*2:pitch,q=(a,b,c,d)=>{k.face([[a,0,b],[c,0,b],[c,0,d],[a,0,d]]);if(open)k.face([[c,.001,b],[a,.001,b],[a,.001,d],[c,.001,d]])};for(let i=1,n=round((W-2*f)/p);i<n;i++){const u=X+f+(W-2*f)*i/n;q(u-g,f,u+g,H-f)}for(let i=1,n=round((H-2*f)/p);i<n;i++){const v=f+(H-2*f)*i/n;q(X+f,v-g,Y-f,v+g)}}),.5)}))
-}
 
 // ================================================================ boxes, bells and boards
 // Fire hose reel; (x,z) middle of its underside. kind 'cabinet': red steel box with a glazed door (1970s on), 'open': the reel itself on its bracket with valve and nozzle.
@@ -399,16 +385,6 @@ export function callPoint(k,x,z,{s=.09,colour='#a02c22',...o}={}){const e=s/2;ow
 export function tap(k,x,z,{z0=0,r=.0135,colour='#8f8e86',brass='#8d713e',...o}={}){
  const n=low(k)?5:6,c=-.045,a=own(k)();put(k,o,()=>{k.mat('iron',colour);if(z0===null)rod(k,[[x,0,z],[x,c-.01,z]],r,n,0);else{rod(k,bends([[x,c,z0],[x,c,z],[x,c-.03,z]],.03,2),r,n,0);k.fine(()=>{for(let m=max(1,round((z-z0)/.55)),j=0;j<m;j++){const h=z0+(z-z0)*(j+.6)/m;k.cylinder(x,c,h-.01,h+.01,r+.005,r+.005,n);k.box(x-.007,c+r,h-.007,x+.007,0,h+.007,'k');k.box(x-.022,-.006,h-.022,x+.022,0,h+.022,'k')}})}
   k.mat('gold',brass);spin(k,[[.02,0],[.02,.024],[.014,.031],[.0135,.062]],[x,c-.012,z],OUT,n+1);rod(k,bends([[x,c-.07,z],[x,c-.125,z-.002],[x,c-.13,z-.06]],.034,3),[.0135,.0135,.0135,.013,.0125,.012].slice(0,6),n,2);mouth(k,[x,c-.13,z-.06],DOWN,.009,6);k.cylinder(x,c-.06,z+.008,z+.042,.013,.0085,n);k.fine(()=>k.frame(x,c-.06,z,a*90-45,()=>{k.box(-.036,-.006,.042,.036,.006,.051,'');k.box(-.0065,-.03,.0425,.0065,.03,.0505,'')}))})
-}
-// Steel cabinet for meters; (x,z) middle of its underside. kind 'cabinet': louvred doors and a lock (1950s on), 'board': timber board with n round-glass meters and their wiring
-// (1920s-60s). 182 triangles (56 on weak devices), a board with three meters 428.
-export function meterBox(k,x,z,{kind='cabinet',w=kind==='board'?.95:.8,h=kind==='board'?.55:.95,d=.24,n=3,colour='#8d918b',...o}={}){
- const q=own(k),a=q(),X=x-w/2,Y=x+w/2,T=z+h
- put(k,o,()=>{if(kind==='board'){k.use('varnish',dye('#6b4d34',.93+.12*a),()=>block(k,X,z,Y,T,-.03,.006));const p=w/n;for(let i=0;i<n;i++){const c=X+p*(i+.5),g=z+h*.56;k.mat('iron','#33352f');plate(k,chip(c-.085,g-.1,c+.085,g+.1,.03),-.115,-.03);spin(k,[[.075,.115],[.072,.13],[.06,.132]],[c,0,g+.015],OUT,low(k)?8:14);k.use('flat','#c9c4b3',()=>disc(k,[c,-.118,g+.015],OUT,.061,low(k)?8:14));k.fine(()=>k.use('flat','#34332f',()=>k.box(c-.034,-.121,g+.012,c+.034,-.118,g+.03,'klrtb')),.5)
-    k.box(c-.05,-.09,g-.145,c+.05,-.03,g-.1,'kt');k.box(c-.036,-.075,z+.05,c+.036,-.03,z+.13,'k');k.fine(()=>k.use('rubber','#393a36',()=>{for(const s of [-.02,.02])k.tube([[c+s,-.05,g-.14],[c+s,-.045,z+.12]],.0055,4)}))}k.use('iron','#6f6e66',()=>{for(const s of [-.3,.34])rod(k,[[x+w*s,-.02,T-.01],[x+w*s,-.02,T+.5]],.013,5)});return}
-  k.mat('panel',dye(colour,.94+.1*a));k.stained(.5,()=>{k.box(X,-d,z,Y,0,T-.02,'k');bar(k,[[d+.02,-.004],[d+.02,.008],[0,.03]],X-.015,Y+.015,T-.02,[[0,-.004],[d+.02,-.004],[d+.02,.008],[0,.03]]);k.face([[X-.015,0,T-.024],[Y+.015,0,T-.024],[Y+.015,-d-.02,T-.024],[X-.015,-d-.02,T-.024]])});const D=-d,m=w>.55?2:1,p=(w-.04)/m
-  for(let i=0;i<m;i++){const l=X+.02+p*i+.004,r=l+p-.008;block(k,l,z+.03,r,T-.045,D-.016,.004,D);k.fine(()=>k.frame(0,D-.016,0,0,()=>{slots(k,l+p*.2,T-.045-.17,p*.56,4,.03);slots(k,l+p*.2,z+.075,p*.56,3,.03)}),.5)}
-  k.fine(()=>{k.use('iron','#4b4d49',()=>{k.box(x-.012+(m>1?-.028:w/2-.08),D-.04,z+h*.47,x+.012+(m>1?-.028:w/2-.08),D-.016,z+h*.58,'k')});for(const s of [X+.012,Y-.012])for(const c of [.2,.8])k.cylinder(s,D-.014,z+h*c-.03,z+h*c+.03,.008,.008,5)},.5)})
 }
 // Main switch; (x,z) middle of its underside. kind 'iron': cast case with a lever at the side (1920s-60s), 'steel': grey isolator with a turning handle (1980s on).
 // up: length of the conduit that runs up from it. 130 triangles.
@@ -435,13 +411,6 @@ export function postBox(k,x,z,{kind='house',w=.28,h=.36,d=.13,cols=3,rows=4,colo
   const X=x-w/2,Y=x+w/2,D=-d;k.mat('panel',dye(colour||'#5d6b5a',.94+.1*a));k.box(X,D,z,Y,0,z+h*.86,'kt');bar(k,[[d+.016,-.012],[d+.018,0],[0,h*.16]],X-.012,Y+.012,z+h*.86,[[0,-.012],[d+.016,-.012],[d+.018,0],[0,h*.16]]);k.face([[X-.012,0,z+h*.86-.012],[Y+.012,0,z+h*.86-.012],[Y+.012,D-.016,z+h*.86-.012],[X-.012,D-.016,z+h*.86-.012]])
   k.use('flat',VOID,()=>k.box(x-w*.32,D-.003,z+h*.66,x+w*.32,D,z+h*.74,'klrtb'));k.face([[x-w*.35,D-.02,z+h*.665],[x+w*.35,D-.02,z+h*.665],[x+w*.35,D-.004,z+h*.77],[x-w*.35,D-.004,z+h*.77]]);k.fine(()=>{block(k,X+.025,z+.03,Y-.025,z+h*.58,D-.008,.004,D);k.use('gold','#8a7040',()=>disc(k,[x,D-.011,z+h*.5],OUT,.011,8))},.5)})
 }
-// Cast holder for a flagpole, leaning out by deg from the wall; (x,z) middle of its plate. pole: length of the pole in it (0 none); flag: colour of a cloth that hangs from the pole.
-// All periods. 104 triangles, with pole and flag 254.
-export function flagHolder(k,x,z,{deg=42,pole=0,flag,colour='#3f413d',...o}={}){
- const q=own(k),a=q(),s=sin(deg*PI/180),c=cos(deg*PI/180),d=[0,-s,c],B=[x,-.03,z-.02];put(k,o,()=>{k.mat('iron',colour);plate(k,chip(x-.045,z-.1,x+.045,z+.08,.016),-.014);rod(k,[go(B,d,-.02),go(B,d,.17)],.026,8,3);k.fine(()=>{const e=go(B,d,.158);spin(k,[[.026,-.012],[.032,-.009],[.032,.009],[.026,.012]],e,d,8)},.5);if(!pole)mouth(k,go(B,d,.17),d,.019)
-  if(pole){const E=go(B,d,.1+pole);k.use('varnish','#7d5f40',()=>rod(k,[go(B,d,.12),E],[.017,.012],6,0));k.use('gold','#a08544',()=>spin(k,ball(.026,4,-90,90),go(E,d,.018),d,8))
-   if(flag){const w=pole*.62,A=go(E,d,-.05);k.use('cloth',flag,()=>cloth(k,(u,v)=>{const p=go(A,d,-u*w);return [p[0]+(.11*sin(u*8+a*6)+.03*sin(u*15+2))*v**.7*min(1,w),p[1]+.1*u*v*s,p[2]-v*w*(1.35-.35*u)]},8,3))}}})
-}
 // Lettering from the atlas in the middle of a field w by h, never stretched.
 const words=(k,e,x,z,w,h,y)=>{const s=min(w,h*e.aspect);k.sign(e,x-s/2,z-s/e.aspect/2,s,undefined,{y})}
 // Name plate w by h with a bevelled edge and four studs: dark bronze with bright raised letters (all periods); mat 'polished' gives stone, 'gold' with a dark ink polished brass,
@@ -451,7 +420,7 @@ export function plaque(k,x,z,w,h,{colour='#5a4733',mat='panel',lines=max(2,round
   if(studs)k.fine(()=>{const e=min(.03,h*.12),r=min(.008,h*.05);for(const [u,v] of [[x+e,z+e],[x+w-e,z+e],[x+w-e,z+h-e],[x+e,z+h-e]])spin(k,[[r,.019],[r*.7,.026],[0,.028]],[u,0,v],OUT,5)},.8)})
 }
 
-// ================================================================ ladders, laundry, flowers and blinds
+// ================================================================ ladders and blinds
 // Cat ladder from z0 to z1; x its middle, w between the stringers, off: its distance from the wall. cage: safety hoops from 2.3 m up; over: the stringers rise a metre above z1
 // and come down behind the parapet. 1950s on (without a cage earlier). 5 m with a cage 864 triangles, 2.5 m without 212.
 export function catLadder(k,x,z0,z1,{w=.42,off=.2,cage=true,over=true,rise=.3,colour='#8b8e8a',mat='iron',...o}={}){
@@ -460,45 +429,6 @@ export function catLadder(k,x,z0,z1,{w=.42,off=.2,cage=true,over=true,rise=.3,co
   for(let z=z0+rise*.8;z<z1+.02;z+=rise)rod(k,[[S[0],-off,z],[S[1],-off,z]],.0105,low(k)?4:5,0)
   if(cage&&z1-z0>3){const R=.35,cy=-off-.34,n=low(k)?6:8,P=[[S[0],-off],...Array.from({length:n+1},(_,i)=>{const t=PI+PI*i/n;return [x+R*cos(t),cy+(R+.02)*sin(t)]}),[S[1],-off]],lo=z0+2.3,m=max(1,round((top-.05-lo)/.85)),band=(p,q,c,e)=>{const d=unit([q[1]-p[1],p[0]-q[0],0]),t=.006;k.face([[p[0]+d[0]*t,p[1]+d[1]*t,c-e],[q[0]+d[0]*t,q[1]+d[1]*t,c-e],[q[0]+d[0]*t,q[1]+d[1]*t,c+e],[p[0]+d[0]*t,p[1]+d[1]*t,c+e]]);k.face([[q[0],q[1],c-e],[p[0],p[1],c-e],[p[0],p[1],c+e],[q[0],q[1],c+e]]);k.fine(()=>k.face([[p[0]+d[0]*t,p[1]+d[1]*t,c+e],[q[0]+d[0]*t,q[1]+d[1]*t,c+e],[q[0],q[1],c+e],[p[0],p[1],c+e]]),.8)}
    for(let i=0;i<=m;i++){const c=lo+(top-.05-lo)*i/m;for(let j=0;j<P.length-1;j++)band(P[j],P[j+1],c,.022)}for(const j of n===8?[1,3,5,7,9]:[1,2,4,6,7]){const p=P[j],t=unit([P[min(j+1,n+1)][0]-P[j-1||1][0],P[min(j+1,n+1)][1]-P[j-1||1][1],0]),d=[t[1],-t[0]],e=.018,A=[p[0]-t[0]*e-d[0]*.008,p[1]-t[1]*e-d[1]*.008],B=[p[0]+t[0]*e-d[0]*.008,p[1]+t[1]*e-d[1]*.008];k.face([[...A,lo],[...B,lo],[...B,top-.05],[...A,top-.05]]);k.face([[...B,lo],[...A,lo],[...A,top-.05],[...B,top-.05]].map(q=>[q[0]-d[0]*.005,q[1]-d[1]*.005,q[2]]))}}})
-}
-// A piece of washing that hangs from a line along local x at height z: 'towel', 'shirt', 'trousers' or 'sheet'. t: 0-1, its folds; rise: slope of the line.
-// About 40 triangles.
-function garment(k,x,z,kind,s,t,rise=0){
- const hang=(f,nu,nv)=>cloth(k,(u,v)=>{const p=f(u,v);return [p[0],p[1],p[2]+rise*(p[0]-x)]},nu,nv),w=(kind==='sheet'?.95:kind==='towel'?.5:kind==='shirt'?.44:.36)*s,l=(kind==='sheet'?1.05:kind==='towel'?.72:kind==='shirt'?.66:.86)*s,f=(u,v,a)=>a*v*sin(u*9+t*6.3)+.012*sin(u*21+t*9)*v
- if(kind==='trousers'){for(const g of [-1,1])hang((u,v)=>[x+g*w*.27*(1+v*.12)+(u-.5)*w*(.52-.1*v),f(u+g,v,.02)+.012*(1-abs(2*u-1)),z-v*l],2,2);return}
- hang((u,v)=>[x+(u-.5)*w*(1-(kind==='shirt'?.06*sin(v*PI):.05*v)),f(u,v,kind==='sheet'?.045:.026),z-v*l*(1+.02*sin(u*5+t*4))],kind==='sheet'?6:4,2)
- if(kind==='shirt')for(const g of [-1,1])hang((u,v)=>{const p=u*.22*s,q=v*.17*s*(1-.15*u);return [x+g*(w*.47+p*.62)-g*q*.25*(1-u),.008*g+.012*u,z-.01-p*.78-q]},1,1)
-}
-// Washing put out to dry; (x,z) the middle at the wall. kind 'rack': aluminium frame before the window with rods along the wall (1970s on), 'pole': bamboo poles stuck out from
-// iron sockets (1920s-70s). w its width, out its reach, clothes: how many pieces; tones: their colours. 292 triangles with five pieces.
-export function laundryRack(k,x,z,{kind='rack',w=1.5,out=.6,clothes=5,tones=['#cfcabd','#c2c8c6','#a9b5bd','#c7b79f','#8b96a1','#b7a6a0'],...o}={}){
- const q=own(k),pole=kind==='pole',a=q(),C=Array.from({length:clothes},()=>[q(),q(),q(),q()]),K=['towel','shirt','trousers','shirt','towel','sheet']
- put(k,o,()=>{if(pole){const n=max(1,round(w/.75)),L=out>1?out:1.9,s=.13;for(let i=0;i<n;i++){const X=x+(n>1?(i/(n-1)-.5)*w:0);k.use('iron','#5c564c',()=>{k.box(X-.03,-.012,z-.07,X+.03,0,z+.06,'k');rod(k,[[X,-.01,z],[X,-.11,z+.11*s]],.028,6,3)});k.use('bamboo','#9a8558',()=>rod(k,[[X,-.03,z+.03*s],[X,-L,z+L*s]],[.019,.015],6));const m=C.filter((_,j)=>j%n===i);k.frame(X,0,z,-90,()=>{let u=.2;for(const [b,c,d,e] of m){const g=K[Math.floor(b*5)],S=.85+.2*c,l=g==='shirt'?.62:.46;if(u+l*S>L-.1)break;k.use('cloth',tones[Math.floor(d*tones.length)],()=>garment(k,u+l*S/2,(u+l*S/2)*s-.004,g,S,e,s));u+=l*S+.06}})}return}
-  const D=-out,X=x-w/2,Y=x+w/2,R=4;k.mat('alu',dye('#a5a8a5',.94+.1*a));for(const s of [X,Y]){k.box(s-.012,D,z-.012,s+.012,0,z+.012,'k');k.box(s-.012,-.02,z-.3,s+.012,0,z-.012,'kt');rod(k,[[s,D*.72,z-.01],[s,-.012,z-.28]],.0085,4,0)}for(let i=0;i<R;i++)rod(k,[[X,D*(i+.55)/R,z+.004],[Y,D*(i+.55)/R,z+.004]],.0085,low(k)?4:5,0)
-  const at=Array(R).fill(X+.05);C.forEach(([b,c,d,e],i)=>{const g=K[Math.floor(b*6)],S=.82+.22*c,l=(g==='sheet'?.95:g==='shirt'?.66:g==='towel'?.52:.42)*S,r=[3,1,2,0][i%4],u=at[r]+l/2+.12*d;if(u+l/2>Y)return;at[r]=u+l/2+.04;k.frame(0,D*(r+.55)/R,0,0,()=>k.use('cloth',tones[Math.floor(d*tones.length)],()=>garment(k,u,z-.004,g,S,e)))})})
-}
-// Flower box w long below a window, on iron brackets; (x,z) its lower left corner. kind 'timber', 'clay' or 'concrete'; plants: 0 bare soil … 1 full; bloom: colours of the flowers
-// (false: none). All periods. 1 m: 700 triangles (310 on weak devices).
-export function flowerBox(k,x,z,w,{h=.17,d=.2,gap=.03,kind='timber',plants=.85,leaf='#55693f',bloom=['#b0463f','#c98a96','#c9a653'],colour,...o}={}){
- const q=own(k),X=x,Y=x+w,B=-gap,F=-gap-d,clay=kind!=='timber',a=q(),N=max(1,round(w*10*plants)),L=Array.from({length:N},()=>Array.from({length:9},()=>q()))
- put(k,o,()=>{k.mat(clay?'stucco':'paint',dye(colour||(kind==='clay'?'#a0694c':kind==='concrete'?'#aaa598':'#6d7a68'),.94+.1*a));const e=clay?.02:0;k.stained(.4,()=>taper(k,[X+e,F+e,Y-e,B-e*.5,z],[X,F,Y,B,z+h],'','b'));if(clay)k.box(X-.01,F-.01,z+h-.035,Y+.01,B+.006,z+h,'t');tray(k,X-(clay?.01:0),F-(clay?.01:0),Y+(clay?.01:0),B+(clay?.006:0),z+h,.016+(clay?.008:0),.025,'#4a4034','ground')
-  k.use('iron','#494b47',()=>{for(const u of w>1.3?[.12,.5,.88]:[.18,.82]){const s=X+w*u;k.box(s-.012,F-.008,z-.008,s+.012,0,z,'k');k.box(s-.012,-.01,z-.14,s+.012,0,z-.008,'kt');rod(k,[[s,F*.8,z-.008],[s,-.008,z-.13]],.0065,4,0)}})
-  if(plants)k.fine(()=>L.forEach(([b,c,e,g,p,t,u,v,f],i)=>{const front=i%2,S=[t,u,v,f,b,e,c],R=.07+.025*c,H=(front?.07:.1)+.055*e*plants,J=low(k)?0:7,cx=X+w*(i+.25+.5*b)/N,cy=F+d*(front?.27:.66),at=(r,l,h)=>[cos(r)*l,min(sin(r)*l,-cy-.004),h]
-   k.frame(cx,cy,z+h-.03,0,()=>{k.mat('cloth',dye(leaf,.5+.2*g));k.lathe([[R*.5,.032],[R*.86,H*.6],[0,H*.95]],0,0,0,5)
-    // every other leaf hangs over the rim, the rest stand up. over: where, between its bend and its tip, a leaf passes the edge of the box; there it stays above the rim
-    for(let j=0;j<J;j++){const s=S[j],m=S[(j+2)%7],stands=j%2,r=(j+.6*s)*TAU/J+p*TAU,l=R*(stands?.75:1.1)+.04*m,o=(.02+.012*s)/l/.62,y=H*(stands?.8:.42),over=((.012+min(sin(r)<0?(F-cy)/sin(r):9,((cos(r)>0?Y:X)-cx)/cos(r)))/l-.62)/.38,P=[at(r,R*(stands?.15:.5),y),at(r-o,l*.62,y+.02),at(r,l,stands?y+.046-.03*m:max(y-.006-.035*m,over>0&&over<1?y+.02-(y-.016)/over:0)),at(r+o,l*.62,y+.029)];k.mat('paint',dye(leaf,.7+.2*g+.35*s));for(const q of [[0,1,3],[1,2,3]]){k.face(q.map(m=>P[m]));k.face(q.reverse().map(m=>P[m]))}}
-    // flowers on stalks: five petals round a deeper eye, turned to the light
-    if(bloom)for(let j=0;j<(f>.55&&J?2:f>.2?1:0);j++){const r=(u+j*.42)*TAU,q=.02+.009*S[j+3],n=unit([cos(r)*.55,sin(r)*.3-.75,.6]),D=at(r,R*.55,H+.02+.035*S[j+1]),O=go(D,n,-q*.3),ax=aside(n),az=cross(n,ax),P=Array.from({length:10},(_,m)=>{const l=q*(m%2?.66:1);return go(go(D,ax,l*cos(m*PI/5)),az,l*sin(m*PI/5))})
-     k.use('flat',dye(bloom[Math.floor((b+j*.37)%1*bloom.length*.999)],.86+.2*g),()=>{for(let m=1;m<10;m+=2)k.face([O,P[m],P[(m+1)%10],P[(m+2)%10]]);k.face([9,7,5,3,1].map(m=>P[m]))});if(J){rod(k,[at(r,R*.3,H*.6),O],.0028,3,0);k.use('flat','#d9c98a',()=>disc(k,go(D,n,-q*.12),n,q*.24,4))}}})}))})
-}
-// Canvas blind over an opening; (x,z) its upper left corner at the wall. l: length of the canvas, drop: 0 rolled up … 1 right down, out: how far arms push its foot from the wall
-// (0: it hangs straight down, as between verandah posts), stripe: colour of every other strip, valance: depth of the edge that hangs from its foot, scallops: cut in tongues
-// (as striped blinds have it) or straight. 1910s-60s. 2 m: 164 triangles, striped 422.
-export function canvasBlind(k,x,z,w,{drop=.8,l=1.5,out=.75,colour='#c5bda6',stripe,valance=.13,scallops=!!stripe,iron='#565852',...o}={}){
- const q=own(k),a=q(),b=q(),D=max(.06,l*drop),e=min(out*min(1,drop*1.25),D*.94),H=Math.sqrt(D*D-e*e),Y0=-.07,n=stripe?max(3,round(w/.17)|1):max(2,round(w/.45)),m=drop<.15?1:low(k)?2:4,at=(u,v)=>[x+w*u,Y0-e*v+.012*sin(u*7+a*6)*sin(v*PI),z-.045-H*v-(out?.075*D*sin(v*PI):0)+(out?0:.0)]
- put(k,o,()=>{k.mat('iron',iron);const R=.024+.028*(1-drop);k.use('cloth',dye(colour,.9),()=>rod(k,[[x+.01,Y0+.012,z-.035],[x+w-.01,Y0+.012,z-.035]],R,low(k)?6:8,3));for(const u of [x-.012,x+w+.002])k.box(u,Y0-.03,z-.075,u+.01,0,z+.01,'k')
-  const f=at(0,1),g=at(1,1);rod(k,[[f[0]-.015,f[1],f[2]],[g[0]+.015,g[1],g[2]]],.013,6,3);if(e>.1)for(const s of [f,g])rod(k,[[s[0]+(s===f?-.008:.008),s[1],s[2]],[s[0]+(s===f?-.008:.008),-.012,s[2]-min(.32,H*.3)]],.0085,4,0);else if(!out)k.fine(()=>{for(const s of [x-.006,x+w+.006])rod(k,[[s,Y0-.002,z-.04],[s,Y0-.002,z-l-.02]],.004,4,0)})
-  for(let i=0;i<n;i++){k.mat('cloth',stripe&&i%2?stripe:colour);const u0=i/n,u1=(i+1)/n;cloth(k,(u,v)=>at(u0+(u1-u0)*u,v),1,m);if(valance)for(let j=0,J=scallops&&!stripe?2:1;j<J;j++){const p=u=>[x+w*u,f[1]-.012,f[2]+.008],n0=u=>unit([.07*cos(u*w*7+a*6),-1,0]),A=p(u0+(u1-u0)*j/J),B=p(u0+(u1-u0)*(j+1)/J),V=valance*(1+.05*b),g=u=>.01*sin(u*w*7+a*6),S=scallops?[A,[A[0],A[1]-.004,A[2]-V*.72],[A[0]+(B[0]-A[0])*.25,A[1]-.006,A[2]-V*.94],[(A[0]+B[0])/2,A[1]-.006,A[2]-V],[A[0]+(B[0]-A[0])*.75,A[1]-.006,A[2]-V*.94],[B[0],B[1]-.004,B[2]-V*.72],B]:[A,[A[0],A[1]-.006+g(u0),A[2]-V],[B[0],B[1]-.006+g(u1),B[2]-V],B];k.face(S,scallops?{}:{normals:[OUT,n0(u0),n0(u1),OUT]});k.face(S.map(s=>[s[0],s[1]+.004,s[2]]).reverse())}}})
 }
 // Split-bamboo blind under a lintel; (x,z) its upper left corner, l: its full length, drop: 0 rolled up … 1 right down. It is rolled from below by cords, so the roll hangs at its
 // foot. Set y to hang it between posts or in a reveal; back: draw the inside too. 1900s-60s. 2 m: 150-218 triangles (40-60 on weak devices).

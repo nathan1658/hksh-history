@@ -38,13 +38,11 @@ export const WELL32={x0:25.7,x1:29.3,y0:-54,y1:-43.3,z0:1.2,z1:7.1,n:37,cover:-5
 // governor's visit in 1932, the narrow annexe and the white block of after the war in the view of about 1960.
 export const VILLA={x:-6.7,y:-2.9,deg:46.6,w:7.2,d:16,z:9}
 export const WHITE={x:.7,y:3.7,deg:53,w:7.4,d:12.8,z:9}
-export const ANNEXE={u0:-3.7,u1:4.3,v0:-18.1,v1:-14.9,z:8.9} // in garden(u,v)
 // ---- The landslide of 15 June 1925: x, y, half width, depth of mud. A wall at Stubbs Road gave way; the mud passed the house on its
 // right, broke the street wall, crossed the road and ran out on the racecourse.
 export const SLIDE=[[-9,132,6,.5],[-6.5,100,6,.5],[-4.5,67,5.4,.45],[-3.4,30.3,4.6,.4],[-.3,25,4.4,.45],[3.2,19,4.4,.55],[6.6,12.6,4.6,.7],[9,6.6,4.9,1],[10,1.6,5.1,1.1],[9.9,-3.6,5.3,1.05],[9.4,-9,5.4,.95],[9.2,-16,5.4,.85],[9.6,-23,5.4,.8],[10.6,-29,5.5,.85],[13,-36,5.6,.9],[15.6,-43,5.7,.95],[17,-49,5.8,.95],[17.8,-56,6.6,.75],[18.8,-65,8,.5],[19.8,-76,10,.35],[20,-87,12.5,.26],[19.5,-97,13.5,.18]]
-// ---- Central Block 1932 (survey 336922), South Wing 1956 and North Wing 1967 (survey 336916). Solved together from the 1956
-// and 1957 photographs and nine Street View frames that show the same corners. The survey line at y -35.5 is the wall; balconies stand 3.4 m before it.
-export const CENTRAL={base:7.1,top:30.3,gable:[15.5,25,-35.7]}
+// ---- South Wing 1956 and North Wing 1967 (survey 336916), solved together with the Central Block (survey 336922) from the 1956
+// and 1957 photographs and nine Street View frames that show the same corners.
 export const SOUTH={x0:24.55,x1:46.6,y:-39.05,wall:-35.6,floors:[7.1,10.2,13.56,16.92,20.31,23.74,27.15,30.57,34.1],tower:{x0:46.5,x1:54.3,y:-40.3,top:37.2},north:{x0:54.3,x1:75.8}}
 // ---- Li Shu Pui Block: Phase One's 18 storeys, then twenty of steel from the old roof
 const base=[16.1,19.7,23.2,26.5,29.9,33.2,36.5,41.5,45,48.6,52,55.5,58.9,62.4,66.2,70,73.4]
@@ -58,7 +56,7 @@ export const WHEN={
  central:{in:[1.4,1.97]},centralGlazed:{in:[3.3,3.6]},rightWing:{in:[2.5,2.62]},
  south:{in:[2.7,2.98]},north:{in:[3.08,3.17]},southGlazed:{in:[3.2,3.5]},front1950:{in:[2.68,2.97],out:[3.64,3.76]},
  phase1:{in:[3.64,3.94]},phase1Skin:{in:[3.74,3.94],out:[6.45,6.9]},frontage:{in:[3.7,3.97]},
- lungTsim:{in:[.9,1.3],out:[4.6,4.72]},phase2:{in:[4.72,5]},
+ lungTsim:{in:[1.02,1.36],out:[4.6,4.72]},phase2:{in:[4.72,5]},
  steel:{in:[5.83,6.25]},curtain:{in:[6.26,6.92]},crown:{in:[6.78,6.95]},temple:{in:[2.6,2.65]}
 }
 export const span=(p,[a,b])=>b<=a?(p>=a?1:0):sat((p-a)/(b-a))
@@ -67,6 +65,12 @@ export const stands=(p,w)=>{const k=typeof w==='string'?WHEN[w]:w;return span(p,
 // The ground has five plans: 1922, about 1930, 1932, 1956 and today. It changes from one to the next within these windows.
 export const TURN=[[1.03,1.2],[1.36,1.43],[2.54,2.63],[3.6,3.7]]
 export const stageAt=p=>{let s=0;while(s<4&&p>=(TURN[s][0]+TURN[s][1])/2)s++;return s}
+// The buildings one cannot walk through, by their outlines.
+const WALLS=[['central','central'],['south','south'],['temple','temple']]
+export function walled(x,y,p){
+ const [u,v]=house(x,y);if(stands(p,'house')>.02&&u>0&&u<OLD.w&&v<0&&v>-OLD.d)return true
+ return WALLS.some(([w,r])=>stands(p,w)>.02&&inside(RING[r],x,y))
+}
 // The lot as it was at phase p.
 export const lotAt=p=>stageAt(p)<3?OLDLOT:LOT
 export function inside(r,x,y){let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const a=r[i],b=r[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c}return c}

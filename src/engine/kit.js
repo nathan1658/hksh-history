@@ -15,6 +15,17 @@ export function tone(c){
  if(Array.isArray(c))return c
  let v=cache.get(c);if(!v){const n=parseInt(c.slice(1),16);v=[n>>16&255,n>>8&255,n&255].map(k=>Math.round(Math.sqrt(lin(k/255))*255));cache.set(c,v)}return v
 }
+// Wood: the grain of a member runs along its longer side, and none shows a gap between two boards of the timber texture (12 across, 125 mm each, JOINT: where one ends).
+// A member longer than such a board stretches it up to three times; from four metres on one sees where the next begins.
+const JOINT=[.195,1.063,.598,1.378,.403,.9,.073,1.198,.508,.793,1.453,.328]
+export const WOOD=new Set([MAT.paint,MAT.varnish,MAT.timber,MAT.bamboo])
+export function grain(p,ox=0,oy=0){
+ const n=p.length,sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];let g=[1,0,0],l=0
+ for(let i=0;i<n;i++){const d=sub(p[(i+1)%n],p[i]),q=hypot(...d);if(q>l+.002){l=q;g=d.map(v=>v/q)}}
+ const c=cross(cross(sub(p[1],p[0]),sub(p[n-1],p[0])),g),e=hypot(...c)||1,on=(a,d,k)=>(a[0]*d[0]+a[1]*d[1]+a[2]*d[2])/k,S=p.map(a=>on(a,c,e)),L=p.map(a=>on(a,g,1)),s0=min(...S),l0=min(...L),W=max(...S)-s0,H=max(...L)-l0
+ const h=abs(sin((p[0][0]+ox)*12.9898+(p[0][1]+oy)*37.719+p[0][2]*78.233)*43758.5453)%1,b=Math.floor(h*12),sw=min(1,.108/(W||1)),sl=min(1,max(1/3,1.4/(H||1))),du=.125*b+.008+(.108-W*sw)*(h*12%1),dv=JOINT[b]+.04+max(0,1.42-H*sl)*(h*97%1)
+ return p.map((_,i)=>[du+(S[i]-s0)*sw,dv+(L[i]-l0)*sl])
+}
 class Batch{
  constructor(glass){this.glass=glass;this.n=0;this.i=0;this.cap=4096;this.icap=6144
   this.pos=new Float32Array(this.cap*3);this.nor=new Int8Array(this.cap*4);this.uv=new Float32Array(this.cap*2);this.tint=new Uint8Array(this.cap*4);this.piece=new Float32Array(this.cap*4);this.seed=glass?new Float32Array(this.cap):null;this.idx=new Uint32Array(this.icap)}
@@ -28,6 +39,9 @@ class Batch{
   g.setIndex(new T.BufferAttribute(n<65536?new Uint16Array(this.idx.subarray(0,this.i)):this.idx.slice(0,this.i),1));g.computeBoundingSphere();return g
  }
 }
+// uv of one face of a louvre's slat, from its lower to its upper edge, counted in slats from the foot of the louvre. The surface shader draws the shadow line
+// under the next slat with it and evens it out with distance. storm: a slat with an upright lip over its lowest quarter; deep: hung close, more of it in the shade
+export const slats=(kind,a,b)=>{const u=16384*{plain:1,storm:2,deep:3}[kind];return [[u,a],[u,a],[u,b],[u,b]]}
 export const STYLE={grow:0,drop:1,slide:2,pop:3,show:4}
 export class Kit{
  // painted: the years in which the outside was finished or painted again. From each of them on the weather leaves its marks anew.
@@ -83,11 +97,12 @@ export class Kit{
  runs(p){let a=1e9,b=-1e9;for(const q of p){if(q[2]<a)a=q[2];if(q[2]>b)b=q[2]}const [t,f]=this.soil;return b-a<.02?null:p.map(q=>f+(t-f)*(q[2]-a)/(b-a))}
  // ---- solids. skip: letters of faces to leave out: f front(-y) k back(+y) l left(-x) r right(+x) t top b bottom
  box(x0,y0,z0,x1,y1,z1,skip='b'){
-  if(x1<x0)[x0,x1]=[x1,x0];if(y1<y0)[y0,y1]=[y1,y0];if(z1<z0)[z0,z1]=[z1,z0];const h=c=>!skip.includes(c)
+  if(x1<x0)[x0,x1]=[x1,x0];if(y1<y0)[y0,y1]=[y1,y0];if(z1<z0)[z0,z1]=[z1,z0];const h=c=>!skip.includes(c),a=x1-x0,b=y1-y0,c=z1-z0
+  const put=WOOD.has(this.mt)&&a+b+c-max(a,b,c)-min(a,b,c)<.3?p=>this.face(p,{uv:grain(p,this.m[4],this.m[5])}):p=>this.face(p) // slats, posts, rails and planks; anything wider is a wall of boards
   return this.one(()=>{
-   if(h('f'))this.face([[x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1]]);if(h('k'))this.face([[x1,y1,z0],[x0,y1,z0],[x0,y1,z1],[x1,y1,z1]])
-   if(h('l'))this.face([[x0,y1,z0],[x0,y0,z0],[x0,y0,z1],[x0,y1,z1]]);if(h('r'))this.face([[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],[x1,y0,z1]])
-   if(h('t'))this.face([[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]]);if(h('b'))this.face([[x0,y1,z0],[x1,y1,z0],[x1,y0,z0],[x0,y0,z0]])})
+   if(h('f'))put([[x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1]]);if(h('k'))put([[x1,y1,z0],[x0,y1,z0],[x0,y1,z1],[x1,y1,z1]])
+   if(h('l'))put([[x0,y1,z0],[x0,y0,z0],[x0,y0,z1],[x0,y1,z1]]);if(h('r'))put([[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],[x1,y0,z1]])
+   if(h('t'))put([[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]]);if(h('b'))put([[x0,y1,z0],[x1,y1,z0],[x1,y0,z0],[x0,y0,z0]])})
  }
  // Extruded footprint, counter-clockwise ring of [x,y]. top/bottom: material for caps, false for none.
  prism(ring,z0,z1,{top=true,bottom=false,sides=true,smooth=false}={}){
@@ -167,9 +182,9 @@ export class Kit{
   })
  }
  // Louvred shutter or screen.
- louvre(x,z,w,h,{y=0,deep=.05,pitch=.075,stile=.06}={}){
+ louvre(x,z,w,h,{y=0,deep=.05,pitch=.075,stile=.06,kind='plain'}={}){
   return this.one(()=>{this.box(x,y,z,x+stile,y+deep,z+h,'b');this.box(x+w-stile,y,z,x+w,y+deep,z+h,'b');this.box(x+stile,y,z,x+w-stile,y+deep,z+stile);this.box(x+stile,y,z+h-stile,x+w-stile,y+deep,z+h,'')
-   const n=max(1,Math.round((h-2*stile)/(this.detail<.5?pitch*2.5:pitch))),p=(h-2*stile)/n;this.fine(()=>{for(let i=0;i<n;i++){const b=z+stile+i*p;this.face([[x+stile,y+.004,b],[x+w-stile,y+.004,b],[x+w-stile,y+deep-.004,b+p*.95],[x+stile,y+deep-.004,b+p*.95]])}})})
+   const n=max(1,Math.round((h-2*stile)/(this.detail<.5?pitch*2.5:pitch))),p=(h-2*stile)/n;this.fine(()=>{for(let i=0;i<n;i++){const b=z+stile+i*p;this.face([[x+stile,y+.004,b],[x+w-stile,y+.004,b],[x+w-stile,y+deep-.004,b+p*.95],[x+stile,y+deep-.004,b+p*.95]],{uv:slats(kind,i,i+.95)})}})})
  }
  // Balustrade between two points: turned balusters, steel pickets or glass.
  rail(x0,x1,z,{y=0,h=1,kind='bars',pitch,t=.05}={}){

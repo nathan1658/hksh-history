@@ -14,7 +14,7 @@ const {abs,floor,ceil,sqrt,log,sin,cos,atan2,PI,round}=Math
 const SEA=-6.8,PLANTED=260 // real trees are planted out to this distance from the hospital
 const f1=v=>Number.isInteger(v)?v+'.':''+v
 // ---- Years. The page's axis runs 0-8; this is the smooth calendar behind it.
-const CAL=[[0,1922],[1,1927],[1.26,1928],[1.39,1931],[2,1932],[2.45,1950],[2.62,1953],[3,1956],[3.15,1967],[3.32,1979],[3.45,1986],[3.65,1988],[3.94,1991],[4,1993],[4.71,1998],[5,2000],[5.1,2003],[5.64,2006],[6.25,2007.3],[7,2008.4],[8,2022]]
+const CAL=[[0,1922],[1,1927],[1.14,1928],[1.28,1930],[1.45,1931],[2,1932],[2.45,1950],[2.62,1953],[3,1956],[3.15,1967],[3.32,1979],[3.45,1986],[3.65,1988],[3.94,1991],[4,1993],[4.71,1998],[5,2000],[5.1,2003],[5.64,2006],[6.25,2007.3],[7,2008.4],[8,2022]]
 const table=(k,x)=>{let i=1;while(i<k.length-1&&x>k[i][0])i++;const [a,u]=k[i-1],[b,v]=k[i];return u+(v-u)*sat((x-a)/(b-a))}
 const calendar=p=>table(CAL,p)
 // How much each of four dated maps counts in a given year
@@ -347,6 +347,8 @@ void main(){
  float n1=fbm2(w/47.+8.),n2=fbm2(w/13.+3.);vec2 q=w+(vec2(n2,fbm2(w/12.+30.))-.5)*7.;vec4 c=cover(q),A=drawn(tDrawA,q),B=drawn(tDrawB,q);
  vec2 m=a.xy*2.-1.;float s=length(m)/sqrt(max(.05,1.-dot(m,m)));
  float built=smoothstep(.30,.62,c.b+(n2-.5)*.10)*(1.-smoothstep(150.,270.,h)*smoothstep(.25,.5,s))*(1.-.94*B.g);
+ // On a slope houses stand among shrubs: only part of the ground between them is paved or sprayed, and none right behind the hospital
+ float slip=fbm2(w/36.+21.),home=smoothstep(-68.,-62.,x)*smoothstep(82.,76.,x)*smoothstep(8.,16.,y)*smoothstep(124.,114.,y);built*=1.-max(home,smoothstep(.16,.28,s)*smoothstep(.40,.47,slip)*step(ring(w),2000.));
  // Where the town had reached by then
  float t50=1.-smoothstep(17.,34.,h),t22=1.-smoothstep(12.,20.,h);
  float isl=step(850.,x)*step(-560.,y)+step(370.,x)*step(y,-470.)*step(-1300.,y)+step(-290.,x)*step(x,400.)*step(y,-1120.)*step(-1640.,y)+step(2330.,x)*step(-800.,y)+step(2500.,x)*step(y,-1000.)*step(-4300.,y);
@@ -382,12 +384,13 @@ float ph(vec2 i,float n){return hash12(mod(i,n)+uT.x*19.+.5);}
 vec3 ph3(vec2 i,float n){return hash32(mod(i,n)+uT.x*23.+.5);}
 float pn(vec2 p,float n){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(ph(i,n),ph(i+vec2(1,0),n),f.x),mix(ph(i+vec2(0,1),n),ph(i+1.,n),f.x),f.y);}
 float pf(vec2 p,float n,int o){float a=.5,s=0.,t=0.;for(int i=0;i<o;i++){s+=a*pn(p+float(i)*3.7,n);t+=a;p*=2.;n*=2.;a*=.5;}return s/t;}
-// A crown is a round head made up of smaller ones: .30 at its rim, up to 1 on its top, and a number for each; between them the understorey, below .22
+// A crown is a round head made up of smaller ones: .30 at its rim, up to 1 on its top, and a number for each; between them the understorey, below .22.
+// A narrow crown stays low: as tall as the broad ones it would be a column
 vec2 crowns(vec2 p){
  const float n=28.,m=112.;vec2 q=p*n+(vec2(pn(p*84.,84.),pn(p*84.+9.4,84.))-.5)*.40,i=floor(q),u=p*m+(vec2(pn(p*224.,224.),pn(p*224.+5.1,224.))-.5)*.6,j=floor(u);float b=.02+.18*pn(p*168.,168.),id=.80,e=1.;
  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 c=j+vec2(x,y),d=u-c-ph3(c+57.,m).xy;e=min(e,dot(d,d));}
- for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){vec2 c=i+vec2(x,y);vec3 r=ph3(c,n);vec2 d=q-c-.08-.84*r.xy;float R=.40+.70*r.z*r.z,a=dot(d,d)/(R*R)+(e-.28)*.38;if(a>=1.)continue;
-  float t=.50+.50*fract(r.x*7.13+r.z*3.7)*(.6+.4*r.z),h=.30+.70*t*sqrt(1.-max(a,0.))*(1.-.22*e);if(h>b){b=h;id=fract(r.y*11.7+r.x*5.3);}}
+ for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){vec2 c=i+vec2(x,y);vec3 r=ph3(c,n);vec2 d=q-c-.08-.84*r.xy;float R=.42+.66*r.z*sqrt(r.z),a=dot(d,d)/(R*R)+(e-.28)*.38;if(a>=1.)continue;
+  float t=(.78+.22*fract(r.x*7.13+r.z*3.7))*mix(.48,1.,(R-.42)/.66),h=.30+.70*t*sqrt(1.-max(a,0.))*(1.-.22*e);if(h>b){b=h;id=fract(r.y*11.7+r.x*5.3);}}
  return vec2(b,id);
 }
 vec2 scrub(vec2 p){ // thickets of shrubs that have grown into each other, single ones and low tussocks between them
@@ -498,7 +501,7 @@ void displace(inout vec3 p,inout vec3 n){vHill=0.;
 const BALL=`
 // Every crown is a ball on a stem. From the height in the tile: where its top and its underside are, as shares of the height of the wood; below the
 // first bough one looks past it into the shade or at the next one
-vec2 ball(float r){float k=(r-.30)/.70;return r<.26?vec2(r*1.1,-1.):vec2(.42+.58*k,.42-.50*k);}
+vec2 ball(float r){float k=(r-.30)/.70;return r<.26?vec2(r*1.1,-1.):vec2(.58+.42*k,.58-.40*k);}
 `
 const LAND=READ+LOWMAP+MOUND+BLUFF+SPRAY+BALL+`
 in float vHill;
@@ -529,9 +532,13 @@ void surface(inout Surf s){
  vec2 tu=tileG(3,p.yx+7.,dx.yx,dy.yx,48.).ga;float tuft=smoothstep(.36,.62,tu.x*.8+tu.y*.2);
  vec3 col=mix(${lin('#5c6940')},mix(${lin('#626345')},${lin('#5c6741')},late*.8),hilly);
  col=mix(col,${lin('#7a7353')},hilly*smoothstep(.48,.66,bl+rid*.14)*.6);col=mix(col,${lin('#525c38')},gul*.5*hilly+smoothstep(.55,.40,bl)*.25);
- col*=mix(1.,gd,mix(.85,.6,hilly))*(.86+.28*sp);nt+=no(8,p,dx,dy,4.).xy*.8*near;
- // Within some thirty metres the picture shows more than these tiles hold: they are laid once more, much smaller
- vec4 f5=vec4(.42,.5,.5,.5),f2=vec4(.5,.5,.5,1.);float fine=1.-smoothstep(.011,.030,max(length(dx),length(dy)));if(fine>0.){vec2 m3=vec2(1.,-1.);f5=mix(f5,tileG(5,p.yx*m3+3.7,dx.yx*m3,dy.yx*m3,5.9),fine);f2=mix(f2,tileG(2,p.yx*m3+1.9,dx.yx*m3,dy.yx*m3,4.7),fine);}
+ // Within a few steps blade stands beside blade, with the dark between them
+ float step1=hilly*(1.-smoothstep(.006,.020,sqrt(abs(dx.x*dy.y-dx.y*dy.x))));if(step1>.01)gd=mix(gd,.10+.95*pow(lum(al(8,p.yx+5.3,dx.yx*.45,dy.yx*.45,2.9))/.1006,2.6),step1);
+ col*=mix(1.,gd,mix(.85,mix(.6,1.,step1),hilly))*(.86+.28*sp);nt+=no(8,p,dx,dy,4.).xy*.8*near;if(step1>.01)nt+=no(8,p.yx+5.3,dx.yx*.45,dy.yx*.45,2.9).yx*1.1*step1;
+ // The picture shows more than these tiles hold: they are laid once more, much smaller, the rock within some thirty metres, the tufts of the grass as far as a
+ // tuft is wider than a pixel. Two sheets of them, one turned, take turns, or the eye would find the pattern in them.
+ vec4 f5=vec4(.42,.5,.5,.5),f2=vec4(.5,.5,.5,1.);float foot=max(length(dx),length(dy)),fine=1.-smoothstep(.011,.030,foot),tufts=1.-smoothstep(.08,.20,foot);vec2 m3=vec2(1.,-1.);if(fine>0.)f2=mix(f2,tileG(2,p.yx*m3+1.9,dx.yx*m3,dy.yx*m3,4.7),fine);
+ if(tufts>0.){mat2 m4=mat2(.8,.6,-.6,.8);vec4 a5=tileG(5,p.yx*m3+3.7,dx.yx*m3,dy.yx*m3,5.9),b5=tileG(5,m4*p+1.3,m4*dx,m4*dy,8.3);b5.gb=(b5.gb*2.-1.)*m4*.5+.5;f5=mix(f5,mix(a5,b5,smoothstep(.42,.58,q2.g*.55+tu.y*.45)),tufts);}
  // What the map of the low growth knows about this place
  vec2 lu=abs((w+vec2(${-GROWN[0]}.,${GROWN[1]}.))/${GROWN[2]}.-.5);float known=lv<.5&&!own?smoothstep(.5,.47,max(lu.x,lu.y)):0.,left=(1.-uYears.x*step(plots(w),0.))*mix(uLow.z,uLow.y,max(smoothstep(.35,.55,d4.w),smoothstep(-60.,-66.,w.y))),soil=0.;vec4 lw=vec4(0.),lx=lw,ly=lw,av=lw;
  if(known>0.){lw=lowAt(w,wx,wy);lx=lowAt(w+vec2(.6,0.),wx,wy);ly=lowAt(w+vec2(0.,.6),wx,wy);av=lowAt(w,vec2(3.,0.),vec2(0.,3.));soil=lw.b*uLow.w;}
@@ -540,7 +547,7 @@ void surface(inout Surf s){
   vec2 m2=vec2(-1.,1.);vec4 g1=tileG(5,p,dx,dy,${f1(SWARD_M)}),g2=tileG(5,p*m2+11.3,dx*m2,dy*m2,29.);g2.g=1.-g2.g;float two=smoothstep(.40,.60,q2.b*.6+tu.x*.4),low1;g=mix(g1,g2,two);if(soil>.01)soil=smoothstep(.14,.44,soil*(1.-.80*smoothstep(.47,.60,tuft*.40+sp*.50+bl*.10))+(.36-g.r)*.55); // tussocks hang over the edge of a path, some stand in it
   low1=1.-.80*soil;g.r*=low1;
   vec3 k=mix(vec3(.38,.42,.34),vec3(1.60,1.51,1.36),g.r*1.12)*mix(vec3(.84,.98,.84),vec3(1.15,1.06,1.),g.a);k=mix(k,vec3(1.85,1.66,1.42),smoothstep(.62,.86,g.r)*smoothstep(.55,.75,g.a)*.5);
-  k*=.60+.95*f5.r;col*=mix(vec3(1.),k,hilly);nt+=((g.gb*2.-1.)*low1+(f5.gb*2.-1.)*.6)*hilly;ao*=mix(1.,.55+.75*g.r,hilly);
+  k*=.34+1.55*f5.r;col*=mix(vec3(1.),k,hilly);nt+=((g.gb*2.-1.)*low1+(f5.gb*2.-1.)*.6)*hilly;ao*=mix(1.,.55+.75*g.r,hilly);
   if(dist<260.){float up=max(dot(uSunDir,n),.25);vec2 o=vec2(dot(uSunDir,tx),dot(uSunDir,ty))/up*.17;float hs=mix(two<.5?tileG(5,p+o,dx,dy,${f1(SWARD_M)}).r:tileG(5,(p+o)*m2+11.3,dx*m2,dy*m2,29.).r,g.r,smoothstep(180.,260.,dist))*low1;dim=.75*hilly*smoothstep(.06,.42,hs-g.r);}
  }
  pv*=1.-smoothstep(.02,.05,slope)*(1.-uEra.y)*smoothstep(240.,180.,r); // nobody paved the slopes round the hospital before they were sprayed
@@ -563,12 +570,18 @@ void surface(inout Surf s){
  vec3 lawn=col;vec2 lawnN=nt;float lawnA=ao;
  // Rotten granite where slips, paths and building have bared the hill
  vec3 e1=al(9,p,dx,dy,4.),e2=al(9,p.yx+3.,dx.yx,dy.yx,17.);float ed=lum(e1)/.118*.6+lum(e2)/.118*.4;
- float steep=smoothstep(.12,.30,slope);
+ float bank=slope;if(pv>.02&&slope<.12&&lv<.5){vec2 wide=textureLod(tMap,vec3(w/1600.+.5,0.),3.).xy*2.-1.;bank=max(slope,.9*(1.-sqrt(max(.03,1.-dot(wide,wide)))));} // a level spot of a few metres in the middle of a cut is sprayed like the rest
+ float cut=max(smoothstep(.16,.30,slope)*smoothstep(-15.,-8.,rin)*(1.-pv),smoothstep(.045,.12,bank)*pv)*step(vHill,.02)*smoothstep(1.,-1.,rin)*smoothstep(2.,5.,alt)*step(lv,1.5)*(own?0.:1.);
+ float earth=cut*(1.-uEra.y)*smoothstep(330.,230.,r);cut-=earth;pv*=1.-smoothstep(.045,.12,slope)*smoothstep(1.,-1.,rin)*smoothstep(2.,5.,alt); // round the hospital the old cuts were left as bare earth
+ br=max(br,earth*(.95*uCover.x+.6*uCover.y+.3*uCover.z));float steep=smoothstep(.12,.30,slope);
  float rill=tileG(3,vec2(p.x,p.y*.12),vec2(dx.x,dx.y*.12),vec2(dy.x,dy.y*.12),46.).b;
+ if(near>0.&&br>.02&&br<.98)br=mix(br,smoothstep(.36,.54,br+clamp((.40-g.r)*.6+(tuft-.5)*.40+(rk.r-.5)*.30,-.26,.26)),near*.85); // it breaks off at a ragged edge
  br*=1.-.78*hilly*smoothstep(.20,.50,g.r)*(1.-.6*smoothstep(.6,1.,br)); // on the hill grass stands in it
  float bw=over(br,gd*.5);if(bw>.004){
   vec3 so=mix(mix(${lin('#8f7a63')},${lin('#b0a08a')},smoothstep(.35,.65,bl)),${lin('#7c6752')},smoothstep(.55,.75,sp)*.6);so=mix(so,${lin('#80603f')},smoothstep(.35,.85,soil)*.70);so*=mix(1.,ed,.9)*(.80+.30*rk.r)*(.62+.76*f2.r);
   so=mix(so,so*vec3(.80,.74,.70),smoothstep(.60,.86,rill)*steep*.7);
+  // Rain has cut runnels straight down the slope and washed the earth between them pale
+  if(near>0.&&slope>.02){vec2 k=vec2(1.,.10);vec4 r1=tileG(3,p*k+vec2(q2.b*1.5+7.,0.),dx*k,dy*k,11.3);float run=r1.b*.62+rill*.38,cutR=smoothstep(.56,.76,run)*near*smoothstep(.02,.10,slope);so*=mix(1.12,1.,smoothstep(.30,.50,run)*near);so=mix(so,so*vec3(.52,.45,.40),cutR);nt.x+=(run-.5)*1.6*near*smoothstep(.02,.10,slope)*br;so=mix(so,${lin('#a39a88')}*(.45+.8*rk.r),smoothstep(.60,.70,rk.r*.45+q2.r*.55)*.8*near);}
   // Weeds are back within a season or two, in tufts and in the hollows
   so=mix(so,col*1.08,smoothstep(.44,.60,tuft*.35+sp*.45+gul*.3+bl*.12+uCover.x*.06)*(.45+.3*uCover.x));
   // Later cuts rise in steps with a drain along each bench
@@ -582,8 +595,6 @@ void surface(inout Surf s){
   ro=mix(ro,${lin('#b3a690')}*(.62+.6*rk.r),fresh*.8);ro=mix(ro,mix(${lin('#5d5a50')},${lin('#aaa498')},smoothstep(.30,.72,vnoise(vec2(w.x*.55,w.y*.16)+q2.rg*3.)*.7+rk.r*.45)),face*.85);
   ro*=mix(vec3(1.),al(3,p,dx,dy,2.3)/.23,.55*near)*(.58+.84*f2.r);col=mix(col,ro,rw);nt=mix(nt,(rk.gb*2.-1.)*1.25+(f2.gb*2.-1.)*.9+no(3,p,dx,dy,2.3).xy*.6*near,rw);rough=mix(rough,.86,rw);ao*=mix(1.,.62+.5*rk.r,rw);}
  // Steep cuts beside roads: pitched with stone at first, sprayed with concrete since the 1970s
- float bank=slope;if(pv>.02&&slope<.12&&lv<.5){vec2 wide=textureLod(tMap,vec3(w/1600.+.5,0.),3.).xy*2.-1.;bank=max(slope,.9*(1.-sqrt(max(.03,1.-dot(wide,wide)))));} // a level spot of a few metres in the middle of a cut is sprayed like the rest
- float cut=max(smoothstep(.16,.30,slope)*smoothstep(-15.,-8.,rin)*(1.-pv),smoothstep(.045,.12,bank)*pv)*step(vHill,.02)*smoothstep(1.,-1.,rin)*smoothstep(2.,5.,alt)*step(lv,1.5)*(own?0.:1.);pv*=1.-smoothstep(.045,.12,slope)*smoothstep(1.,-1.,rin)*smoothstep(2.,5.,alt);
  if(cut>.01){vec3 sh=al(5,p,dx,dy,2.4)/${lin('#a6a39d')}*mix(${lin('#a09b8e')},${lin('#827d6f')},smoothstep(.40,.80,rill*.65+q2.r*.35));vec2 hole=fract(vec2(p.x/1.6,p.y/1.6)+vec2(step(.5,fract(p.y/3.2))*.5,0.))-.5;float o=length(hole);
   sh*=1.-.5*smoothstep(.40,.75,rill)*steep;sh=mix(sh,vec3(.02),smoothstep(.045,.03,o)*near);sh*=1.-.35*smoothstep(.06,.0,abs(hole.x))*step(0.,hole.y)*near;
   vec3 st=al(3,p,dx,dy,3.1)*.82;float k=cut*mix(.55*uCover.x+.8*uCover.y,.9,uEra.y);k=smoothstep(.36,.50,k+((rk.r-.5)*.42+(q2.b-.5)*.36)*step(.02,k));col=mix(col,mix(st,sh,uEra.y),k);nt=mix(nt,no(5,p,dx,dy,2.4).xy*near+(rk.gb*2.-1.)*.4*uEra.y,k);ao=mix(ao,.86+.18*rk.r,k);rough=mix(rough,.9,k);dim*=1.-k;dens*=1.-k;pv*=1.-k;}
@@ -596,10 +607,11 @@ void surface(inout Surf s){
   col=mix(col,sh,k);nt=mix(nt,no(5,p,dx,dy,2.4).xy*.45+(rk.gb*2.-1.)*.55,k);ao=mix(ao,.82+.24*rk.r,k);rough=mix(rough,.9,k);dim*=1.-k;dens*=1.-k;pv*=1.-k;}}
  if(uChunam.x>0.&&lv<.5&&!own){float e=plastered(w+(q2.rg-.5)*1.6),k=smoothstep(.5,-.4,e)*uChunam.x;if(k>0.){ // lime plaster: pale, with dark runs below the weep holes and grass in its cracks
   vec2 pc=vec2(w.x/6.7+q2.r*.35,(alt+q2.g*1.1)/2.7);pc.x+=hash12(vec2(floor(pc.y),5.))*4.;vec2 pf=abs(fract(pc)-.5)*vec2(6.7,2.7);float tone=hash12(floor(pc)+3.),rj=min(3.35-pf.x,1.35-pf.y),runs=tileG(3,vec2(w.x+q2.g*2.,-vP.y*.07),vec2(wx.x,-yy.x*.07),vec2(wy.x,-yy.y*.07),9.7).b*.58+tileG(3,vec2(w.x*1.02+5.,-vP.y*.05),vec2(wx.x,-yy.x*.05),vec2(wy.x,-yy.y*.05),31.).b*.42;
-  vec3 sh=mix(${lin('#b3ab98')},${lin('#cbc3af')},tone)*(.90+.20*bl)*(1.-.30*smoothstep(.50,.85,rill))*(1.-.20*smoothstep(.55,.8,sp));sh=mix(sh,${lin('#6a6452')},smoothstep(.58,.82,runs)*.55);sh*=1.-.30*smoothstep(.16,.0,rj);sh=mix(sh,col,.80*smoothstep(.60,.72,sp*.5+tuft*.5));
-  float thinner=smoothstep(.42,.70,tuft*.35+rk.r*.35+sp*.30);sh=mix(sh,mix(${lin('#1d2016')},${lin('#565440')},thinner)*(.62+.45*bl+.35*rk.r),(.95-.30*thinner*smoothstep(.5,.7,rill))*smoothstep(-1.8,1.8,uChunam.y-w.x+(q2.b-.5)*7.+(runs-.5)*13.+(rk.r-.5)*3.5)); // black and mossy at the left, new and pale at the right (photographs of 1960 and 1958)
+  vec3 sh=mix(${lin('#a29c8d')},${lin('#bab3a2')},tone)*(.90+.20*bl)*(1.-.30*smoothstep(.50,.85,rill))*(1.-.20*smoothstep(.55,.8,sp));sh=mix(sh,${lin('#6a6452')},smoothstep(.58,.82,runs)*.55);sh*=1.-.30*smoothstep(.16,.0,rj);sh=mix(sh,col,.80*smoothstep(.60,.72,sp*.5+tuft*.5));
+  float thinner=smoothstep(.42,.70,tuft*.35+rk.r*.35+sp*.30),aged=smoothstep(-1.8,1.8,uChunam.y-w.x+(q2.b-.5)*7.+(runs-.5)*13.+(rk.r-.5)*3.5);sh=mix(sh,mix(${lin('#1d2016')},${lin('#565440')},thinner)*(.62+.45*bl+.35*rk.r),(.95-.30*thinner*smoothstep(.5,.7,rill))*aged); // black and mossy at the left, new and pale at the right (photographs of 1960 and 1958)
   float seam=abs(fract((alt+q2.g*.4)/2.3)-.5)*2.3,sw=pxOf(alt),lift=smoothstep(.028+sw,.0,seam)*(1.-smoothstep(.04,.12,sw)),crack=1.-smoothstep(.0,.55,rk.a);vec2 pipe=weep(vec2(w.x,alt),vec2(2.3,1.55),.045);
-  sh=mix(sh,${lin('#5b5341')},max(max(pipe.y*.7,lift*.5),crack*.55));sh*=.86+.24*rk.r;sh=mix(sh,vec3(.014),pipe.x);
+  sh=mix(sh,${lin('#5b5341')},max(max(pipe.y*.7,lift*.5),crack*.55));sh=mix(sh,${lin('#b3ac9b')}*(.80+.30*bl),smoothstep(3.4+q2.r*2.,.3,-w.y-15.6)*(.62-.40*aged));sh*=.86+.24*rk.r; // it passes into the face within the lot
+ sh=mix(sh,vec3(.014),pipe.x);
   col=mix(col,sh,k);n=normalize(mix(n,vec3(0.,.72,.69),.7*k));nt=mix(nt,(rk.gb*2.-1.)*.62+no(2,p,dx,dy,2.4).xy*.35*near,k);ao=mix(ao,1.,k);rough=mix(rough,.9,k);dim*=1.-k;dens*=1.-k;pv*=1.-k;}}
  // Town ground: yards of concrete and asphalt, once of trodden earth; then the streets as far as they are not built
  float pw=over(pv,ed*.45);if(pw>.004){
@@ -637,12 +649,12 @@ void surface(inout Surf s){
   else{float row=.5+.5*sin(w.y*12.6+q2.r*2.),fade=1.-smoothstep(.12,.35,pxOf(w.y));vec4 lf=tileG(6,p,dx,dy,1.7);col=so*mix(1.,.62+.6*row,fade);if(kd>32.){float leaf=smoothstep(.30,.62,lf.r+.35*(row-.5)*fade);col=mix(col,leafHue((kd-40.)/200.)*mix(.5,1.6,lf.r),leaf*.85);nt=(lf.gb*2.-1.)*leaf;}ao*=.72+.3*lf.r;}
   dim=0.;dens=0.;pv=0.;rough=.92;}
  if(uYears.z>0.&&lv<.5&&!own){float e=panels(w+(q2.rg-.5)*.8),k=smoothstep(.4,-.4,e)*uYears.z;if(k>0.){ // mown grass above, thin and brown on the lower panels
-  float low=smoothstep(33.5,30.,alt+(q2.b-.5)*2.);vec4 pg=tileG(3,w+3.,wx,wy,11.),pf=tileG(3,w.yx+8.,wx.yx,wy.yx,4.1);float turf=g.r*.7+gd*.22;
-  vec3 so=mix(${lin('#33281f')},${lin('#5d4e3c')},pg.b*.6+pf.r*.4)*ed,gr=mix(mix(${lin('#33422a')},${lin('#55643a')},smoothstep(.35,.65,pg.r)),${lin('#77704a')},smoothstep(.50,.72,sp*.5+pg.g*.5)*.6)*mix(vec3(.45,.50,.40),vec3(1.55,1.48,1.30),turf);
-  float gone=max(low*smoothstep(.20,.36,sp*.3+pg.a*.4+pf.a*.2+.10),.85*smoothstep(.55,.63,pg.a*.45+pf.g*.35+sp*.25));gr=mix(gr,so,gone);gr=mix(gr,mix(${lin('#5a5a3a')},${lin('#8a8058')},g.a)*(.55+.8*g.r),gone*smoothstep(.50,.62,g.r*.55+pf.b*.45)*.75);
+  float low=smoothstep(33.5,30.,alt+(q2.b-.5)*2.);vec4 pg=tileG(3,w+3.,wx,wy,11.),pf=tileG(3,w.yx+8.,wx.yx,wy.yx,4.1);float turf=mix(g.r,f5.r,.62*tufts)*.7+gd*.22;
+  vec3 so=mix(${lin('#33281f')},${lin('#5d4e3c')},pg.b*.6+pf.r*.4)*ed*(.72+.66*f5.r),gr=mix(mix(${lin('#33422a')},${lin('#55643a')},smoothstep(.35,.65,pg.r)),${lin('#77704a')},smoothstep(.50,.72,sp*.5+pg.g*.5)*.6)*mix(vec3(.45,.50,.40),vec3(1.55,1.48,1.30),turf);
+  float gone=max(low*smoothstep(.20,.36,sp*.3+pg.a*.4+pf.a*.2+.10),.85*smoothstep(.55,.63,pg.a*.45+pf.g*.35+sp*.25));gr=mix(gr,so,gone);gr=mix(gr,mix(${lin('#5a5a3a')},${lin('#8a8058')},g.a)*(.28+.62*g.r+.74*f5.r),gone*smoothstep(.50,.60,g.r*.42+f5.r*.16+pf.b*.45)*.78);
   // straw mats and netting were pegged over the seed: their seams run up the slope
   float seam=abs(fract((w.x*.96-w.y*.28)/2.05)-.5)*2.05,sw=pxOf(w.x)+pxOf(w.y);gr*=1.-.22*smoothstep(.05+sw,.0,seam)*(1.-smoothstep(.08,.25,sw));
-  col=mix(col,gr,k);ao=mix(ao,.72+.4*g.r,k);nt=mix(nt,(g.gb*2.-1.)*.55*(1.-gone)+no(9,p,dx,dy,4.).xy*near*gone,k);dim*=1.-k;dens*=1.-k;pv*=1.-k;}
+  col=mix(col,gr,k);ao=mix(ao,.72+.4*g.r,k);nt=mix(nt,(g.gb*2.-1.)*.55*(1.-gone)+(f5.gb*2.-1.)*.5+no(9,p,dx,dy,4.).xy*near*gone,k);dim*=1.-k;dens*=1.-k;pv*=1.-k;}
   e=cleared(w+(q2.rg-.5)*.4);k=smoothstep(.3,-.3,e)*uYears.z;if(k>0.){ // left of the panels old concrete, grey below the path and black above it; under them beds in rows along the slope
    vec4 st=tileG(3,vec2(w.x,w.y*.3)+5.,vec2(wx.x,wx.y*.3),vec2(wy.x,wy.y*.3),13.);float run=smoothstep(.5,.72,st.b*.7+q2.r*.3),pale=smoothstep(.66,.8,st.r*.6+tuft*.4),up=smoothstep(30.7,31.5,-w.y),along=-w.y+w.x*.42;
    vec3 lo=mix(${lin('#8b877e')},${lin('#4d4a45')},run*.75)*(.8+.34*q2.g),hi=mix(mix(${lin('#2a2825')},${lin('#474339')},st.g),${lin('#8d8a82')},pale*.8),bed=mix(${lin('#4b4033')},mix(${lin('#38472a')},${lin('#5d6a3f')},st.r)*mix(.6,1.4,g.r),smoothstep(-.5,.5,sin(along*4.6+q2.b*6.+w.x*.13)*.8+(st.a-.5)*3.2+(tuft-.5)*1.2))*(.75+.4*gd*.5);
@@ -672,7 +684,7 @@ void surface(inout Surf s){
  // From far off a hillside has neither the shine nor the glow of single leaves against the light: it goes dark
  float off=smoothstep(450.,1400.,dist);s.f0*=1.-off*(1.-pw);rough=mix(rough,1.,off*(1.-pw));
  // Rain
- float wet=uScene.x;if(wet>0.){float k=wet*mix(.7,1.,n.y);col*=mix(1.,.62,k*mix(.6,1.,max(pw,bw)));rough=mix(rough,mix(.62,.26,pw),k*.85);
+ float wet=uScene.x;if(wet>0.){float k=wet*mix(.7,1.,n.y);col*=mix(1.,.54,k*mix(.6,1.,max(pw,bw)));rough=mix(rough,mix(.62,.26,pw),k*.85);
   if(n.y>.985&&pw>.3){float pd=smoothstep(.52,.62,fbm2(w*.33)+uRain.y*.22-.08)*uRain.y*pw;rough=mix(rough,.05,pd);nt*=1.-pd*.95;col*=mix(1.,.72,pd);s.f0=mix(s.f0,.022,pd);}}
  s.sun=(1.-.8*dim*(1.-pw)*(1.-rw)*(1.-.7*bw))*(1.-.86*thrown);s.ng=own||r<420.?normalize(vN):n;s.n=normalize(n+tx*nt.x*.7+ty*nt.y*.7);s.alb=clamp(col,vec3(.01),vec3(.85));s.rough=rough;s.ao=ao;if(!shell||dens<.3)s.trans=max(s.trans,.12*(1.-pw)*(1.-bw)*(1.-rw))*(1.-.8*off);
 }`
@@ -686,9 +698,11 @@ float rise(vec2 w){return textureLod(tRise,vec3(w/(lv<.5?1600.:lv<1.5?6400.:2600
 vec4 crown(vec2 w,float lod){return textureLod(tTile,vec3(w/${f1(TREE_M)},0.),lod);}
 // The ray in hand: from where and which way; how it comes down toward the ground; how closed the wood is along it; height of the wood, length, blur
 vec2 aW,aC;vec3 aD,aK;float aG,aH,aT,aLod,aSoft,aFar,aRnd,aDens;bool aCrest;
+// The relief is a map seen from above. Bent sideways by an amount that changes with height and place, its heads end at different heights and do not run down the crowns
+vec2 bent(vec2 p,float y){return p+(vec2(sin(y*1.31+p.y*1.13+p.x*.29),sin(y*1.07+p.x*1.27-p.y*.21+1.7))*.95+vec2(sin(y*2.9+p.x*2.3),sin(y*2.5-p.y*2.6))*.34)*(1.-smoothstep(1.5,4.5,aLod));}
 bool inside(float t,out vec4 c,out float q){
- vec2 at=aW+aD.xz*t;c=crown(at,aLod);if(aCrest){q=1.+(aD.y*t-rise(at)+aG)/aH;aDens=dot(map(1,at),uCover);}else{q=1.+t*(aC.x+t*aC.y);float e=t/aT*2.;aDens=e<1.?mix(aK.x,aK.y,e):mix(aK.y,aK.z,min(e-1.,1.));}
- vec2 b=ball(c.r);return b.x*smoothstep(-aSoft,aSoft,aDens-mix(c.a,aRnd,aFar))>=max(q,.02)&&q>=b.y;}
+ vec2 at=aW+aD.xz*t;if(aCrest){q=1.+(aD.y*t-rise(at)+aG)/aH;aDens=dot(map(1,at),uCover);}else{q=1.+t*(aC.x+t*aC.y);float e=t/aT*2.;aDens=e<1.?mix(aK.x,aK.y,e):mix(aK.y,aK.z,min(e-1.,1.));}
+ c=crown(bent(at,q*aH),aLod);vec2 b=ball(c.r);return b.x*smoothstep(-aSoft,aSoft,aDens-mix(c.a,aRnd,aFar))>=max(q,.02)&&q>=b.y;}
 void surface(inout Surf s){
  vec2 w=vP.xz;locate(w);if(vH<.6)discard;
  vec3 o=vP-cameraPosition;float dist=length(o);vec3 d=o/dist;float px=max(length(dFdx(d)),length(dFdy(d)))*exp2(uBias)*dist;
@@ -707,10 +721,10 @@ void surface(inout Surf s){
  for(int i=0;i<REFINE;i++){float e=(tp+t)*.5;if(inside(e,c,q))t=e;else tp=e;}inside(t,c,q);vec2 h=w+d.xz*t;float dens=aDens; // where exactly it went in
  vec3 P=vP+d*t;float z=(viewMatrix*vec4(P,1.)).z;gl_FragDepth=clamp((vZ.x*z+vZ.y)/-z*.5+.5,0.,1.);
  // Crowns: domes standing upright on the slope
- vec3 m=vec3(c.g*2.-1.,0.,c.b*2.-1.);m.y=sqrt(max(.06,1.-dot(m,m)));vec2 dome=m.xz/m.y*(H*.056),hd=m.xz/(length(m.xz)+.05);float yy=clamp((q-.42)/.5,-.75,1.),rr=sqrt(1.-yy*yy);
+ vec3 m=vec3(c.g*2.-1.,0.,c.b*2.-1.);m.y=sqrt(max(.06,1.-dot(m,m)));vec2 dome=m.xz/m.y*(H*.056),hd=m.xz/(length(m.xz)+.05);float yy=clamp((q-.58)/.38,-.75,1.),rr=sqrt(1.-yy*yy);
  float gk=mix(.45,.9,far);vec3 n=normalize(mix(vec3(hd.x*rr,yy+.12,hd.y*rr),normalize(vec3(dome.x-g.x*gk,1.,dome.y-g.y*gk)),mix(.42,1.,far)));
  // Boughs and clumps of leaves, laid round the crown so that they do not run down its sides
- vec2 lay=h-hd*q*H*1.15+c.a*37.;vec4 f1=textureLod(tTile,vec3(lay/8.7,6.),max(0.,log2(px*uTex/8.7))),f2=textureLod(tTile,vec3(lay.yx/23.,6.),max(0.,log2(px*uTex/23.)));vec4 bough=textureLod(tTile,vec3(lay/57.,0.),max(0.,log2(px*uTex/57.)));float leaf=mix(smoothstep(.16,.62,f1.r*.45+f2.r*.55),.5,smoothstep(.5,2.,px))*mix(mix(.42,1.16,smoothstep(.10,.62,bough.r)),1.,smoothstep(1.,3.5,px)); // a crown is a heap of rounded heads
+ vec2 lay=h-hd*q*H*1.15+c.a*37.;vec4 f1=textureLod(tTile,vec3(lay/8.7,6.),max(0.,log2(px*uTex/8.7))),f2=textureLod(tTile,vec3(lay.yx/23.,6.),max(0.,log2(px*uTex/23.)));vec4 bough=textureLod(tTile,vec3(lay/57.,0.),max(0.,log2(px*uTex/57.)));float leaf=mix(smoothstep(.18,.60,f1.r*.60+f2.r*.40),.5,smoothstep(.5,2.,px))*mix(mix(.42,1.16,smoothstep(.10,.62,bough.r)),1.,smoothstep(1.,3.5,px)); // a crown is a heap of rounded heads
  n=normalize(n+vec3(bough.g*2.-1.,0.,bough.b*2.-1.)*.62*(1.-far));
  n=normalize(n+vec3(f1.g+f2.g-1.,0.,f1.b+f2.b-1.)*(1.-smoothstep(.4,1.8,px)));
  // Shade of one crown on the next
@@ -721,7 +735,7 @@ void surface(inout Surf s){
  vec3 col=mix(${lin('#212d1c')},${lin('#435230')},sat(a1*.70+(b1.r-.45)*1.1+.06));col=mix(col,${lin('#5f6a3f')},smoothstep(.74,.92,a2)*.60);col=mix(col,${lin('#5a4932')},smoothstep(.965,.985,a2)*.50);
  col=mix(col,${lin('#8d8764')},smoothstep(.94,.96,a3)*.42*late);col=mix(col,${lin('#566049')},smoothstep(.50,.52,a3)*step(a3,.63)*.55); // some in pale blossom, some grey and feathery
  col=mix(col,${lin('#303e2d')},uCover.x*.55);                               // pines of the early plantations
- col*=(.76+.44*a2)*mix(.52,1.48,leaf)*mix(.42,1.14,deep)*(1.-.62*under);col=mix(col,${lin('#2d3a25')},far*.6);
+ col*=(.76+.44*a2)*mix(.50,1.50,leaf)*(1.+.9*smoothstep(.50,.78,f1.r)*(1.-smoothstep(.25,.8,px)))*mix(.46,1.16,deep)*(1.-.62*under);col=mix(col,${lin('#2d3a25')},far*.6);
  if(uScene.x>0.)col*=mix(1.,.78,uScene.x);
  s.alb=clamp(col,vec3(.008),vec3(.6));s.n=n;s.ng=normalize(mix(nn,vec3(0.,1.,0.),.3));float off=smoothstep(400.,1300.,dist);s.rough=mix(mix(.78,1.,off),.6,uScene.x);s.trans=mix(.20,.03,off);s.f0=.035*(1.-off); // a mass of crowns far off has neither the shine nor the glow of single leaves
 }`
@@ -790,6 +804,7 @@ function walls(ctx,runs){
     const j=i+1,L=hypot(r.pts[j].p[0]-r.pts[i].p[0],r.pts[j].p[1]-r.pts[i].p[1]),[a,b]=flip?[j,i]:[i,j],[ua,ub]=flip?[-u-L,-u]:[u,u+L],h=max(top[i]-foot[i],top[j]-foot[j]),lean=.07
     k.mat(concrete?'concrete':'ashlar',concrete?'#a29c8f':'#8f897c').face([at(a,0,foot[a]),at(b,0,foot[b]),at(b,(top[b]-foot[b])*lean,top[b]),at(a,(top[a]-foot[a])*lean,top[a])],{uv:[[ua,foot[a]],[ub,foot[b]],[ub,top[b]],[ua,top[a]]]})
     if(h>.7){const ta=(top[a]-foot[a])*lean,tb=(top[b]-foot[b])*lean;k.mat(concrete?'concrete':'granite',concrete?'#aca698':'#9b9485').face([at(a,ta,top[a]),at(b,tb,top[b]),at(b,tb+.45,top[b]),at(a,ta+.45,top[a])])
+     if(r.up<=0)k.face([at(b,tb+.45,foot[b]),at(a,ta+.45,foot[a]),at(a,ta+.45,top[a]),at(b,tb+.45,top[b])]) // the side towards the road it carries; the ground there is not always as high as the road
      // Drain holes; piers on the tall ones
      if(concrete&&h>1.6)k.mat('flat','#191816').fine(()=>{for(let z=foot[a]+.95;z<min(top[a],top[b])-.35;z+=1.5){const m=at(a,(z-foot[a])*lean-.012,z),e=at(b,(z-foot[b])*lean-.012,z),x=mix(m[0],e[0],.5),y=mix(m[1],e[1],.5),dx=(e[0]-m[0])/L*.045,dy=(e[1]-m[1])/L*.045;k.face([[x-dx,y-dy,z],[x+dx,y+dy,z],[x+dx,y+dy,z+.09],[x-dx,y-dy,z+.09]])}})
      if(h>3.6&&i%3===1){const w=concrete?.35:.55,o=concrete?.28:.75,m=at(a,0,foot[a]),e=at(b,0,foot[b]),q=v=>{const dx=(e[0]-m[0])/L,dy=(e[1]-m[1])/L,x=mix(m[0],e[0],.5)+dx*v,y=mix(m[1],e[1],.5)+dy*v;return [x,y]},zt=min(top[a],top[b])-.25,in_=at(a,1,0),ox=in_[0]-m[0],oy=in_[1]-m[1],P=(v,out,z)=>{const [x,y]=q(v);return [x-ox*out,y-oy*out,z]},hb=(zt-foot[a])*lean
@@ -863,7 +878,7 @@ function slopeWorks({height:H}){
 }
 // ---- Vegetable gardens behind the Central Block, 1946 to about 1965: narrow terraces along the slope, each held by a bank of earth that grass and a few
 // stones keep together, with rows of greens, jars for water and flat stones to climb by. The air photograph of 1947 shows the steps; what grew on them is a guess.
-const CROPS=[[.33,.36,.52,.58,2],[.27,.64,.30,.50,2],[.40,.34,.62,.72,2],[.30,1.35,.40,.42,0],[.32,.46,.68,.56,2],[.34,1.05,.24,.50,0]] // radius, height, leaf colour, distance in the row, kind of plant
+const CROPS=[[.33,.36,.52,.58,5],[.27,.64,.30,.50,5],[.40,.34,.62,.72,5],[.30,1.35,.40,.42,0],[.32,.46,.68,.56,5],[.34,1.05,.24,.50,0]] // radius, height, leaf colour, distance in the row, kind of plant
 function gardens(H){
  const k=new Kit({name:'vegetable gardens',seed:47}),r=rng(47),plants=[],quads=[],dx=1.2,Z0=24.4,RISE=.94,x0=.6,nc=35,nk=27,Y=[],quad=(kind,hue,...q)=>{q.kind=[191,hue||kind];quads.push(q)}
  const even=(x,y)=>(H(x-2.6,y)+2*H(x,y)+H(x+2.6,y))/4;for(let c=0;c<nc;c++){const x=x0+c*dx,l=new Array(nk+1).fill(NaN);let was=even(x,38);for(let y=38;y<84;y+=.25){const z=even(x,y+.25);for(let q=0;q<=nk;q++){const t=Z0+q*RISE;if(was<t&&z>=t&&!(l[q]>0))l[q]=y+.25*(t-was)/(z-was)}was=z}Y.push(l.map(v=>v+r.range(-.17,.17)))}
@@ -886,9 +901,12 @@ function gardens(H){
  return {kit:k,plants,quads}
 }
 // What has seeded itself in the seams of concrete and plaster
+const THICKET=[[-41,38],[-36,33],[34,24],[79,14],[80,58],[34,80],[-28,82],[-50,68],[-50,60],[-42,48]]
 function seedlings(H){
- const r=rng(52),o=[],add=(ring,n,y0,wait,y1,near,big=1)=>{const X=ring.map(p=>p[0]),Y=ring.map(p=>p[1]);for(let i=0,g=0;i<n&&g<n*9;g++){const x=r.range(min(...X),max(...X)),y=r.range(min(...Y),max(...Y));if(!inside(ring,x,y)||r()>near(x,y))continue;const R=r.range(.13,.30)*(r()<.2?1.6:1)*big,f=r()<.55;i++
+ const r=rng(52),o=[],add=(ring,n,y0,wait,y1,near,big=1)=>{const X=ring.map(p=>p[0]),Y=ring.map(p=>p[1]);for(let i=0,g=0;i<n&&g<n*9;g++){const x=r.range(min(...X),max(...X)),y=r.range(min(...Y),max(...Y));if(!inside(ring,x,y)||r()>near(x,y))continue;const f=r()<(big>4?.34:.55),R=r.range(.13,.30)*(big<4?r()<.2?1.6:1:f?.70:.45+1.05*r())*big;i++
   o.push({x,y,z:H(x,y),R,h:R*(f?.6:1.1),kind:f?2:0,hue:f?r.range(.55,.78):r.range(.1,.45),y0:y0+r()*wait,y1,tau:3,gx:(H(x+1,y)-H(x-1,y))/2,gy:(H(x,y+1)-H(x,y-1))/2,s:r(),house:false})}}
+ // the slope behind the wards had closed to a thicket by the 1970s; the panels of 2006 took part of it
+ const from=o.length;add(THICKET,1950,1964,13,1e4,(x,y)=>inside(LOT,x,y)||inside(OLDLOT,x,y)||edge(LOT,x,y)<1.7||edge(OLDLOT,x,y)<1.7||Object.values(RING).some(q=>inside(q,x,y)||edge(q,x,y)<1.6)?0:1,5);for(let i=from;i<o.length;i++){const q=o[i];if(q.kind===0)q.h*=r.range(.9,1.6);if(inside(PANELS,q.x,q.y)||inside(CLEARED,q.x,q.y)||edge(PANELS,q.x,q.y)<1||edge(CLEARED,q.x,q.y)<1)q.y1=2005.4}
  add(SPRAYED,80,1998,16,1e4,(x,y)=>max(.16,1-abs(y+23-BEND(x))/1.7,1-edge(SPRAYED,x,y)/.9));add(PLASTERED,120,1955.5,8,1970,(x,y)=>max(.3,1-(y-12)/5),1.5);add(PLASTERED,260,1966,12,1e4,()=>1,2.4);add(CLEARED,60,2008,9,1e4,(x,y)=>max(.12,1-edge(CLEARED,x,y)/1.2));return o
 }
 // ---- Boats: small models in a few sizes, moored or under way along the fairway
@@ -1010,7 +1028,7 @@ export function build(ctx){
  if(W.strips.length){const m=new T.Mesh(patches(W.strips),landMat.main);engine.add(m,landMat,{cast:false,parent:group});tris+=W.strips.length*2}
  const [works,graves,channels,rim,zigzag]=slopeWorks(ctx).map((k,i)=>k.build(engine,{probe:false,assembled:i!==1,parent:group}));tris+=works.tris+graves.tris+channels.tris+rim.tris+zigzag.tris
  lap('walls')
- const garden=beds.kit.build(engine,{probe:false,parent:group}),steps=new T.Mesh(patches(beds.quads),landMat.main),lowly=new Low(ctx,grown,u,group);steps.name='garden terraces';engine.add(steps,landMat,{cast:false,parent:group});tris+=garden.tris+beds.quads.length*2;lap('low growth')
+ const garden=beds.kit.build(engine,{probe:false,cast:false,parent:group}),steps=new T.Mesh(patches(beds.quads),landMat.main),lowly=new Low(ctx,grown,u,group);steps.name='garden terraces';engine.add(steps,landMat,{cast:false,parent:group});tris+=garden.tris+beds.quads.length*2;lap('low growth')
  const fleet=boats(engine,group),level=heightMap(ctx);tris+=fleet.tris;lap('boats')
  // The landslide follows the phase; the film may take it over until the phase moves on (as in the part that builds the mud itself)
  const FLOW=SLIDE.slice(1).reduce((n,q,i)=>n+hypot(q[0]-SLIDE[i][0],q[1]-SLIDE[i][1]),9);let slip=null,was=NaN

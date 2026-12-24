@@ -24,8 +24,12 @@ export class Rig{
   if(cut){this.now=to.slice();this.goal=to;this.from=null;this.k=1;this.jumped=true}else{this.from=this.now.slice();this.to=to;this.k=0;this.speed=1/time;this.goal=to.slice()}this.changed()
  }
  dolly(f){const g=this.goal;this.free=true;if(g[5]<1){this.walk(f<1?5:-5);return}g[5]=min(1400,max(5,g[5]*f));this.changed()}
- walk(m){const g=this.goal,a=(g[3]+180)*R,x=g[0]+cos(a)*m,y=g[1]+sin(a)*m;if(this.open(x,y)){g[0]=x;g[1]=y;g[2]=this.stage.roof(x,y,this.p)+1.66}this.free=true;this.changed()}
- open(x,y){const s=this.stage;return abs(x)<560&&abs(y)<560&&s.top(x,y,this.p)-s.ground.height(x,y)<2.5}
+ // In the street: on along the line of sight, up to the first wall or bush. A step climbs no more than a stair would.
+ walk(m){
+  const g=this.goal,s=this.stage,a=(g[3]+180)*R;this.free=true
+  for(const k of [1,.5,.25]){const x=g[0]+cos(a)*m*k,y=g[1]+sin(a)*m*k,z=s.roof(x,y,this.p)+1.66;if(abs(x)<560&&abs(y)<560&&abs(z-g[2])<1.2+.4*abs(m)*k&&s.passable(x,y,this.p)){g[0]=x;g[1]=y;g[2]=z;break}}
+  this.changed()
+ }
  turn(dx,dy){
   const g=this.goal,eye=g[5]<1;this.free=true;this.from=null;this.k=1;const v=eye?g[6]/(this.canvas.clientHeight||600):.24
   g[3]+=eye?dx*v:-dx*v;g[4]=min(eye?70:86,max(eye?-70:-8,g[4]+(eye?-dy:dy)*v));this.changed()

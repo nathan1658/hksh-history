@@ -8,22 +8,16 @@
 // sill, sillOut, sillMat: thickness of a window sill (0 none), how far it stands out, and ['granite','#8d877b'] or so instead of the wall's own material.
 // Every fitting is one piece and takes one number from the kit's random stream, whatever its options and the detail: its neighbours never change.
 import {PI,sin,cos,min,max,abs,hypot,floor,rng} from '../engine/util.js'
-import {MAT} from '../engine/surface.js'
-const RAD=PI/180,{round,sqrt}=Math
+import {WOOD,grain} from '../engine/kit.js'
+const RAD=PI/180,{round}=Math
 const WHITE='#d9d5c9',LINEN='#dfdacd',IRON='#33322f',BRASS='#8f7440',NICKEL='#9c9b95',TEAK='#5f4c3b',CANE='#a08b69'
 const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=a=>{const l=hypot(...a);return l>1e-9?a.map(v=>v/l):[0,0,1]}
 const mixed=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t),even=(a,b,n)=>Array.from({length:n+1},(_,i)=>a+(b-a)*i/n),list=(v,n)=>Array.from({length:n},(_,i)=>Array.isArray(v)?v[i]||0:v||0)
 const still=(u,d,v)=>[u,d,v]
-// Joinery: the grain runs along the longer side of every member, and none shows a gap between the boards of the timber texture (12 across, 125 mm each, JOINT: where one ends).
-const JOINT=[.195,1.063,.598,1.378,.403,.9,.073,1.198,.508,.793,1.453,.328],WOOD=new Set([MAT.paint,MAT.varnish,MAT.timber,MAT.bamboo])
+// Joinery: every face of wood is a member of its own, however wide, and its grain runs along its longer side.
 function grained(k,fn){
  if(Object.hasOwn(k,'face'))return fn()
- k.face=function(p,o={}){
-  if(o.uv||o.batch||!WOOD.has(this.mt))return Object.getPrototypeOf(this).face.call(this,p,o)
-  let g=[1,0,0],l=0;p.forEach((a,i)=>{const d=sub(p[(i+1)%p.length],a),q=hypot(...d);if(q>l+.002){l=q;g=d.map(v=>v/q)}});const w=unit(cross(unit(cross(sub(p[1],p[0]),sub(p[p.length-1],p[0]))),g)),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
-  const S=p.map(a=>dot(a,w)),L=p.map(a=>dot(a,g)),s0=min(...S),l0=min(...L),W=max(...S)-s0,H=max(...L)-l0,h=abs(sin(p[0][0]*12.9898+p[0][1]*37.719+p[0][2]*78.233)*43758.5453)%1,b=floor(h*12),f=(h*12)%1,sw=min(1,.108/(W||1)),sl=min(1,1.4/(H||1)),du=.125*b+.008+(.108-W*sw)*f,dv=JOINT[b]+.04+(1.42-H*sl)*((h*97)%1)
-  return Object.getPrototypeOf(this).face.call(this,p,{...o,uv:p.map((_,i)=>[du+(S[i]-s0)*sw,dv+(L[i]-l0)*sl])})
- }
+ k.face=function(p,o={}){return Object.getPrototypeOf(this).face.call(this,p,o.uv||o.batch||!WOOD.has(this.mt)?o:{...o,uv:grain(p,this.m[4],this.m[5])})}
  try{fn()}finally{delete k.face}
 }
 let within=null // the stream of the fitting that is being drawn: what stands in it takes its number from there
@@ -176,10 +170,6 @@ export function panelDoor(k,x,z,w,h,{panels=4,glazed=false,rows,leaves=w>1.25?2:
  fit(k,o,[x+w/2,o.y??.1,z],r=>{const lw=w/leaves,two=lw>.68?2:1,q=(rows||PANELS[panels]||PANELS[4]).map(v=>[...v]);if(!rows){for(const v of q)v[2]=min(v[2],two);if(glazed)q[q.length-1]=[q[q.length-1][0]+.06,'g',1,two+1,3]}
   door(k,r,x,z,w,h,q,{leaves,colour,s:min(.1,lw*.15),...o})})
 }
-// Full-height louvred door, one leaf or a pair, 1920s-50s, for bedrooms on a verandah. pitch of the blades .062. About 630 triangles for a pair with one leaf open.
-export function louvreDoor(k,x,z,w,h,{leaves=w>.95?2:1,colour='#5f6f60',...o}={}){fit(k,o,[x+w/2,o.y??.1,z],r=>door(k,r,x,z,w,h,[[.46,'l'],[.54,'l']],{leaves,colour,s:.075,foot:.16,top:.09,rail:.1,handle:'pull',...o}))}
-// Glazed pair of doors to a verandah, 1920s-50s: a panel below, cols x rows panes above; fan adds a light over it. About 380 triangles shut, 490 open.
-export function frenchDoor(k,x,z,w,h,{leaves=w>.95?2:1,cols=1,rows=4,kick=.24,colour='#cfc8b6',...o}={}){fit(k,o,[x+w/2,o.y??.1,z],r=>door(k,r,x,z,w,h,[[kick,'p'],[1-kick,'g',1,cols,rows]],{leaves,colour,s:.075,foot:.17,top:.085,rail:.09,handle:'lever',metal:BRASS,...o}))}
 // Swinging half doors of the old wards, 1920s-50s, on spring hinges: h high, lift above the floor, louvred over a panel, with a curved head and brass push plates.
 // The posts belong to the wall; open: both leaves swing the same way, as somebody has just walked through. About 520 triangles, both sides.
 export function halfDoors(k,x,z,w,{h=1.25,lift=.38,y=.14,open=0,colour='#cbc3b0',t=.038,...o}={}){
@@ -187,25 +177,6 @@ export function halfDoors(k,x,z,w,{h=1.25,lift=.38,y=.14,open=0,colour='#cbc3b0'
   hung(I,2,A,t,1,(P,R,i,both,side,W,H)=>{const n=side>0?R[0]:R[2],e=side>0?R[2]:R[0],c=[0,.25,.5,.75].map(q=>[n+(e-n)*q,H+.1*(1-sin(q*PI/2))]),far=[e,H-.002] // hollow curve, highest at the hinge
    k.use('paint',colour,()=>{leaf(k,P,R,[[.42,'p'],[.58,'l']],{t,s:.07,foot:.09,top:.07,rail:.075,both:true,pitch:.055});plate(k,P,[[n,H-.002],...(side>0?[far,...[...c].reverse()]:[...c,far])],0,t)})
    k.fine(()=>{k.use('satin',BRASS,()=>{for(const q of [-.008,t])bx(k,P,side>0?W-.066:-W+.006,q,H*.5-.12,side>0?W-.006:-W+.066,q+.008,H*.5+.12,'');for(const v of [.1,H-.22])rod(k,[P(side*-.006,t/2,v),P(side*-.006,t/2,v+.12)],.014,6)})},.5)},.008)})
-}
-// Flush hospital door, 1950s on. leaves 1, 2 or shares such as [.7,.3]; vision 'slot' 'square' 'round' or false; kick: height of its steel plate; number: true for a blank
-// plate beside the head or an entry of the lettering sheet; closer; push: plates instead of a lever. Colours about '#8c9a92' 1956, '#b0a184' 1985, '#9b8a73' veneer 2008 (mat 'panel'). About 200 triangles, 380 for an open pair.
-export function flushDoor(k,x,z,w,h,{y=.1,leaves=w>1.35?2:1,open=0,hinge:hg=1,colour='#8c9a92',frameColour='#a7a79f',mat='paint',vision='slot',kick=.3,number=false,closer=true,push=false,frame=.05,depth=.12,back=false,type='ward',tint='#cdd8d4',seed,u0,v0=z,...o}={}){
- fit(k,o,[x+w/2,y,z],r=>{const g=glazing(k,r,x,w,v0,{type,tint,seed,u0}),t=.044,n=Array.isArray(leaves)?leaves.length:leaves;let I;k.use('iron',frameColour,()=>{I=lining(k,[x,z,x+w,z+h,y],frame,depth,{sides:14,bevel:.008})})
-  hung([I[0],z+.008,I[2],I[3],I[4]],leaves,open,t,hg,(P,R,i,both,side,W,H)=>{
-   const vis=W>.45&&vision,sq=vis==='square',V=vis&&vis!=='round'?[side*(W-(sq?W/2+.16:.3)),H*(sq?.66:.45),side*(W-(sq?W/2-.16:.16)),H*(sq?.82:.8)]:null,B=V&&[min(V[0],V[2]),V[1],max(V[0],V[2]),V[3],0]
-   k.use(mat,colour,()=>{if(B){band(k,P,R,B);band(k,P,B,deep(B,both?t:.016));if(both)band(k,P,deep(R,t),deep(B,t),true)}else{plane(k,P,R);if(both)plane(k,P,deep(R,t),true)}band(k,P,R,deep(R,t),true,both?15:14)})
-   if(B){if(!both)paneIn(k,P,deep(B,.016),g);k.use('alu','#8d8f8c',()=>k.fine(()=>{const E=inset(B,-.016,-.008);band(k,P,E,deep(B,-.008));band(k,P,deep(B,-.008),B);band(k,P,E,deep(E,0),true);if(both){const F=deep(E,t+.008);band(k,P,F,deep(B,t+.008),true)}}))}
-   if(vis==='round'){const c=side*W/2,v=H*.72;for(const f of both?[0,1]:[0]){const o=P(c,f?t:0,v),a=sub(P(c,f?t+1:-1,v),o);k.use('alu','#8d8f8c',()=>turned(k,o,a,[[.17,0],[.17,.008],[.145,.008],[.14,.002]],14));const G=Array.from({length:14},(_,j)=>{const q=(j+.5)/14*2*PI;return P(c+cos(q)*.145,f?t+.003:-.003,v+sin(q)*.145)});k.pane(f?G.reverse():G,g)}}
-   k.fine(()=>{const f=both?[0,1]:[0]
-    for(const q of f){const d0=q?t:-.008,d1=q?t+.008:0,sk=q?'f':'k';k.use('panel','#989992',()=>{if(kick)bx(k,P,R[0]+.03,d0,.03,R[2]-.03,d1,kick,sk);if(push||n>1&&i%2===0&&push!==false)bx(k,P,min(side*(W-.03),side*(W-.12)),d0,.98,max(side*(W-.03),side*(W-.12)),d1,1.28,sk)})
-     if(!push&&(Array.isArray(leaves)?leaves[i]===max(...leaves):n<2||i%2))lever(k,P,side*(W-.055),1.02,t,!q,-side)}
-    k.use('steel','#7f807c',()=>{for(const v of [.2,H*.5,H-.25])hinge(k,P,0,v,!(list(open,n)[i]>0),t,.1,.008)})
-    if(closer&&W>.45){const d=t;k.use('satin','#8b8c88',()=>{const a=side*.08,b=side*.33;bx(k,P,min(a,b),-.05,H-.12,max(a,b),0,H-.05,'k')
-     const p=P(side*.12,-.055,H-.045),q=[I[0]+(side>0?.32:I[2]-I[0]-.32),y-.01,I[3]+.02],e=mixed(p,q,.5);rod(k,[p,[e[0],e[1]-.09,e[2]],q],.007,4)})}
-   },.5)})
-  if(number){const u=x+w+.09,v=z+1.55;k.use('plastic','#59655f',()=>k.box(u,-.008,v,u+.17,0,v+.1,'k'));if(number!==true)k.sign(number,u+.012,v+.012,.146,.076,{y:-.0095})}
-  beyond(k,I[0],z,I[2]-I[0],I[3]-z,y+depth-.004,back,g)})
 }
 // Steel door of a plant room, store or fire escape, 1950s on: folded sheet in an angle frame, strong hinges, lever or hasp. louvre: true for the lower half, 'full', 'both';
 // colours '#5d7466' lamp green, '#8a8f8d' grey. About 150 triangles, 450 for an open pair with louvres.
@@ -216,39 +187,6 @@ export function steelDoor(k,x,z,w,h,{y=.06,leaves=w>1.15?2:1,open=0,hinge:hg=1,l
     k.fine(()=>{for(const v of [.18,H*.5,H-.3])hinge(k,P,0,v,!(list(open,n)[i]>0),t,.13,.014)})})
    k.fine(()=>{if(n<2||i%2)hasp?k.use('steel','#7b7a75',()=>{bx(k,P,min(side*(W-.02),side*(W-.17)),-.008,1.0,max(side*(W-.02),side*(W-.17)),0,1.045,'k');bx(k,P,side*(W-.05)-.022,-.034,.95,side*(W-.05)+.022,-.012,1.0,'');rod(k,[P(side*(W-.05)-.014,-.022,1),P(side*(W-.05)-.014,-.022,1.035),P(side*(W-.05)+.014,-.022,1.035),P(side*(W-.05)+.014,-.022,1)],.004,4,{ends:0})}):lever(k,P,side*(W-.055),1.02,t,true,-side,'#55564f','iron')},.5)})
   beyond(k,I[0],z,I[2]-I[0],I[3]-z,y+depth-.004,back,g)})
-}
-// Roller shutter, 1950s on: slats between two channels, a bottom rail with its lock, the coil in a box over the opening (box:false when it hangs behind the lintel).
-// open: share that is rolled up, 0-1. About 270 triangles for a height of 2.6 m.
-export function shutterDoor(k,x,z,w,h,{y=.05,open=0,box=true,colour='#8f9490',pitch=.078,back=false,...o}={}){
- fit(k,o,[x+w/2,y,z],r=>{const z0=z+(h-.12)*min(.98,max(0,open)),n=max(1,round((z+h-z0-.09)/(k.detail<.5?pitch*2:pitch))),p=(z+h-z0-.09)/n,bow=.012
-  k.use('satin',colour,()=>{const a=x+.045,b=x+w-.045;for(let i=0;i<n;i++){const v=z0+.09+i*p,Q=[[0,v],[-bow,v+p*.24],[-bow,v+p*.62],[0,v+p*.9]];for(let j=0;j<3;j++){const [d,q]=Q[j],[e,s]=Q[j+1],N=j===1?[0,-1,0]:unit([0,-(s-q),e-d]),M=[0,-1,0];k.face([[a,y+d,q],[b,y+d,q],[b,y+e,s],[a,y+e,s]],{normals:j===0?[N,N,M,M]:j===1?[M,M,M,M]:[M,M,N,N]})}k.face([[a,y+.004,v+p*.88],[b,y+.004,v+p*.88],[b,y+.004,v+p+.002],[a,y+.004,v+p+.002]])}
-   k.box(a,y-.022,z0,b,y+.02,z0+.09,'lrk')})
-  k.use('iron','#6c706c',()=>{for(const s of [0,1]){const a=s?x+w-.055:x,b=s?x+w:x+.055;k.box(a,y-.04,z,b,y-.024,z+h,'kbt');k.box(s?a:b-.012,y-.024,z,s?a+.012:b,y+.03,z+h,s?'fkrbt':'fklbt')}
-   k.fine(()=>{k.box(x+w/2-.07,y-.034,z0+.02,x+w/2+.07,y-.022,z0+.06,'k');for(const s of [.22,.78])k.box(x+w*s-.05,y-.04,z0+.03,x+w*s+.05,y-.022,z0+.05,'k')},.5)})
-  if(box)k.use('satin',colour,()=>{const a=x-.08,b=x+w+.08,c=z+h-.02,Q=[[0,c],[-.26,c],[-.3,c+.05],[-.3,c+.3],[-.24,c+.36],[0,c+.38]];for(let i=0;i<5;i++)k.face([[b,...Q[i]],[b,...Q[i+1]],[a,...Q[i+1]],[a,...Q[i]]]);k.face(Q.map(q=>[b,...q]).reverse());k.face(Q.map(q=>[a,...q]))})
-  beyond(k,x,z,w,z0-z,y+.05,open>.02?back:false,glazing(k,r,x,w,z,{type:'ward'}))})
-}
-// Steel lattice gate of the 1930s that folds to both sides (photograph of 1932): uprights with flat laths crossing between them. open 0 shut to 1 folded away; leaves 1 or 2;
-// the laths rise as it folds, as they do; both: with the backs of the laths, for a gate seen from inside too. About 490 triangles for 1.8 x 3.3 m, 830 with both.
-export function foldingGate(k,x,z,w,h,{y=.08,open=0,leaves=2,pitch=.122,colour='#cfcabd',mat='iron',both=false,...o}={}){
- fit(k,o,[x+w/2,y,z],()=>k.use(mat,colour,()=>{
-  k.box(x,y-.028,z+h-.045,x+w,y+.028,z+h,'klrt');k.box(x,y-.02,z,x+w,y+.02,z+.012,'blr');const lw=w/leaves,n=max(2,round(lw/pitch)),q=lw/n*(1-.78*min(1,max(0,open))),lath=hypot(lw/n,.335),rise=sqrt(max(.01,lath*lath-q*q))
-  const T=[];for(let v=z+h-.2;v-2*rise>z+.05;v-=2*rise+.24)T.push(v)
-  for(let l=0;l<leaves;l++){const s=l%2?-1:1,x0=l%2?x+w:x,X=i=>x0+s*(.012+i*(q-.012/n))
-   for(let i=0;i<=n;i++){const e=i===n?.015:.0075;k.box(X(i)-e,y-.008,z+.012,X(i)+e,y+.008,z+h-.045,'bt')}
-   k.fine(()=>{const bar=(i,a,j,b,d)=>{const p=X(i),u=X(j),A=p<u?[p,a]:[u,b],B=p<u?[u,b]:[p,a],L=hypot(B[0]-A[0],B[1]-A[1]),c=(B[1]-A[1])/L*.0075,e=(B[0]-A[0])/L*.0075;k.face([[A[0]+c,y-d,A[1]-e],[B[0]+c,y-d,B[1]-e],[B[0]-c,y-d,B[1]+e],[A[0]-c,y-d,A[1]+e]]);if(both)k.face([[B[0]+c,y+d,B[1]-e],[A[0]+c,y+d,A[1]-e],[A[0]-c,y+d,A[1]+e],[B[0]-c,y+d,B[1]+e]])}
-    for(const v of T)for(let i=0;i<n;i++)for(let j=0;j<2;j++)for(const m of [0,1])m?bar(i,v-j*rise,i+1,v-(j+1)*rise,.0095):bar(i,v-(j+1)*rise,i+1,v-j*rise,.0125)})
-   k.fine(()=>{k.box(X(n)-.03,y-.035,z+1,X(n)+.03,y-.01,z+1.14,'k')},.5)}}))
-}
-// Light over a door or in an arch: kind 'bars' rectangular with cols bars, 'half' a half round of width w standing on z, with rays about a hub. 1920s-50s. About 60 and 150 triangles.
-export function fanlight(k,x,z,w,h,{y=.1,kind='bars',cols=3,open=0,colour='#cfc8b6',mat='paint',frame=.055,depth=.08,type='old',tint,seed,u0,v0=z-2.2,...o}={}){
- fit(k,o,[x+w/2,y,z],r=>{const g=glazing(k,r,x,w,v0,{type,tint,seed,u0})
-  if(kind!=='half')return k.use(mat,colour,()=>over(k,lining(k,[x,z,x+w,z+h,y],frame,depth),{cols,open,glass:g}))
-  const n=k.detail<.5?8:14,R=w/2,cx=x+R,at=(q,d,i)=>{const a=i/n*PI;return [cx+cos(a)*q,d,z+sin(a)*q]},ring=(q,d,s,e)=>{for(let i=0;i<n;i++)k.face([at(q,d,i),at(q,d,i+1),at(s,e,i+1),at(s,e,i)])}
-  k.use(mat,colour,()=>{ring(R,y,R-frame+.01,y);ring(R-frame+.01,y,R-frame,y+.01);ring(R-frame,y+.01,R-frame,y+depth*.5);k.box(x,y,z,x+w,y+depth,z+frame,'klrb')
-   k.fine(()=>{for(let i=1;i<=cols;i++){const a=i/(cols+1)*PI;beam(k,[cx+cos(a)*R*.28,y+.022,z+frame+sin(a)*R*.24],[cx+cos(a)*(R-frame),y+.022,z+sin(a)*(R-frame)],.022,.02,'fkt',[0,1,0])}
-    const H=(q,d,i)=>{const a=i/8*PI;return [cx+cos(a)*q,d,z+frame+sin(a)*q*.86]};for(let i=0;i<8;i++){k.face([H(R*.3,y+.01,i),H(R*.3,y+.01,i+1),H(R*.25,y+.01,i+1),H(R*.25,y+.01,i)]);k.face([H(R*.3,y+.032,i),H(R*.3,y+.032,i+1),H(R*.3,y+.01,i+1),H(R*.3,y+.01,i)])}})})
-  const G=Array.from({length:n+1},(_,i)=>at(R-frame*.6,y+.034,i));k.frame(g.u0,0,g.v0,0,()=>k.pane(G.map(p=>[p[0]-g.u0,p[1],p[2]-g.v0]),g))})
 }
 
 // ================================================================ windows
@@ -297,21 +235,6 @@ export function casement(k,x,z,w,h,{y=.1,kind='timber',leaves=w>.75?2:1,cols=1,r
     a=e+(i<leaves-1&&J(i)?tb:0)}
   })})
 }
-// Steel (or timber) lights hung at their heads and swinging out, 1950s-80s: across x down of them; fixed: share of the height at the foot that does not open;
-// open: angles row by row from the upper left. About 80 triangles for every light, 30 simple.
-export function topHung(k,x,z,w,h,{y=.1,kind='steel',across=max(1,round(w/.8)),down=1,cols=1,rows=1,fixed=0,open=0,frame,stile,bar,depth,mat,colour,metal='#5a5a53',type='old',tint,seed,u0,v0=z-.9,sill=.07,sillOut=.08,sillMat,odd=0,simple=false,...o}={}){
- fit(k,o,[x+w/2,y,z],r=>{
-  const S=SORT[kind],D=depth??S.depth,f=frame??S.frame,st=stile??S.stile,b=bar??S.bar,t=S.t,A=list(open,across*down),g=glazing(k,r,x,w,v0,{type,tint,seed,u0}),c=S.proud>0?-.006:simple?0:.0025,ajar=A.some(a=>abs(a)>2)
-  if(sill)ledge(k,x,z,w,y,sill,sillOut,sillMat)
-  k.use(mat||S.mat,colour||S.colour,()=>{const I=lining(k,[x,z,x+w,z+h,y],f,ajar?D:.05-S.proud),tb=f*.95,W=(I[2]-I[0]-tb*(across-1))/across,yf=I[4]-.006,z0=fixed?I[1]+(I[3]-I[1])*fixed:I[1],L=(I[3]-z0-tb*(down-1+(fixed?1:0)))/down;if(ajar)k.glass(I[0]-.01,I[1]-.01,I[2]+.01,I[3]+.01,{...g,y:y+D-.004})
-   for(let i=1;i<across;i++)bx(k,still,I[0]+i*W+(i-1)*tb,yf,I[1],I[0]+i*(W+tb),y+D,I[3],'kbt')
-   for(let i=0;i<across;i++){const a=I[0]+i*(W+tb)
-    if(fixed){const R=[0,0,W,z0-I[1],0],P=(u,d,v)=>[a+u,y+.012+d,I[1]+v];light(k,P,R,{s:st*.5,t,cols,rows,bar:b,simple,gasket:S.gasket});paneIn(k,P,deep(inset(R,st*.3),t*.45),g);bx(k,still,a,yf+.001,z0,a+W,y+D,z0+tb,'klr')}
-    for(let j=0;j<down;j++){const zt=I[3]-j*(L+tb),q=A[j*across+i],on=abs(q)>2,P=tilt(a+c,y-S.proud,zt-c,q),R=[0,-L+2*c,W-2*c,0,0];if(j)bx(k,still,a,yf+.001,zt,a+W,y+D,zt+tb,'klr')
-     light(k,P,R,{s:st,t,cols,rows,bar:b,see:on,edge:ajar||S.proud>0&&!simple,simple,gasket:S.gasket})
-     if(on){k.fine(()=>{for(const s of [.02,W-.02])prop(k,[a+s,y+.015,zt-L*.55],P(s,t*.5,-L*.78),metal)},.5)}else{paneIn(k,P,deep(inset(R,st*(simple?.2:.7)),t*.45),g);mended(k,P,deep(inset(R,st),t*.45-.003),cols,rows,r,odd)}
-     if(!simple)k.fine(()=>k.use('iron',metal,()=>{for(const s of [W*.18,W*.82])rod(k,[P(s-.03,-.002,-.002),P(s+.03,-.002,-.002)],.007,4,{ends:0})}),.8)}}})})
-}
 // Box-frame sash window, 1920s-30s: two sliding sashes of cols x rows panes that meet at a rail half way up; up, down: share by which the lower one is raised and the upper one lowered.
 // About 160 triangles, 80 simple.
 export function sash(k,x,z,w,h,{y=.1,cols=2,rows=2,up=0,down=0,colour='#d6d1c4',mat='paint',frame=.085,stile=.048,bar=.024,depth=.15,type='old',tint,seed,u0,v0=z-.9,sill=.08,sillOut=.08,sillMat,odd=0,simple=false,...o}={}){
@@ -321,18 +244,6 @@ export function sash(k,x,z,w,h,{y=.1,cols=2,rows=2,up=0,down=0,colour='#d6d1c4',
    for(const [P,e,n] of [[U,.042,0],[L,.07,1]]){light(k,P,R,{s:stile,foot:e,t,cols,rows,bar,edge:!simple,simple});paneIn(k,P,deep(inset(R,stile*(simple?.2:.7)),t*.45),g);mended(k,P,deep(inset(R,stile),t*.45-.003),cols,rows,r,n?odd:odd*.5)}
    if(ri>.01||dn>.01)k.glass(I[0]-.01,I[1]-.01,I[2]+.01,I[3]+.01,{...g,y:y+depth-.004})
    if(!simple)k.fine(()=>{for(const s of [0,W-stile])bx(k,U,s,.001,-.055,s+stile,t-.001,0,'t');k.use('satin',BRASS,()=>{for(const s of [.25,.75])bx(k,L,W*s-.025,-.018,.025,W*s+.025,0,.045,'k');bx(k,L,W/2-.02,-.024,hs-.004,W/2+.02,.02,hs+.012,'b')})},.5)})})
-}
-// Aluminium sliding window, 1970s on: panes run in two tracks and overlap by a stile, black gaskets round the glass. open: share by which the second pane is pushed aside,
-// transom: share of the height where fixed lights begin. colour '#b3b2ab' silver, '#5b4c3e' bronze or '#d3d3cc' white; mat 'alu' mirrors the sky more strongly. About 110 triangles, 280 with fan and upper lights.
-export function slider(k,x,z,w,h,{panes=max(2,round(w/.95)),y=.08,open=0,transom=0,fan=false,cooler=false,mat='satin',colour='#b3b2ab',frame=.042,stile=.036,type='ward',tint='#d2dedb',seed,u0,v0=z-.9,sill=.06,sillOut=.06,sillMat,simple=false,...o}={}){
- fit(k,o,[x+w/2,y,z],r=>{const g=glazing(k,r,x,w,v0,{type,tint,seed,u0}),D=.095,gasket='#262725';if(sill)ledge(k,x,z,w,y,sill,sillOut,sillMat)
-  k.use(mat,colour,()=>{const I=lining(k,[x,z,x+w,z+h,y],frame,D,{bevel:.004}),T=transom?z+h*transom:0,zt=T?T-.02:I[3];let lo=I[1],x0=I[0]
-   if(cooler){const a=I[2]-.66;chiller(k,a,I[2],I[1],y+.03);const R=[0,0,.66,zt-I[1]-.47,0],P=(u,d,v)=>[a+u,y+.02+d,I[1]+.47+v];light(k,P,R,{s:stile,t:.026,g:.012,gasket});paneIn(k,P,deep(inset(R,stile*.7),.012),g);bx(k,still,a-.03,y+.004,I[1],a,y+D,zt,'kbt')}
-   const x1=cooler?I[2]-.69:I[2],n=cooler?max(2,panes-1):panes,ov=stile+.006,pw=(x1-x0+(n-1)*ov)/n
-   for(let i=0;i<n;i++){const s=i===1?open*(pw-ov):0,R=[0,0,pw,zt-lo-.004,0],P=(u,d,v)=>[x0+i*(pw-ov)-s+u,y+(i%2?.056:.022)+d,lo+.002+v];light(k,P,R,{s:stile,foot:stile*1.4,t:.026,g:.012,edge:!simple,simple,gasket});paneIn(k,P,deep(inset(R,stile*(simple?.2:.7)),.012),g)}
-   if(open>.02)k.glass(x0-.01,lo-.01,x1+.01,zt+.01,{...g,y:y+D-.004})
-   if(T){bx(k,still,I[0],y+.004,zt,I[2],y+D,T+.02,'klr');const m=max(1,round(n/2)),q=(I[2]-I[0])/m;for(let i=0;i<m;i++){const R=[0,0,q,I[3]-T-.02,0],P=(u,d,v)=>[I[0]+i*q+u,y+.02+d,T+.02+v];light(k,P,R,{s:stile*.7,t:.026,g:.012,simple,gasket});paneIn(k,P,deep(inset(R,stile*.5),.012),g)}if(fan)ventilator(k,I[2]-q/2,y+.012,(T+.02+I[3])/2,min(q,I[3]-T)*.4)}
-   if(!simple)k.fine(()=>{for(const d of [.034,.068])k.box(I[0],y+d-.003,I[1]-.002,I[2],y+d+.003,I[1]+.01,'lrb');k.use('plastic','#2f302e',()=>{for(let i=1;i<n;i+=2)k.box(x0+(i-1)*(pw-ov)+pw-stile*.75,y+.008,lo+(zt-lo)*.42,x0+(i-1)*(pw-ov)+pw-stile*.3,y+.023,lo+(zt-lo)*.42+.09,'k')})},.5)})})
 }
 // Long strip window between x0 and x1, 1960s on: mullions every pitch, fixed panes and a row of tilting lights above (at 'head') or below ('foot') the transom, a share open of which
 // stands open at about angle degrees; fin: how far the mullions stand out. blank: share of panes backed with grey board. About 45 triangles for every bay.
@@ -344,12 +255,6 @@ export function ribbon(k,x0,x1,z,h,{pitch=1.2,y=.1,transom=.3,at='head',open=.2,
     if(!s){fixed(I[1],I[3]);continue}
     bx(k,still,a,y+.003,T-q,b,y+.05,T+q,'klr');const up=at==='head',lo=up?T+q:I[1],hi=up?I[3]:T-q,on=c<open,L=hi-lo-.006,P=tilt(a+.003,y+.008,hi-.003,on?angle*(.6+.8*d):0),R=[0,-L,b-a-.006,0,0]
     fixed(up?I[1]:T+q,up?T-q:I[3]);light(k,P,R,{s:.03,t:.028,g:.012,see:on,simple,gasket});if(on){k.glass(max(I[0]-.01,a-.09),max(I[1]-.01,lo-.09),min(I[2]+.01,b+.09),min(I[3]+.01,hi+.09),{...g,y:y+depth-.004});k.fine(()=>prop(k,[a+.02,y+.03,hi-L*.5],P(.02,.014,-L*.7),'#6d6f6b'),.5)}else paneIn(k,P,deep(inset(R,.022),.012),g)}})})
-}
-// Glass louvres in a metal frame, 1960s-80s, for bathrooms, kitchens and stairs: obscured blades .1 deep that stand open by the angle open. About 200 triangles.
-export function jalousie(k,x,z,w,h,{y=.09,open=38,pitch=.1,mat='satin',colour='#a9a8a1',frame=.03,tint='#a3afa8',sill=.05,sillOut=.05,sillMat,...o}={}){
- fit(k,o,[x+w/2,y,z],()=>{if(sill)ledge(k,x,z,w,y,sill,sillOut,sillMat);k.use(mat,colour,()=>{const I=lining(k,[x,z,x+w,z+h,y],frame,.1,{bevel:.004}),n=max(2,round((I[3]-I[1])/pitch)),p=(I[3]-I[1])/n,a=(90-open)*RAD,c=cos(a)*.06,s=sin(a)*.06
-   k.use('flat','#1d2020',()=>plane(k,still,deep(I,y+.098)));for(let i=0;i<n;i++){const v=I[1]+(i+.5)*p,q=[[I[0]+.012,y+.05-c,v-s],[I[2]-.012,y+.05-c,v-s],[I[2]-.012,y+.05+c,v+s],[I[0]+.012,y+.05+c,v+s]];k.use('skin',tint,()=>{k.face(q);k.face([...q].reverse())})}
-   k.fine(()=>{for(const u of [I[0],I[2]-.014])for(let i=0;i<n;i++){const v=I[1]+(i+.5)*p;k.box(u,y+.03,v-.022,u+.014,y+.07,v+.022,u===I[0]?'lk':'rk')}},.5)})})
 }
 // Pair of louvred shutters hung on the wall face on both sides of a window, 1920s-50s; open: 0 shut to 175 flat against the wall. leaves 1 or 2. About 500 triangles, 350 with rough:true.
 export function shutters(k,x,z,w,h,{open=[168,160],leaves=2,colour='#55705f',pitch=.07,y=-.012,rough=false,...o}={}){
@@ -432,36 +337,6 @@ export function ironBed(k,x,y,z,{deg=0,made=true,patient=false,curtain=false,net
   if(curtain){const h=2.05;k.use('satin','#9a9890',()=>{rod(k,[[-.68,1.02,h],[-.68,-1,h],[-.62,-1.1,h],[.62,-1.1,h],[.68,-1,h],[.68,1.02,h]],.011,5);k.fine(()=>{for(const [a,b] of [[-.68,-.98],[.68,-.98],[-.68,.4],[.68,.4]])rod(k,[[a,b,h],[a,b,h+.75]],.006,4,{ends:0})})});k.use('cloth','#cfcbbd',()=>{drape(k,r,[-.68,1,h-.02],[-.68,.42,h-.02],.42,{pleats:13,depth:.05});drape(k,r,[.68,.55,h-.02],[.68,1,h-.02],.4,{pleats:13,depth:.05})})}
  })
 }
-// Hospital bed, 2.1 x .96 m, head at the back. period before 1970: cream tube ends with a sheet panel and cranks; to 1997: chromed frame, laminated end boards; later: moulded boards with a
-// wood insert, split plastic side rails, covered base. raise: angle of the back rest, rails: true, 'left', 'right' or false; made, patient as above; table: over-bed table; drip: pole with a bag.
-// About 1300 triangles, 600 simple (without rails), 2000 with a patient and a drip.
-export function hospitalBed(k,x,y,z,{deg=0,period=1985,raise=28,simple=false,rails=!simple,patient=false,made=true,table=false,drip=false,blanket,panel,...o}={}){
- stand(k,x,y,z,deg,1.2,o,r=>{const c0=r(),c1=r(),age=period<1970?0:period<1998?1:2,M=.44,zd=.5,T=.13,zt=zd+T,a=raise*RAD,H=[.12,zd+.004],tip=[H[0]+.84*cos(a),H[1]+.84*sin(a)],frame=['#cbc5b3','#b4b3ad','#a9aba8'][age],F=[r()*9,r()*9],bl=blanket||['#a3adaa','#98a8b0','#b2ac9d'][floor(c0*3)],board=panel||['#c9c2ae','#a3957c','#8a7863'][age]
-  k.use(age===1?'satin':'iron',frame,()=>{for(const s of [-1,1]){box(k,s*.4-.02,-.94,zd-.07,s*.4+.02,.94,zd-.02,'');box(k,s*.33-.022,-.8,.27,s*.33+.022,.8,.32,'')}for(const q of [-.78,.78]){box(k,-.33,q-.025,.27,.33,q+.025,.32,'lr');if(!simple)for(const s of [-1,1])beam(k,[s*.24,q,.3],[s*.24,q*.35,zd-.05],.03,.045)}box(k,-.4,-.03,zd-.06,.4,.03,zd-.025,'lr')})
-  if(simple)k.use('rubber','#2f2f2d',()=>{for(const [u,v] of FOUR)box(k,u*.38-.02,v*.86-.045,0,u*.38+.02,v*.86+.045,.1,'b')});else for(const [u,v] of FOUR)castor(k,u*.38,v*.86,age>1?.062:.05);k.use('iron',frame,()=>{for(const [u,v] of FOUR)box(k,u*.36-.02,v*.86-.02,.1,u*.36+.02,v*.86+.02,.3,'b')})
-  if(age>1)k.use('panel','#c3c2ba',()=>soft(k,still,-.36,-.66,.17,.36,.66,.27,.03,{base:true}))
-  // mattress bent at the hip
-  k.use('cloth',LINEN,()=>{const N=[0,1],B=[-sin(a),cos(a)],m=unit([-sin(a/2),cos(a/2),0]),S=[[-.98,zd,N],[H[0]-.1,zd,N],[H[0]+.03,zd+.012,[m[0],m[1]]],[tip[0],tip[1],B]],Q=[[-M+.03,T],[M-.03,T],[M,T-.03],[M,.03],[M-.03,0],[-M+.03,0],[-M,.03],[-M,T-.03]];const G=S.map(([yy,zz,n])=>[...Q,Q[0]].map(([u,v])=>[u,yy+n[0]*v,zz+n[1]*v]));skin(k,G,{ring:true});k.face(G[0].slice(0,8).reverse());k.face(G[3].slice(0,8))})
-  k.use('iron','#8f918c',()=>skin(k,[[-.97,zd-.012],[H[0]-.02,zd-.012],[H[0]+.05,zd+.012],[tip[0]+.01,tip[1]-.012]].map(([a,b])=>[-.41,.41].map(u=>[u,a,b])),{both:.012}))
-  const lift=patient?(()=>{const f=lying(false);return (x,y)=>f(x,y*1.05+.04)})():undefined
-  if(made)k.use('cloth',bl,()=>cover(k,F,{M,y0:-.985,y1:H[0]-.16,z:zt,low:.44+c1*.04,lift,rows:simple?3:6,plain:simple&&!patient}));k.use('cloth',LINEN,()=>cover(k,F,{M:M+.008,y0:made?H[0]-.34:-.9,y1:H[0]-.08,z:zt+.009,low:.5,lift,rows:made?2:5,tuck:!made,plain:simple&&!patient}))
-  const Q=tilt(0,H[0]-T*sin(a),H[1]+T*cos(a),-raise);k.use('cloth',LINEN,()=>pillow(k,(u,d,v)=>Q(u,d+.6,v),.66,.4,.15,r,simple))
-  if(patient){head(k,(u,d,v)=>Q(u,.465+v*.993+d*.12,.135-d*.993+v*.12),SKIN,c1<.4?'#8a857c':HAIR);k.use('cloth','#9dabb0',()=>{soft(k,Q,-.21,.04,-.01,.21,.47,.125,.055);for(const s of [-1,1])rod(k,[Q(s*.215,.38,.06),Q(s*.29,.08,.05),[s*.15,H[0]-.15,zt+.205]],[.056,.048,.038],6,{ends:0})});k.use('skin',SKIN,()=>{for(const s of [-1,1])rod(k,[[s*.165,H[0]-.13,zt+.2],[s*.095,H[0]-.2,zt+.212],[s*.03,H[0]-.23,zt+.2]],[.026,.03,.017],5)})}
-  // end boards
-  for(const [yy,h,s] of [[-1.03,.86,-1],[1.03,1.08,1]]){
-   if(age>1){const ring=rounded(-.47,.36,.47,h,.09);k.use('plastic','#cfccc2',()=>plate(k,still,ring.map(([u,v])=>[u,v]),yy-.022,yy+.022));k.use('panel',board,()=>{const q=rounded(-.37,.46,.37,h-.12,.05);k.face(q.map(([u,v])=>[u,yy-.03,v]));k.face(q.map(([u,v])=>[u,yy+.03,v]).reverse())});k.use('flat','#4b4a45',()=>{for(const f of [-1,1])for(const u of [-.24,.24]){const q=rounded(u-.075,h-.092,u+.075,h-.05,.02).map(([a,b])=>[a,yy+f*.0285,b]);k.face(f<0?q:q.reverse())}})}
-   else{const c=.09,w=.46;k.use(age?'satin':'iron',age?'#b0afa9':frame,()=>rod(k,[[-w,yy,.3],[-w,yy,h-c],[-w+c*.3,yy,h-c*.3],[-w+c,yy,h],[w-c,yy,h],[w-c*.3,yy,h-c*.3],[w,yy,h-c],[w,yy,.3]],.0165,k.detail<.5?5:6));k.use(age?'panel':'iron',board,()=>box(k,-w+.012,yy-.009,.42,w-.012,yy+.009,h-.13,''))}
-   k.use('iron',frame,()=>{for(const u of [-.4,.4])box(k,u-.011,min(yy,yy-s*.1),zd-.06,u+.011,max(yy,yy-s*.1),zd-.03,'')})}
-  if(age<2&&!simple)k.fine(()=>k.use('satin','#8f8e88',()=>{for(const u of [-.2,.2]){rod(k,[[u,-.95,.4],[u,-1.09,.4],[u,-1.09,.33],[u,-1.13,.33]],.0085,5)}}),.5)
-  // side rails
-  for(const s of [-1,1])if(rails===true||rails===(s<0?'left':'right')){const u=s*.5;if(age>1)k.use('plastic','#cfccc2',()=>{for(const [y0,y1,up] of [[-.62,.02,.0],[.14,.8,.1]]){for(const v of [y0,y1])box(k,min(s*.41,u),v-.014,.44,max(s*.41,u),v+.014,.475,s<0?'l':'r');const c=.08,q=[[y0,.45],[y0,.86+up-c],[y0+c*.3,.86+up-c*.3],[y0+c,.86+up],[y1-c,.86+up],[y1-c*.3,.86+up-c*.3],[y1,.86+up-c],[y1,.45]];rod(k,q.map(([b,c])=>[u,b,c]),.019,5,{ends:3});for(const v of [.6,.72+up*.5])box(k,u-.012,y0+.012,v,u+.012,y1-.012,v+.05,'fk')}});
-   else k.use('satin','#b0afa9',()=>{for(const v of [.66,.78,.9])rod(k,[[u,-.62,v],[u,.62,v]],.0105,5);k.fine(()=>{for(const q of [-.55,-.18,.18,.55]){rod(k,[[u,q-.04,.445],[u,q,.9]],.0095,4,{ends:1});box(k,min(s*.41,u),q-.05,.45,max(s*.41,u),q-.03,.468,'lr')}})})}
-  if(table)overbed(k,r,-.12,.98,age)
-  if(drip)pole(k,r,.66,.78,age?1:0,patient?[.2,H[0]-.05,zt+.19]:null)
- })
-}
-// Over-bed table standing at (0,y): a foot that goes under the bed, a column on the left and the top across the lap.
-function overbed(k,r,y,h,age){k.use('satin','#a3a39d',()=>{for(const s of [-.24,.24])box(k,-.62,y+s-.02,.04,.2,y+s+.02,.08,'');box(k,-.64,y-.26,.04,-.58,y+.26,.08,'');box(k,-.64,y-.035,.08,-.58,y+.035,h,'b')});for(const s of [-.24,.24])for(const u of [-.6,.17])k.use('rubber','#2c2c2a',()=>turned(k,[u-.012,y+s,.022],[1,0,0],[[0,0],[.022,0],[.022,.024],[0,.024]],6));k.use('panel',age>1?'#8a7863':'#b6b3a6',()=>soft(k,still,-.66,y-.2,h,.24,y+.2,h+.026,.012,{base:true}));tumbler(k,-.05+r()*.1,y+.04,h+.026);k.use('cloth','#d8d4c6',()=>box(k,-.42+r()*.06,y-.12,h+.026,-.2,y+.1,h+.036))}
 // ---- small things for tops and trays
 const tumbler=(k,x,y,z,s=1)=>k.use('skin','#a9b8b4',()=>k.fine(()=>turned(k,[x,y,z],UP,[[.026*s,0],[.031*s,.095*s],[.028*s,.095*s],[.025*s,.03*s],[0,.03*s]],6)))
 const jug=(k,x,y,z,colour='#d8d5ca',s=1,turn=0)=>k.use('skin',colour,()=>{turned(k,[x,y,z],UP,[[.05,0],[.073,.05],[.069,.115],[.05,.165],[.058,.212],[.049,.205],[.042,.165],[0,.15]].map(([a,b])=>[a*s,b*s]),k.detail<.5?6:8);k.fine(()=>{const c=cos(turn),e=sin(turn),q=[[.05,.19],[.095,.18],[.105,.12],[.07,.06]];rod(k,q.map(([a,b])=>[x+c*a*s,y+e*a*s,z+b*s]),.008*s,4,{ends:0})},.5)})
@@ -469,15 +344,6 @@ const bottle=(k,x,y,z,h,q,colour,n=k.detail<.7?5:7,stop='#c8c2b2')=>{k.use('skin
 const jar=(k,x,y,z,h,q,n=k.detail<.7?6:8,lid=NICKEL)=>{k.use('skin','#b9c2bb',()=>turned(k,[x,y,z],UP,[[q*.94,0],[q,h*.1],[q,h*.82]],n));k.use('satin',lid,()=>turned(k,[x,y,z],UP,[[q*1.06,h*.8],[q*1.06,h*.9],[q*.26,h*.98],[0,h*1.06]],n))}
 const cup=(k,x,y,z,colour='#d6d2c7')=>k.use('skin',colour,()=>{turned(k,[x,y,z],UP,[[.03,0],[.074,.014],[.03,.009]],7);turned(k,[x,y,z+.008],UP,[[.02,0],[.037,.024],[.041,.052],[.036,.05],[0,.014]],7)})
 const teapot=(k,x,y,z,turn=0,colour='#d6d2c7')=>k.use('skin',colour,()=>{const c=cos(turn),s=sin(turn),at=(a,b)=>[x+c*a,y+s*a,z+b];turned(k,[x,y,z],UP,[[.045,0],[.078,.045],[.07,.09],[.03,.118],[.011,.123],[.014,.135],[0,.142]],8);k.fine(()=>{rod(k,[at(.068,.045),at(.115,.075),at(.14,.115)],[.016,.012,.008],5);rod(k,[at(-.066,.095),at(-.115,.1),at(-.12,.055),at(-.074,.04)],.0065,4,{ends:0})})})
-// Pole on a castor foot with a bottle (kind 0) or a bag of fluid on one of its hooks. The line runs to a hand, or hangs over the pole when nobody needs it.
-function pole(k,r,x,y,kind,hand){
- const h=1.84+.1*r(),t=r()*60,u=x+.137,q=h-.022,n=k.detail<.7?5:7;k.use('satin','#b0afa9',()=>{rod(k,[[x,y,.09],[x,y,h+.02]],.011,6,{ends:0});rod(k,[[x-.152,y,h+.012],[x-.137,y,q+.004],[x-.1,y,h+.018],[x+.1,y,h+.018],[u,y,q+.004],[x+.152,y,h+.012]],.0055,5);k.fine(()=>rod(k,[[u-.028,y,h-.095],[u,y,q],[u+.028,y,h-.095]],.0025,3,{ends:0}),.5)})
- k.use('iron','#8f8d86',()=>{for(let i=0;i<5;i++){const a=(i*72+t)*RAD;beam(k,[x,y,.1],[x+cos(a)*.27,y+sin(a)*.27,.062],.03,.022);k.use('rubber','#2b2b29',()=>turned(k,[x+cos(a)*.26,y+sin(a)*.26,0],UP,[[.018,0],[.024,.012],[.018,.045]],5))}})
- if(kind)k.use('skin','#c4ccc8',()=>plate(k,(a,d,v)=>[u+a,y+d,h-.085+v],[[-.05,-.21],[.05,-.21],[.062,-.035],[.034,0],[-.034,0],[-.062,-.035]],-.022,.022));else k.use('skin','#aebab4',()=>turned(k,[u,y,h-.29],UP,[[.012,-.02],[.016,.0],[.042,.035],[.042,.165],[.03,.195],[0,.2]],n))
- k.use('plastic','#b9b6a8',()=>k.fine(()=>rod(k,hand?[[u,y,h-.3],[u-.01,y-.02,1.3],mixed([u,y,1],hand,.45).map((v,i)=>i<2?v:hand[2]-.12),mixed([u,y,1],hand,.85).map((v,i)=>i<2?v:hand[2]-.02),hand]:[[u,y,h-.3],[u-.004,y-.014,1.3],[u-.035,y-.04,.96],[x+.055,y-.045,.86],[x+.02,y-.02,.97],[x+.012,y-.014,1.16]],.0035,4,{ends:0})))
-}
-// Pole for a drip on five castors. period to 1975: glass bottle, later: a bag of fluid. About 320 triangles.
-export function dripStand(k,x,y,z,{deg=0,period=1955,...o}={}){stand(k,x,y,z,deg,30,o,r=>pole(k,r,0,0,period<1975?0:1))}
 // Bedside locker. period before 1960: white painted, drawer over a door, raised edges round the top; to 1997: laminate with a towel rail; later: veneer on castors.
 // jug: water jug and glass on it. About 340 triangles, 200 without.
 export function locker(k,x,y,z,{deg=0,period=1932,jug:full=true,colour,...o}={}){
@@ -517,12 +383,6 @@ export function caneChair(k,x,y,z,{deg=0,long=false,cushion=false,colour=CANE,..
   if(cushion)k.use('cloth',cushion===true?['#a9a48f','#8a9a8c','#a88f7c'][floor(c0*3)]:cushion,()=>{soft(k,still,-.215,-.245,.4,.215,.17,.46,.027);const P=tilt(0,.228,.45,13);soft(k,P,-.165,-.035,0,.165,.025,.29,.028,{foot:true})})
  })
 }
-// Folding chair with a canvas sling, 1900s-60s; colours in stripes: [ground, stripe]. About 200 triangles.
-export function deckChair(k,x,y,z,{deg=0,colours=['#b9ae92','#8b9384'],...o}={}){
- stand(k,x,y,z,deg,12,o,r=>{const c0=r(),W=.29,S=.25,sag=.03+c0*.04;k.use('varnish','#75654f',()=>{for(const s of [-1,1]){beam(k,[s*W,-.6,.02],[s*W,.52,.96],.024,.042,'');beam(k,[s*(W-.03),.5,.02],[s*(W-.03),-.42,.4],.024,.042,'');beam(k,[s*(W+.026),-.44,.555],[s*(W+.026),.3,.6],.04,.022,'');beam(k,[s*(W+.024),-.34,.24],[s*(W+.024),-.4,.55],.022,.03,'fk')}for(const [a,b] of [[-.44,.415],[.51,.95],[.46,.05],[-.55,.06]])rod(k,[[-W,a,b],[W,a,b]],.0135,5,{ends:0})})
-  k.use('cloth',colours[0],()=>{const T=[[-.445,.43],[-.36,.35-sag*.5],[-.2,.25-sag],[-.02,.25-sag],[.16,.38-sag],[.34,.62],[.515,.965]],C=[-S,-S*.62,-S*.2,S*.2,S*.62,S];for(let q=0;q<5;q++)k.use('cloth',q%2?colours[1]:colours[0],()=>skin(k,T.map(([a,b])=>[C[q],C[q+1]].map(u=>[u,a,b]))));skin(k,T.map(([a,b])=>[S,-S].map(u=>[u,a,b-.006])))})
- })
-}
 const BRACE=[[-.2,.3],[-.1,.355],[0,.37],[.1,.355],[.2,.3]]
 // Chair. kind 'ward': white painted wood with a curved brace under the seat (the row before the entrance in 1932); 'bent': bentwood, 1910s-60s; 'tube': steel tube with
 // padded seat, 1950s-80s; 'office': swivel chair, 1980s on. About 220 to 450 triangles.
@@ -555,14 +415,6 @@ export function caneTable(k,x,y,z,{deg=0,r:R=.34,h=.6,tea=false,colour=CANE,...o
   if(tea)teaThings(k,r,h,R*.6)})
 }
 function teaThings(k,r,h,R){const t=r()*6;teapot(k,cos(t)*R*.25,sin(t)*R*.25,h,t+1,['#d6d2c7','#6c7f86','#7a5240'][floor(r()*3)]);k.fine(()=>{for(let i=0;i<3;i++){const a=t+1.4+i*1.75;cup(k,cos(a)*R*.95,sin(a)*R*.95,h)}},.5)}
-// Round table. cloth: true or a colour, hanging in folds; tea: pot and cups, vase: a few flowers. Legs of wood, or one foot (foot:true). About 140 triangles, 340 with a cloth, 970 with tea and flowers too.
-export function roundTable(k,x,y,z,{deg=0,r:R=.42,h=.73,cloth=false,tea=false,vase=false,foot=false,colour=TEAK,...o}={}){
- stand(k,x,y,z,deg,40,o,r=>{const n=k.detail<.5?8:14,e=r()*6;k.use('varnish',colour,()=>{turned(k,[0,0,h-.028],UP,cloth?[[0,0],[R-.02,0],[R-.01,.02]]:[[0,0],[R-.02,0],[R,.01],[R,.02],[R-.012,.028],[0,.028]],n);if(foot){turned(k,[0,0,.05],UP,[[.05,0],[.06,.05],[.03,.12],[.045,.3],[.03,h-.1],[.07,h-.08]],8);for(let i=0;i<3;i++){const a=(i*120+30)*RAD;beam(k,[0,0,.1],[cos(a)*R*.72,sin(a)*R*.72,.022],.045,.04)}}else for(const [a,b] of FOUR)beam(k,[a*R*.62,b*R*.62,0],[a*R*.56,b*R*.56,h-.028],.036,.036,'fk',[0,1,0])})
-  if(cloth)k.use('cloth',cloth===true?LINEN:cloth,()=>{const m=k.detail<.5?18:30,ring=(q,t,w)=>Array.from({length:m+1},(_,i)=>{const j=i%m,a=j/m*2*PI,f=q*(1+w*PLEAT[j%3]+w*.5*sin(j*1.7+e));return [cos(a)*f,sin(a)*f,t+(w?.022*sin(j*.9+e*2):0)]});skin(k,[ring(R*1.09,h-.3,.05),ring(R*1.05,h-.13,.026),ring(R*1.008,h+.004,0)],{ring:true,both:.004});k.face(ring(R*1.008,h+.004,0).slice(0,m))})
-  const t=cloth?h+.007:h;if(tea)teaThings(k,r,t,R*.62);if(vase){const u=cos(e)*R*.3,v=sin(e)*R*.3;posy(k,r,u,v,t)}})
-}
-// Vase with flowers.
-function posy(k,r,x,y,z){k.use('skin',['#5d7378','#a59f8c','#76524a'][floor(r()*3)],()=>turned(k,[x,y,z],UP,[[.028,0],[.045,.05],[.03,.12],[.036,.15],[.028,.148],[0,.12]],7));const c=['#a8564a','#c9b26a','#c6c0b2','#a86f82'][floor(r()*4)];for(let i=0;i<7;i++){const a=i*2.4+r(),q=.03+.05*r(),h=.24+.1*r(),p=[x+cos(a)*q,y+sin(a)*q,z+h];k.use('plastic','#4f6442',()=>k.fine(()=>rod(k,[[x,y,z+.14],p],.003,4,{ends:0})));k.use('cloth',i%4===3?'#5a7049':c,()=>turned(k,[p[0],p[1],p[2]-.012],UP,[[0,0],[.024,.012],[.02,.03],[0,.036]],5))}}
 // ---- washing, nursing and cleaning
 // Enamelled wash stand, 1900s-50s: iron frame, basin with a blue rim, ewer on the shelf below, soap dish and towel. two: a pair of basins for the surgeon's hands. About 570 triangles, 810 with two.
 export function washStand(k,x,y,z,{deg=0,two=false,towel=true,rim='#4f6478',...o}={}){
@@ -641,24 +493,7 @@ export function potPlant(k,x,y,z,{h=.75,kind='aspidistra',colour,stand:st=0,...o
   else{const m=kind==='fern'?26:24;for(let i=0;i<m;i++){const f=i/m,a=i*2.4+r()*.6,g=r(),e=(kind==='fern'?80-f*60:86-f*36)*RAD,L=l*(kind==='fern'?1.25:1.15)*(.72+.36*g)*(1-f*.12),p=[cos(a)*.05*q*f,sin(a)*.05*q*f,zr];leafy(i,()=>blade(k,p,a,L,kind==='fern'?.05*q:.088*q,e,kind==='fern'?2.1+g*.6:.75+.75*g))}}
  })
 }
-// ================================================================ under the ceiling and on the walls. z of the first two is the ceiling
-// Ceiling fan of the 1920s-60s: canopy, down rod, round motor, varnished blades on iron arms. r half across, drop: how far the blades hang below the ceiling. About 350 triangles.
-export function fanCeiling(k,x,y,z,{r:R=.7,drop=.75,blades:m=4,colour='#3c3a35',blade:bl='#5f5041',...o}={}){
- fit(k,o,[x,y,z],r=>{const t=r()*90,n=k.detail<.5?7:10,h=z-drop;k.use('iron',colour,()=>{turned(k,[x,y,z-.09],UP,[[.012,0],[.05,.03],[.065,.09]],n);rod(k,[[x,y,h+.1],[x,y,z-.06]],.011,6,{ends:0});turned(k,[x,y,h-.075],UP,[[0,0],[.04,.004],[.055,.03],[.115,.05],[.13,.085],[.13,.12],[.085,.16],[.03,.18],[.02,.22]],n)})
-  for(let i=0;i<m;i++){const a=(t+i*360/m)*RAD,P=(u,d,v)=>{const w=v+d*.2;return [x+cos(a)*u-sin(a)*d,y+sin(a)*u+cos(a)*d,h+.005+w]};k.use('iron',colour,()=>bx(k,P,.1,-.018,-.015,.3,.018,-.001,'lr'));k.use('varnish',bl,()=>{const q=[[.23,-.05],[.6*R+.05,-.075],[R-.03,-.075],[R,-.04],[R,.04],[R-.03,.075],[.6*R+.05,.075],[.23,.05]];k.face(q.map(([u,d])=>P(u,d,.006)));k.face(q.map(([u,d])=>P(u,d,-.004)).reverse());q.forEach((c,j)=>{const e=q[(j+1)%8];k.face([P(...c,-.004),P(...e,-.004),P(...e,.006),P(...c,.006)])})})}})
-}
-// Lamp hanging from the ceiling. kind 'globe' opal ball with a brass gallery, 1910s-40s; 'enamel' green and white tin shade, 1920s-60s; 'bowl' alabaster bowl on three chains, 1920s-30s;
-// 'tube' fluorescent batten 1.2 long along x, 1955-90; 'disc' opal disc close to the ceiling, 1970s on. drop: length below the ceiling. power>0 records a real light for the night.
-// About 60 to 250 triangles.
-export function pendant(k,x,y,z,{kind='globe',drop=kind==='disc'?0:kind==='tube'?.35:.8,power=0,radius=6,deg=0,...o}={}){
- fit(k,o,[x,y,z],()=>k.frame(x,y,0,deg,()=>{const n=k.detail<.5?8:12,h=z-drop,rodded=(q,c)=>k.use('panel',c,()=>{rod(k,[[0,0,h+q],[0,0,z-.02]],.0065,5,{ends:0});turned(k,[0,0,z-.04],UP,[[0,0],[.02,0],[.05,.02],[.055,.04]],8)})
-  if(kind==='globe'){rodded(.02,BRASS);k.use('satin',BRASS,()=>turned(k,[0,0,h-.07],UP,[[.075,0],[.07,.03],[.03,.055],[.012,.1]],8));k.use('lamp','#efe4cd',()=>turned(k,[0,0,h-.17],UP,Array.from({length:7},(_,i)=>{const a=(-90+i*26)*RAD;return [max(0,cos(a))*.125,sin(a)*.125]}),n))}
-  else if(kind==='enamel'){rodded(0,'#4a4a45');k.use('skin','#3f5a4c',()=>turned(k,[0,0,h-.17],UP,[[.2,0],[.2,.012],[.17,.05],[.07,.1],[.05,.17],[.02,.19]],n));k.use('skin',WHITE,()=>turned(k,[0,0,h-.17],UP,[[0,.09],[.06,.088],[.165,.042],[.198,.002]],n));k.use('lamp','#f2e2c0',()=>turned(k,[0,0,h-.16],UP,[[0,0],[.028,.02],[.03,.045],[.016,.08]],6))}
-  else if(kind==='bowl'){k.use('satin',BRASS,()=>{for(let i=0;i<3;i++){const a=(i*120+20)*RAD;rod(k,[[cos(a)*.19,sin(a)*.19,h-.08],[0,0,h+.26]],.004,4,{ends:0})}rod(k,[[0,0,h+.25],[0,0,z-.02]],.006,4,{ends:0});k.use('panel',BRASS,()=>turned(k,[0,0,z-.04],UP,[[0,0],[.02,0],[.05,.02],[.055,.04]],8))});k.use('lamp','#e2d3b2',()=>turned(k,[0,0,h-.18],UP,[[0,0],[.06,.006],[.135,.035],[.185,.08],[.2,.115],[.192,.115],[.17,.075],[0,.03]],n))}
-  else if(kind==='tube'){k.use('panel','#c9c8bf',()=>box(k,-.62,-.045,h,.62,.045,h+.05,''));k.use('lamp','#eef0e6',()=>rod(k,[[-.58,0,h-.022],[.58,0,h-.022]],.017,6,{ends:0}));k.use('panel','#b9b8b0',()=>{for(const s of [-1,1])box(k,s*.6-.012,-.02,h-.045,s*.6+.012,.02,h,'t')});if(drop>.06)k.use('satin',NICKEL,()=>{for(const s of [-.4,.4])rod(k,[[s,0,h+.05],[s,0,z]],.005,4,{ends:0})})}
-  else{k.use('satin','#b4b4ae',()=>turned(k,[0,0,z-.03],UP,[[.18,0],[.185,.03]],n));k.use('lamp','#eeeadc',()=>turned(k,[0,0,z-.085],UP,[[0,0],[.12,.008],[.165,.03],[.172,.055]],n))}
-  if(power)k.lamp(0,0,h-.15,{power,radius,colour:kind==='tube'||kind==='disc'?[.85,.95,1]:[1,.78,.5]})}))
-}
+// ================================================================ on the walls
 // Clock on the wall with its middle at (x,z), d across, showing about time (hours). kind 'case': varnished drop-dial with a pendulum window, 1900s-40s; 'round': plain, 1930s on.
 // About 130 triangles.
 export function wallClock(k,x,z,{d=.34,time=10.2,kind='round',y=0,colour,...o}={}){
@@ -685,23 +520,6 @@ export function cabinet(k,x,y,z,{deg=0,kind='file',w=kind==='file'?.46:.8,d=kind
  stand(k,x,y,z,deg,2,o,r=>{const c=colour||(kind==='glass'?'#cfcabd':kind==='file'?'#8a938c':'#8b765c'),W=w/2,D=d/2,mt=kind==='cupboard'?'varnish':'iron',e=r();if(kind!=='glass'){k.use(mt,c,()=>{box(k,-W,-D,.04,W,D,h,'');box(k,-W+.03,-D+.03,0,W-.03,D,.04,'tb');if(kind==='file'){const n=round(h/.33),p=(h-.07)/n;for(let i=0;i<n;i++){const v=.055+i*p;box(k,-W+.012,-D-.014,v,W-.012,-D,v+p-.012,'k');k.fine(()=>k.use('satin',NICKEL,()=>{box(k,-.06,-D-.032,v+p*.62,.06,-D-.014,v+p*.62+.014,'k');box(k,-.045,-D-.018,v+p*.74,.045,-D-.014,v+p*.86,'k')}))}}else for(const s of [-1,1]){const R=s<0?[-W+.012,.07,-.003,h-.03,-D-.016]:[.003,.07,W-.012,h-.03,-D-.016],I=inset(R,.06);band(k,still,R,I);band(k,still,I,deep(I,-D-.006));plane(k,still,deep(I,-D-.006));band(k,still,R,deep(R,-D),true);k.fine(()=>k.use('satin',BRASS,()=>turned(k,[s*.03,-D-.016,h*.52],[0,-1,0],[[.007,0],[.013,.014],[0,.022]],6)))}})
    return}
   const lo=.16;k.use('iron',c,()=>{for(const [a,b] of FOUR)box(k,a*(W-.02)-.018,b*(D-.02)-.018,0,a*(W-.02)+.018,b*(D-.02)+.018,lo,'tb');box(k,-W,-D,lo,W,D,lo+.03,'');box(k,-W,-D,h-.04,W,D,h,'');box(k,-W,D-.015,lo+.03,W,D,h-.04,'tb');for(const s of [-1,1]){box(k,s*W-(s>0?.02:0),-D,lo+.03,s*W+(s<0?.02:0),D,h-.04,'tb');const R=s<0?[-W+.02,lo+.03,-.002,h-.04,-D-.006]:[.002,lo+.03,W-.02,h-.04,-D-.006];const I=inset(R,.03);band(k,still,R,I);band(k,still,I,deep(I,-D+.012));band(k,still,R,deep(R,-D+.012),true)}for(let i=1;i<4;i++)box(k,-W+.02,-D+.02,lo+(h-lo)*i/4,W-.02,D-.015,lo+(h-lo)*i/4+.01,'k')});k.fine(()=>{for(let i=1;i<4;i++)for(let j=0;j<5;j++){const q=(e*9.7+i*3.1+j*1.7)%1,u=-W+.1+j*(w-.2)/4,t=lo+(h-lo)*i/4+.01;q<.5?bottle(k,u,.02,t,.13+q*.16,.03,['#4c3524','#a9b6b0','#3f5547'][j%3],5):q<.8?jar(k,u,.03,t,.12,.04,6):0}},.5);k.use('cloth',LINEN,()=>{for(const s of [-1,1])soft(k,still,s*W*.5-.13,-.1,lo+.03,s*W*.5+.13,.1,lo+.15+s*.03,.02)})
- })
-}
-// Row of n desks along x, pitch apart, whose clerks look towards -y, with chairs and what lay on them in that period: ledgers, lamp and telephone; typewriters from about 1950;
-// computers from 1988; flat screens from 2003. cabinets: filing cabinets behind every other one. About 750 triangles for every desk.
-export function officeRow(k,x,y,z,{deg=0,n=2,pitch=1.9,period=1932,cabinets=true,...o}={}){
- stand(k,x,y,z,deg,0,o,r=>{const age=period<1950?0:period<1988?1:period<2003?2:3,wood=['#5c4e42','#75674f','#a39a86','#a39a86'][age],mt=age<2?'varnish':'panel',h=.74
-  for(let i=0;i<n;i++){const c0=r(),c1=r(),c2=r(),u=(i-(n-1)/2)*pitch;k.frame(u,(c0-.5)*.1,0,(c1-.5)*3,()=>{
-   k.use(mt,wood,()=>{box(k,-.66,-.36,h-.035,.66,.36,h,'');for(const s of [-1,1])box(k,s*.44-.19,-.31,age>1&&s<0?.0:.06,s*.44+.19,.32,h-.035,'t');box(k,-.25,-.3,.28,.25,-.28,h-.035,'lrt')});k.use(age<2?'varnish':'satin',age<2?'#4b3a2d':'#6f726f',()=>{if(age<2)for(const s of [-1,1])for(const v of [-1,1])for(const e of [-.14,.14])box(k,s*.44+e-.025,v*.28-.025,0,s*.44+e+.025,v*.28+.025,.06,'tb')})
-   k.fine(()=>{k.use(mt,wood,()=>{for(const s of [-1,1])for(let j=0;j<3;j++)box(k,s*.44-.17,.32,.1+j*.195,s*.44+.17,.334,.28+j*.195,'f')})},.5)
-   chair(k,(c2-.5)*.2,.68,0,{deg:(c1-.5)*50,kind:['bent','tube','office','office'][age]})
-   k.use('cloth','#d4cfbf',()=>{box(k,-.16+c0*.06,-.05,h,.05+c0*.06,.24,h+.008,'b');k.frame(.38,.12,0,(c2-.5)*30,()=>box(k,-.11,-.15,h,.11,.15,h+.03+.03*c1))});k.use('cloth',['#6d3f35','#52604f','#4f5f70'][floor(c2*3)],()=>{box(k,-.6,-.28,h,-.4,-.02,h+.045+.04*c0);box(k,-.59,-.27,h+.045+.04*c0,-.41,-.04,h+.08+.04*c0)})
-   if(age<2){k.use('skin','#23221f',()=>{soft(k,still,.42,-.3,h,.58,-.12,h+.06,.02);turned(k,[.5,-.21,h+.055],UP,[[.05,0],[.035,.03],[.03,.05]],6);rod(k,[[.39,-.21,h+.095],[.42,-.21,h+.115],[.58,-.21,h+.115],[.61,-.21,h+.095]],[.022,.012,.012,.022],5)})
-    if(age)k.use('iron','#59635c',()=>{soft(k,still,-.3+c0*.06,-.3,h,.08+c0*.06,.0,h+.12,.03);rod(k,[[-.34+c0*.06,-.2,h+.14],[.12+c0*.06,-.2,h+.14]],.02,6);k.use('cloth','#d8d4c6',()=>skin(k,[[-.27+c0*.06,-.27],[.05+c0*.06,-.27]].length?[[[.05+c0*.06,-.215,h+.14],[-.25+c0*.06,-.215,h+.14]],[[.05+c0*.06,-.25,h+.29],[-.25+c0*.06,-.25,h+.29]]]:[],{both:.002}))});else{k.use('satin',BRASS,()=>{turned(k,[-.28,-.22,h],UP,[[.08,0],[.075,.015],[.012,.03],[.01,.3]],8)});k.use('skin','#3f5a4c',()=>turned(k,[-.28,-.22,h+.27],UP,[[.12,0],[.1,.05],[.03,.09],[0,.094]],8))}}
-   else if(age===2){k.use('plastic','#bdb6a2',()=>{soft(k,still,-.2,-.32,h+.03,.17,.02,h+.36,.03);box(k,-.12,-.24,h,.1,-.04,h+.03,'b');soft(k,still,-.22,.1,h,.2,.26,h+.03,.008)});k.use('skin','#2f3836',()=>k.face([[.13,.027,h+.08],[-.16,.027,h+.08],[-.16,.027,h+.31],[.13,.027,h+.31]]))}
-   else{k.use('plastic','#3a3c3c',()=>{box(k,-.27,-.16,h+.13,.23,-.13,h+.46,'');box(k,-.04,-.15,h+.01,.0,-.13,h+.16,'');soft(k,still,-.13,-.23,h,.09,-.06,h+.014,.005);soft(k,still,-.22,.08,h,.2,.22,h+.02,.006)});k.use('skin','#4d5f68',()=>k.face([[.215,-.122,h+.145],[-.255,-.122,h+.145],[-.255,-.122,h+.445],[.215,-.122,h+.445]]))}
-   if(cabinets&&i%2===0)cabinet(k,-.72,1.35,0,{kind:age?'file':'cupboard',w:age?.46:.8,h:age?1.32:1.6,d:age?.6:.4})
-  })}
  })
 }
 // Curtain in pleats on a rod from x0 to x1 at height z, down to z0; open 0-1: share that is drawn aside, side 'both' 'left' 'right'. y: depth of the rod. About 110 triangles a metre when shut.
