@@ -48,8 +48,8 @@ vec3 photo(int sheet,float n,vec3 p,vec3 room,float px){
 vec3 interior(vec2 f,vec3 d,vec3 room,vec4 h,vec4 g,vec3 day,float px){
  d.z=max(d.z,.02);vec3 e=(step(0.,d)*room-vec3(f,0.))/(d+vec3(1e-5));float k=min(e.x,min(e.y,e.z));vec3 p=vec3(f,0.)+d*k;
  float on=step(h.x*.92+.04,uLit*g.x*1.5);vec3 lc=lampTint(g.z,h.y)*uGlow*mix(.55,1.25,h.z);
- bool shop=g.x>8.,hall=!shop&&g.y<=0.;int sheet=shop?3:hall||g.w>1.5?2:g.w>.5?1:0;
- float n=hall?(h.y<.5?4.:10.):floor(fract(h.y*7.3+h.w*3.1)*16.);if(sheet==0&&fModern<.5)n-=mod(n,2.); // halls: the desk or the lounge; no television in the first and third column
+ bool shop=g.x>8.,hall=room.x>8.5;int sheet=shop?3:hall||g.w>1.5?2:g.w>.5?1:0;
+ float n=hall?(h.y<.5?4.:10.):floor(fract(h.y*7.3+h.w*3.1)*16.);if(sheet==0&&fModern<.5)n-=mod(n,2.); // the lobby: the desk or the lounge; no television in the first and third column
  vec3 a=photo(sheet,n,vec3(h.z>.5?p.x:room.x-p.x,p.yz),room,px);
  vec3 L=day*.42/(1.+p.z*p.z*.12)*(.55+.45*smoothstep(0.,1.4,p.y))+lc*on*.8*(k==e.z?1.-smoothstep(.0,.10,a.b-a.r):1.); // the window in the far wall was photographed by day
  vec3 c=a*L*2.2+smoothstep(.72,.95,min(a.r,min(a.g,a.b)))*step(k,e.y)*step(0.,d.y)*on*lc*3.2;
@@ -75,7 +75,7 @@ vec3 dayAt(vec3 N){return irradiance(N)*PI*.55+uSunCol*max(0.,dot(N,uSunDir))*.5
 const GLASS_SURFACE=`uniform vec4 uGl[${NG*3}];`+WINDOW+`
 void surface(inout Surf s){
  int id=vM*3;vec4 a=uGl[id],b=uGl[id+1],c=uGl[id+2];vec3 V=normalize(cameraPosition-vP),tint=vTint.rgb*vTint.rgb;Pane p=paneFrame(s.ng,V);
- vec2 pane=floor(vUv/b.yz);s.n=unevenGlass(s.ng,p,vUv,pane,b.w);s.rough=.035;s.f0=b.x;s.alb=vec3(.012);s.metal=0.;s.ao=1.;
+ vec2 pane=floor(vUv/b.yz);fModern=0.;s.n=unevenGlass(s.ng,p,vUv,pane,b.w);s.rough=.035;s.f0=b.x;s.alb=vec3(.012);s.metal=0.;s.ao=1.;
  float F=b.x+(1.-b.x)*pow(1.-sat(dot(V,s.n)),5.);vec3 room;vec2 fw=pxOf(vUv);float px=max(fw.x,fw.y);
  if(a.x>0.){float sd=floor(vSeed*4096.+.5)/4096.;vec2 cell=floor(vUv/a.xy),f=(vUv/a.xy-cell)*a.xy;vec4 h=vec4(hash22(cell+floor(sd*97.)),hash22(cell*1.7+11.3+sd*31.));room=interior(f,p.d,a.xyz,h,c,dayAt(s.ng)*mix(tint,vec3(1.),.12),px);} // daylight passes the tinted pane twice, on its way in and out
  else room=c.w>0.?mix(vec3(.05),vec3(.16,.13,.09),.5)*dayAt(vec3(0.,1.,0.))*.25+uLit*uGlow*.35:tint*dayAt(s.ng)*.045;
@@ -202,7 +202,7 @@ void surface(inout Surf s){
   fModern=step(.5,fCool);vec3 room=vec3(ground?4.6:max(2.6,bay),fh,ground?7.:4.6),c=interior(q,p.d,room,h,ground?vec4(9.,.1,.7,0.):vec4(C.x,B.w,C.y,0.),day,px);
   vec3 av=mix(vec3(.05),vec3(.17,.16,.145),h.z*h.z)*day*.6+step(h.x*.92+.04,uLit*C.x*1.5)*lampTint(C.y,h.y)*uGlow*.42;c=mix(av,c,det)*(1.-.35*film);
   if(kind>3.5&&kind<4.5)c*=.8;
-  if(kind>4.5&&kind<5.5){s.alb=vec3(.16);s.rough=.9;s.emit=c*.4;s.sun=inSun*.4;return;}
+  if(kind>4.5&&kind<5.5){s.alb=vec3(.16);s.rough=.9;s.emit=av*.4;s.sun=inSun*.4;return;}
   s.n=unevenGlass(s.ng,p,uv,floor(vec2(q.x/pw,1.))+cell*7.,1.4*det);s.alb=mix(vec3(.012),fc,part);s.f0=f0*(1.-part);s.rough=mix(mix(.12,.04,det),.5,part);s.emit=c*(1.-F)*.85*(1.-part);s.sun=inSun;return;
  }
  if(ground&&fq.y>h1+.10&&fq.y<fh-.14&&h.w>.22){ // boards over the shops, lettered in strokes that blur into a tone
