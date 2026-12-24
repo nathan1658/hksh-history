@@ -15,13 +15,13 @@ export const LIGHTS={
  rain:['雨天',look({hour:10.6,day:166,cover:1,shade:1,cloudBase:.75,cloudThick:2.3,cirrus:0,haze:2.7,fog:.00026,fogBase:45,fall:-.022,air:.0002,ambient:.8,shaft:0,wet:1,rain:.8,puddles:.8,wind:1,saturation:1.1,temperature:-.5,ev:.05,contrast:1.48,lit:.7,lamps:.7,adapt:1.6,key:-2.45,most:2.3,colour:[.965,1,1.05],lift:[-.004,.002,.014]})]
 }
 // As the town across the racecourse grows taller the morning begins later, so that the sun still reaches the hospital.
-export const lightAt=(l,p,out={})=>{Object.assign(out,l);out.hour+=l.late*(.55*smooth(3.1,4,p)+.35*smooth(5,6.5,p));return out}
+export const lightAt=(l,p,out={})=>{Object.assign(out,l);out.ease=l.ease;out.hour+=l.late*(.55*smooth(3.1,4,p)+.35*smooth(5,6.5,p));return out}
 // On the page 1922 begins when the nursing home has put up its own name; the change of signboards belongs to the film.
 const since=p=>max(p,.05)
 export class View{
  constructor(canvas,changed){this.canvas=canvas;this.changed=changed;this.governor=new Governor({floor:.6,goal:1/40});this.light='dawn';this.from=this.to=LIGHTS.dawn[1];this.now={...this.to};this.k=1;this.race=0;this.listeners=new Set();this.camera=new T.PerspectiveCamera()
   // A phone may take the graphics card away. Everything on it is gone then, so the page has to start again.
-  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();if(this.live){this.live=false;this.onlost?.()}})}
+  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();if(this.live){this.live=false;(this.ready=Promise.reject(Error('the graphics card is gone'))).catch(()=>{});this.onlost?.()}})}
  // Opens the set once; whoever asks later hears the same progress.
  load(progress){
   if(progress){this.listeners.add(progress);if(this.told)progress(...this.told)}
@@ -30,7 +30,7 @@ export class View{
  async open(tell){
   tell(0,'準備光線與物料');const q=new URLSearchParams(location.search).get('tier'),ms=measure(),phone=matchMedia('(pointer:coarse)').matches&&min(screen.width,screen.height)<820,tier=q||pick(ms,{mobile:phone,memory:navigator.deviceMemory||8})
   if(!TIERS[tier])throw Error('WebGL 2 unavailable');this.level=tier;this.speed=ms
-  const e=this.engine=new Engine(this.canvas,{tier});await e.load(v=>tell(v*.1));e.resize(this.canvas.clientWidth||800,this.canvas.clientHeight||500,this.ratio())
+  const e=this.engine=new Engine(this.canvas,{tier:phone?{...TIERS[tier],tex:512}:tier});await e.load(v=>tell(v*.1));e.resize(this.canvas.clientWidth||800,this.canvas.clientHeight||500,this.ratio())
   const s=this.stage=new Stage(e,PARTS);await s.build((v,name)=>tell(.1+v*.78,name));this.rig=new Rig(this.canvas,s,this.changed);this.rig.aspect=e.camera.aspect;this.rig.move(0,null,{cut:true})
   tell(.88,'調校光線');s.light(this.now,{time:0});await e.warm(v=>tell(.88+v*.12))
   if(e.r.getContext()?.isContextLost())throw Error('the graphics card gave up while the set was built')

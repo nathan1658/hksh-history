@@ -19,7 +19,7 @@ export function theatre({canvas,load,governor,onOpen,onClose,older}){
  {const [,,,zh,en]=WORDS.find(w=>w[5]==='title');$('#titleCard b').textContent=zh;$('#titleCard span').textContent=en}
  const part=x=>{let i=PARTS.length-1;while(i>0&&x<PARTS[i][0])i--;return i}
  function fit(){
-  if(!open)return;const w=innerWidth,h=innerHeight,tall=h>w,r=tall?max(1.05,w/(h*.52)):RATIO,W=min(w,h*r),H=W/r;frame.style.width=W+'px';frame.style.height=H+'px';frame.classList.toggle('tall',tall)
+  if(!open||!innerWidth||!innerHeight)return;const w=innerWidth,h=innerHeight,tall=h>w,r=tall?max(1.05,w/(h*.52)):RATIO,W=min(w,h*r),H=W/r;frame.style.width=W+'px';frame.style.height=H+'px';frame.classList.toggle('tall',tall)
   // While the controls lie over the lower edge of the picture the captions stand above them.
   room.style.setProperty('--lift',max(0,deck.offsetHeight-12-(h-H)/2-H*(innerWidth>760?.095:.06))+'px')
   if(stage){stage.engine.resize(W,H,min(2,devicePixelRatio||1));dirty=true}
@@ -67,7 +67,8 @@ export function theatre({canvas,load,governor,onOpen,onClose,older}){
  function tick(){
   if(!open)return;raf=requestAnimationFrame(tick);if(!director||document.hidden)return
   if(playing){
-   const now=sound.time();const dt=max(0,min(.25,now-last));last=now;t=now;if(t>=FILM.length-.02){finish();return}
+   const now=sound.time();const dt=max(1e-6,min(.25,now-last));last=now;t=now; // the score may put the clock back by a hair, and no time at all would count as a jump
+   if(t>=FILM.length-.02){finish();return}
    if(view.yaw||view.pitch||view.push){const k=Math.exp(-dt*5);view.yaw*=k;view.pitch*=k;view.push*=k;if(abs(view.yaw)+abs(view.pitch)+abs(view.push)<.002)view={yaw:0,pitch:0,push:0}}
    // One long wait is a hiccup and does not count; a machine that is late with every picture gets fewer pixels.
    late=dt>.24?late+1:0;const shot=director.set(t,dt);look();relight(shot);governor.begin();stage.engine.frame(max(dt,1/240));governor.end(late>2?.2:dt,x=>{stage.engine.scale=x;fit()});sound.follow(t);words();dial();idle=0;dirty=turned=false
@@ -97,7 +98,7 @@ export function theatre({canvas,load,governor,onOpen,onClose,older}){
   try{
    const it=await load((v,name)=>{if(mine!==visit)return;const n=Math.round(v*100);slate.style.setProperty('--load',n+'%');$('#slateBar').setAttribute('aria-valuenow',n);if(name)$('#slateText').textContent=name})
    if(mine!==visit)return;stage=it
-   if(!director){director=new Director(stage,FILM);director.ghost=new Ghost(stage)}
+   if(!director){director=new Director(stage,FILM);director.ghost=new Ghost(stage);await stage.engine.r.compileAsync(stage.engine.fx,stage.engine.camera);if(mine!==visit)return}
    fit();relight(director.set(t,0));stage.engine.frame(1/60);await Promise.race([Promise.all([free,free&&sound.loaded,rest(60)]),rest(3000)])
    if(mine!==visit||slate.classList.contains('gone'))return // left, or already started by hand
    if(want===2||want&&(sound.failed||sound.ctx?.state==='running'))play();else offer(auto?'場景已經備妥':'場景已經備妥。影片的鏡頭會持續移動。')

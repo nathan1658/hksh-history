@@ -107,12 +107,12 @@ void tableSurface(inout Surf s,int id,vec2 uv,vec3 P,vec3 tint){
 // Pieces arrive one by one: grown from their base, lowered in, slid home or simply shown.
 export const ASSEMBLE=`
 #ifdef ASSEMBLED
-in vec4 aPiece;uniform vec4 uBuild,uCentre; // progress, spread, lift, age | building centre xz, time, _
+in vec4 aPiece;uniform vec4 uBuild,uCentre; // progress, spread, lift, age | building centre xz, _, progress in the last picture
 float ease(float t){return 1.-pow(1.-t,3.);}
 float settle(float t){float u=1.-t;return 1.-u*u*u*cos(t*5.2);}
-vec3 assemble(vec3 p,out float t){
- float w=max(aPiece.w,0.),st=floor(w*.5),b=w-st*2.;t=(uBuild.x*(1.+uBuild.y)-b)/max(uBuild.y,1e-4);
- if(uBuild.x>=1.)t=1.;t=clamp(t,0.,1.);if(t>=1.)return p;if(t<=0.)return aPiece.xyz;
+vec3 assemble(vec3 p,float now,out float t){
+ float w=max(aPiece.w,0.),st=floor(w*.5),b=w-st*2.;t=(now*(1.+uBuild.y)-b)/max(uBuild.y,1e-4);
+ if(now>=1.)t=1.;t=clamp(t,0.,1.);if(t>=1.)return p;if(t<=0.)return aPiece.xyz;
  vec3 q=p-aPiece.xyz;vec2 o=aPiece.xz-uCentre.xy;o/=max(length(o),.01);
  if(st<.5)return aPiece.xyz+vec3(q.x,q.y*ease(t),q.z);
  if(st<1.5){float s=smoothstep(0.,.18,t);return aPiece.xyz+q*s+vec3(0.,(1.-settle(t))*uBuild.z,0.);}
@@ -130,13 +130,19 @@ in vec4 aTint;
 ${depth?'':'out vec3 vP,vN;out vec4 vTint;flat out int vM;out float vBorn;'}out vec2 vUv;uniform float uTime;
 #ifdef MOVES
 out vec3 vBy;vec3 movedBy=vec3(0.);uniform float uBy; // by how much this point has moved through the world since the last picture
+#ifdef ASSEMBLED
+uniform mat4 uFrom; // where the whole stood then
+#endif
 #endif
 ${ASSEMBLE}${attributes}
 ${vertex||'void displace(inout vec3 p,inout vec3 n){}'}
 void main(){
  vec3 p=position,n=normal;vUv=uv;float born=1.;
  #ifdef ASSEMBLED
- p=assemble(p,born);
+ p=assemble(p,uBuild.x,born);
+ #ifdef MOVES
+ if(uBy>0.){float was;vec3 old=assemble(position,uCentre.w,was);movedBy=was<=0.&&born>0.?vec3(1e6,0.,0.):(modelMatrix*vec4(p,1.)).xyz-(uFrom*vec4(old,1.)).xyz;} // a piece that was not there yet comes from nowhere
+ #endif
  #endif
  displace(p,n);
  vec4 w=vec4(p,1.);
@@ -159,10 +165,11 @@ void main(){
  #endif
  gl_Position=projectionMatrix*viewMatrix*w;
 }`}
-export function fragmentShader({varyings='',surface,fmain=''}){return HEAD+`
+// trace: for shapes that know by themselves how they have moved since the last picture (oMove, see the memory in post.js)
+export function fragmentShader({varyings='',surface,fmain='',trace=''}){return HEAD+`
 in vec3 vP,vN;in vec4 vTint;flat in int vM;in vec2 vUv;in float vBorn;uniform float uTime;uniform vec3 uEmit;uniform vec4 uForge;
 #ifdef MOVES
-in vec3 vBy;uniform mat4 uPrevVP;
+in vec3 vBy;uniform mat4 uPrevVP;uniform float uBy;
 #endif
 ${LIGHT}${GBUF}${SURF}
 #ifdef ASSEMBLED
@@ -194,20 +201,21 @@ void main(){
  ${fmain}
  emitPixel(c+s.emit,N,rough,amb,rw);
  #ifdef MOVES
- vec4 a=uPrevVP*vec4(vP,1.),b=uPrevVP*vec4(vP-vBy,1.);oMove.xy=clamp((a.xy/a.w-b.xy/max(b.w,.001))*.5,-2.,2.);
+ if(uBy>0.){vec4 a=uPrevVP*vec4(vP,1.),b=uPrevVP*vec4(vP-vBy,1.);oMove.xy=vBy.x>5e5?vec2(32.):clamp((a.xy/a.w-b.xy/max(b.w,.001))*.5,-2.,2.);} // 32: nothing seen before belongs to it
+ #ifdef ASSEMBLED
+ if(vBorn<.999)oMove.z=.25; // still on its way, out of the sun and into the shade
+ #endif
  #endif
  #ifdef ALIVE
  oMove.z=1.;
  #endif
- #ifdef ASSEMBLED
- if(vBorn<.999)oMove.xy=vec2(32.); // a piece on its way: nothing seen before belongs to it. (Between three corners at 1 the value may come out as .9999999.)
- #endif
+ ${trace}
 }`}
 const DEPTH_FRAG=(alpha='')=>HEAD+`in vec2 vUv;layout(location=0) out highp vec4 oColor;${alpha?alpha:'void cut(){}'}\nvoid main(){cut();oColor=vec4(1.);}`
 export function makeMaterial(shared,o){
  const {name='surface',defines={},uniforms={},side=T.FrontSide,tinted=true,assembled=false,cut='',shadowSide,mover,alive,extra={}}=o
- const d={SHTAPS:8,SHSIZE:2048,...defines};if(tinted)d.TINTED='';if(assembled)d.ASSEMBLED='';if(side===T.DoubleSide)d.DOUBLE_SIDED='';if(mover)d.MOVES='';if(alive)d.ALIVE='';if(!o.surface||/tableSurface\(\w+,vM/.test(o.surface))d.SOILED='' // only the material table knows about dirt; other surfaces read the whole byte
- const u={...shared,...uniforms,...(mover?{uBy:mover.u}:{})}
+ const d={SHTAPS:8,SHSIZE:2048,...defines};if(tinted)d.TINTED='';if(assembled)d.ASSEMBLED='';if(side===T.DoubleSide)d.DOUBLE_SIDED='';if(mover||assembled)d.MOVES='';if(alive)d.ALIVE='';if(!o.surface||/tableSurface\(\w+,vM/.test(o.surface))d.SOILED='' // only the material table knows about dirt; other surfaces read the whole byte
+ const u={...(assembled?{uBy:U(0),uFrom:U(new T.Matrix4())}:{}),...shared,...uniforms,...(mover?{uBy:mover.u}:{})}
  const main=new T.ShaderMaterial({name,glslVersion:T.GLSL3,vertexShader:vertexShader(o,false),fragmentShader:fragmentShader(o),uniforms:u,defines:d,side,toneMapped:false,blending:T.NoBlending,...extra})
  const dd={...defines};if(tinted)dd.TINTED='';if(assembled)dd.ASSEMBLED=''
  const depth=new T.ShaderMaterial({name:name+'-shadow',glslVersion:T.GLSL3,vertexShader:vertexShader(o,true),fragmentShader:DEPTH_FRAG(cut),uniforms:u,defines:dd,side:shadowSide??T.DoubleSide,toneMapped:false,blending:T.NoBlending})

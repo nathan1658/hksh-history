@@ -438,7 +438,7 @@ function frame(x,y,up=uphill(x,y)){
 }
 const across=d=>round(sat((d+40)/80)*65535) // in two bytes
 // Kerbs lie flush where people or cars cross them: x, y, half length
-const DROPS=[[30.4,-50.45,2.1],[35.2,-68.4,1.5],[-5,-65.3,1.9],[17.1,-76.35,2.8],[-84,-38.9,2.2],[-84,-47.8,2.2],[-36,-86.2,2.4],[-60.9,-35.5,1.3],[-50,-29.4,1.4],[16,-57,1.8],[15.5,-63.2,1.8],[2.2,-65.3,1.6],[15.6,-66.87,2]],DRIVE=[5.9,-49.35,4.6]
+const DROPS=[[30.4,-50.45,2.1],[35.2,-68.4,1.5],[-5,-65.3,1.9],[17.1,-76.35,2.8],[-84,-38.9,2.2],[-84,-47.8,2.2],[-36,-86.2,2.4],[-60.9,-35.5,1.3],[-50,-29.4,1.4],[16,-57,1.8],[15.5,-63.2,1.8],[2.2,-65.3,1.6],[15.6,-66.87,2],[30.6,-54.8,1.5]],DRIVE=[5.9,-49.35,4.6]
 const lowered=(x,y)=>{let k=0;for(const [a,b,r] of DROPS){const d=hypot(x-a,y-b);if(d<r+1.1)k=max(k,1-sat((d-r)/1.1))}const d=hypot(x-DRIVE[0],y-DRIVE[1]);return max(k,1-sat((d-DRIVE[2])/.9))}
 const RISE=.125
 
@@ -922,7 +922,11 @@ const CORNER=[[4.5,-48.3,-80],[24,-49.6,-90],[-3.3,-66,-5]]
 // The tram pole 469A on the island and the point above the track it holds: at another place in 2026 than in 2009
 const POLE469=[[10.7,-67.15,11.5,-69.5,ONEWAY,P(2016)],[9.3,-67.85,10.1,-69.9,P(2016)-.02,ALWAYS]]
 function furnish(ctx,things,pieces,wires,net,z,lights){
- const {signs}=ctx,top=(x,y)=>z(x,y)+(net.at(x,y)>0||ISLANDS.some(i=>inside(i.pts,x,y))?RISE:0),on=(name,x,y,dir=-90,from=BEFORE,to=ALWAYS,o)=>things.put(name,x,y,top(x,y)-.02,dir,from,to,o)
+ // What people have to walk round is noted for people.js, with how much more or less room it needs than somebody who stands there (w), and close to the kerb
+ // with the direction in which the road lies: there they pass on the side of the houses. Far from the kerb (kind 1) they pass on its side.
+ const {signs}=ctx,posts=(ctx.asked||={}).posts=[],SOLID={};for(const [w,l] of [[-.12,'gas swan fifties column twin mast tramold tramnew telegraph sigpost post postvillage meter'],[0,'bin hydrant litter control cabinet kiosk sorted feeder']])for(const n of l.split(' '))SOLID[n]=w
+ const top=(x,y)=>z(x,y)+(net.at(x,y)>0||ISLANDS.some(i=>inside(i.pts,x,y))?RISE:0),on=(name,x,y,dir=-90,from=BEFORE,to=ALWAYS,o)=>{things.put(name,x,y,top(x,y)-.02,dir,from,to,o)
+  const w=SOLID[name];if(w!==undefined){const f=net.at(x,y),u=net.at(x+.15,y)-net.at(x-.15,y),v=net.at(x,y+.15)-net.at(x,y-.15),l=hypot(u,v);posts.push({x,y,from,to,w,road:f<.5&&l>.05?[-u/l,-v/l]:null,kind:+(f>1.5),g:{on:1}})}}
  const glow=(x,y,dir,out,h,from,to,colour,power,radius)=>{const a=dir*PI/180,X=x+cos(a)*out,Y=y+sin(a)*out;lights.push({at:[X,Y,z(X,Y)+h],colour,power,radius,from,to})}
  // What was only estimated stands d metres from the kerb, not where people walk
  const kerbside=(x,y,d=.55)=>{if(inside(OLD_CORNER,x,y))return [x,y];for(let i=0;i<5;i++){const f=net.at(x,y),u=net.at(x+.15,y)-net.at(x-.15,y),v=net.at(x,y+.15)-net.at(x,y-.15),l=hypot(u,v);if(l<.05||f>6)break;x-=u/l*(f-d);y-=v/l*(f-d)}return [x,y]}
@@ -968,8 +972,8 @@ function furnish(ctx,things,pieces,wires,net,z,lights){
  }
  run(course.filter(p=>p[1]>-150),'railing',-.42,P(1973),ALWAYS,2,(x,y)=>x>-46&&!(x>-3&&x<8&&y<-83),{b:1})
  for(const i of [0,1]){const r=even(ISLANDS[i].pts,.6,1,true);if(turn(r)<0)r.reverse();run([...r,r[0]],'hoop',.42,P(1992),ALWAYS,2.12)}
- run(south.filter(p=>p[0]>-72&&p[1]>-58&&p[0]<-9),'hoop',-.42,P(1992),ALWAYS,2.12);run(south.filter(p=>p[1]<-58&&p[1]>-75),'hoop',-.42,P(1992),ALWAYS,2.12);run(south.filter(p=>p[1]<-93&&p[1]>-119),'hoop',-.42,P(1992),ALWAYS,2.12)
- run(front.filter(p=>p[0]>-31&&p[0]<0),'railing',.42,P(1975),P(1992),2,null,{b:1});run(front.filter(p=>p[0]>-31&&p[0]<0),'bow',.42,P(1992),ALWAYS,2.5);run(village.filter(p=>p[1]<-34&&p[0]>-72),'railing',-.42,P(1975),ALWAYS,2,null,{b:1})
+ run(south.filter(p=>p[0]>-72&&p[1]>-58&&p[0]<-12.4),'hoop',-.42,P(1992),ALWAYS,2.12);run(south.filter(p=>p[1]<-58&&p[1]>-73.2),'hoop',-.42,P(1992),ALWAYS,2.12,(x,y)=>y<-62);run(south.filter(p=>p[1]<-93&&p[1]>-119),'hoop',-.42,P(1992),ALWAYS,2.12)
+ run(front.filter(p=>p[0]>-29&&p[0]<0),'railing',.42,P(1975),P(1992),2,null,{b:1});run(front.filter(p=>p[0]>-29&&p[0]<0),'bow',.42,P(1992),ALWAYS,2.5);run(village.filter(p=>p[1]<-34&&p[0]>-72&&p[0]<-64.5),'railing',-.42,P(1975),ALWAYS,2,null,{b:1})
  const oldEdge=OLD_CORNER.slice(1,11);run(even(oldEdge,.7,1),'railold',-.45,P(1931),ONEWAY,2)
  for(const [x,y] of [[7.2,-61.8],[5.5,-61.45],[4.7,-61.3],[13.4,-63],[1.6,-70.4]])on('post',x,y,-90,P(1996));for(const [x,y] of [[-57.1,-36.7],[-57.7,-38.8],[-48.9,-35.8]])on('postvillage',x,y,-90,P(1996))
  for(const [x,y] of [[12.4,-55.78],[31.1,-57.25],[19.35,-64.85],[1.25,-72],[57.9,-62.35],[-36,-42.6]]){on('keepleft',x,y,x>50||x<-30?0:x>30?0:180,ONEWAY,P(2013),{a:5});on('delineator',x,y,x>50||x<-30?0:x>30?0:180,P(2013)-.02)}
@@ -984,7 +988,7 @@ function furnish(ctx,things,pieces,wires,net,z,lights){
  const NOW=P(2019);for(const [x,y,d] of [[89.2,-71.9,84],[86.9,-72.05,97],[84.5,-71.95,90]])on('barrier',x,y,d,NOW);on('green',92.3,-71.7,100,NOW);for(const [x,y] of [[93.6,-68.75],[86.2,-68.95],[80.3,-69.05]])on('cone',x,y,35,NOW)
  // Small things
  const Y=P(1998);on('bin',-9.1,-71.8,38,Y);on('bin',-50.6,-106,-20,Y);for(const [x,y,d] of [[47,-49.9,-90],[81.6,-50.5,-90],[-14,-56.6,60],[35.5,-69.4,90]])on('bin',x,y,d,Y);beside('sorted',90.2,-51.9,-90,P(2005));on('litter',28.7,-49.7,-90,P(1953.2),P(1974))
- on('hydrant',-6.75,-60.3,0,ONEWAY);on('hydrant',-4.2,-60.6,0,P(1932),ONEWAY);on('hydrant',95.7,-52.9,-90);{net.era(0);const [x,y]=kerbside(31.9,-53.4,.4);on('hydrant',x,y,-90,BEFORE,TAKEN[1]);net.era(1)}beside('hydrant',-62.3,-36,20,P(1932));beside('hydrant',-48.5,-100.4,-30,P(1932));on('control',8.3,-62.1,-100,ONEWAY);on('cabinet',-63.4,-37.4,20,P(1985));on('kiosk',31.8,-70.8,90,P(1996))
+ on('hydrant',-6.56,-60.2,0,ONEWAY);on('hydrant',-4.2,-60.6,0,P(1932),ONEWAY);on('hydrant',95.7,-52.9,-90);{net.era(0);const [x,y]=kerbside(31.9,-53.4,.4);on('hydrant',x,y,-90,BEFORE,TAKEN[1]);net.era(1)}beside('hydrant',-62.3,-36,20,P(1932));beside('hydrant',-48.5,-100.4,-30,P(1932));on('control',8.3,-62.1,-100,ONEWAY);on('cabinet',-63.4,-37.4,20,P(1985));on('kiosk',31.8,-70.8,90,P(1996))
  for(let i=0;i<5;i++)on('meter',...kerbside(-70-i*4.2,-50.1+i*.36,.45),85,P(1974),P(2021.2))
  lettering(ctx,pieces,top)
 }
@@ -1093,7 +1097,7 @@ function lampline(net,z,things,lights,thin){
 export function build(ctx){
  const t0=performance.now(),{engine,city,height,detail=1,signs}=ctx,times={},lap=k=>{times[k]=round(performance.now()-t0)}
  const net=new Network(city,new Outline(front,4.4),new Outline(frontOld,9)),levels=new Levels(height);lap('network')
- const uP=U(8),sig=[0,1,2].map(()=>new T.Vector3()),[X0,Y0,X1,Y1]=BOX,uPix=U(.0009),uLow=U(.0015),uniforms={uP,uPix,uLow,uSig:U(sig),tMap:U(null),tSign:U(signs.tex),uMapA:U(new T.Vector4(X0,Y0,1/(X1-X0),1/(Y1-Y0))),uS0:U(frame(80,-54)[0]-80)}
+ const uP=U(8),sig=[0,1,2].map(()=>new T.Vector3()),[X0,Y0,X1,Y1]=BOX,{uPix=U(.0009),uLow=U(.0015)}=engine.shared||{},uniforms={uP,uPix,uLow,uSig:U(sig),tMap:U(null),tSign:U(signs.tex),uMapA:U(new T.Vector4(X0,Y0,1/(X1-X0),1/(Y1-Y0))),uS0:U(frame(80,-54)[0]-80)}
  const gullies=drains(net),mat=engine.material({name:'streets',tinted:false,uniforms,...VERTEX,surface:GLSL}),things=new Things(engine,detail,uniforms),pieces=new Pieces(ctx),wires=new Wires(),lights=[],group=[]
  uniforms.tMap.value=wearMap(engine.tier.tex>600?6:4,gullies);lap('map')
  const mesher=new Mesher(net,levels,null),near=new Sheet(65536),z=(x,y)=>mesher.at(x,y)
@@ -1135,5 +1139,5 @@ export function build(ctx){
  return {name:'streets',tris,times,piers,lights,anchors:{tramStop:[66,-70.5,z(66,-70.5)+.1],busStop:[86,-51.2,z(86,-51.2)+.12],crossing:[30.4,-53.2,z(30.4,-53.2)],rail:[60,-60.25,z(60,-60.25)]},
   // Level of the finished surface at a phase; undefined where there is no street
   level(x,y,p){if(max(abs(x),abs(y))>REACH-8)return undefined;const was=p<WIDENED&&olden(x,y);if(was)net.era(0);const f=net.at(x,y),w=net.w,h=z(x,y);if(was)net.era(1);if(was&&f>0)return f<w&&!inside(OLDLOT,x,y)?h+RISE*sat(f/.03):undefined;const k=RISE-.02;if(f<=0)return h+((p===undefined||p>=ONEWAY)&&onIsland(x,y)?RISE-k*lowered(x,y):p<ONEWAY&&inside(OLD_CORNER,x,y)?RISE:0);return f<w+.4?h+(RISE-k*lowered(x,y)*(1-smooth(.2,2,f)))*sat(f/.03):undefined},
-  update(s){uP.value=s.p;const c=s.camera,v=c?.view?.enabled&&c.view;if(c)uPix.value=2*Math.tan(c.fov*PI/360)/((engine.r?.domElement.height||900)*(v?v.fullHeight/v.height:1));uLow.value=uPix.value*Math.max(1,(engine.post?.H||1)/(engine.post?.h||1));for(let i=0;i<3;i++)lens(sig[i],i,s.time);for(const m of things.meshes)m.m.visible=s.p>=m.from-.01&&(s.p<m.to+.01||m.to>8.9)}}
+  update(s){uP.value=s.p;for(let i=0;i<3;i++)lens(sig[i],i,s.time);for(const m of things.meshes)m.m.visible=s.p>=m.from-.01&&(s.p<m.to+.01||m.to>8.9)}}
 }

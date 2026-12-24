@@ -24,7 +24,7 @@ export class Rig{
   to[3]=this.now[3]+wrap(to[3]-this.now[3])
   if(cut){this.now=to.slice();this.goal=to;this.from=null;this.k=1;this.jumped=true}else{this.from=this.now.slice();this.to=to;this.k=0;this.speed=1/time;this.goal=to.slice()}this.changed()
  }
- dolly(f){const g=this.goal;this.free=true;if(g[5]<1){this.walk(f<1?5:-5);return}g[5]=min(1400,max(5,g[5]*f));this.changed()}
+ dolly(f){const g=this.goal;this.free=true;if(g[5]<1){this.walk(-20*Math.log(f));return}g[5]=min(1400,max(5,g[5]*f));this.changed()}
  // In the street: on along the line of sight, up to the first wall or bush, however thin. A step climbs no more than a stair would.
  walk(m){
   const g=this.goal,s=this.stage,a=(g[3]+180)*R;this.free=true

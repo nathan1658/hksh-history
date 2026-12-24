@@ -66,8 +66,8 @@ export class Stage{
    done+=share
   }
   engine.patches.cut(new Set((this.by.city?.parts||[]).map(p=>p.m)))
-  progress(1);letGo(engine.scene,engine.shadows.scene,engine.fx)
-  this.rain=new Rain(engine,{count:Math.round(5200*mix(.5,1,this.detail))})
+  progress(1);letGo(engine.scene,engine.shadows.scene,engine.fx,engine.fall)
+  this.rain=new Rain(engine,{count:Math.round(8000*mix(.5,1,this.detail))})
   return this
  }
  part(name){return this.by[name]||{}}

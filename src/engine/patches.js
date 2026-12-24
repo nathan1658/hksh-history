@@ -5,9 +5,10 @@
 import {T,max,min,abs,floor,sqrt} from './util.js'
 const WIDE=[1.5,.5,.25,.12,.05],LEAST=150,CELL=800,DENSE=.06 // widths in metres that part the classes; triangles worth cutting; triangles for one place; share of a surface
 const ONE=new T.Matrix4(),NONE=new T.Sphere(new T.Vector3(),-1e9)
-// Shapes that move in their shader: how far they may go down and up from where they are stored, and whether their walls keep facing the same
-// way. Of all others only the place is known: a wire, for instance, is never drawn thinner than a pixel.
-const MOVES=[[/^(land|crowns)/,0,76],[/^city/,2,2,1],[/^neighbours/,0,6.5,1],[/./,6,6]]
+// Shapes that move in their shader: how far they may go down and up from where they are stored, whether their walls keep facing the same
+// way, and how far they are carried sideways, like the rubble of the slide of 1925. Of all others only the place is known: a wire, for
+// instance, is never drawn thinner than a pixel.
+const MOVES=[[/^landslide/,0,76,0,10],[/^terrace edge/,6,6,0,12],[/^(land|crowns)/,0,76],[/^city/,2,2,1],[/^neighbours/,0,6.5,1],[/./,6,6]]
 let key=new Uint32Array(0),nor=new Float32Array(0),wid=new Float32Array(0),big=new Float32Array(0),way=new Uint32Array(0)
 const tally=new Uint32Array(1<<18) // triangles by the way they look, in steps of two degrees
 const round=g=>{if(!g.boundingSphere)g.computeBoundingSphere();return g.boundingSphere}
@@ -73,7 +74,7 @@ const F=new T.Frustum(),M=new T.Matrix4(),W=new T.Matrix4(),E=new T.Vector3(),L=
 // One mesh, or its shadow twin, with the runs of its shape that the next pass draws
 class Sheet{
  constructor(mesh,shape,main,dark){
-  const k=main.material.userData.moves&&MOVES.find(m=>m[0].test(main.name)),s=this;Object.assign(this,{mesh,shape,dark,runs:0,tris:0,from:new Int32Array(shape.m),many:new Int32Array(shape.m),build:main.material.uniforms?.uBuild?.value,both:main.material.side===T.DoubleSide,down:k?k[1]:0,rise:k?k[2]:0,turns:k?k[3]?1:2:0,open:!!main.userData.proxyOnly})
+  const k=main.material.userData.moves&&MOVES.find(m=>m[0].test(main.name)),s=this;Object.assign(this,{mesh,shape,dark,runs:0,tris:0,from:new Int32Array(shape.m),many:new Int32Array(shape.m),build:main.material.uniforms?.uBuild?.value,both:main.material.side===T.DoubleSide,down:k?k[1]:0,rise:k?k[2]:0,turns:k?k[3]?1:2:0,wide:k?.[4]||0,open:!!main.userData.proxyOnly})
   const g=mesh.geometry;let a=0,b=Infinity
   mesh.onBeforeRender=()=>{a=g.drawRange.start;b=g.drawRange.count;g.setDrawRange(s.from[0]/shape.bytes,s.many[0])}
   mesh.onAfterRender=r=>{g.setDrawRange(a,b);if(s.runs<2)return;const G=r.getContext(),x=s.ext??=G.getExtension('WEBGL_multi_draw')||0;if(x)x.multiDrawElementsWEBGL(4,s.many,1,shape.type,s.from,1,s.runs-1);else for(let i=1;i<s.runs;i++)G.drawElements(4,s.many[i],shape.type,s.from[i]);r.info.update((s.tris-s.many[0]/3)*3,4,1)}
@@ -82,7 +83,7 @@ class Sheet{
  sift(cam,fine,lens,gap){
   const {shape:s,build:b,dark}=this,{vis,alive,box,cells}=s,e=this.mesh.matrixWorld,own=!e.equals(ONE);M.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);E.setFromMatrixPosition(cam.matrixWorld);L.setFromMatrixColumn(cam.matrixWorld,2)
   if(own){M.multiply(e);W.copy(e).invert();E.applyMatrix4(W);L.transformDirection(W)}F.setFromProjectionMatrix(M);s.ask()
-  const busy=b&&b.x<1,far=busy?abs(b.z)*1.15+.5:0,lo=far+this.down,hi=far+this.rise,Q=F.planes,sides=this.open?4:6;let any=0
+  const busy=b&&b.x<1,far=(busy?abs(b.z)*1.15+.5:0)+this.wide,lo=far+this.down,hi=far+this.rise,Q=F.planes,sides=this.open?4:6;let any=0
   for(let c=0,k=0;c<cells;c++,k+=6){
    vis[c]=0;if(!alive[c])continue;let ok=1
    for(let i=0;i<sides;i++){const {normal:N,constant:d}=Q[i];if((N.x>0?box[k+3]+far:box[k]-far)*N.x+(N.y>0?box[k+4]+hi:box[k+1]-lo)*N.y+(N.z>0?box[k+5]+far:box[k+2]-far)*N.z+d<0){ok=0;break}}

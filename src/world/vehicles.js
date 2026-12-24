@@ -21,7 +21,7 @@ const curve=c=>{
  return t=>{if(t<=x[0])return y[0];if(t>=x[n-1])return y[n-1];let i=0;while(t>x[i+1])i++;const h=x[i+1]-x[i],u=(t-x[i])/h,v=u*u,w=v*u;return y[i]*(2*w-3*v+1)+h*m[i]*(w-2*v+u)+y[i+1]*(3*v-2*w)+h*m[i+1]*(w-v)}
 }
 // What a surface is made of. The number travels in the alpha of the vertex colour; the shader at the end knows each one.
-const K=Object.fromEntries('paint paint2 coat chrome alu rubber plastic iron wood canvas cloth skin leather glass lens head tail amber lamp word plate digit board taxi hull'.split(' ').map((k,i)=>[k,i]))
+const K=Object.fromEntries('paint paint2 coat chrome alu rubber plastic iron wood canvas cloth skin leather glass lens head tail amber lamp word plate digit board taxi hull straw'.split(' ').map((k,i)=>[k,i]))
 const mats=new Map(),M=(k,c='#ffffff')=>{const id=k+c;let m=mats.get(id);if(!m){const t=tone(c);mats.set(id,m=[t[0],t[1],t[2],K[k]])}return m}
 const RIM=M('rubber','#1a1b1d'),BLACK=M('plastic','#17181a'),DARK=M('iron','#26282a'),TYRE=M('rubber','#1d1d1e'),CHROME=M('chrome','#c9ccce'),GLASS=M('glass','#8f9a98'),SEAL=M('rubber','#141516'),WELL=M('iron','#101011')
 const OWN=(u,v)=>[2.001+.998*sat(u),v]
@@ -281,11 +281,11 @@ function decal(m,s,cy,cz,ry,rz,{tail=false,p=2,n=16,off=.005,dome=0,mat,lean=0,s
 }
 const plate=(m,x,z,w=.52,h=.11,rear=false,y=0)=>m.q<2&&m.place({x,y,z,yaw:rear?180:0},()=>{m.with(BLACK,()=>m.box(-.012,-w/2-.008,-h/2-.008,0,w/2+.008,h/2+.008,'b'));const u=m.m;m.use('plate',rear?'#f0c000':'#ffffff');m.face([[.003,-w/2,-h/2],[.003,w/2,-h/2],[.003,w/2,h/2],[.003,-w/2,h/2]],[1,0,0],[[0,1],[1,1],[1,0],[0,0]]);m.m=u})
 // Person, seated (z = seat) or standing (z = hips). hands: two points to reach for. lite is for passengers behind glass, bare for short sleeves.
-// The head is built in rows from the chin to the crown, with one column for the nose; the shader puts brow, eyes and mouth on it.
+// The head is built in rows from the chin to the crown, with one column for the nose; the shader puts brow, eyes and mouth on it. brim: 1 all of it in the shade of a wide hat, 2 only the upper half.
 const FACE_AT=[[-180,-122,-78,-46,-20,0,20,46,78,122,180],[-180,-105,-55,-20,0,20,55,105,180],[-180,-95,0,95,180]],HEAD_ROWS=[[0,.060,.040,.030,0],[.026,.079,.058,.060,.002],[.052,.082,.063,.076,.006],[.078,.079,.068,.086,.021],[.118,.076,.071,.095,.004],[.165,.083,.074,.098,0],[.205,.052,.056,.074,0],[.232,-.010,.002,.014,0]]
-function headAt(m,x,z,skin){
+function headAt(m,x,z,skin,brim=0){
  const C=FACE_AT[m.q>1?2:m.q||m.few?1:0],R=m.q?m.q>1?[0,2,4,5,7].map(i=>HEAD_ROWS[i]):HEAD_ROWS.filter((_,i)=>i!==2&&i!==6):m.few?HEAD_ROWS.filter((_,i)=>i!==2&&i!==6):HEAD_ROWS
- m.with(M('skin',skin),()=>m.grid(C.length,R.length,(i,j)=>{const a=C[i]*PI/180,c=cos(a),[h,f,w,b,o]=R[j];return [x+(c>0?f*c**.85:b*c)+(C[i]?0:o),sin(a)*w,z+h]},null,{wrap:true,uv:(i,j)=>OWN(C[i]/360+.5,R[j][0])}))
+ m.with(M('skin',skin),()=>m.grid(C.length,R.length,(i,j)=>{const a=C[i]*PI/180,c=cos(a),[h,f,w,b,o]=R[j];return [x+(c>0?f*c**.85:b*c)+(C[i]?0:o),sin(a)*w,z+h]},null,{wrap:true,uv:(i,j)=>OWN(C[i]/360+.5,R[j][0]+brim*2)}))
 }
 // Hair is a second skin over the head; its lower edge runs from the brow over the ears to the neck, or to the shoulders.
 const EDGE=curve([[0,.186],[36,.181],[50,.170],[64,.128],[74,.120],[88,.130],[104,.112],[118,.050],[140,.028],[180,.018]]),EDGE_LONG=curve([[0,.184],[36,.178],[52,.120],[68,.030],[90,-.018],[180,-.040]]),HAIR_AT=[[-180,-128,-106,-86,-64,-36,0,36,64,86,106,128,180],[-180,-148,-116,-88,-50,0,50,88,116,148,180],[-180,-95,0,95,180]],HEAD_F=curve(HEAD_ROWS.map(r=>[r[0],r[1]])),HEAD_W=curve(HEAD_ROWS.map(r=>[r[0],r[2]])),HEAD_B=curve(HEAD_ROWS.map(r=>[r[0],r[3]]))
@@ -303,9 +303,9 @@ function figure(m,{x=0,y=0,z=0,yaw=0,lean=7,skin=SKIN[0],hair=HAIR,top='#d8d5cc'
  m.place({x,y,z,yaw},()=>{
   m.place({pitch:m.q?0:lean},()=>{
    m.with(M('cloth',top),()=>{const R=m.q?[[0,0,-.03,.13,.17],[0,0,.42,.115,.192],[0,0,.54,.08,.165],[-.004,0,.60,.05,.06]]:[[.01,0,-.03,.135,.175],[.004,0,.10,.118,.158],[.014,0,.33,.125,.178],[.002,0,.46,.108,.196],[-.004,0,.535,.088,.178],[-.006,0,.578,.064,.108],[-.006,0,.602,.054,.058]].filter((_,i)=>!low||i!==1&&i!==5);m.stack(R,n,!m.q,(i,j)=>OWN(i/n,R[j][2]))})
-   m.with(M('skin',skin),()=>m.tube([[-.010,0,.56],[.006,0,.67]],[.058,.052],m.q?3:lite?5:7));const head=()=>m.place({z:-.018},()=>{headAt(m,.016,.655,skin)
+   const brim=hat==='cone'?1:hat==='topee'||hat==='straw'?2:0;m.with(M('skin',skin),()=>m.stack([[-.010,0,.56,.058,.058],[.006,0,.67,.052,.052]],m.q?3:lite?5:7,false,()=>OWN(0,brim===1?2:0)));const head=()=>m.place({z:-.018},()=>{headAt(m,.016,.655,skin,brim)
    if(hat!=='cone'||!m.q)hairOn(m,.016,.655,hair,long)
-   if(hat==='cone')m.with(M('canvas','#b99b62'),()=>m.lathe([...(m.q?[]:[[.10,.862]]),[.27,.815],[.13,.905],[0,.98]],n+3));else if(hat==='cap'||hat==='helmet'){m.with(M(hat==='cap'?'cloth':'coat',hat==='cap'?'#2b3a34':'#e8e6df'),()=>m.ball(.010,0,.822,.116,.103,.098,n+2,m.q?2:3,-.1,1));if(hat==='cap'&&m.q<1)m.with(BLACK,()=>m.pad(.075,-.07,.812,.175,.07,.827,.03,2))}
+   if(hat==='cone')m.with(M('straw','#b3a27c'),()=>{const k=m.q?n+3:lite?12:22,P=m.q?[[.27,.815],[.13,.905],[0,.98]]:[[.10,.862],[.268,.812],[.270,.818],[.20,.866],[.12,.914],[.045,.958],[0,.976]];m.lathe(P,k,{uv:(i,j)=>OWN(i/k,P[j][0])})});else if(hat==='cap'||hat==='helmet'){m.with(M(hat==='cap'?'cloth':'coat',hat==='cap'?'#2b3a34':'#e8e6df'),()=>m.ball(.010,0,.822,.116,.103,.098,n+2,m.q?2:3,-.1,1));if(hat==='cap'&&m.q<1)m.with(BLACK,()=>m.pad(.075,-.07,.812,.175,.07,.827,.03,2))}
    else if(hat)m.with(M('canvas',hat==='straw'?'#d8c48e':'#cdbf9c'),()=>m.place({x:.012,z:hat==='straw'?-.006:.004},()=>m.lathe(hat==='straw'?m.q?[[.17,.845],[.095,.86],[0,.93]]:[[.08,.848],[.175,.842],[.107,.848],[.100,.92],[0,.925]]:m.q?[[.19,.825],[.12,.87],[0,.965]]:[[.09,.842],[.19,.82],[.128,.855],[.112,.92],[.05,.958],[0,.965]],n+3)))});turn?m.place({yaw:turn},head):head()
    if(!low||hands||!m.q)for(const s of [1,-1]){const h=hands?hands[s>0?0:1]:[.27,s*.075,.09],S=[0,s*.186,.50],E=hands?[mix(S[0],h[0],.42),s*.25,mix(S[2],h[2],.62)-.1]:[.05,s*.235,.23]
     if(m.q||low&&!hands){m.with(M('cloth',top),()=>m.tube([[-.004,s*.13,.525],[0,s*.192,.485],E],[.03,.054,.040],fine&&!m.q?5:3));m.with(M(bare?'skin':'cloth',bare?skin:top),()=>m.tube([E,h],[.038,.026],fine&&!m.q?5:3));continue}
@@ -582,14 +582,16 @@ OLD.saloon30=m=>{
  oldPlates(m,[1.95,.6],[-2.06,.62,-.42])
 }
 // Person on foot pulling or carrying: hips at height z.
-const bearer=(m,x,y,o)=>figure(m,{x,y,z:.86,sit:false,walk:1,lean:-11,legs:'#2c3036',skin:'#a58264',hat:'cone',crop:true,...o})
+const bearer=(m,x,y,o)=>figure(m,{x,y,z:.86,sit:false,walk:1,lean:-11,legs:'#2c3036',skin:'#9b7c67',hat:'cone',crop:true,...o})
+// A filled jute sack on its side: sewn flat at both ends with the corners pulled out, bulging between, settled on what lies below.
+const sack=(m,s)=>{const nu=m.q?7:14,nv=m.q?5:11,U=j=>mix(-1,1,j/(nv-1)),p=(v,k)=>Math.sign(v)*abs(v)**k;m.grid(nu+1,nv,(i,j)=>{const a=i/nu*TAU,u=U(j),e=abs(u),c=cos(a),t=.205*sqrt(1-e**5)+.012;return [.325*u+Math.sign(u)*.030*smooth(.7,1,e)*abs(c)**3,(.200+.012*sin(u*4.1+s*2.3))*(1-.1*e*e)*p(c,.75),max(.004,mix(.100,.062,e**4)+.5*t*(1+.06*sin(u*5.3+s))*p(sin(a),.8))]},null,{wrap:true,uv:(i,j)=>OWN(i/nu,1.45+.45*U(j))})}
 OLD.rickshaw=m=>{
  const red=M('coat','#8d2417'),ax=-.62;for(const s of [1,-1])wheel(m,ax,s*.44,.50,.045,{style:'spokes',hub:'#8d2417'});m.with(M('iron','#242526'),()=>m.tube([[ax,-.42,.5],[ax,.42,.5]],.018,5))
  for(const s of [1,-1])m.with(M('wood','#3b2114'),()=>m.tube([[-1.0,s*.29,.60],[-.2,s*.30,.60],[.5,s*.33,.74],[1.15,s*.33,.92],[1.62,s*.3,.98]],m.q?.02:[.022,.022,.021,.019,.017],m.q?4:7));m.with(M('wood','#3b2114'),()=>m.tube([[1.55,-.3,.975],[1.55,.3,.975]],.017,5))
  m.with(red,()=>{m.pad(-1.0,-.32,.62,-.12,.32,.74,.03,2,{under:true});m.box(-.16,-.27,.42,.34,.27,.45);m.face([[-.12,-.27,.62],[-.12,.27,.62],[-.14,.27,.45],[-.14,-.27,.45]].reverse())});m.both(()=>m.with(red,()=>{m.grid(6,2,(i,j)=>{const x=mix(-1.0,-.18,i/5);return [x,.31,j?.74+.24*cos((x+.92)*1.7):.72]},()=>[0,1,0],{flip:true});m.grid(6,2,(i,j)=>{const x=mix(-1.0,-.18,i/5);return [x,.285,j?.74+.24*cos((x+.92)*1.7):.72]},()=>[0,-1,0])}))
  seat(m,-.84,0,.90,.54,{mat:M('leather','#e6dfcd'),h:.42,deep:.42,lean:16})
  // folding hood of oiled cloth: ribs that open like a fan behind and above the passenger
- const col=M('canvas','#20462f'),n=[9,5,3][m.q],fan=f=>m.with(col,()=>m.grid(n,9,(i,j)=>{const t=i/(n-1),a=mix(32,192,t)*PI/180,y=[.34,.335,.3,.17,0,-.17,-.3,-.335,-.34][j],e=j===0||j===8,L=(mix(1.0,.60,smooth(.35,1,t))+(i&1?.012:-.012)-(f?.014:0))*(1-.05*(y/.335)**4)*(e?.62:1);return [-.86+cos(a)*L*.86,y*(f?.98:1),1.06+sin(a)*L*.96]},null,{flip:!f}))
+ const col=M('canvas','#24392c'),n=[9,5,3][m.q],fan=f=>m.with(col,()=>m.grid(n,9,(i,j)=>{const t=i/(n-1),a=mix(32,192,t)*PI/180,y=[.34,.335,.3,.17,0,-.17,-.3,-.335,-.34][j],e=j===0||j===8,L=(mix(1.0,.60,smooth(.35,1,t))+(i&1?.012:-.012)-(f?.014:0))*(1-.05*(y/.335)**4)*(e?.62:1);return [-.86+cos(a)*L*.86,y*(f?.98:1),1.06+sin(a)*L*.96]},null,{flip:!f}))
  m.moves(11,0,0,0,()=>{fan(false);fan(true)})
  bearer(m,1.32,0,{top:'#2b3f5c',hands:[[.02,.33,.1],[.02,-.33,.1]]});m.moves(17,0,0,0,()=>figure(m,{x:-.62,z:.92,top:'#e9e6dc',legs:'#d9d6cc',lean:10,hat:'topee',turn:-24,reach:.12}))
  if(m.q<1)m.place({x:-.15,y:.375,z:.56},()=>{const b=M('chrome','#a8853a');m.with(b,()=>{m.lathe([[.042,0],[.042,.03],[.028,.036]],9);m.lathe([[.044,.100],[.034,.122],[.014,.148],[0,.152]],9);m.tube([[0,-.09,.02],[0,-.03,.02]],.008,4)});m.with(M('lamp','#ffd9a0'),()=>m.lathe([[.030,.034],[.030,.102]],9))})
@@ -601,7 +603,7 @@ OLD.chair=m=>{ // two bearers, one passenger under a light roof
 }
 OLD.handcart=m=>{
  for(const s of [1,-1])wheel(m,-.15,s*.52,.38,.05,{style:'spokes',hub:'#4a3322'});m.with(M('wood','#6b4c2e'),()=>{for(const s of [1,-1])m.tube([[-1.25,s*.36,.56],[.9,s*.36,.58],[1.75,s*.30,.92]],.03,m.q?4:6);if(m.q<2)for(let i=0;i<8;i++)m.box(-1.2+i*.26,-.45,.60,-1.0+i*.26,.45,.625);else m.box(-1.2,-.45,.6,.82,.45,.63)});m.with(M('iron','#2b2b2c'),()=>m.tube([[-.15,-.5,.38],[-.15,.5,.38]],.02,4))
- const c=M('canvas','#b39a6c');m.with(c,()=>{for(const [x,y,z,a] of [[-.85,.2,.63,3],[-.85,-.22,.63,-5],[-.2,.2,.63,-4],[-.2,-.2,.63,6],[.4,.05,.63,88],[-.55,0,.83,8],[.05,.05,.83,-7]])m.place({x,y,z,yaw:a},()=>m.stack([[0,0,0,.27,.17],[0,0,.05,.31,.21],[0,0,.15,.31,.21],[0,0,.21,.24,.15]],m.q?5:9))});bearer(m,1.42,0,{top:'#5b5f63',hands:[[.12,.3,.06],[.12,-.3,.06]],lean:-14})
+ m.with(M('straw','#a08b66'),()=>[[-.85,.2,.63,3],[-.85,-.22,.63,-5],[-.2,.2,.63,-4],[-.2,-.2,.63,6],[.4,.05,.63,88],[-.55,0,.83,8],[.05,.05,.83,-7]].forEach(([x,y,z,a],i)=>m.place({x,y,z,yaw:a},()=>m.q>1?m.stack([[0,0,0,.27,.17],[0,0,.05,.31,.21],[0,0,.15,.31,.21],[0,0,.21,.24,.15]],5):sack(m,i))));bearer(m,1.42,0,{top:'#5b5f63',hands:[[.12,.3,.06],[.12,-.3,.06]],lean:-14})
 }
 // Motorcycle or scooter with rider: option 11 a full helmet with a visor, else a basin of the 1950s.
 OLD.moto=m=>{
@@ -981,13 +983,16 @@ void motion(inout vec3 p,inout vec3 n){
  if(f>9.5&&f<29.5&&mod(floor(iD.w/exp2(f-10.)),2.)<.5||f>29.5&&seat(f)>iE.y)p=vec3(0.,.3,0.);
 }
 `
+// Head lamps by the age of the car: weak yellow bulbs until the fifties, halogen in the nineties, white light today.
+const LAMPS=`vec3 beamTint(float age){return mix(mix(vec3(1.,.70,.40),vec3(1.,.86,.68),smoothstep(.72,.86,age)),vec3(.92,.96,1.),smoothstep(.88,1.,age));}float beamPower(float age){return mix(.3,1.,smoothstep(.45,.95,age));}
+`
 const SURFACE=CODES+`uniform sampler2D tArt;in vec3 vL,vLamp;flat in vec4 vA,vB,vC,vD,vE;
 vec4 art(vec2 u){vec4 t=texture(tArt,u,uBias);t.rgb/=max(t.a,.001);return t;}
 vec4 cell(vec2 o,vec2 d,float cols,float i,vec2 u){i=floor(i+.5);vec2 c=vec2(mod(i,cols),floor(i/cols));return art(o+(c+clamp(u,.01,.99))*d);}
 // Lettering keeps its shape close by; far away thin strokes are dithered, which the temporal filter turns into smooth print.
 void cut(float a,vec2 u){float k=sat(length(pxOf(u))*float(textureSize(tArt,0).x)-.9),h=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+uScene.w*.61803399);if(a<mix(.5,.12+.76*h,min(k,1.)))discard;}
 // Cabin light: yellow bulbs in the old cars, whiter tubes and diodes later.
-vec3 cabin(){return mix(vec3(1.,.80,.55),vec3(1.,.92,.78),sat(vE.w*2.-1.))*vE.z;}
+${LAMPS}vec3 cabin(){return mix(vec3(1.,.80,.55),vec3(1.,.92,.78),sat(vE.w*2.-1.))*vE.z;}
 // What a surface is folded or embossed by, as a height in metres, turned into a normal.
 vec3 relief(vec3 N,vec2 h){vec3 a=dFdx(vP),b=dFdy(vP),r=cross(b,N),t=cross(N,a);float k=dot(a,r);return normalize(abs(k)*N-sign(k)*(h.x*r+h.y*t));}
 vec3 relief(vec3 N,float h){return relief(N,vec2(dFdx(h),dFdy(h)));} // for what is soft: of edges finer than a few pixels it misses every second block of pixels
@@ -1107,12 +1112,21 @@ void surface(inout Surf s){
    s.alb*=1.-f*D*(.42*hair(l,.0022)*step(.012,abs(y))*step(abs(y),.098)+.30*hair(y-.017,.0010)*step(l,0.)+.55*(1.-smoothstep(.0045-k,.0045+k,length(vec2(y,mod(z+.012,.088)-.044))))*step(l,-.01)+.22*hair(max(abs(y-.082)-.036,abs(z-.350)-.042),.0010));
    s.n=relief(s.n,.0022*f*D*smoothstep(-.001,.001,l)*step(abs(y),.098));s.ao*=(1.-.45*smoothstep(.115,.165,abs(y))*smoothstep(.52,.43,z))*(1.-.40*smoothstep(.545,.60,z));}}
  else if(m==K_SKIN){s.alb=t*(.94+.12*vnoise(vL.xy*40.+vL.z*23.));s.rough=.5;s.f0=.03;
-  if(own){float y=(o.x-.5)*.49,a=abs(y),z=o.y,w=max(pxOf(y),pxOf(z)),D=smoothstep(.0085,.0030,w),B=smoothstep(.030,.014,w)*step(a,.075);
-   s.alb*=1.-B*(mix(.42,.20,D)*exp(-sq((a-.030)/.0165)-sq((z-.120)/.0115))+.22*exp(-sq(a/.016)-sq((z-.064)/.008))+.26*smoothstep(.022,.0,z));
-   s.alb*=mix(vec3(1.),vec3(.72,.44,.42),B*mix(.55,.9,D)*exp(-sq(a/.021)-sq((z-.045)/.0068)));
+  if(own){float hat=floor(o.y*.5+.25),y=(o.x-.5)*.49,a=abs(y),z=o.y-2.*hat,w=max(pxOf(y),pxOf(z)),D=smoothstep(.0085,.0030,w),B=smoothstep(.030,.014,w)*step(a,.075);
+   // shade in the sockets, beside and under the nose, under lip, cheekbone and chin: it makes the face from as far as one can tell a head
+   s.alb*=1.-B*(mix(.42,.20,D)*exp(-sq((a-.030)/.0165)-sq((z-.120)/.0115))+.24*exp(-sq((a-.0155)/.0065)-sq((z-.090)/.027))+.34*exp(-sq(a/.0155)-sq((z-.0612)/.0064))+.18*exp(-sq(a/.0185)-sq((z-.0325)/.0058))+.08*exp(-sq((a-.050)/.0150)-sq((z-.054)/.020))+.14*smoothstep(.022,.0,z));
+   s.alb*=mix(vec3(1.),vec3(.66,.42,.40),B*mix(.60,.9,D)*exp(-sq(a/.021)-sq((z-.0455)/.0066)));
    s.alb=mix(s.alb,vec3(.018,.013,.011),D*.85*max(smoothstep(.0045,.0022,abs(z-.139+.10*(a-.030)*step(.03,a)))*smoothstep(.022,.014,abs(a-.031)),smoothstep(.0050,.0026,abs(z-.1195))*smoothstep(.016,.010,abs(a-.0305))));
    s.alb*=mix(vec3(1.),vec3(1.05,.93,.90),B*exp(-sq((a-.044)/.02)-sq((z-.085)/.02)));
-   float e=length(vec2((a-.124-.12*(z-.096))/.016,(z-.096)/.031));s.alb*=1.-smoothstep(.026,.010,w)*(.36*smoothstep(.80,.35,e)+.40*smoothstep(.26,.0,abs(e-1.14))*step(.114,a));}}
+   float e=length(vec2((a-.124-.12*(z-.096))/.016,(z-.096)/.031));s.alb*=1.-smoothstep(.026,.010,w)*(.36*smoothstep(.80,.35,e)+.40*smoothstep(.26,.0,abs(e-1.14))*step(.114,a));
+   if(hat>.5){float h=hat<1.5?1.:smoothstep(.055,.085,z);s.sun*=1.-.94*h;s.ao*=1.-.12*h*smoothstep(.04,.16,z);}}}
+ else if(m==K_STRAW){s.rough=.88;s.f0=.03;
+  if(o.y<1.){ // hat of split bamboo: strips running down from the crown, the rings that bind them, a bound rim
+   float q=o.x*46.,c=(.5-abs(fract(q)-.5))*o.y*.1366,g=(.5-abs(fract(o.y/.031)-.5))*.031;s.trans=.18;
+   s.alb=t*(.76+.28*hash12(vec2(floor(q),3.)))*(.84+.26*vnoise(vec2(o.x*60.,o.y*55.)))*(1.-.38*hair(c,.0011))*(1.-.30*hair(g,.0012))*(1.-.32*smoothstep(.254,.262,o.y))*(1.-.25*smoothstep(.07,.02,o.y));}
+  else{ // jute: creases that run out from the sewn ends, dust, one woven stripe
+   float u=(o.y-1.45)/.45,e=abs(u),a=o.x*16.,f=smoothstep(.25,.95,e)*fold(vec2(a,u*2.1+vB.w*9.))+.45*fold(vec2(a*.45,u*2.9+3.)),w=pxOf(vL.x)+pxOf(vL.y)+pxOf(vL.z);
+   s.alb=t*(.72+.34*vnoise(vL.xz*7.+vL.y*5.))*(.80+.30*f)*(1.-.42*smoothstep(.92,.97,e));s.alb=mix(s.alb,vec3(.055,.075,.13),.5*smoothstep(.022,.014,abs(o.x-.25))*(.6+.4*vnoise(vL.xz*90.)));s.n=relief(s.n,.011*f*smoothstep(.030,.008,w));}}
  else if(m==K_LEATHER){s.alb=t*(.9+.2*vnoise(vL.xz*20.));s.rough=.42;}
  else if(m==K_GLASS){ // windows of distant vehicles: a dark cabin seen through a reflection
   float in2=sat(.5-.5*dot(normalize(vec3(V.x,0.,V.z)),s.ng))*.4+.35,out2=0.,seat=0.,ceil2=0.;
@@ -1127,7 +1141,7 @@ void surface(inout Surf s){
   s.emit=irradiance(vec3(0.,1.,0.))*t*t*.055*in2*(.7+.6*vnoise(vL.xy*vec2(3.1,2.)+vB.w*9.))*(1.-.45*seat)+envSpec(vP,-V,.45)*sqrt(t)*.62*out2*(1.-.93*seat)
    +cabin()*(own?mix(.12,.035,out2)*(1.-.62*seat)+.30*ceil2:.085+.05*smoothstep(.35,.62,vnoise(vL.xy*vec2(3.7,2.6)+vB.w*31.)))*uEmit;}
  else if(m==K_LENS){s.alb=vec3(.55);s.rough=.08;s.f0=.3;}
- else if(m==K_HEAD){vec3 w=mix(vec3(1.,.66,.34),vec3(.92,.96,1.),sat(vE.w*1.6-.6));vec2 c=own?o*2.-1.:vec2(0.);float modern=step(.8,vE.w),frame=smoothstep(.80,.97,max(abs(c.x),abs(c.y)))*modern;vec4 b=bowl(s,V,c,nv,mix(24.,34.,modern));s.alb=vec3(.035);s.rough=.05;s.f0=.05;s.emit=b.rgb*mix(.16,.72,b.w)*(1.-.75*frame)+w*vD.z*(6.+90.*pow(nv,3.))*uEmit;}
+ else if(m==K_HEAD){vec3 w=beamTint(vE.w)*beamPower(vE.w);vec2 c=own?o*2.-1.:vec2(0.);float modern=step(.8,vE.w),frame=smoothstep(.80,.97,max(abs(c.x),abs(c.y)))*modern;vec4 b=bowl(s,V,c,nv,mix(24.,34.,modern));s.alb=vec3(.035);s.rough=.05;s.f0=.05;s.emit=b.rgb*mix(.16,.72,b.w)*(1.-.75*frame)+w*vD.z*(6.+90.*pow(nv,3.))*uEmit;}
  else if(m==K_TAIL){vec2 c=own?o*2.-1.:vec2(0.);s.alb=vec3(.26,.008,.007)*(1.-.7*smoothstep(.86,.98,max(abs(c.x),abs(c.y))));s.rough=.08;s.f0=.05;s.n=relief(s.n,.0016*sin(vL.y*230.)*smoothstep(1.6,.5,pxOf(vL.y*230.)));if(own)s.emit=vec3(.42,.012,.010)*bowl(s,V,c,nv,20.).rgb;s.emit+=vec3(1.,.035,.02)*(vD.z*.42+vC.z*mix(5.,1.7,night))*(.35+.65*nv)*(.75+.5*sin(vL.y*190.)*sin(vL.z*190.))*uEmit;}
  else if(m==K_AMBER){float side=vL.z<0.?1.:-1.;vec2 c=own?o*2.-1.:vec2(0.);s.alb=vec3(.50,.15,.012);s.rough=.10;s.f0=.05;if(own)s.emit=vec3(.55,.17,.015)*bowl(s,V,c,nv,20.).rgb;s.emit+=vec3(1.,.36,.03)*step(.5,side*vC.w)*9.*uEmit;}
  else if(m==K_LAMP){s.alb=vec3(.82,.80,.74);s.rough=.4;s.emit=cabin()*3.2*uEmit;}
@@ -1165,7 +1179,7 @@ const POOL_VERT=`in vec4 iC,iD,iE,iSize;out vec3 vP;out float vZ;flat out mat4 v
  float on=iD.z;vec3 lo=vec3(-iSize.x-.5-2.2*iD.z,-1.2,-iSize.y-.55-1.2*iE.z),hi=vec3(iSize.x+.5+15.*on,1.7,iSize.y+.55+1.2*iE.z);if(on>0.){lo.z-=2.2;hi.z+=2.2;}
  vec4 w=instanceMatrix*vec4(mix(lo,hi,position*.5+.5),1.);vP=w.xyz;mat3 r=mat3(instanceMatrix);mat3 b=transpose(r);vInv=mat4(vec4(b[0],0.),vec4(b[1],0.),vec4(b[2],0.),vec4(-b*instanceMatrix[3].xyz,1.));
  vD=iD;vC=iC;vE=iE;vS=iSize;vec4 v=viewMatrix*w;vZ=-v.z;gl_Position=projectionMatrix*v;}`
-const POOL_FRAG=`in vec3 vP;in float vZ;flat in mat4 vInv;flat in vec4 vD,vC,vE,vS;uniform vec3 uEmit;
+const POOL_FRAG=LAMPS+`in vec3 vP;in float vZ;flat in mat4 vInv;flat in vec4 vD,vC,vE,vS;uniform vec3 uEmit;
 #define AT(i,j) ((D+Dx*float(i)+Dy*float(j))*linDepth(texelFetch(tDepth,ivec2(gl_FragCoord.xy)+ivec2(i,j),0).r,uClip))
 void main(){
  float z=texelFetch(tDepth,ivec2(gl_FragCoord.xy),0).r,d=linDepth(z,uClip);vec3 D=(vP-cameraPosition)/max(vZ,.01),Dx=dFdx(D),Dy=dFdy(D),W=cameraPosition+D*d;if(z>=1.)discard;vec3 q=(vInv*vec4(W,1.)).xyz;if(q.y>1.7||q.y<-1.2)discard;
@@ -1176,7 +1190,7 @@ void main(){
  if(on>0.){ // dipped beams stay on the road: whatever stands upright or higher than a bumper, the side of the next car first of all, keeps its own colour.
   // Which way a surface faces is read from the nearer one of its two neighbours in the picture, along and across, so that nothing lights up along an edge.
   vec3 a=AT(1,0)-D*d,a2=D*d-AT(-1,0),h=AT(0,1)-D*d,h2=D*d-AT(0,-1),n=cross(dot(a,a)<dot(a2,a2)?a:a2,dot(h,h)<dot(h2,h2)?h:h2);
-  float lie=(1.-smoothstep(.16,.52,q.y))*smoothstep(.6,.9,n.y/max(length(n),1e-7)),f=q.x-vS.x+.2,b=-q.x-vS.x;if(f>0.){vec3 col=mix(vec3(1.,.66,.36),vec3(.92,.96,1.),sat(vE.w*1.6-.6));for(int i=0;i<2;i++){float y=(q.z-(i==0?1.:-1.)*vS.y*.66)/(.34+f*.19);c+=col*exp(-y*y*1.5)*smoothstep(.1,2.,f)*(1.-smoothstep(7.,14.8,f))*2.3/(1.+f*f*.07);}c*=vS.w*lie*(.66+.68*vnoise(W.xz*37.));}
+  float lie=(1.-smoothstep(.16,.52,q.y))*smoothstep(.6,.9,n.y/max(length(n),1e-7)),f=q.x-vS.x+.2,b=-q.x-vS.x;if(f>0.){vec3 col=beamTint(min(vE.w,vS.w+.4))*beamPower(vE.w);for(int i=0;i<2;i++){float y=(q.z-(i==0?1.:-1.)*vS.y*.66)/(.34+f*.19);c+=col*exp(-y*y*1.5)*smoothstep(.1,2.,f)*(1.-smoothstep(7.,14.8,f))*2.3/(1.+f*f*.07);}c*=vS.w*lie*(.66+.68*vnoise(W.xz*37.));}
   if(b>0.){vec2 u=vec2(abs(q.z)-vS.y*.6,b*1.2);c+=vec3(1.,.05,.03)*exp(-dot(u,u)*1.3)*(.16+1.3*vC.z)*lie;}
  }
  if(vE.z>0.&&vS.y>.9)c+=vec3(1.,.78,.5)*vE.z*.42*exp(-max(out2-.1,0.)*1.15)*step(0.,out2-.01)*(1.-smoothstep(.2,1.6,q.y));
@@ -1479,7 +1493,7 @@ export function build(ctx){
     K.put(l,e.v,e.s);if(e.seen&&l<3)pools.put(K,l)}
    for(const k in kinds)kinds[k].flush();pools.flush();mover.now();api.tris=sum
   }}
- for(const k in kinds)kinds[k].big=/^(tram|bus|dd|minibus)/.test(k);kinds.mixer.drum=true;for(const k of ['rickshaw','chair','handcart','moto'])kinds[k].shade=.6;for(const k of ['tram22','tram25','rickshaw','tourer20','saloon20'])kinds[k].beam=.35
+ for(const k in kinds)kinds[k].big=/^(tram|bus|dd|minibus)/.test(k);kinds.mixer.drum=true;for(const k of ['rickshaw','chair','handcart','moto'])kinds[k].shade=.6;for(const k of ['tram22','tram25','rickshaw'])kinds[k].beam=.35
  // The first period is worked out now, the others a little at a time while the page is idle, nearest first, or at the latest when they are first shown.
  let near=eraOf(opts.p??0);simulate(near);const idle=globalThis.requestIdleCallback||(f=>setTimeout(()=>{const t=performance.now();f({timeRemaining:()=>6-performance.now()+t})},50))
  const ahead=d=>{const [i]=ERAS.map((_,k)=>k).filter(k=>!sims[k]).sort((a,b)=>abs(a-near-.1)-abs(b-near-.1));if(i===undefined)return;const g=begun[i]||=work(i);while(!g.next().done&&d.timeRemaining()>3);idle(ahead)};idle(ahead)

@@ -6,8 +6,8 @@ import {LIGHT} from './light.js'
 import {DEPTH} from './glsl.js'
 import {tone} from './kit.js'
 const HEAD='precision highp float;precision highp int;precision highp sampler3D;precision highp sampler2DArray;precision highp samplerCube;\n'
-export const SOFT=DEPTH+`uniform highp sampler2D tDepth;uniform vec2 uClip;uniform vec4 uFog,uFog2;
-float ahead(float d,float k){float z=texelFetch(tDepth,ivec2(gl_FragCoord.xy),0).r;return z>=1.?1.:sat((linDepth(z,uClip)-d)/k);}
+export const SOFT=DEPTH+`uniform highp sampler2D tDepth;uniform vec2 uClip;uniform vec4 uFog,uFog2;uniform vec2 uPart; // how much smaller the light pass is than the picture drawn on
+float ahead(float d,float k){float z=texelFetch(tDepth,ivec2(gl_FragCoord.xy*uPart),0).r;return z>=1.?1.:sat((linDepth(z,uClip)-d)/k);}
 float hazeLeft(vec3 p){vec3 v=p-cameraPosition;float t=length(v),k=uFog.y,a=exp(-clamp((cameraPosition.y-uFog.z)*k,-8.,40.)),z=v.y*k;return exp(-(uFog.x*a*t*(abs(z)<1e-3?1.-z*.5:(1.-exp(-clamp(z,-30.,60.)))/z)+uFog2.x*t));}
 `
 // A transparent material that already knows the light, the haze and the scene depth. veil: it drifts through the picture, so the smoothing from picture to picture must not hold on to it.
@@ -58,15 +58,29 @@ void main(){
  set strength(v){this.u.uLife.value.w=v;this.mesh.visible=v>.001}
  get strength(){return this.u.uLife.value.w}
 }
-// Rain that travels with the camera, streaked by its own speed.
+// Ropes that hang from cranes, hoists and roofs, upright in the group that carries them. One thinner than a point of the picture would break up
+// into beads: from there on it is laid over the picture, a point wide and as faint as the true rope. (The wires of the streets do the same.)
+export const ROPE='uniform float uThick,uLow;void surface(inout Surf s){if(uThick*1.62<distance(vP,cameraPosition)*uLow)discard;tableSurface(s,vM,vUv,vP,vTint.rgb*vTint.rgb);}'
+export function farRopes(engine,group,parts,r,colour=[.1,.105,.11]){ // parts: [x, y, foot, head] in metres of the site
+ const P=[],N=[],I=[];for(const [x,y,a,b] of parts){const i=P.length/3;for(const z of [a,b])for(let k=0;k<3;k++){const w=k/3*2*Math.PI;P.push(x,z,-y);N.push(Math.cos(w),0,Math.sin(w))}for(let k=0;k<3;k++){const c=i+(k+1)%3;I.push(i+k,i+k+3,c+3,i+k,c+3,c)}}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array(P),3));g.setAttribute('normal',new T.BufferAttribute(new Float32Array(N),3));g.setIndex(I)
+ const m=new T.Mesh(g,fxMaterial(engine,{name:'far ropes',uniforms:{uThick:U(r),uRope:U(new T.Vector3(...colour))},side:T.BackSide,vertexShader:`out vec3 vP;out float vD;uniform float uThick,uLow;
+void main(){vP=(modelMatrix*vec4(position,1.)).xyz;vP+=normalize(mat3(modelMatrix)*normal)*max(uThick,distance(vP,cameraPosition)*uLow*.617);vec4 v=viewMatrix*vec4(vP,1.);vD=-v.z;gl_Position=projectionMatrix*v;}`,
+  fragmentShader:`in vec3 vP;in float vD;uniform float uThick,uPix,uLow;uniform vec3 uRope;void main(){float d=distance(vP,cameraPosition),c=uThick/(d*uPix*.5);if(uThick*1.62>=d*uLow||vD<.1)discard;
+ float a=min(1.,.81*max(min(1.,max(c*1.6,.22)),c)*uPix/uLow)*ahead(vD,.1)*hazeLeft(vP);if(a<.004)discard;oColor=vec4(uRope*(.5*(irradiance(vec3(0.,1.,0.))+irradiance(vec3(0.,-1.,0.)))+uSunCol*.1+lamps(vP,vec3(0.,1.,0.))*.4)*a,a);}`}))
+ m.name='far ropes';m.frustumCulled=false;m.matrixAutoUpdate=false;m.onBeforeRender=()=>m.matrixWorld.copy(group.matrixWorld);engine.fx.add(m)
+ engine.hooks?.push(()=>{let on=true;for(let q=group;q;q=q.parent)on&&=q.visible;m.visible=on})
+}
+// Rain that travels with the camera, streaked by its own speed. It is laid over the finished picture: as fine as the screen, and nothing of it stays behind.
 export class Rain{
- constructor(engine,{count=5200,box=30,parent=engine.fx}={}){
-  this.u={uRainBox:U(new T.Vector4(box,box*.7,1,0)),uSlant:U(new T.Vector3(.14,-1,.08)),uPic:engine.post.taa.u.uSize}
-  const m=fxMaterial(engine,{name:'rain',veil:true,uniforms:this.u,vertexShader:`in vec4 aSeed;out vec2 q;out float vA,vD;out vec3 vP;uniform vec4 uRainBox,uPic;uniform vec3 uSlant; // uPic.y: lines of the picture
-void main(){vec3 b=uRainBox.xyx,v=uSlant*(8.6+aSeed.w*2.6),c=cameraPosition;vec3 p=mod(aSeed.xwy*b*vec3(1.,3.7,1.)+vec3(0.,aSeed.y*b.y,0.)+v*uTime-c,b)+c-b*.5;
- vec4 a=viewMatrix*vec4(p,1.);vec3 d=mat3(viewMatrix)*v;vec2 e=normalize(d.xy+1e-5);float l=.17+.12*aSeed.x,thin=.0022+.0009*-a.z*.35,wide=max(thin,-a.z*1.8/(projectionMatrix[1][1]*uPic.y));a.xy+=e*position.y*l+vec2(-e.y,e.x)*position.x*wide; // thinner than a pixel it would fall apart into beads: it is drawn wider and fainter instead
- q=position.xy;vD=-a.z;vA=thin/wide*step(aSeed.z,uRainBox.z)*smoothstep(b.x*.5,b.x*.28,length(p.xz-c.xz));vP=p;gl_Position=projectionMatrix*a;}`,
-  fragmentShader:`in vec2 q;in float vA,vD;in vec3 vP;void main(){float a=(1.-q.x*q.x)*(1.-q.y*q.y)*vA*.30*ahead(vD,.1);if(a<.004||vD<.4)discard;vec3 V=normalize(cameraPosition-vP);
+ constructor(engine,{count=8000,box=34,parent=engine.fall}={}){
+  this.u={uRainBox:U(new T.Vector4(box,box*.8,1,0)),uSlant:U(new T.Vector3(.14,-1,.08)),uPic:engine.post.taa.u.uSize,uPart:engine.post.part}
+  const m=fxMaterial(engine,{name:'rain',uniforms:this.u,vertexShader:`in vec4 aSeed;out vec2 q;out float vA,vD;out vec3 vP;uniform vec4 uRainBox,uPic;uniform vec3 uSlant; // uPic.w: lines of the picture
+void main(){float lens=projectionMatrix[1][1];vec3 b=uRainBox.xyx*(lens>2.57?2.:1.),v=uSlant*(8.6+aSeed.z*2.6),c=cameraPosition-vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2])*b.x*.4; // the rain that is seen lies before the camera, further off for a longer lens: in one step, for a box that grew with the lens would carry every drop along faster than it falls
+ vec3 p=mod(aSeed.xwy*b*vec3(1.,3.7,1.)+vec3(0.,aSeed.y*b.y,0.)+v*uTime-c,b)+c-b*.5;
+ vec4 a=viewMatrix*vec4(p,1.);vec3 d=mat3(viewMatrix)*v;vec2 e=normalize(d.xy+1e-5);float l=.17+.12*aSeed.x,thin=.0022+.0009*-a.z*.35,wide=max(thin,-a.z*1.8/(lens*uPic.w));a.xy+=e*position.y*l+vec2(-e.y,e.x)*position.x*wide; // thinner than a pixel it would fall apart into beads: it is drawn wider and fainter instead
+ q=position.xy;vD=-a.z;vA=thin/wide*step(aSeed.z,uRainBox.z)*smoothstep(b.x*.5,b.x*.28,length(p.xz-c.xz))*smoothstep(.1,1.,vD/(3.6*lens));vP=p;gl_Position=projectionMatrix*a;}`,
+  fragmentShader:`in vec2 q;in float vA,vD;in vec3 vP;void main(){float a=(1.-q.x*q.x)*(1.-q.y*q.y)*vA*.24*ahead(vD,.1);if(a<.003||vD<.4)discard;vec3 V=normalize(cameraPosition-vP);
  vec3 c=irradiance(vec3(0.,1.,0.))*1.1+irradiance(-V)*.5+uSunCol*(.02+.06*pow(max(0.,dot(-V,uSunDir)),4.))+lamps(vP,vec3(0.,1.,0.))*.55+vec3(uFog2.w)*.6;oColor=vec4(c*a,a*.55);}`})
   this.mesh=new T.Mesh(quad(count,11),m);this.mesh.name='rain';this.mesh.frustumCulled=false;this.mesh.visible=false;parent.add(this.mesh)
  }

@@ -37,7 +37,7 @@ vec3 toSRGB(vec3 c){return mix(c*12.92,1.055*pow(max(c,vec3(1e-6)),vec3(1./2.4))
 const AT=new T.Vector3(),FW=new T.Vector3(),ROT=new T.Matrix4()
 export class Post{
  constructor(r,{atmo,clouds,shadows,probe,blue,shared,tier}){
-  Object.assign(this,{r,atmo,clouds,shadows,probe,blue,shared,tier});this.frame=0;this.still=0;this.valid=false;this.movers=[]
+  Object.assign(this,{r,atmo,clouds,shadows,probe,blue,shared,tier});this.frame=0;this.still=0;this.valid=false;this.movers=[];this.built=[]
   this.invP=U(new T.Matrix4());this.P=U(new T.Matrix4());this.V=U(new T.Matrix4());this.invVP=U(new T.Matrix4());this.eye=U(new T.Vector3())
   this.prevVP=new T.Matrix4();this.prevRot=new T.Matrix4();this.curVP=new T.Matrix4();this.reproj=U(new T.Matrix4());this.jit=new T.Vector2()
   // Light, then direction and roughness, then how far things have moved on the screen by themselves since the last picture, and whether they are alive
@@ -132,36 +132,47 @@ export class Post{
   // in one of full size. First the memory: what the last picture knew of every point, as its mean brightness, how much that wavers, how far
   // away it was, and how far it can be trusted; beside it, by how much the point has moved across the screen, its own speed together with its kind
   // (64: walks or drives, 128: moves and nobody knows how, 192: sky), and its mean brightness in the last few pictures only.
-  this.mA=target(4,4,{count:2});this.mB=target(4,4,{count:2})
-  this.memo=new Pass('memory',COMMON+DEPTH+`uniform sampler2D tCur,tDepth,tMove,tOld,tWay,tHist,tCloud,tDrift;uniform mat4 uReproj;uniform vec2 uClip;uniform float uPace;uniform vec4 uKeep; // this step of the clouds against the last one | exposure, valid, gain of trust in one picture, clouds: 1 how they move is known, 2 they race over the dome
+  const known=()=>{const t=target(4,4,{count:3});t.textures[2].format=T.RGFormat;return t};this.mA=known();this.mB=known()
+  this.memo=new Pass('memory',COMMON+DEPTH+`uniform sampler2D tCur,tDepth,tMove,tOld,tWay,tSpan,tHist,tCloud,tDrift;uniform mat4 uReproj;uniform vec2 uClip;uniform float uPace;uniform vec4 uKeep; // this step of the clouds against the last one | exposure, valid, gain of trust in one picture, clouds: 1 how they move is known, 2 they race over the dome
    void main(){
-    ivec2 p=ivec2(gl_FragCoord.xy),top=textureSize(tDepth,0)-1,at=p;float best=2.,deep=0.,m=0.,m2=0.;
-    for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ivec2 q=clamp(p+ivec2(x,y),ivec2(0),top);float d=texelFetch(tDepth,q,0).r,l=lum(texelFetch(tCur,q,0).rgb)*uKeep.x;if(d<best){best=d;at=q;}deep=max(deep,d);l/=1.+l;m+=l;m2+=l*l;}
-    m/=9.;float wide=sqrt(max(m2/9.-m*m,0.)),z=linDepth(best,uClip),zf=linDepth(deep,uClip);
-    vec4 q=uReproj*vec4(vec3(vUv,best)*2.-1.,1.);vec4 way=texelFetch(tMove,at,0);vec2 own=way.xy;bool wild=own.x>30.,live=way.z>.5; // moves, but nobody knows how | walks or drives by itself
-    vec2 by=vUv-(q.xy/q.w*.5+.5);float rest=best<1.?1.-smoothstep(.02,.2,length(by*vec2(top+1))):0.;by+=wild?vec2(0.):own;
+    ivec2 p=ivec2(gl_FragCoord.xy),top=textureSize(tDepth,0)-1,at=p;float best=2.,deep=0.,m=0.,m2=0.,far[9],lit[9];int i=0;
+    for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ivec2 q=clamp(p+ivec2(x,y),ivec2(0),top);float d=texelFetch(tDepth,q,0).r;vec3 c=texelFetch(tCur,q,0).rgb*uKeep.x;float l=lum(c);if(d<best){best=d;at=q;}deep=max(deep,d);l/=1.+l;m+=l;m2+=l*l;far[i]=d;lit[i++]=dot(c,vec3(.25,.5,.25))/(1.+max(c.r,max(c.g,c.b)));}
+    m/=9.;float wide=sqrt(max(m2/9.-m*m,0.)),z=linDepth(best,uClip),zf=linDepth(deep,uClip);vec2 span=vec2(9.,0.); // how dark and how bright the thing itself is
+    for(i=0;i<9;i++)if(best>=1.||linDepth(far[i],uClip)<z*1.02+.04)span=vec2(min(span.x,lit[i]),max(span.y,lit[i]));else lit[i]=-1.;
+    vec4 q=uReproj*vec4(vec3(vUv,best)*2.-1.,1.);vec4 way=texelFetch(tMove,at,0);vec2 own=way.xy;bool wild=own.x>30.,live=way.z>.5,young=way.z>.1&&!live; // was not there before, or nobody knows how it moves | walks or drives by itself | a part of a building on its way to its place
+    vec2 by=vUv-(q.xy/(abs(q.w)<1e-6?1e-6:q.w)*.5+.5);float rest=best<1.?1.-smoothstep(.02,.2,length(by*vec2(top+1))):0.;by+=wild?vec2(0.):own;
     // Nothing but sky: clouds go their own way, and what is close to one goes with it
     if(best>=1.){if(uKeep.w>1.5)wild=true;else if(uKeep.w>.5){float thick=.03;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ivec2 q=clamp(p+ivec2(x,y),ivec2(0),top);float k=1.-texelFetch(tCloud,q,0).a;if(k>thick){thick=k;own=texelFetch(tDrift,q,0).ba;}}by+=own;}}
-    vec2 h=vUv-by;float go=min(best<1.&&wild?0.:length(own*vec2(top)),60.),kind=go+(best>=1.?192.:wild?128.:live?64.:0.);o1=vec4(by,kind,m);oColor=vec4(m,0.,z,0.);
+    by=clamp(by,-9.,9.);vec2 h=vUv-by;float go=min(best<1.&&wild?0.:length(own*vec2(top)),60.),kind=go+(best>=1.?192.:wild?128.:live?64.:0.);o1=vec4(by,kind,m);oColor=vec4(m,0.,z,0.);
+    bool tight=best<1.&&(uKeep.w>1.5||go>.3||young);o2.xy=tight?span:OPEN(span);
     if(uKeep.y<.5||any(lessThan(h,vec2(0.)))||any(greaterThan(h,vec2(1.))))return;
+    if(wild&&best<1.){oColor.a=-2.;return;}
     // Where something else stood before, what was remembered belongs to that; and the cloud that hid this sky has moved on. Somebody who
     // stood there is something else as well, however close to what is there now; and where people and cars have been, nothing of them may stay behind.
-    float ze=q.w*z,lim=ze*(.02+abs(own.x)+abs(own.y))+(zf-z)*.7+.04,ws=0.,gone=0.,few=0.,all=0.,fall=0.;vec2 f=h*vec2(top+1)-.5;ivec2 j=ivec2(floor(f));f-=vec2(j);vec4 old=vec4(0.),any4=old;
-    for(int k=0;k<4;k++){ivec2 o=ivec2(k&1,k>>1),c=clamp(j+o,ivec2(0),top);vec4 v=texelFetch(tOld,c,0);
-     vec4 u=texelFetch(tWay,c,0);float was=mod(u.b,64.);bool lived=floor(u.b/64.)==1.;float w=(o.x==1?f.x:1.-f.x)*(o.y==1?f.y:1.-f.y)+1e-4;any4+=v*w;fall+=u.a*w;all+=w;
-     if(abs(v.b-ze)<=lim&&(best<1.?lived==live||max(was,go)<.3:abs(was*uPace-go)<=.8+.35*go)){old+=v*w;few+=u.a*w;ws+=w;}else if(lived&&was>.3&&v.b<(best<1.?ze+lim:ze-lim))gone+=w;}
-    if(ws<=gone){if(gone>0.)oColor.a=-1.;return;}old/=ws;few/=ws;float share=min(1.,ws*2.);
+    float ze=q.w*z,lim=ze*(.02+abs(own.x)+abs(own.y))+(zf-z)*.7+.04,ws=0.,gone=0.,few=0.,all=0.,fall=0.;vec2 f=h*vec2(top+1)-.5;ivec2 j=ivec2(floor(f));f-=vec2(j);vec4 old=vec4(0.),any4=old;vec2 been=vec2(0.),both=vec2(9.,0.);
+    for(int k=0;k<4;k++){ivec2 o=ivec2(k&1,k>>1),c=clamp(j+o,ivec2(0),top);vec4 v=texelFetch(tOld,c,0);v.a=max(v.a,0.);vec2 r=texelFetch(tSpan,c,0).xy;r=vec2(abs(r.x),r.y>1.5?r.y-2.:r.y);
+     vec4 u=texelFetch(tWay,c,0);float was=mod(u.b,64.);bool lived=floor(u.b/64.)==1.;float w=(o.x==1?f.x:1.-f.x)*(o.y==1?f.y:1.-f.y)+1e-4;any4+=v*w;fall+=u.a*w;all+=w;both=vec2(min(both.x,r.x),max(both.y,r.y));
+     if(abs(v.b-ze)<=lim&&(best<1.?lived==live||max(was,go)<.3:abs(was*uPace-go)<=.8+.35*go)){old+=v*w;few+=u.a*w;been+=r*w;ws+=w;}else if(lived&&was>.3&&v.b<(best<1.?ze+lim:ze-lim))gone+=w;}
+    if(ws<=gone){if(gone>0.)oColor.a=-1.;return;}old/=ws;few/=ws;been/=ws;float share=min(1.,ws*2.);
     // With the camera at rest the outline of a thing belongs now to it and now to what is behind: one memory for both, or it would flicker
-    if(!live&&gone==0.){old=mix(old,any4/all,rest);few=mix(few,fall/all,rest);share=mix(share,1.,rest);}
+    if(!live&&gone==0.){old=mix(old,any4/all,rest);few=mix(few,fall/all,rest);share=mix(share,1.,rest);been=mix(been,both,rest);}
+    // The light on a thing changes: a shadow passes, headlights sweep over the road. The mean of nine points notices that late. As soon as the
+    // point itself and two more are darker or brighter than all the thing has been lately, nothing of it may stay. This is for a camera at rest
+    // and for flat ground and walls: leaves, wires and bars change with every shift of the grid, and that is no news.
+    bool flat9=rest>.98&&abs(far[3]+far[5]-2.*far[4])+abs(far[1]+far[7]-2.*far[4])<.003*(1.-far[4]);
+    if(flat9&&lit[4]>=0.){float low=been.x*(1.-NEWS)-.003,high=been.y*(1.+NEWS)+.003;int n=0;bool dark=lit[4]<low;if(dark||lit[4]>high){for(i=0;i<9;i++)if(lit[i]>=0.&&(dark?lit[i]<low:lit[i]>high))n++;if(n>MANY){oColor.a=-2.;return;}}}
+    span=vec2(min(span.x,mix(been.x,span.x,.18)),max(span.y,mix(been.y,span.y,.18)));o2.xy=tight?span:OPEN(span);
     // A brightness that leaves its usual range is news, such as a passing shadow. So is one that stays away from it: a thin line comes and goes, and
     // the mean of the last few pictures keeps close to that of many (not so in the sky, where clouds change all the time). News is no wavering, or the
     // shadow would be excused for a while after it has passed. With the camera at rest it is also held against what the picture itself still
     // shows there, until the two agree.
     float seen=0.;for(int k=0;k<4;k++){float l=lum(textureLod(tHist,h+(vec2(k&1,k>>1)-.5)*1.6/vec2(top+1),0.).rgb)*uKeep.x;seen+=.25*l/(1.+l);}
     float usual=sqrt(max(old.g,0.))+mix(.008+.03*old.r+.35*wide,.002+.045*old.r+.7*wide,rest),d=m-few,late=mix(few,m,.35),jump=wild?1.:max(smoothstep(2.,4.5,abs(m-old.r)/usual),best<1.?smoothstep(.9,1.25,max(abs(late-mix(old.r,m,.1)),rest*abs(late-seen))/usual):0.);
-    o1.w=mix(few,m,mix(.35,1.,jump));oColor=vec4(mix(old.r,m,mix(.1,1.,jump)),mix(old.g,min(d*d,4.*usual*usual+1.-rest),.08)*(1.-.9*jump),z,min(1.,old.a+uKeep.z)*(1.-jump)*share); // trusted as far as it is the same thing
+    // Light that keeps changing without being news, such as headlights that come nearer: what is older counts less, evenly over the whole place.
+    float drift=flat9?smoothstep(DRIFT,abs(late-old.r)/(usual+2.*sqrt(max(old.g,0.)))):0.;
+    o1.w=mix(few,m,mix(.35,1.,jump));oColor=vec4(mix(old.r,m,mix(.1,1.,jump)),mix(old.g,min(d*d,4.*usual*usual+1.-rest),.08)*(1.-.9*jump),z,min(young?.34:1.,old.a+uKeep.z)*(1.-jump)*(1.-LOSS*drift)*share); // trusted as far as it is the same thing
     if(best>=1.)oColor.g*=1.-smoothstep(.3,1.5,go); // the rim of a racing cloud wavers; that must not excuse a white trail
-   }`,{tCur:U(this.hdr.texture),tDepth,tMove:U(this.gRT.textures[2]),tOld:U(null),tWay:U(null),tHist:U(null),tCloud:U(null),tDrift:U(null),uReproj:this.reproj,uClip:this.aoBlur.u.uClip,uPace:U(1),uKeep:U(new T.Vector4())},{outputs:2})
+   }`,{tCur:U(this.hdr.texture),tDepth,tMove:U(this.gRT.textures[2]),tOld:U(null),tWay:U(null),tSpan:U(null),tHist:U(null),tCloud:U(null),tDrift:U(null),uReproj:this.reproj,uClip:this.aoBlur.u.uClip,uPace:U(1),uKeep:U(new T.Vector4())},{outputs:3,defines:{NEWS:'.2',MANY:'5',DRIFT:'.2,.6',LOSS:'.8','OPEN(s)':'vec2(-(s).x-1e-4,(s).y+2.)'}})
   // Then the picture of full size. Its fourth value counts how much each point has been given so far.
   const kept=()=>{const t=target(4,4,{count:2});t.textures[1].format=T.RGFormat;return t}
   this.hA=kept();this.hB=kept();this.steadyRT=target(4,4);this.steadyOld=target(4,4)
@@ -170,13 +181,15 @@ export class Post{
   const KEPT=`uniform sampler2D tHist,tOff;uniform vec4 uSize,uTaa; // sizes of the pictures and of the screen | exposure, valid, everything at rest
    vec3 tm(vec3 c){c*=uTaa.x;return c/(1.+max(c.r,max(c.g,c.b)));}vec3 un(vec3 c){c=max(c,vec3(0.));return min(c/max(1.-max(c.r,max(c.g,c.b)),1e-4)/uTaa.x,vec3(6e4));}
    vec3 smoothly(sampler2D t,vec2 uv){vec2 s=uSize.zw,px=1./s,p=uv*s,c=floor(p-.5)+.5,f=p-c,w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f),w12=w1+w2,o=w2/w12;
-    vec2 a=(c-1.)*px,b=(c+o)*px,d=(c+2.)*px;vec4 r=vec4(tm(textureLod(t,vec2(b.x,a.y),0.).rgb),1.)*(w12.x*w0.y)+vec4(tm(textureLod(t,vec2(a.x,b.y),0.).rgb),1.)*(w0.x*w12.y)+vec4(tm(textureLod(t,b,0.).rgb),1.)*(w12.x*w12.y)+vec4(tm(textureLod(t,vec2(d.x,b.y),0.).rgb),1.)*(w3.x*w12.y)+vec4(tm(textureLod(t,vec2(b.x,d.y),0.).rgb),1.)*(w12.x*w3.y);return max(r.rgb/r.a,vec3(0.));}
+    vec2 a=(c-1.)*px,b=(c+o)*px,d=(c+2.)*px;vec3 A=tm(textureLod(t,vec2(b.x,a.y),0.).rgb),B=tm(textureLod(t,vec2(a.x,b.y),0.).rgb),C=tm(textureLod(t,b,0.).rgb),D=tm(textureLod(t,vec2(d.x,b.y),0.).rgb),E=tm(textureLod(t,vec2(b.x,d.y),0.).rgb);
+    vec4 r=vec4(A,1.)*(w12.x*w0.y)+vec4(B,1.)*(w0.x*w12.y)+vec4(C,1.)*(w12.x*w12.y)+vec4(D,1.)*(w3.x*w12.y)+vec4(E,1.)*(w12.x*w3.y);
+    return clamp(r.rgb/r.a,vec3(0.),max(vec3(.9),max(C,max(max(A,B),max(D,E)))));} // beside a small bright lamp the curve would rise past white, and a lamp a hundred times too bright would flash in the glow
   `
-  this.taa=new Pass('temporal-aa',COMMON+KEPT+`uniform sampler2D tCur,tShown,tMemo,tBy;uniform vec4 uTune;uniform vec3 uMost;uniform vec2 uJit; // most to count when moving, calm, at rest
+  this.taa=new Pass('temporal-aa',COMMON+KEPT+`uniform sampler2D tCur,tShown,tMemo,tBy,tSpan;uniform vec4 uTune;uniform vec3 uMost;uniform vec2 uJit; // most to count when moving, calm, at rest
    vec3 ycc(vec3 c){return vec3(dot(c,vec3(.25,.5,.25)),dot(c,vec3(.5,0.,-.5)),dot(c,vec3(-.25,.5,-.25)));}vec3 rgb(vec3 c){float t=c.x-c.z;return vec3(t+c.y,c.x+c.z,t-c.y);}
    void main(){
     ivec2 at=ivec2(gl_FragCoord.xy),top=ivec2(uSize.xy)-1,end=ivec2(uSize.zw)-1;ivec2 low=clamp(ivec2(floor(vUv*uSize.xy)),ivec2(0),top);vec4 way=texelFetch(tBy,low,0);vec2 by=way.xy,h=vUv-by,r=vec2(0.);
-    bool fresh=uTaa.y<.5||texelFetch(tMemo,low,0).a<0.||any(lessThan(h,vec2(0.)))||any(greaterThan(h,vec2(1.)));vec3 H=vec3(0.);float n=0.,go=length(by*uSize.zw);
+    float age=texelFetch(tMemo,low,0).a;bool fresh=uTaa.y<.5||age<0.||any(lessThan(h,vec2(0.)))||any(greaterThan(h,vec2(1.)));vec3 H=vec3(0.);float n=0.,go=length(by*uSize.zw);
     if(uTaa.z>.5||go<.004){if(!fresh){vec4 k=texelFetch(tHist,at,0);vec2 o=texelFetch(tOff,at,0).xy;bool off=dot(o,o)>1e-5;H=tm(off?texelFetch(tShown,at,0).rgb:k.rgb);n=off?min(k.a,10.):k.a;}} // come to rest: back to the middle, once
     else if(uTaa.y>.5){ // the point that comes nearest; what comes into the picture joins the rows that are there
      vec2 q=h*uSize.zw;ivec2 j=clamp(ivec2(floor(q)),ivec2(0),end);r=vec2(j)+.5+texelFetch(tOff,j,0).xy-q;
@@ -184,19 +197,22 @@ export class Post{
      else{j=clamp(j-ivec2(floor(r+.5)),ivec2(0),end);r=vec2(j)+.5+texelFetch(tOff,j,0).xy-q;vec4 k=texelFetch(tHist,j,0);H=tm(k.rgb);n=k.a;
       if(max(abs(r.x),abs(r.y))>.65){r-=floor(r+.5);vec2 z=h+r/uSize.zw;fresh=any(lessThan(z,.5/uSize.zw))||any(greaterThan(z,1.-.5/uSize.zw));H=smoothly(tShown,z);if(way.b<192.)n=min(n,3.);}}} // none is near: a new one in the rows that are there, out of the picture shown last. It counts little, for that picture is softer than the points (clouds are soft themselves); beyond its outermost points everything is new
     vec2 g=(vUv+r/uSize.zw)*uSize.xy;ivec2 p=ivec2(floor(g));float fine=uSize.z*uSize.w/(uSize.x*uSize.y);
-    vec3 m=vec3(0.),m2=m,A=m,B=m;float a=0.,b=0.,veil=0.;
-    for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ivec2 q=p+ivec2(x,y);vec4 k=texelFetch(tCur,clamp(q,ivec2(0),top),0);vec3 s=ycc(tm(k.rgb));veil=max(veil,k.a);vec2 e=vec2(q)+.5-uJit-g;float d=dot(e,e),u=exp(-2.29*d),v=exp(-2.29*d*fine);
-     m+=s;m2+=s*s;A+=s*u;a+=u;B+=s*v;b+=v;}
-    A/=a;m/=9.;m2/=9.;o1=vec4(r,0.,0.);
-    if(fresh){oColor=vec4(un(rgb(A)),b);return;}
+    vec3 m=vec3(0.),m2=m,A=m,B=m,C=m;float a=0.,b=0.,e0=0.,veil=0.,lo=9.,hi=0.;
+    for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ivec2 q=p+ivec2(x,y);vec4 k=texelFetch(tCur,clamp(q,ivec2(0),top),0);vec3 s=ycc(tm(k.rgb));veil=max(veil,k.a);lo=min(lo,s.x);hi=max(hi,s.x);vec2 e=vec2(q)+.5-uJit-g;float d=dot(e,e),u=exp(-2.29*d),v=exp(-2.29*d*fine);
+     m+=s;m2+=s*s;A+=s*u;a+=u;B+=s*v;b+=v;u=exp(-.7*d);C+=s*u;e0+=u;}
+    A/=a;C/=e0;m/=9.;m2/=9.;o1=vec4(r,0.,0.);
+    if(age>-1.5&&(way.b>=128.||mod(way.b,64.)<.3))C=A; // a part that was put there just now, or that moves: better a little soft at first than a sprinkle of dots
+    if(fresh){oColor=vec4(un(rgb(C)),b);return;}
     vec4 M=textureLod(tMemo,vUv,0.);float t=max(M.a,0.)*(1.-smoothstep(.01,.10,veil)),calm=smoothstep(.3,1.,t)*(1.-smoothstep(.02,.3,go));H=ycc(H);
     if(uTaa.z>.5)n=min(n,uMost.z);
     else{ // what was seen before counts as far as it fits to what is seen around the point now
-     vec3 sg=sqrt(max(m2-m*m,vec3(0.)))*mix(uTune.x,mix(uTune.y,uTune.z,calm),t)+.0015+sqrt(max(M.g,0.))*smoothstep(.65,1.,t)*3.*(floor(way.b/64.)==1.?1.-smoothstep(.1,.6,mod(way.b,64.)):1.),v=H-m,k=abs(v/sg);H=m+v/max(1.,max(k.x,max(k.y,k.z)));
+     vec3 sg=sqrt(max(m2-m*m,vec3(0.)))*mix(uTune.x,mix(uTune.y,uTune.z,calm),t)+.0015+sqrt(max(M.g,0.))*smoothstep(.65,1.,t)*3.*(floor(way.b/64.)==1.?1.-smoothstep(.1,.6,mod(way.b,64.)):1.),v=H-m,k=abs(v/sg);v/=max(1.,max(k.x,max(k.y,k.z)));H=m+v;
+     // what moves, or stands before racing clouds, can be neither darker nor brighter than all that is seen now and all that it has been lately
+     vec2 been=texelFetch(tSpan,low,0).xy;if(been.x>=0.&&abs(v.x)>1e-4)H=m+v*clamp((clamp(H.x,min(lo,been.x)-.004,max(hi,been.y)+.004)-m.x)/v.x,0.,1.);
      n=min(n,mix(uMost.x,uMost.y,calm))*mix(uTune.w,1.,min(1.,t*3.));}
-    float full=smoothstep(0.,4.,n),w=mix(a,b,full);vec3 c=mix(A,B/max(b,1e-4),full*step(1e-3,b));
+    float full=smoothstep(0.,4.,n),w=mix(a,b,full);vec3 c=mix(mix(C,A,smoothstep(.5,3.,n)),B/max(b,1e-4),full*step(1e-3,b));
     oColor=vec4(un(rgb((H*n+c*w)/(n+w))),n+w);
-   }`,{tCur:U(this.hdr.texture),tHist:U(null),tOff:U(null),tShown:U(this.steadyRT.texture),tMemo:U(null),tBy:U(null),uSize:U(new T.Vector4()),uTaa:U(new T.Vector4()),uTune:U(new T.Vector4(1,2.5,4,.12)),uMost:U(new T.Vector3(14,26,110)),uJit:U(new T.Vector2())},{outputs:2})
+   }`,{tCur:U(this.hdr.texture),tHist:U(null),tOff:U(null),tShown:U(this.steadyRT.texture),tMemo:U(null),tBy:U(null),tSpan:U(null),uSize:U(new T.Vector4()),uTaa:U(new T.Vector4()),uTune:U(new T.Vector4(1,2.5,4,.12)),uMost:U(new T.Vector3(14,26,110)),uJit:U(new T.Vector2())},{outputs:2})
   // Where the rows of two movements meet, every neighbour lies elsewhere and is asked for its place; everywhere else all lie off by the same amount.
   this.steady=new Pass('set-straight',COMMON+KEPT+`uniform sampler2D tShown,tBy;float key(float x){x=abs(x);return x<1.?1.+x*x*(-2.5+1.5*x):x<2.?2.+x*(-4.+x*(2.5-.5*x)):0.;}
    void main(){
@@ -263,15 +279,17 @@ export class Post{
     c=c*(1.-uLook.w)+uLook.w*vec3(.035,.032,.03);c*=uFade;
     oColor=vec4(toSRGB(sat(c)),1.);
    }`,{tC:U(null),tBloom:U(null),tStreak:U(this.stB.texture),tHal:U(this.bu[2].texture),tFlare:U(this.flareRT.texture),tDepth,uLook:U(new T.Vector4(1,1,1,0)),uLook2:U(new T.Vector4()),uFl:U(new T.Vector4()),uBal:U(new T.Vector3(1,1,1)),uLift:U(new T.Vector3()),uGamma:U(new T.Vector3(1,1,1)),uGain:U(new T.Vector3(1,1,1)),uSunC:U(new T.Vector3()),uAspect:U(new T.Vector2()),uFade:U(1),uMono:U(0),uAdapt:U(0),tEye:U(null)},{defines:tier.chroma?{CHROMA:''}:{}})
-  this.heldRT=target(4,4,{type:T.UnsignedByteType});this.held=false;this.copy=new Pass('copy',COMMON+`uniform sampler2D tC;void main(){oColor=textureLod(tC,vUv,0.);}`,{tC:U(null)});this.copy2=new Pass('copy-memory',COMMON+`uniform sampler2D tC;void main(){oColor=textureLod(tC,vUv,0.);o1=vec4(0.);}`,{tC:U(null)},{outputs:2})
+  this.heldRT=target(4,4,{type:T.UnsignedByteType});this.held=false;this.part=U(new T.Vector2(1,1));this.copy=new Pass('copy',COMMON+`uniform sampler2D tC;void main(){oColor=textureLod(tC,vUv,0.);}`,{tC:U(null)});
+  // The memory is taken to its new size with all it knows of each point, or everything would pass for news in the next picture
+  this.copy2=new Pass('copy-memory',COMMON+`uniform sampler2D tC,tD,tE;uniform float uAll;void main(){oColor=textureLod(tC,vUv,0.);o1=vec4(0.);o2=vec4(0.,1.,0.,0.);if(uAll>.5){ivec2 p=ivec2(vUv*vec2(textureSize(tD,0)));o1=texelFetch(tD,p,0);o2=texelFetch(tE,p,0);}}`,{tC:U(null),tD:U(null),tE:U(null),uAll:U(0)},{outputs:3})
   this.out=new Pass('present',COMMON+`uniform sampler2D tC,tHeld,tBlue;uniform vec4 uOut; // sharpen, grain, frame, share of the held picture
-   void main(){ivec2 p=ivec2(gl_FragCoord.xy),top=textureSize(tC,0)-1;
-    #define AT(x,y) texelFetch(tC,clamp(p+ivec2(x,y),ivec2(0),top),0).rgb
-    vec3 a=AT(0,-1),b=AT(-1,0),c=AT(0,0),d=AT(1,0),e=AT(0,1);
+   #define AT(x,y) texelFetch(t,clamp(p+ivec2(x,y),ivec2(0),top),0).rgb
+   vec3 crisp(sampler2D t,ivec2 p){ivec2 top=textureSize(t,0)-1;vec3 a=AT(0,-1),b=AT(-1,0),c=AT(0,0),d=AT(1,0),e=AT(0,1);
     // As much as fits between the darkest and the brightest neighbour, so that edges gain bite but no bright seam (after RCAS, part of FidelityFX
     // Super Resolution 1 by AMD, MIT, https://github.com/GPUOpen-Effects/FidelityFX-FSR)
     vec3 mn=min(min(a,b),min(d,e)),mx=max(max(a,b),max(d,e)),lo=min(mn,c)/max(4.*mx,vec3(1e-4)),hi=(1.-max(mx,c))/min(4.*mn-4.,vec3(-1e-4)),q=max(-lo,hi);float k=max(-.1875,min(max(q.r,max(q.g,q.b)),0.))*uOut.x;
-    c=sat((c+(a+b+d+e)*k)/(1.+4.*k));if(uOut.w>0.)c=mix(c,texelFetch(tHeld,p,0).rgb,uOut.w);
+    return sat((c+(a+b+d+e)*k)/(1.+4.*k));}
+   void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec3 c=crisp(tC,p);if(uOut.w>0.)c=mix(c,crisp(tHeld,p),uOut.w);
     vec2 gp=gl_FragCoord.xy+vec2(hash11(uOut.z)*813.,hash11(uOut.z+7.)*517.);float g=(hash12(gp)+hash12(gp*.5+31.)+hash12(gp+vec2(1.,0.))*.5-1.25);float l=lum(c);c+=g*uOut.y*(.25+sqrt(l)*(1.-l)*1.6);
     c+=(texelFetch(tBlue,p&127,0).rgb-.5)/255.;oColor=vec4(c,1.);}`,{tC:U(this.ldr.texture),tHeld:U(this.heldRT.texture),tBlue,uOut:U(new T.Vector4(.6,0,0,0))})
  }
@@ -287,17 +305,17 @@ export class Post{
    px(this.dof,W,H);px(this.dofMix,W,H)
   }
   if(inner){
-   this.w=w;this.h=h;if(this.valid||this.same)carry('mA','mB',w,h,this.copy2);const hw=Math.ceil(w/2),hh=Math.ceil(h/2),vs=this.tier.volScale||2,vw=Math.ceil(w/vs),vh=Math.ceil(h/vs)
+   this.w=w;this.h=h;if(this.valid||this.same){const q=this.copy2.u;q.tD.value=this.mA.textures[1];q.tE.value=this.mA.textures[2];q.uAll.value=1;carry('mA','mB',w,h,this.copy2);q.uAll.value=0;q.tD.value=q.tE.value=null}const hw=Math.ceil(w/2),hh=Math.ceil(h/2),vs=this.tier.volScale||2,vw=Math.ceil(w/vs),vh=Math.ceil(h/vs)
    for(const t of [this.gRT,this.hdr,this.mA,this.mB])t.setSize(w,h);for(const t of [this.aoA,this.aoB,this.ssrRT])t.setSize(hw,hh);for(const t of [this.volA,this.volB])t.setSize(vw,vh)
    px(this.ao,hw,hh);px(this.aoBlur,hw,hh);px(this.volBlur,vw,vh)
   }
-  this.taa.u.uSize.value.set(this.w,this.h,this.W,this.H);this.r.setRenderTarget(null)
+  this.taa.u.uSize.value.set(this.w,this.h,this.W,this.H);this.part.value.set(this.w/this.W,this.h/this.H);this.r.setRenderTarget(null)
  }
  // Keep the picture just shown, to dissolve from it into the next one.
  hold(){[this.ldr,this.heldRT]=[this.heldRT,this.ldr];this.held=true}
  release(){this.held=false}
  // still>0 means the camera has not moved: accumulate towards a super-sampled frame.
- render(scene,fx,cam,s,dt,still,screen=null){
+ render(scene,fx,cam,s,dt,still,screen=null,fall=null){
   const r=this.r,{w,h,W,H}=this,f=this.frame++,t=this.tier
   cam.updateMatrixWorld();const VP=this.curVP.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
   // A camera at rest keeps every point exactly where it was; rounding would let the picture creep.
@@ -307,8 +325,10 @@ export class Post{
   pj.elements[8]+=jx*2/w;pj.elements[9]+=jy*2/h;cam.projectionMatrixInverse.copy(pj).invert()
   this.P.value.copy(pj);this.invP.value.copy(cam.projectionMatrixInverse);this.V.value.copy(cam.matrixWorldInverse);this.invVP.value.multiplyMatrices(cam.matrixWorld,cam.projectionMatrixInverse);this.eye.value.setFromMatrixPosition(cam.matrixWorld);cam.userData.lines=H
   this.aoBlur.u.uClip.value.set(cam.near,cam.far);this.shared.uPrevVP.value.copy(this.valid?this.prevVP:VP);for(const m of this.movers)m.u.value=m.at===f?1:0
+  for(const [g,u] of this.built)u.uBy.value=this.valid&&g.visible&&(u.uCentre.value.w!==u.uBuild.value.x||!u.uFrom.value.equals(g.matrixWorld))?1:0
   const ac=r.autoClear;r.autoClear=false
   r.setRenderTarget(this.gRT);r.setClearColor(0,0);r.clear(true,true,false);r.render(scene,cam)
+  for(const [g,u] of this.built){u.uCentre.value.w=u.uBuild.value.x;u.uFrom.value.copy(g.matrixWorld)}
   const half=.5*h/Math.tan(cam.fov*Math.PI/360)
   if(t.ao){this.ao.u.uAO.value.set(s.aoRadius??2.4,s.aoPower??1.3,half*.5,f%64);this.ao.render(r,this.aoA);this.aoBlur.render(r,this.aoB)}else{r.setRenderTarget(this.aoB);r.setClearColor(0xffffff,1);r.clear(true,false,false);r.setClearColor(0,0)}
   const g=s.fog;this.fog.value.set(g.density,g.falloff,g.falloff<0?Math.max(g.base,cam.position.y-60):g.base,g.g??.72); // mist that thickens upward is a cloud on the hill: it stays above the camera, or a view from high up would show nothing else
@@ -323,12 +343,14 @@ export class Post{
   this.comp.render(r,this.hdr)
   if(fx&&fx.children.length){r.setRenderTarget(this.hdr);r.render(fx,cam)}
   pj.elements[8]=e8;pj.elements[9]=e9;cam.projectionMatrixInverse.copy(pj).invert()
-  const k=this.memo.u,u=this.taa.u;k.tOld.value=this.mA.textures[0];k.tWay.value=this.mA.textures[1];k.tHist.value=this.hA.textures[0];k.uKeep.value.set(s.exposure,this.valid?1:0,.34,race);if(t.clouds){k.tCloud.value=c.tCloud.value;k.tDrift.value=this.clouds.moves;k.uPace.value=this.clouds.pace}this.memo.render(r,this.mB);[this.mA,this.mB]=[this.mB,this.mA]
-  u.tHist.value=this.hA.textures[0];u.tOff.value=this.hA.textures[1];u.tShown.value=this.steadyRT.texture;u.tMemo.value=this.mA.textures[0];u.tBy.value=this.mA.textures[1];u.uJit.value.set(-jx,-jy);u.uTaa.value.set(s.exposure,this.valid?1:0,this.still>1?1:0,0)
+  const k=this.memo.u,u=this.taa.u;k.tOld.value=this.mA.textures[0];k.tWay.value=this.mA.textures[1];k.tSpan.value=this.mA.textures[2];k.tHist.value=this.hA.textures[0];k.uKeep.value.set(s.exposure,this.valid?1:0,.34,race);if(t.clouds){k.tCloud.value=c.tCloud.value;k.tDrift.value=this.clouds.moves;k.uPace.value=this.clouds.pace}this.memo.render(r,this.mB);[this.mA,this.mB]=[this.mB,this.mA]
+  u.tHist.value=this.hA.textures[0];u.tOff.value=this.hA.textures[1];u.tShown.value=this.steadyRT.texture;u.tMemo.value=this.mA.textures[0];u.tSpan.value=this.mA.textures[2];u.tBy.value=this.mA.textures[1];u.uJit.value.set(-jx,-jy);u.uTaa.value.set(s.exposure,this.valid?1:0,this.still>1?1:0,0)
   this.taa.render(r,this.hB);[this.hA,this.hB]=[this.hB,this.hA]
   let cur=this.hA.textures[0]
   if(this.still<2){const q=this.steady.u;q.tHist.value=cur;q.tOff.value=this.hA.textures[1];q.tShown.value=this.steadyRT.texture;q.tBy.value=this.mA.textures[1];this.steady.render(r,this.steadyOld);[this.steadyRT,this.steadyOld]=[this.steadyOld,this.steadyRT];cur=this.steadyRT.texture}
   if(s.dof.amount>0){this.dof.u.uOff.value.set(jx/w,jy/h);const k=s.dof.amount*H*.5,m=min(t.dofMax||26,H*.024);this.dof.u.uDof.value.set(s.dof.focus,k,m,0);this.dof.u.tC.value=cur;this.dofMix.u.tC.value=cur;this.dof.render(r,this.dofRT);this.dofMix.render(r,this.lensRT);cur=this.lensRT.texture}
+  // Rain is laid over the finished picture: in the memory every streak would leave a thread behind
+  if(fall?.children.some(m=>m.visible)){if(cur!==this.lensRT.texture){this.copy.u.tC.value=cur;this.copy.render(r,this.lensRT);cur=this.lensRT.texture}r.setRenderTarget(this.lensRT);r.render(fall,cam)}
   if(s.shutter>0&&this.valid&&!this.still){this.mb.u.tC.value=cur;this.mb.u.tBy.value=this.mA.textures[1];this.mb.u.uMb.value.set(min(1,s.shutter/30/max(dt,1/240)),W,H,H*.016);this.mb.render(r,this.mbRT);cur=this.mbRT.texture}
   let src=cur,sw=W,sh=H;const n=min(7,max(3,floor(Math.log2(H))-2))
   for(let i=0;i<n;i++){this.down.u.tC.value=src;this.down.u.uPx.value.set(1/sw,1/sh);this.down.u.uFirst.value=i?0:s.exposure;this.down.render(r,this.bl[i]);src=this.bl[i].texture;sw=this.bl[i].width;sh=this.bl[i].height}

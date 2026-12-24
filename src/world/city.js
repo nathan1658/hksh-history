@@ -19,21 +19,23 @@ const NEVER=2077,round=Math.round
 const rise=h=>.8+h*.014,fall=h=>.45+h*.006
 
 // ---- shaders
-const LIFE='in vec4 aLife;out float vNet,vAge;uniform float uYear,uPace; // works begin, clearance begins (1950 + n/256) | foot, roof (n/32 m)\n'
+const LIFE='in vec4 aLife;out float vNet,vAge;flat out vec2 vGo;uniform float uYear,uPace,uStep; // works begin, clearance begins (1950 + n/256) | foot, roof (n/32 m) || metres that the roof, and that the whole house, went up since the last picture || uStep: years since then\n'
 const grow=(up,dn)=>`void displace(inout vec3 p,inout vec3 n){
  float a=1950.+aLife.x/256.,b=1950.+aLife.y/256.,f=aLife.z/32.,top=aLife.w/32.,h=top-f,y=p.y;vNet=-1.;vAge=uYear-a;
  float c=32767.-aLife.y,N=c<64.?floor(c/8.)+1.:1.,l=c<64.?mod(c,8.):0.,Q=abs(uPace),P=Q/N,r1=.8+h*.014,r0=.45+h*.006,R1=max(r1,P),R0=max(r0,Q*.35),back=step(uPace,-.001);
  float e=max(0.,P-.8),U=max(0.,Q-.8),D=max(0.,Q*.35-.45); // how much longer one part, a whole house and its clearance take, at most
- float up=max(0.,(uYear-a+${up})/R1),dn=clamp((uYear-b+${dn})/R0,0.,1.),k=min(up,1.);
+ float up=max(0.,(uYear-a+${up})/R1),dn=clamp((uYear-b+${dn})/R0,0.,1.),k=min(up,1.);vGo=vec2(0.);
  if(up<=0.||dn>=1.){p=vec3(0.,-3000.,0.);return;}
  vUv=uv/32.;
- if(up<1.2){float r=f+h*k*(1.2-.2*k);if(up<1.){p.y=y>top-.02?y-top+r:min(y,r);vUv.y+=p.y-y;}vNet=up<1.||y<top+.05?r+(up-k)*75.-p.y:-999.;} // the nets of the last floors are taken off from below; what stands on the roof has none
- if(dn>0.)p.y-=(h+9.)*dn*dn;
+ if(up<1.2){float r=f+h*k*(1.2-.2*k);if(up<1.){p.y=y>top-.02?y-top+r:min(y,r);vUv.y+=p.y-y;vGo.x=h*(1.2-.4*k)*uStep/R1;}vNet=up<1.||y<top+.05?r+(up-k)*75.-p.y:-999.;} // the nets of the last floors are taken off from below; what stands on the roof has none
+ if(dn>0.){p.y-=(h+9.)*dn*dn;vGo.y=-(h+9.)*2.*dn*uStep/R0;}
 }`
 const GROW=grow('mix(-D-l*e,R1-r1+(N-1.-l)*e,back)','back*(R0-r0+U)'),HUNG=grow('(back-1.)*(U+D)','R0-r0+back*(U+D)')
 const WALLS={attributes:'in vec4 aA,aA2;out vec4 vA,vA2;'+LIFE,vertex:GROW,vmain:'vA=aA/vec4(32.,32.,8000.,65535.);vA2=vec4(aA2.x,aA2.y/255.,aA2.z/255.,aA2.w);'}
+// While a house grows its walls stand still, a strip under the roof is new, and the roof has gone up; one that is cleared away sinks as a whole.
+export const MOVED='flat in vec2 vGo;uniform mat4 uPrevVP;\n',TRACE='if(vGo!=vec2(0.)){bool wall=vNet>.03;if(wall&&vNet<vGo.x+.03)oMove.xy=vec2(32.);else{vec4 a=uPrevVP*vec4(vP,1.),b=uPrevVP*vec4(vP-vec3(0.,vGo.y+(wall?0.:vGo.x),0.),1.);oMove.xy=clamp((a.xy/a.w-b.xy/max(b.w,.001))*.5,-2.,2.);}if(vGo.y!=0.||vNet>=0.&&vNet<15.)oMove.z=.25;}'
 // Works in progress: the top floors stand behind bamboo and netting, tan mats at first, green nets from the late 1970s.
-const NET=`in float vNet,vAge;uniform float uYear;
+const NET=MOVED+`in float vNet,vAge;uniform float uYear;
 float soot(){return .68*mix(.12,1.,smoothstep(3.,28.,vAge)*(1.-.65*step(.45,fract(vA.w*57.3))*smoothstep(27.,31.,vAge)));} // new walls are clean; half of the old ones get a new coat of paint
 void netting(inout Surf s){if(vNet<0.||abs(s.ng.y)>.5)return;float k=1.-smoothstep(9.,15.,vNet),net=smoothstep(1975.,1982.,uYear);if(k>0.)scaffold(s,k,mix(vec3(.37,.305,.205),mix(vec3(.10,.19,.135),vec3(.13,.19,.265),step(.75,vA.w)),net),net);}
 // Street light caught between the houses: gas and tungsten, then sodium, then white from 2017.
@@ -274,7 +276,7 @@ const VILLAGE=[-265,-60,-130,-95,-108,-60,-118,10,-190,25,-260,0]
 const PLOTS=[[-228,-196,-14,3,15,1929],[-262,-168,-14,2,12,1926.5],[-300,-206,-14,3,12,1928],[-345,-176,-14,3,11,1930],[-196,-128,-14,2,13,1925.6],[-150,-118,-14,2,9,1927.2],[-388,-150,-14,3,10,1931],[-300,-128,-14,2,12,1927.6]]
 
 export function build(ctx){
- const {engine,city,height,detail=1,signs}=ctx,B=city.buildings,uYear=U(1922),uPace=U(0),W=site.LOT
+ const {engine,city,height,detail=1,signs}=ctx,B=city.buildings,uYear=U(1922),uPace=U(0),uStep=U(0),W=site.LOT
  // ---- roads as a map of 2.5 m cells: 1 street, 2 service road, 4 path
  const CELL=2.5,NC=1600,ORG=-2000,map=new Uint8Array(NC*NC),road=(x,y)=>{const i=floor((x-ORG)/CELL),j=floor((y-ORG)/CELL);return i<0||j<0||i>=NC||j>=NC?0:map[j*NC+i]}
  for(const r of city.roads){
@@ -433,12 +435,12 @@ export function build(ctx){
  }
  // ---- meshes
  // Fewer windows are lit in a town than on a ward: some four in ten in the early evening, and fewer still before the war.
- const uLit=U(0),near=facadeMaterial(engine,{name:'city near',over:NEAR_WALL,...WALLS,uniforms:{uYear,uPace,uLit}}),far=engine.material({name:'city far',...WALLS,surface:FAR_WALL,uniforms:{uYear,uPace,uLit}})
- const solid=engine.material({name:'city relief',attributes:LIFE,vertex:GROW,varyings:'in float vAge;',surface:'void surface(inout Surf s){gAge=.08+.92*smoothstep(0.,36.,vAge);tableSurface(s,vM,vUv,vP,vTint.rgb*vTint.rgb);}',uniforms:{uYear,uPace}})
+ const uLit=U(0),near=facadeMaterial(engine,{name:'city near',over:NEAR_WALL,...WALLS,trace:TRACE,uniforms:{uYear,uPace,uStep,uLit}}),far=engine.material({name:'city far',...WALLS,surface:FAR_WALL,trace:TRACE,uniforms:{uYear,uPace,uStep,uLit}})
+ const solid=engine.material({name:'city relief',attributes:LIFE,vertex:GROW,varyings:MOVED+'in float vNet,vAge;',surface:'void surface(inout Surf s){gAge=.08+.92*smoothstep(0.,36.,vAge);tableSurface(s,vM,vUv,vP,vTint.rgb*vTint.rgb);}',trace:TRACE,uniforms:{uYear,uPace,uStep}})
  const parts=[];let tris=0
  const put=(sh,mat,c,o)=>{if(!sh.i)return;const when=Float64Array.from(sh.when),upto=Uint32Array.from(sh.upto),m=sh.mesh(`city ${c.old?'old':'new'} ${c.zone}`);m.renderOrder=c.zone>1?2:c.zone;m.matrixAutoUpdate=false;engine.add(m,mat,o);parts.push({m,when,upto,old:c.old,n:-1});tris+=m.geometry.index.count/3}
  for(const c of chunks.values()){const cast=c.zone<2;put(c.walls,c.zone?far:near,c,{cast,probe:c.zone<3});put(c.solid,solid,c,{cast,probe:false})}
- const board=boards.build(engine,{uYear,uPace}),lampset=beacons(engine,{uYear,uPace},list[0]);if(board)tris+=board.tris;tris+=lampset.tris
+ const board=boards.build(engine,{uYear,uPace,uStep}),lampset=beacons(engine,{uYear,uPace,uStep},list[0]);if(board)tris+=board.tris;tris+=lampset.tris
  // How much of a chunk is needed in a given year (both lists are sorted for this)
  const need=(p,y)=>{const a=p.when;let lo=0,hi=a.length;while(lo<hi){const m=(lo+hi)>>1;if(p.old?a[m]>y:a[m]<y)lo=m+1;else hi=m}return lo?p.upto[lo-1]:0}
  const count=y=>{let n=0;for(const p of parts)n+=need(p,y)/3;return round(n)}
@@ -448,6 +450,7 @@ export function build(ctx){
  // Of that terrace the whole platform is closed to plants (roof 0), but only the houses on it stand in anybody's way: its street stays open to whoever walks there.
  for(const [ring,born,gone,top] of [[[78,-50,112.7,-50.3,113,-44,78.3,-43.6],1929.7,1952.7,10.6],[[-43.7,-85.7,-36.4,-72,-50,-64.4,-58,-79.5],1880,1945.9,14],[[-64.1,25.1,-38.4,47.2,-97,112.5,-122.1,90.8],1926,NEVER,0],[[-60.1,27.6,-44,41.8,-100.1,109.6,-117.2,95],1926,NEVER,32.4]])spread({ring,born,gone,top,foot:top},roofs)
  const top=(x,y,year)=>{let z=-99;for(const b of roofs.get(cellOf(x,y))||[])if(year>b.born&&year<b.gone+fall(b.top-b.foot)&&b.top>z&&inside(b.ring,x,y))z=b.top;return z}
+ let drawn=null;engine.hooks.push(()=>{const y=uYear.value;uStep.value=drawn===null?0:y-drawn;drawn=y}) // for every picture anew: a paused film draws many of one moment, and in those nothing moves
  return {name:'city',tris:round(tris),lights:[],anchors:{},top,count,parts,uYear,buildings:list[0].length,before:list[1].length,
   update(s){const y=s.year,late=uPace.value=s.pace||0;uYear.value=y;uLit.value=engine.state.lit*mix(.5,.74,sat((y-1945)/25));for(const p of parts){const n=need(p,p.old?y-max(0,late)*.35:y-min(0,late));if(n!==p.n){p.n=n;p.m.visible=n>0;p.m.geometry.setDrawRange(0,n)}}
    board?.update(y,s);lampset.update(y,s)}}

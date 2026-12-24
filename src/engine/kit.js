@@ -217,7 +217,7 @@ export class Kit{
  // ---- finish
  build(engine,{probe=true,assembled=true,cast=true,parent}={}){
   const g=new T.Group();g.name=this.name;const box=new T.Box3(),geo=this.all.map(b=>b.n?b.geometry():null);for(const q of geo)if(q){q.computeBoundingBox();box.union(q.boundingBox)}
-  const c=box.getCenter(new T.Vector3()),uniforms={uBuild:{value:new T.Vector4(1,.16,7,1)},uCentre:{value:new T.Vector4(c.x,c.z,0,0)}},solid=engine.material({name:'solid',assembled,uniforms}),glass=glassMaterial(engine,{assembled,uniforms})
+  const c=box.getCenter(new T.Vector3()),own={uBuild:{value:new T.Vector4(1,.16,7,1)},uCentre:{value:new T.Vector4(c.x,c.z,0,0)}},uniforms=engine.track?.(g,own)||own,solid=engine.material({name:'solid',assembled,uniforms}),glass=glassMaterial(engine,{assembled,uniforms})
   const put=(q,m,o)=>{if(!q)return;const s=new T.Mesh(q,m.main);s.frustumCulled=true;q.boundingSphere.radius+=9;engine.add(s,m,{...o,parent:g})}
   put(geo[0],solid,{probe,cast});put(geo[1],solid,{cast:false,probe:false});put(geo[2],glass,{cast:false,probe});if(geo[3])put(geo[3],engine.signs.material({assembled,uniforms}),{cast:false,probe:false});(parent||engine.scene).add(g)
   const tris=geo.reduce((n,q)=>n+(q?q.index.count/3:0),0),coats=this.painted

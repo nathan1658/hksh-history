@@ -36,7 +36,7 @@ export const ST=Object.fromEntries(Object.keys(STYLES).map((k,i)=>[k,i]))
 const NG=Object.keys(GLASS).length,NS=Object.keys(STYLES).length,vec=a=>new T.Vector4(...a)
 export const windowUniforms=()=>({uGl:U(Object.values(GLASS).flat().map(vec)),uSt:U(Object.values(STYLES).flat().map(vec)),uLit:U(0)})
 export const WINDOW=`
-uniform vec4 uGl[${NG*3}],uSt[${NS*4}];uniform float uLit;uniform vec3 uGlow; // share of windows lit | interior light level
+uniform float uLit;uniform vec3 uGlow; // share of windows lit | interior light level
 vec3 lampTint(float c,float h){return mix(vec3(1.,.60,.27),mix(vec3(1.,.80,.56),vec3(.86,.95,1.),h*.6+.2),c);}
 // One room behind a window. f: position in the bay (m), d: ray into the room (z inwards), day: light falling on the window, px: metres per pixel.
 vec3 interior(vec2 f,vec3 d,vec3 room,vec4 h,vec4 g,vec3 day,float px){
@@ -72,7 +72,8 @@ Pane paneFrame(vec3 N,vec3 V){Pane p;p.T=normalize(cross(vec3(0.,1.,0.),N)+vec3(
 vec3 unevenGlass(vec3 N,Pane p,vec2 uv,vec2 pane,float k){vec2 t=(hash22(pane+3.7)-.5)*.0052*k,q=uv*.75+hash22(pane)*40.;float e=.07;float a=vnoise(q),b=vnoise(q+vec2(e,0.)),c=vnoise(q+vec2(0.,e));t+=vec2(a-b,a-c)/e*.0030*k;return normalize(N+p.T*t.x+p.B*t.y);}
 vec3 dayAt(vec3 N){return irradiance(N)*PI*.55+uSunCol*max(0.,dot(N,uSunDir))*.55;}
 `
-const GLASS_SURFACE=WINDOW+`
+// Each table only where it is read: older phones have room for 224 values in a shader, and whatever is declared counts.
+const GLASS_SURFACE=`uniform vec4 uGl[${NG*3}];`+WINDOW+`
 void surface(inout Surf s){
  int id=vM*3;vec4 a=uGl[id],b=uGl[id+1],c=uGl[id+2];vec3 V=normalize(cameraPosition-vP),tint=vTint.rgb*vTint.rgb;Pane p=paneFrame(s.ng,V);
  vec2 pane=floor(vUv/b.yz);s.n=unevenGlass(s.ng,p,vUv,pane,b.w);s.rough=.035;s.f0=b.x;s.alb=vec3(.012);s.metal=0.;s.ao=1.;
@@ -82,7 +83,7 @@ void surface(inout Surf s){
  s.emit=room*mix(tint,vec3(1.),.25)*(1.-F)*.86;
  float dirt=smoothstep(.45,.9,fbm2(vUv*.35+7.))*.05;s.rough+=dirt*.6;s.alb+=dirt*.35;
 }`
-const FACADE_SURFACE=WINDOW+`
+const FACADE_SURFACE=`uniform vec4 uSt[${NS*4}];`+WINDOW+`
 in vec4 vA;in vec4 vA2; // edge length, height, floor height, seed (roofs: -, turn x 8, -, seed) | ground floor kind, shop light, -, -
 float fSoot=1.,fCool=1.,fGoods=0.; // set beforehand by whoever draws the wall: soot of its years, share of air conditioners by then, goods in the shops
 // How much of a line w wide shows at distance x from its middle when a pixel covers px: thin lines turn into a faint tone before they sparkle.

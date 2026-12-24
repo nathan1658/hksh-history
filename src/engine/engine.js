@@ -42,7 +42,7 @@ export class Engine{
   r.outputColorSpace=T.LinearSRGBColorSpace;r.toneMapping=T.NoToneMapping;r.shadowMap.enabled=false;r.info.autoReset=false;r.setPixelRatio(1);r.sortObjects=true
   if(!r.extensions.has('EXT_color_buffer_float')&&!r.extensions.has('EXT_color_buffer_half_float'))throw Error('float buffers unavailable')
   r.extensions.has('OES_texture_float_linear')
-  this.scene=new T.Scene();this.fx=new T.Scene();this.scene.matrixWorldAutoUpdate=true
+  this.scene=new T.Scene();this.fx=new T.Scene();this.fall=new T.Scene();this.scene.matrixWorldAutoUpdate=true // everything solid | what is transparent | rain
   this.camera=new T.PerspectiveCamera(40,1.6,.5,16000);this.state=defaults();this.mats=[];this.hooks=[];this.doubles=[];this.dirty=2;this.stillFrames=0;this.going=0;this.scale=1
  }
  async load(progress=()=>{}){
@@ -59,16 +59,18 @@ export class Engine{
   this.lampRT=target(1024,512)
   this.shared={...surf.uniforms,...windowUniforms(),uGlow:U(new T.Vector3(1,1,1)),...this.shadows.uniforms,...this.clouds.field,...this.probe.uniforms,uCloudShadow:this.clouds.shadow,
    uSunDir:U(new T.Vector3(0,1,0)),uSunCol:U(new T.Vector3()),tBlue:U(blue),tLamp:U(this.lampRT.texture),uLampA:U(new T.Vector4(-300,-300,600,0)),uScene:U(new T.Vector4()),
-   tHeight:U(grey),uHeightA:U(new T.Vector4(0,0,1,0)),uRain:U(new T.Vector4()),uEmit:U(new T.Vector3(1,1,1)),uForge:U(new T.Vector4()),uTime:U(0),uBias:U(0),uPrevVP:U(new T.Matrix4()),uWind:U(new T.Vector4(.8,.6,.3,0)),
+   tHeight:U(grey),uHeightA:U(new T.Vector4(0,0,1,0)),uRain:U(new T.Vector4()),uEmit:U(new T.Vector3(1,1,1)),uForge:U(new T.Vector4()),uTime:U(0),uBias:U(0),uPix:U(.0009),uLow:U(.0015),uPrevVP:U(new T.Matrix4()),uWind:U(new T.Vector4(.8,.6,.3,0)),
    uPt:U([0,1,2,3].map(()=>new T.Vector4())),uPc:U([0,1,2,3].map(()=>new T.Vector4()))}
   this.post=new Post(r,{atmo:this.atmo,clouds:this.clouds,shadows:this.shadows,probe:this.probe,blue,shared:this.shared,tier:this.tier});this.blue=blue
-  this.fxU={tDepth:this.post.tDepth,uClip:this.post.aoBlur.u.uClip,uFog:this.post.fog,uFog2:this.post.fog2}
+  this.fxU={tDepth:this.post.tDepth,uClip:this.post.aoBlur.u.uClip,uFog:this.post.fog,uFog2:this.post.fog2,uPart:U(new T.Vector2(1,1))}
   return this
  }
  // A lit material with its shadow twin. See surface.js for the hooks a module can supply.
  material(o){const m=makeMaterial(this.shared,{...o,defines:{SHTAPS:this.tier.taps,SHSIZE:this.tier.shadow,...o.defines}});m.main.userData.moves=!!o.vertex;this.mats.push(m);return m}
  // Whoever moves things about notes by how much each has moved since the last picture, and with now() that this belongs to the next one.
  // The material takes it as mover and sets movedBy in its vertex code; alive marks what walks or drives and leaves its place to something else.
+ // Whatever is put together piece by piece, hoisted or turned remembers how it stood in the last picture (assemble() in surface.js).
+ track(group,uniforms){uniforms.uBy=U(0);uniforms.uFrom=U(new T.Matrix4());this.post.built.push([group,uniforms]);return uniforms}
  mover(){const post=this.post,m={at:-1,u:U(0),now(){m.at=post.frame},fresh:at=>at===post.frame-1};post.movers.push(m);return m}
  add(mesh,mat,{cast=true,proxy,probe=false,parent=this.scene}={}){
   if(mat){mesh.material=mat.main;if(cast)this.shadows.add(mesh,mat.depth,proxy||mesh.geometry)}
@@ -100,17 +102,18 @@ export class Engine{
  cut(same=false){this.fresh=true;this.post.valid=false;this.post.same=same;this.clouds.valid=0;this.stillFrames=0}
  // Geometry has changed: rebuild the sky-visibility volume and let accumulation restart. With now, the light has changed as well: it is made anew in
  // two rounds, and the first begins in darkness, or some of the day would go on shining in the night.
- invalidate(now=false){this.visLeft=this.probe.D;if(now)this.dirty=2;this.stillFrames=0}
+ invalidate(now=false){this.visLeft=this.probe.D;if(now){this.dirty=2;this.clouds.valid=0}this.stillFrames=0}
  light(){
   const s=this.state,h=this.shared,e=max(.02,this.camera.position.y*.001+.03),c=s.clouds
   const moved=this.atmo.update(s.sun,{haze:s.haze,rayleigh:s.rayleigh,veil:s.veil,power:s.power,height:e})
   this.shared.uTime.value=s.time
   const day=lumOf(this.atmo.sunColor);let dir=s.sun,col=this.atmo.sunColor
-  const moonlit=day<.02&&s.moonPower>0;this.clouds.set({time:s.time,...c,power:moonlit?s.moonPower*.06:s.power,tintLight:moonlit?[.62,.76,1]:null,city:s.city??s.night},moonlit?s.moon:s.sun,e)
+  const moonlit=day<.02&&s.moonPower>0;this.clouds.set({time:s.time,...c,power:moonlit?s.moonPower*.06:s.power,tintLight:moonlit?[.62,.76,1]:null,city:s.city??s.night,night:s.night},moonlit?s.moon:s.sun,e)
   if(s.key){dir=s.key.dir;col=s.key.color}else if(day<.02&&s.moonPower>0){dir=s.moon;col=(this.mc||(this.mc=new T.Color())).setRGB(.62,.76,1).multiplyScalar(s.moonPower*.12)}
   h.uSunDir.value.copy(dir).normalize();h.uSunCol.value.set(col.r,col.g,col.b);this.sunNow=dir
   h.uScene.value.set(s.wet,s.night,s.time,this.post.frame%64);h.uRain.value.set(s.rain,s.puddles,s.time,0);h.uLampA.value.w=s.lamps;h.uEmit.value.setScalar(s.emit);h.uLit.value=s.lit;h.uGlow.value.setScalar(s.glow)
-  s.exposure=(s.exposureKey||metered(s.sun,day,s.night))*Math.pow(2,s.gainEV||0)
+  const met=metered(s.sun,day,s.night);this.dim=this.met?Math.pow(this.met/met,1.39):1;if(this.clouds.gather)this.clouds.gather.u.uDim.value=min(4,this.dim);this.met=met // the meter follows the light by its power of .72
+  s.exposure=(s.exposureKey||met)*Math.pow(2,s.gainEV||0)
   // White balance: a camera set for the light of the day, but only part of the way, less with the sun on the horizon and not at all before it is up.
   const a=this.atmo.sunColor,g=this.wb||(this.wb=[1,1,1]),l=max(1e-4,day),b=(s.look.balance??0)*(.42+.58*smooth(-.02,.3,s.sun.y))*day/(day+.6),W=[a.r/l*.8+.13,a.g/l*.8+.2,a.b/l*.8+.31],y=lumOf({r:W[0],g:W[1],b:W[2]})
   for(let i=0;i<3;i++)g[i]=b>0?Math.pow(y/max(.05,W[i]),b):1;s.look.wb=g
@@ -125,7 +128,8 @@ export class Engine{
   this.going=still?0:this.going+1
   const cam=this.camera,s=this.state;this.r.info.reset();for(const f of this.hooks)f(s,cam,dt)
   const moved=this.light();this.scene.updateMatrixWorld();cam.updateMatrixWorld()
-  if(this.tier.clouds){if(moved||this.dirty||(this.post.frame&7)===0&&!still)this.clouds.renderDome()}else if(this.dirty||this.fresh){this.clouds.renderDome();this.fresh=false}else if(!still||this.stillFrames<48)this.clouds.renderDome(8)
+  {const {uPix,uLow}=this.shared,v=cam.view?.enabled&&cam.view,H=this.post.H||1;uPix.value=2*Math.tan(cam.fov*Math.PI/360)/(H*(v?v.fullHeight/v.height:1));uLow.value=uPix.value*max(1,H/(this.post.h||1))} // size at one metre of a pixel, and of a point as it is drawn
+  if(this.tier.clouds){if(moved||this.dirty||(this.post.frame&7)===0&&!still)this.clouds.renderDome()}else if(this.dirty||this.fresh){this.clouds.renderDome();this.fresh=false}else if(!still||this.stillFrames<48)this.clouds.renderDome(this.dim>1.08||this.dim<.93?1:8,moved) // while the sun crosses the horizon strips of different moments would show
   if(this.dirty||this.visLeft>0){const n=this.dirty?this.probe.D:3;this.probe.updateVis(n);this.visLeft=max(0,(this.visLeft||0)-n)}
   if(!still||this.dirty||this.stillFrames<4)this.shadows.update(cam,this.shared.uSunDir.value,{near:cam.near,far:min(this.tier.far,cam.far),all:still||this.dirty>0})
   const env=this.shared.tEnv,cube=env.value,mip=this.shared.uEnvA.value.w,bias=this.shared.uBias
@@ -135,11 +139,11 @@ export class Engine{
   bias.value=Math.log2(this.post.w/this.post.W)-.5 // patterns and pictures on surfaces are as fine as the finished picture can show them
   if(this.dirty)this.dirty--
   this.stillFrames=still?this.stillFrames+1:0
-  this.post.render(this.scene,this.fx,cam,s,dt,still&&this.stillFrames>1,screen)
+  this.post.render(this.scene,this.fx,cam,s,dt,still&&this.stillFrames>1,screen,this.fall)
  }
  // Compile every program and move all geometry to the graphics card before the first picture, so that nothing stutters later.
  async warm(progress=()=>{}){
-  const r=this.r,sets=[[this.scene,this.post.gRT],[this.shadows.scene,this.shadows.rt],[this.fx,this.post.hdr]],seen=new Set(),tmp=new T.Scene(),jobs=[],rest=()=>new Promise(k=>setTimeout(k))
+  const r=this.r,sets=[[this.scene,this.post.gRT],[this.shadows.scene,this.shadows.rt],[this.fx,this.post.hdr],[this.fall,this.post.lensRT]],seen=new Set(),tmp=new T.Scene(),jobs=[],rest=()=>new Promise(k=>setTimeout(k))
   // The lens, the shutter and the rain come late in the film: they are made ready here as well
   await Promise.all([...sets.map(([s])=>s),...Pass.fresh.splice(0).map(p=>p.scene)].map(s=>r.compileAsync(s,this.camera)));progress(.4)
   for(const [s,to] of sets)s.traverse(o=>{if((o.isMesh||o.isPoints)&&o.layers.mask&&!seen.has(o.geometry)){seen.add(o.geometry);jobs.push([o,to])}})

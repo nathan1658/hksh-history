@@ -24,7 +24,7 @@ const MARCH=COMMON+ATMOS+SKYMAP+HG+CLOUD_FIELD+`
 uniform sampler3D tShape,tDetail;uniform sampler2D tTrans,tSky;uniform vec3 uSun;uniform vec4 uCloudLit; // sun power, ambient gain, eye height km, frame
 uniform vec2 uCirrus; // amount, tint
 uniform float uPixel; // width of a point of the picture, seen from one kilometre: kilometres
-uniform vec3 uTint,uCity; // colour of the light source, glow of the city from below
+uniform vec3 uTint,uCity; // colour of the light source, glow of the city from below and of the night sky itself
 // All that is seen of a cloud moves as one: with the wind over the map of the weather, and slowly upward. (Kilometres a unit of uCloudOff)
 #define WIND 38.
 #define RISE .726
@@ -124,7 +124,7 @@ export class Clouds{
     if(max(max(texelFetch(tDepth,min(at,end),0).r,max(texelFetch(tDepth,clamp(at+s,ivec2(0),end),0).r,texelFetch(tDepth,clamp(at-s,ivec2(0),end),0).r)),max(texelFetch(tDepth,clamp(at+s.yx,ivec2(0),end),0).r,texelFetch(tDepth,clamp(at-s.yx,ivec2(0),end),0).r))<1.&&!asked(at,end)){oColor=vec4(0,0,0,1);o1=vec4(0.);return;}
     float dist;oColor=march(look(vec2(at)+.5,vec2(size)),fract(texelFetch(tBlue,at&127,0).r+uTurn*.61803399),STEPS,dist);o1=vec4(dist,1.,0.,0.);
    }`,{...base,...sight,uPixel:U(.001),tBlue:U(noise.blue),tDepth:U(null),uTurn:U(0)},{outputs:2,defines:{CLOSE:'',STRIDES:40,STEPS:76}})
-  this.gather=new Pass('cloud-gather',COMMON+see+`uniform sampler2D tNew,tFar,tHist,tKnown;uniform mat4 uPrevVP;uniform vec4 uDrift,uKeep; // km moved since the last picture, haste | most samples to count (0: no memory yet), size of the picture, this step against the last one
+  this.gather=new Pass('cloud-gather',COMMON+see+`uniform sampler2D tNew,tFar,tHist,tKnown;uniform mat4 uPrevVP;uniform float uDim;uniform vec4 uDrift,uKeep; // km moved since the last picture, haste | most samples to count (0: no memory yet), size of the picture, this step against the last one
    void main(){
     ivec2 px=ivec2(gl_FragCoord.xy),top=textureSize(tNew,0)-1;vec2 size=uKeep.yz,l=vec2(px-uCell.xy)/float(uCell.z),b=floor(l),f=l-b;
     // what the four points around it say: a soft picture to begin with
@@ -146,9 +146,9 @@ export class Clouds{
       float all4=w12.x*w12.y+w12.x*w0.y+w0.x*w12.y+w3.x*w12.y+w12.x*w3.y;H/=all4;H=vec4(clamp(H.rgb,S.rgb*.5,S.rgb*2.+.001),sat(H.a));
      }else{ivec2 q=ivec2(h*vec2(textureSize(tHist,0)));k=texelFetch(tKnown,q,0);if(k.g>.99){H=texelFetch(tHist,q,0);n=k.r;}}
     }
-    if(n<=0.){H=soft;n=.3;}else n=min(n,uKeep.x);
+    if(n<=0.){H=soft;n=.3;}else{n=min(n,uKeep.x);H.rgb*=uDim;} // when the light changes, the clouds that are remembered change with it
     oColor=mix(H,now,w/(n+w));o1=vec4(n+w,1.,own);
-   }`,{...sight,tNew:U(null),tFar:U(null),tHist:U(null),tKnown:U(null),uPrevVP:U(new T.Matrix4()),uDrift:U(new T.Vector4()),uKeep:U(new T.Vector4())},{outputs:2})
+   }`,{...sight,tNew:U(null),tFar:U(null),tHist:U(null),tKnown:U(null),uPrevVP:U(new T.Matrix4()),uDim:U(1),uDrift:U(new T.Vector4()),uKeep:U(new T.Vector4())},{outputs:2})
   const pair=()=>target(4,4,{count:2}) // light and what comes through; samples, valid, and by how much this piece of cloud has moved across the screen by itself
   this.few=pair();this.a=pair();this.b=pair();this.few.texture.minFilter=this.few.texture.magFilter=T.NearestFilter
  }
@@ -157,15 +157,15 @@ export class Clouds{
  set(o,sun,height){
   const f=this.field;f.uCloud.value.set(o.cover,o.base??1.25,o.thick??1.7,o.density??1)
   f.uCloudOff.value.set(...DRIFT.map(k=>k*o.time))
-  this.base.uSun.value.copy(sun);this.base.uTint.value.set(...(o.tintLight||[1,1,1]));this.base.uCity.value.set(.0215,.0158,.0118).multiplyScalar(o.city||0);this.base.uCloudLit.value.set(o.power,1,height,0);this.base.uCirrus.value.x=o.cirrus??.35
+  this.base.uSun.value.copy(sun);this.base.uTint.value.set(...(o.tintLight||[1,1,1]));const c=o.city||0,n=(o.night||0)*.6;this.base.uCity.value.set(.0215*c+.0072*n,.0158*c+.0112*n,.0118*c+.0212*n);this.base.uCloudLit.value.set(o.power,1,height,0);this.base.uCirrus.value.x=o.cirrus??.35
   this.shadow.value=o.shadow??.75;this.field.uCloudGap.value.w=o.gap??0
  }
  // The whole dome, or the next of n upright strips when it is large and time is short. Every sweep looks a little beside the last one and is
- // laid over it, so that the edges of clouds lose the steps of the dome; clouds that race replace the old picture at once.
- renderDome(n=1){
+ // laid over it, so that the edges of clouds lose the steps of the dome; clouds that race, or stand in another light, replace the old picture at once.
+ renderDome(n=1,relit=false){
   const d=this.domeRT,w=Math.ceil(d.width/n),m=this.dome.material,o=this.field.uCloudOff.value,ac=this.r.autoClear;d.scissorTest=n>1
   if(n>1){if(!this.strip){const step=hypot(o.x-this.went.x,o.y-this.went.y)*9.5*d.width/6.2832,k=min(1,max(0,(step-.5)/2.5));m.blendAlpha=.28+.72*k;this.went.copy(o);this.turn++;m.uniforms.uJog.value.set((this.turn*.7549%1-.5)/d.width,(this.turn*.5698%1-.5)/d.height,this.turn*.618%1)}
-   d.scissor.set(this.strip*w,0,w,d.height);this.strip=(this.strip+1)%n}else m.blendAlpha=1
+   if(relit)m.blendAlpha=1;d.scissor.set(this.strip*w,0,w,d.height);this.strip=(this.strip+1)%n}else m.blendAlpha=1
   if(n>1)this.r.autoClear=false // what is there is needed: it shines through the new picture
   this.dome.render(this.r,d);this.r.autoClear=ac;d.scissorTest=false
  }
