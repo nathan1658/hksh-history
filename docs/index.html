@@ -10,16 +10,13 @@
 <meta property="og:type" content="website">
 <meta property="og:description" content="非官方歷史重構。從跑馬地馬場眺望養和，觀看一百年間的院舍變遷。">
 <meta property="og:image" content="https://nathan1658.github.io/hksh-history/frames/2007.webp">
-<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="icon" type="image/svg+xml" href="crest.svg">
 <link rel="stylesheet" href="site.css">
 </head>
 <body>
 <header>
  <div class="brand">
- <svg class="crest" viewBox="0 0 68 57" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
-  <path d="M3 53h62M8 49V16h52v33M6 16h56M10 12h13L34 4l11 8h13M14 11V8m40 3V8M11 32h46M11 34.8h46M11 49h46M22 17v32m24 0V17M30 49v-6a4 4 0 0 1 8 0v6M13 49v-6a3 3 0 0 1 6 0v6m30 0v-6a3 3 0 0 1 6 0v6M25 49v-9m18 0v9"/>
-  <path d="M12 30v-6a3.5 3.5 0 0 1 7 0v6m6 0v-6a3.5 3.5 0 0 1 7 0v6m4 0v-6a3.5 3.5 0 0 1 7 0v6m6 0v-6a3.5 3.5 0 0 1 7 0v6"/>
-  <path stroke="#b39051" stroke-width="2.1" d="M34 8.5v5m-2.5-2.5h5"/></svg>
+ <img class="crest" src="crest.svg" alt="養和醫院院徽">
  <div><h1>養和醫院建築史</h1><div class="subtitle">非官方歷史重構 · HAPPY VALLEY</div></div>
  </div>
  <div class="dateSpan"><i></i>1922 <b></b> 2022</div>
@@ -35,7 +32,7 @@
 </header>
 <main>
  <section class="viewer" aria-label="跑馬地院舍三維模型">
-  <canvas id="campus" tabindex="0" aria-label="三維院舍。拖動以旋轉，滾動以縮放，方向鍵切換章節。"></canvas>
+  <canvas id="campus" tabindex="0" aria-label="三維院舍。拖動以旋轉，滾動以縮放，方向鍵切換章節，G 鍵自由飛行，H 鍵步行。"></canvas>
   <img id="stillFrame" alt=""><span id="stillYear"></span>
   <div id="wait"><strong>跑馬地，一九二二年</strong><div class="loadingline" role="progressbar" aria-label="載入進度" aria-valuemin="0" aria-valuemax="100"><span></span></div><span id="waitText" role="status">正在載入跑馬地院舍</span><button id="again" hidden>重新載入</button></div>
   <div class="views">
@@ -44,6 +41,8 @@
    <button data-mode="1" aria-pressed="false"><i data-i="person"></i>近觀</button>
    <button data-mode="3" aria-pressed="false"><i data-i="tram"></i>街景</button>
    <button data-mode="2" aria-pressed="false"><i data-i="top"></i>鳥瞰</button>
+   <button data-mode="4" aria-pressed="false" title="自由飛行 G"><i data-i="fly"></i>飛行</button>
+   <button data-mode="5" aria-pressed="false" title="第一身步行 H"><i data-i="walk"></i>步行</button>
   </div>
   <div class="lights" role="group" aria-label="時間與天氣">
    <button data-light="dawn" aria-pressed="true" title="清晨 L" aria-label="清晨"><i data-i="dawn"></i><span>清晨</span></button>
@@ -76,6 +75,7 @@
    <button id="nextPoint" aria-label="下一個對照位置"><i data-i="right"></i></button>
   </div>
   <div class="viewerInfo"><i data-i="drag"></i>拖動旋轉<span></span>滾動縮放</div>
+  <div id="steering" hidden></div>
   <div id="construction" hidden></div>
  </section>
  <aside id="story">

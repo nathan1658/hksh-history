@@ -1,6 +1,7 @@
 import {build,transform} from 'esbuild'
 import fs from 'node:fs'
 import {fileURLToPath} from 'node:url'
+import {crestSvg} from './src/crest.js'
 const read=f=>fs.readFileSync(f,'utf8')
 const OLDEST=['es2021','safari15.4'] // Safari still wants some properties under their old names
 // Short pieces of shader code by others, in src/engine/glsl.js and src/engine/post.js; their licence has the wording of fflate's.
@@ -17,6 +18,7 @@ export async function publish({out='docs/',plugins=[],minify=true,check=true}={}
  const ids=[...html.matchAll(/\sid="([^"]+)"/g)].map(m=>m[1]),twice=ids.filter((id,i)=>ids.indexOf(id)!==i);if(twice.length)throw Error('Id used twice: '+twice)
  fs.writeFileSync(out+'site.css',(await transform(['src/screen.css','src/cinema/player.css','src/film/film.css'].map(read).join('\n'),{loader:'css',minify,target:OLDEST})).code)
  fs.writeFileSync(out+'index.html',html)
+ fs.writeFileSync(out+'crest.svg',crestSvg())
  return made
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)){await publish();console.log('Published files built in docs/')}

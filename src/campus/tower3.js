@@ -8,6 +8,7 @@ import {slats} from '../engine/kit.js'
 import {MAT} from '../engine/surface.js'
 import {pipeRack,cableTray,duct,roundDuct,airUnit,fanBox,coolingTower,outlet,beacon,lightningTape,aerial,ladder,gooseneck,cowl,hatch} from './rooftop.js'
 import {tubeLamp,switchBox} from './fittings.js'
+import {crest} from '../crest.js'
 const {sign,ceil,round}=Math
 const ROOF=143.6,TOP=145.9,RING0=149.45,RING1=151.2 // roof slab, parapet, underside and top of the crown ring
 // Plan corners of the skin [x,y,radius], counter-clockwise; radius 0 is a crisp inside corner.
@@ -380,7 +381,7 @@ function trims(ctx,F,k,C,J,T){
  // Coping over glass and roof upstand
  const caps=round(C.L/3);for(let i=0;i<caps;i++){const a=C.L*i/caps,b=C.L*(i+1)/caps,j=modAt((a+b)/2);k.piece({birth:T(j.face==='main'?6.93:glassOn(TOP)+j.lag*.02+.008),style:'drop'},()=>{k.mat('alu','#8b9392');along(k,C,breaks(C,a,b,3.2,.6),TOP,[[-.03,-.09],[.035,-.09],[.035,.05],[.01,.065],[-.42,.05],[-.42,-.12],[-.16,-.12]],{caps:false})})}
  // The crest, on the glass at the head of the main face
- const e=crest(ctx.signs),p=C.at(M),q=C.at(M+20);k.side(p.x,p.y,q.x,q.y,0,()=>k.piece({birth:T(6.931),style:'slide'},()=>{k.sign(e,1.13,140.55,4.7,undefined,{y:-.2,depth:.09,edge:'#e9ebe8',glow:.24});k.mat('steel','#8b9190');for(const [x,z] of [[1.9,144.9],[3.5,144.9],[5.1,144.9],[1.95,143],[5.05,143],[1.8,141.5],[3.5,141],[5.2,141.5]]){k.box(x-.05,-.112,z-.05,x+.05,.02,z+.05,'fk');k.box(x-.11,-.012,z-.11,x+.11,.02,z+.11,'k')}}))
+ const e=crest(ctx.signs),p=C.at(M),q=C.at(M+20);k.side(p.x,p.y,q.x,q.y,0,()=>k.piece({birth:T(6.931),style:'slide'},()=>{k.sign(e,1.13,140.55,4.7,undefined,{y:-.2,depth:.09,edge:'#b98a1c',glow:.24});k.mat('steel','#8b9190');for(const [x,z] of [[1.9,144.9],[3.5,144.9],[5.1,144.9],[1.95,143],[5.05,143],[1.8,141.5],[3.5,141],[5.2,141.5]]){k.box(x-.05,-.112,z-.05,x+.05,.02,z+.05,'fk');k.box(x-.11,-.012,z-.11,x+.11,.02,z+.11,'k')}}))
 }
 function plantRoom(k,L,{deep=3,struts=[],pier,cold=0}){
  const a=70.24,b=73.2
@@ -403,21 +404,6 @@ function plantRoom(k,L,{deep=3,struts=[],pier,cold=0}){
  // a few battens under the slab
  k.mat('lamp',cold?'#6a6656':'#bda680');for(let x=1;x<L-.6;x+=cold?2.6:3.3)k.box(x-.6,1.55,b-.1,x+.6,1.67,b-.03,'t')
  k.mat('glow',cold?'#1f1e19':'#36322a');k.face([[.05,deep-.008,b-.95],[L-.05,deep-.008,b-.95],[L-.05,deep-.008,b-.02],[.05,deep-.008,b-.02]])
-}
-// The hospital's arms as they hang on the tower: white fields, a cross and outlines that look almost black in 2008, HKSH on a ribbon.
-function crest(signs){
- for(const c of '養和')signs.used.serif.add(c);for(const c of 'HKS')signs.used.roman.add(c)
- return signs.draw('tower3 crest',755,823,(g,w,h)=>{
-  const ink='#122420',green='#16352f',white='#eceeea',shape=(d,fill,lw)=>{const p=new Path2D(d);if(fill){g.fillStyle=fill;g.fill(p)}if(lw){g.strokeStyle=ink;g.lineWidth=lw;g.stroke(p)}}
-  g.lineJoin='round';g.lineCap='round'
-  shape('M122 172 C126 300 122 400 128 500 C140 620 262 672 378 742 C494 672 616 620 628 500 C634 400 630 300 634 172 Z',white,22)
-  for(const [a,b,c,d] of [[150,205,320,345],[606,205,436,345],[170,585,320,450],[586,585,436,450]]){g.strokeStyle=ink;g.lineWidth=46;g.beginPath();g.moveTo(a,b);g.lineTo(c,d);g.stroke();g.strokeStyle=white;g.lineWidth=20;g.stroke()}
-  g.fillStyle=ink;g.fillRect(308,256,140,280);g.fillRect(238,326,280,140);g.fillStyle=green;g.fillRect(320,268,116,256);g.fillRect(250,338,256,116)
-  shape('M84 14 C108 66 118 120 104 184 L652 184 C638 120 648 66 672 14 C560 34 196 34 84 14 Z',white,22)
-  g.fillStyle=green;g.textAlign='center';g.textBaseline='middle';g.font="700 122px 'HKSH Serif',serif";g.fillText('養',264,120);g.fillText('和',492,120)
-  for(const s of [-1,1]){g.save();g.translate(378,0);g.scale(s,1);shape('M262 612 L352 548 L372 640 L300 700 Z',green,16);g.restore()}
-  shape('M34 560 C120 700 260 742 378 742 C496 742 636 700 722 560 L742 668 C650 780 510 812 378 812 C246 812 106 780 14 668 Z',white,22)
-  g.fillStyle=green;g.font="700 74px 'HKSH Roman',serif";[...'HKSH'].forEach((s,i)=>{const t=(i-1.5)*.235;g.save();g.translate(378+430*sin(t),778-430*(1-cos(t))*1.05);g.rotate(-t);g.fillText(s,0,0);g.restore()})})
 }
 
 // ---- Toward the hill: light-grey panels with one dark glass bay, one band of ribbon windows and single windows over the old roof line. Rows and
@@ -499,9 +485,9 @@ function hillSide(ctx,F){
   k.piece({birth:T(6.892)},()=>{k.mat('panel','#aeb2b2');k.prism(V.map(([x,y])=>[x,min(.02,y-.05)]),z1-.03,z1+.12,{top:true,bottom:true})});k.piece({birth:T(6.628)},()=>{k.mat('panel','#9fa3a4');k.prism(V.map(([x,y])=>[x,min(.02,y-.05)]),z0-.18,z0+.02,{top:true,bottom:true})})
   for(let i=0;i<4;i++)k.piece({birth:T(6.9+.002*i)},()=>{k.mat('panel','#dcdedb');k.box(22.5+i*1.45+.02,-.3,z1+.02-.9*(i===3),23.95+i*1.45-.02,-.27,67.6,'k');grille(k,22.5+i*1.45+.02,z1+.02,1.41,3.05,{y:-.34,deep:.06,pitch:.17,stile:.05})})})}
  // The hospital's arms a second time, over the ribbon windows
- at(q0+9.6,()=>k.piece({birth:T(6.93)},()=>{const e=crest(ctx.signs),w=4.85,x=-w/2,z=140.1,h=5,q=([a,b])=>[x+a*w/755,z+(823-b)*h/823],P=[[84,14],[672,14],[646,184],[628,500],[720,565],[742,668],[600,775],[378,812],[156,775],[14,668],[36,565],[128,500],[110,184]].map(q).reverse();k.mat('panel','#dfe0dc');k.box(-1.2,-.26,z+1.6,-1.1,0,z+3.6,'k');k.box(1.1,-.26,z+1.6,1.2,0,z+3.6,'k')
+ at(q0+9.6,()=>k.piece({birth:T(6.93)},()=>{const e=crest(ctx.signs),w=4.85,x=-w/2,z=140.1,h=5,q=([a,b])=>[x+a*w/100,z+(100-b)*h/100],P=[[16,1],[84,1],[87,8],[83,20],[83,66],[94,69],[98,85],[89,91],[70,97],[50,99],[30,97],[11,91],[2,85],[6,69],[17,66],[17,20],[13,8]].map(q).reverse();k.mat('panel','#dfe0dc');k.box(-1.2,-.26,z+1.6,-1.1,0,z+3.6,'k');k.box(1.1,-.26,z+1.6,1.2,0,z+3.6,'k')
   const c=P.reduce((o,p)=>[o[0]+p[0]/P.length,o[1]+p[1]/P.length],[0,0]);P.forEach((p,i)=>{const n=P[(i+1)%P.length];k.face([[c[0],-.33,c[1]],[p[0],-.33,p[1]],[n[0],-.33,n[1]]]);k.face([[p[0],-.33,p[1]],[p[0],-.24,p[1]],[n[0],-.24,n[1]],[n[0],-.33,n[1]]])})
-  k.sign(e,x,z,w,h,{y:-.335,depth:.05,edge:'#d9dad6',glow:.22})}))
+  k.sign(e,x,z,w,h,{y:-.335,depth:.05,edge:'#b98a1c',glow:.22})}))
  const b=coated(engine,k.build(engine,{probe:false}));b.uniforms.uCentre.value.set(-22,9,0,0);return b
 }
 // A window between two plan positions: n lights with a slim frame, the glass well back between the panels.

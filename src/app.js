@@ -85,7 +85,7 @@ function locate(){
   const b=$('.views');locator.hidden=false;locator.classList.remove('lateral')
   taken={name,w,h,x:b.offsetLeft+b.offsetWidth+7,y:b.offsetTop+b.offsetHeight+7,wide:label.offsetWidth,flat:label.offsetHeight/2,tall:locator.offsetHeight-6}
  }
- const show=marks&&mode!==3&&site<0&&z<1&&z>-1&&x>66&&y>6&&y<h-41&&x<w-58&&!(x<taken.x&&y-taken.flat<taken.y)
+ const show=marks&&mode<3&&site<0&&z<1&&z>-1&&x>66&&y>6&&y<h-41&&x<w-58&&!(x<taken.x&&y-taken.flat<taken.y)
  locator.hidden=!show
  if(show){
   locator.classList.toggle('lateral',y<132||y-taken.tall<taken.y&&x-taken.wide/2<taken.x)
@@ -175,11 +175,24 @@ function frame(now){
  angle.style.transform='rotate('+(-view.heading())+'rad)'
  locate()
 }
+// Flying and walking: the mouse turns the head while the picture holds it, and these keys, told by their place on the keyboard, come before all others.
+// C goes down as well as Ctrl, because browsers on Windows close the page at Ctrl W.
+const STEER=new Set(['KeyW','KeyA','KeyS','KeyD','KeyC','Space','ShiftLeft','ShiftRight','ControlLeft','ControlRight'])
+const steering=()=>ready&&!!view.rig.pilot&&!popup.open&&!pictureBook.open()&&!film.active()&&!oldFilm.active()
+const holds=()=>document.pointerLockElement===canvas
+const grab=()=>{try{canvas.requestPointerLock()?.catch?.(()=>{})}catch{}} // refused: dragging turns the head instead
+function letGo(){view.rig?.keys.clear();if(holds())document.exitPointerLock()}
+function steerHint(){
+ const box=$('#steering'),fly=mode===4;box.hidden=mode<4||!ready;if(box.hidden)return
+ box.innerHTML=[['W A S D','移動'],...fly?[['空白鍵','上升'],['Ctrl / C','下降'],['Shift','加速']]:[['Shift','奔跑'],['空白鍵','跳躍']],holds()?['Esc','釋放滑鼠']:['Esc','離開']].map(([k,t])=>'<span><kbd>'+k+'</kbd>'+t+'</span>').join('')+(holds()?'':'<b>點一下畫面，用滑鼠環視</b>')
+}
 function switchMode(k,pose=null,inspecting=false,cut=false){
  if(!inspecting)exitSurvey()
  mode=k;$$('[data-mode]').forEach(e=>{let on=+e.dataset.mode===k;e.classList.toggle('active',on);e.setAttribute('aria-pressed',on)})
  if(!ready)return
- view.rig.move(k,pose,{cut:cut||reduce.matches,time:inspecting?1.5:1.9});invalidate()
+ if(k>3){view.rig.take(k===4?'fly':'walk',{cut:cut||reduce.matches});canvas.focus({preventScroll:true});grab()}
+ else{view.rig.move(k,pose,{cut:cut||reduce.matches,time:inspecting?1.5:1.9});letGo()}
+ steerHint();invalidate()
 }
 function pointYear(t){return Math.round(t/last*10000)/100+'%'}
 function hovering(e){
@@ -194,6 +207,7 @@ function stir(on=!motion){
 }
 function openPop(kind){
  if(popup.open)return
+ letGo()
  wasRunning=auto;auto=false
  if(kind==='compare'){if(ready)compare(view,idx);return}
  openDialog(kind,idx,pictures[frameYear(record)],{...record,frameYear:frameYear(record)})
@@ -214,7 +228,7 @@ function setFull(){
 function goNorth(){if(!ready)return;const g=view.rig.goal;switchMode(2,[g[0],g[1],Math.min(g[2],33),131.4,g[5]>4?Math.max(g[4],48):50,Math.max(g[5],230),36])}
 init();miniMap()
 const film=theatre({canvas,load:f=>view.load(f),governor:view.governor,older(){oldFilm.open(0,true)},
- onOpen(){pause();exitSurvey();view.away=true;if(view.rig)view.rig.off=true},
+ onOpen(){pause();exitSurvey();letGo();view.away=true;if(view.rig)view.rig.off=true},
  // Back on the page in the year the film had reached, seen from the standard place.
  onClose({p:at}){
   view.away=false;canvas.hidden=noGL;if(at!=null)setP(at);if(!view.live)return
@@ -257,7 +271,7 @@ scrub.onpointercancel=()=>{dragging=false;bubble.classList.remove('active')}
 scrub.onpointermove=hovering;scrub.onpointerleave=()=>{if(!dragging)bubble.classList.remove('active')}
 $$('[data-mode]').forEach(b=>b.onclick=()=>switchMode(+b.dataset.mode))
 $('#plus').onclick=()=>view.rig?.dolly(.78);$('#minus').onclick=()=>view.rig?.dolly(1.28)
-$('#reset').onclick=()=>site<0?switchMode(mode):inspect(site)
+$('#reset').onclick=()=>{if(mode>3)view.rig.move(mode===4?0:3,null,{cut:true});site<0?switchMode(mode):inspect(site)}
 $('#marks').onclick=()=>{marks=!marks;$('#marks').setAttribute('aria-pressed',marks);$('#marks').title=marks?'隱藏建築標註':'顯示建築標註';invalidate()}
 locator.onclick=()=>{pause();switchMode(1)}
 $('.compass').onclick=goNorth
@@ -267,13 +281,22 @@ $('#close').onclick=()=>popup.close()
 popup.onclick=e=>{if(e.target===popup){let box=popup.getBoundingClientRect();if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)popup.close()}}
 popup.onclose=()=>{if(wasRunning)auto=true;lastRendered=performance.now();invalidate();controls()}
 document.addEventListener('plateDismiss',()=>{lastRendered=performance.now();invalidate()})
+canvas.addEventListener('click',()=>{if(steering()&&!holds())grab()})
+document.addEventListener('mousemove',e=>{if(holds()&&steering())view.rig.look(e.movementX,e.movementY)})
+document.addEventListener('pointerlockchange',()=>{view.rig?.keys.clear();steerHint()})
+for(const [on,what] of [[window,'blur'],[document,'visibilitychange']])on.addEventListener(what,()=>view.rig?.keys.clear())
+window.addEventListener('keyup',e=>view.rig?.keys.delete(e.code))
+window.addEventListener('beforeunload',e=>{if(steering()&&view.rig.keys.size)e.preventDefault()}) // Ctrl W pressed by whoever flies on and down
 window.addEventListener('keydown',e=>{
+ if(steering()&&STEER.has(e.code)&&!e.metaKey&&!e.altKey){view.rig.keys.add(e.code);touched=performance.now();invalidate();e.preventDefault();return}
  if(e.ctrlKey||e.metaKey||e.altKey||popup.open||pictureBook.open()||film.active()||oldFilm.active())return
  let key=e.key.toLowerCase()
  if(key==='t')film.open(0,{auto:!reduce.matches})
  else if(key==='q')quality()
  else if(key==='l'){const k=Object.keys(LIGHTS);setLight(k[(k.indexOf(view.light)+1)%k.length])}
  else if(key==='v')$('#inspect').click()
+ else if(key==='g'||key==='h'){if(ready)switchMode(key==='g'?4:5)}
+ else if(mode>3&&key==='escape')switchMode(0)
  else if(site>=0&&key==='escape')exitSurvey(true)
  else if(site>=0&&key==='arrowright')inspect(site+1)
  else if(site>=0&&key==='arrowleft')inspect(site-1)
@@ -286,7 +309,7 @@ window.addEventListener('keydown',e=>{
  else if(key==='f')fullscreen()
  else if(key==='c')openPop('compare')
  else if(key==='m')openPop('map')
- else if(key==='p')pictureBook.show(idx)
+ else if(key==='p'){letGo();pictureBook.show(idx)}
  else if(key==='s'){stir();announce(motion?'街景動態已開啟':'街景動態已暫停')}
  else if(key==='escape'&&document.body.classList.contains('fit')){document.body.classList.remove('fit');setFull()}
  else if(key==='+'||key==='=')view.rig?.dolly(.8)

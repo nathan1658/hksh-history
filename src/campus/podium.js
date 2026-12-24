@@ -9,6 +9,7 @@ import {T,PI,sin,cos,min,max,hypot,mix,sat,rng} from '../engine/util.js'
 import {fxMaterial} from '../engine/fx.js'
 import {tone} from '../engine/kit.js'
 import {coated} from './tower3.js'
+import {crest} from '../crest.js'
 import * as WALL from './fittings.js'
 import * as ROOF from './rooftop.js'
 import * as DOOR from './furnish.js'
@@ -409,7 +410,7 @@ function white93(k){
   })
   // The ribbon window of the link runs on over the end of the drum.
   k.piece({birth:.7},()=>{k.glass(23.45,14.45,24.63,15.98,{y:-5.665,type:'clear',tint:'#8fa5a4'});k.use('alu','#4a4f4f',()=>{k.box(23.4,-5.69,14.4,24.64,-5.6,14.45,'k');k.box(23.4,-5.69,14.45,23.45,-5.6,15.98,'kbt')})})
-  k.piece({birth:.86},()=>k.sign(SIGN.crest,15.38,13.46,2.54,2.92,{y:-5.66,depth:.05,edge:'#b7a679'}))
+  k.piece({birth:.86},()=>k.sign(SIGN.crest,15.38,13.46,2.54,2.79,{y:-5.66,depth:.05,edge:'#b7a679'}))
   // Roof of the link to the Central Block, planted like the terrace in front of it.
   stage(k,.3,.74,()=>{
    band(k,LINK,15.95,17.93);cuts(k,LINK,15.97,17.92);k.use('ground','#4b3d2e',()=>k.sweep([[-.34,-.16],[-1.25,-.16]],LINK,17.93,{ends:false}));k.use('concrete','#bdb8ab',()=>k.sweep([[-1.25,-.3],[-1.25,-.1],[-1.37,-.1],[-1.37,-.32]],LINK,17.93));k.fine(()=>along(k,LINK,[3.4,8.6,14,18.6],()=>WALL.spout(k,0,17.42,{out:.16,r:.03,colour:'#c9c7bd',mat:'plastic'})));k.use('paintwall','#d6d2c6',()=>k.sweep([[0,0],[.04,.02],[.04,.08],[-.34,.08],[-.34,-.4]],LINK,17.93,{ends:false}))
@@ -506,7 +507,7 @@ function metal08(k,by){
    k.side(BOX.end,-5.62,BOX.end,-3.36,0,L=>cladding(k,L,13.07,BOX.top,[1.1],[14.72,16.45],{tones:GREYS}))
    k.use('panel',TRIM,()=>k.sweep([[-.06,0],[.035,0],[.035,.07],[-.32,.07],[-.32,-.4]],[[7.95,-3.36],...BOXLINE.slice(1,-1),[BOX.end,-3.4]],BOX.top));k.use('ground','#4b3d2e',()=>k.prism([...shift(BOXLINE.slice(1,-1),-.3),[24,-3.4],[8.3,-3.4]],17.7,17.95))
   },(x,y,z)=>(z-12)/7)
-  k.piece({birth:.9},()=>k.side(10.15,-5.62,BOX.end,-5.62,0,()=>k.sign(SIGN.crestDark,6.07,14.6,2.87,3.03,{y:-.05,depth:.09,edge:'#1c1f22'})))
+  k.piece({birth:.9},()=>k.side(10.15,-5.62,BOX.end,-5.62,0,()=>k.sign(SIGN.crest,6.07,14.6,2.87,3.14,{y:-.05,depth:.09,edge:'#b98a1c'})))
   // Column cases.
   const J=[4.85,6.69,8.53,10.36,12.18,14]
   stage(k,.25,.85,()=>{casing(k,COL.A,3.7,12.71,J);casing(k,COL.B,3.7,12.71,J);casing(k,COL.C,6.6,15.96,J);casing(k,COL.D,6.6,12.44,J);casing(k,[17.9,0],Z.deck,12.44,J)},(x,y,z)=>(z-4)/12)
@@ -593,7 +594,7 @@ function panelWall(k){
    k.use('flat',DARK,()=>{k.face([[0,.035,6.78],[L,.035,6.78],[L,.035,12.68],[0,.035,12.68]]);k.face([[0,.035,4.1],[1.5,.035,4.1],[1.5,.035,6.78],[0,.035,6.78]]);k.face([[3.5,.035,4.1],[L,.035,4.1],[L,.035,6.78],[3.5,.035,6.78]])})
    const cell=(x0,x1,z0,z1,no='kb')=>k.use('panel',WALLS[Math.floor(k.rand()*3)],()=>k.box(x0+.006,0,z0+.006,x1-.006,.035,z1-.006,no));cell(0,1.5,4.1,6.78,'kbr');cell(3.5,L,4.1,6.78,'kbl');for(let i=0;i<3;i++){const Q=[6.78,...H.slice(1),12.68];for(let j=0;j<4;j++)cell(L*i/3,L*(i+1)/3,Q[j],Q[j+1])}
    atm(k,...X)
-   k.piece({birth:.92},()=>k.sign(SIGN.crestDark,1.33,9,1.55,1.71,{y:-.03,depth:.07,edge:'#1c1f22'}))
+   k.piece({birth:.92},()=>k.sign(SIGN.crest,1.33,9,1.55,1.7,{y:-.03,depth:.07,edge:'#b98a1c'}))
   })
  },(x,y,z)=>(z-4)/9)
 }
@@ -714,19 +715,10 @@ function barrier(k){
 // ---- lettering
 function signage(s){
  const g=(o)=>({font:'sans',weight:700,...o}),led=(t,c)=>s.text(t,g({size:120,colour:c,padX:.03,padY:.0,lead:1}))
- const crest=(key,A)=>s.draw('podium-crest-'+key,380,420,c=>{ // flat-topped shield: a cross between eight petals, a chief above, a ribbon with rolled ends below
-  const P=(l,f,lw,col=A.line)=>{c.beginPath();for(const [m,...a] of l)c[m](...a);if(f){c.fillStyle=f;c.fill()}if(lw){c.strokeStyle=col;c.lineWidth=lw;c.lineJoin='round';c.stroke()}},X=190,Y=202
-  const shield=[['moveTo',70,18],['lineTo',310,18],['lineTo',310,262],['quadraticCurveTo',300,300,X,326],['quadraticCurveTo',80,300,70,262],['closePath']];P(shield,A.field,0)
-  for(let i=0;i<8;i++){const a=(22.5+i*45)*PI/180,q=1/max(Math.abs(cos(a))/118,Math.abs(sin(a))/106);P([['moveTo',X,Y],['lineTo',X+q*cos(a),Y+q*sin(a)]],null,8)}
-  P([['moveTo',70,64],['quadraticCurveTo',X,124,310,64],['lineTo',310,18],['lineTo',70,18],['closePath']],A.field,8);c.fillStyle=A.line;for(const x of [146,234]){c.beginPath();c.ellipse(x,50,22,9,0,0,7);c.fill();c.fillRect(x-5,38,10,32)}
-  const X4=[];for(let i=0;i<4;i++){const a=i*PI/2;for(const [u,v] of [[17,-17],[66,-31],[66,31]])X4.push([X4.length?'lineTo':'moveTo',X+u*cos(a)-v*sin(a),Y+(u*sin(a)+v*cos(a))*1.1])}P([...X4,['closePath']],A.cross,6,A.cross);P(shield,null,15)
-  P([['moveTo',40,278],['quadraticCurveTo',X,350,340,278],['lineTo',334,346],['quadraticCurveTo',X,418,46,346],['closePath']],A.ribbon,12);for(const x of [32,348]){c.beginPath();c.ellipse(x,306,12,34,0,0,7);c.fillStyle=A.ribbon;c.fill();c.lineWidth=11;c.stroke()}
-  c.fillStyle=A.line;for(let i=0;i<9;i++){const x=(i-4)*27;c.fillRect(X+x-9,342-x*x*.0011,17,11)}
- })
  const tag=(zh,en)=>s.text(zh+'\n'+en,g({size:34,colour:'#cfcdc4',back:'#33363a',padX:.25,padY:.12,lead:1.1}))
  return {
   dot:s.draw('podium-dot',32,32,(c,w)=>{c.fillStyle='#fff';c.beginPath();c.arc(w/2,w/2,w/2-1,0,7);c.fill()}),
-  crest:crest('gold',{field:'#f1ecd9',cross:'#2b7a7a',line:'#8a6f3a',ribbon:'#e8d5a8'}),crestDark:crest('dark',{field:'#e4e2d8',cross:'#1f3b38',line:'#23272b',ribbon:'#b9b7ac'}),
+  crest:crest(s),
   drench:tag('水簾入水掣','DRENCHER INLET'),sprink:tag('花灑入水掣','SPRINKLER INLET'),fsi:tag('消防入水掣','F.S. INLET'),
   plaque:s.draw('podium-plaque',200,260,(c,w,h)=>{c.fillStyle='#b0a387';c.fillRect(0,0,w,h);c.strokeStyle='#6e644f';c.lineWidth=4;c.beginPath();c.moveTo(40,60);c.lineTo(100,30);c.lineTo(160,60);c.moveTo(50,60);c.lineTo(50,120);c.lineTo(150,120);c.lineTo(150,60);c.moveTo(100,120);c.lineTo(100,170);c.moveTo(60,190);c.lineTo(140,190);c.moveTo(60,215);c.lineTo(140,215);c.stroke()}),
   stair:s.text('樓梯 STAIR',g({size:40,colour:'#ffffff',back:'#2c6b4a',padX:.3})),
