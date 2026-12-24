@@ -4,7 +4,6 @@ import {length,chapterAt,chapters,captions,frameAt,two,clock} from './timeline.j
 const miniNames=['創院','中院','南翼','第一期','第二期','垂直加建','幕牆','百周年']
 export function theatre({photos,release,inspect,full,available}){
  const dlg=$('#theatre'),v=$('#projection'),board=$('#filmBoard'),rail=$('#filmRail'),seek=$('#filmTime'),toolbar=$('#filmChapters'),file=$('#filmFile'),dimmer=$('#cinemaResume'),button=$('#filmRun'),badge=$('#filmTool')
- const launch=$('#cinemaStart')
  let current=-1,caption=null,waiting=false,mouse=false,resume=false,rate=1,after=null,hideTimer,started=false,token=0
  const at=()=>Math.min(length,Math.max(0,v.currentTime||0))
  const redraw=()=>{
@@ -93,8 +92,8 @@ export function theatre({photos,release,inspect,full,available}){
   }).join('')
   const cue=captions.findLast(c=>c[0]<=t)
   $('#filmRecord').innerHTML=`<small>${rec.range}　／　${clock(t)}</small><h2>${rec.name}</h2>
-    <div class="filmStill"><img src="${photos[rec.photo]}" alt="${rec.photo} 年馬場定鏡重構"></div>
-    <div class="sourceTitle">${rec.photo} 年馬場定鏡重構</div>
+    <div class="filmStill"><img src="${photos[rec.photo]}" alt="${rec.photo} 年院舍重構"></div>
+    <div class="sourceTitle">${rec.photo} 年院舍重構，取自現時的三維模型</div>
     <a class="filmOriginal" target="_blank" rel="noopener noreferrer" href="https://www.hksh.com/A100/timelines/images/${rec.photo}a-tc.jpg">院方原圖　${rec.legend} ↗</a>
     <h3>鏡頭中　／　${cue[2]}</h3><p>${cue[3]}。${cue[4]}</p>
     <h3>院史與工程紀錄</h3><p>${rec.fact}</p>
@@ -112,8 +111,8 @@ export function theatre({photos,release,inspect,full,available}){
     b.textContent=label;b.setAttribute('aria-pressed',String(year===rec.photo))
     b.onclick=()=>{
      for(const btn of bar.children)btn.setAttribute('aria-pressed',String(btn===b))
-     img.src=photos[year];img.alt=year+' 年馬場定鏡重構'
-     legend.textContent=img.alt
+     img.src=photos[year];img.alt=year+' 年院舍重構'
+     legend.textContent=img.alt+'，取自現時的三維模型'
      const ref=file.querySelector('.filmOriginal')
      ref.href='https://www.hksh.com/A100/timelines/images/'+year+'a-tc.jpg'
      ref.textContent='院方原圖　'+text+' ↗'
@@ -145,7 +144,7 @@ export function theatre({photos,release,inspect,full,available}){
  function toSite(){
   const t=at(),s=frameAt(t)
   // The interactive model has its own time scale. Carry over the exact displayed year.
-  s.timeline=t>=10&&t<12.1?1.394:s.phase
+  s.timeline=t>=10&&t<12.1?1.34:s.phase
   close();inspect(s)
  }
  function open(time=null,auto=true){
@@ -235,6 +234,5 @@ export function theatre({photos,release,inspect,full,available}){
  $('#filmExit').onclick=close;$('#filmTo3d').onclick=toSite
  $('#filmNotes').onclick=()=>showFile(file.hidden);$('#fileClose').onclick=()=>showFile(false)
  $('#filmFull').onclick=()=>{full();syncFull()}
- launch.onclick=()=>open()
  return {open,active:()=>dlg.open}
 }

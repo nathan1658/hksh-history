@@ -1,94 +1,59 @@
-import {theatre} from './cinema/player.js'
-import {exhibit} from './plates.js'
+import {theatre} from './film/theatre.js'
+import {theatre as archiveFilm} from './cinema/player.js'
+import {gallery} from './plates.js'
 import {views,satellite} from './views.js'
-import {world} from './scene.js'
+import {View,LIGHTS} from './view.js'
 import {periods} from './mini.js'
 import {compare} from './compare.js'
-import {chapters,milestones,yearAt,status} from './history.js'
+import {chapters,milestones,yearAt,status,pin} from './history.js'
 import {$,$$,init,miniMap,openDialog,icon,mapLayers} from './ui.js'
-import {clip,lerp,ss,geo} from './geo.js'
+import {clip,lerp,ss} from './geo.js'
 const reduce=matchMedia('(prefers-reduced-motion: reduce)'),mobile=matchMedia('(max-width:760px)')
-const scrub=$('#scrub'),play=$('#play'),popup=$('#popup'),locator=$('#locator'),label=$('#label'),foot=$('footer'),stage=$('#campus'),angle=$('.direction'),bubble=$('.bubble')
+const scrub=$('#scrub'),play=$('#play'),popup=$('#popup'),locator=$('#locator'),label=$('#label'),foot=$('footer'),canvas=$('#campus'),angle=$('.direction'),bubble=$('.bubble')
 const pictures=Object.fromEntries([1922,1927,1931,1932,1947,1956,1993,2000,2007,2008,2022].map(k=>[k,'frames/'+k+'.webp']))
 const frameYear=c=>pictures[c.year]?c.year:c.archive
 const count=chapters.length,last=count-1,years=$('#points'),counter=$('.counter b')
 const pad=i=>String(i).padStart(2,'0')
-let p=0,idx=-1,mode=0,jump=null,auto=false,tempo=1,hold=0,time=0,motion=!reduce.matches,marks=true,map,dirty=true,perf=[],goal=0
-let lastRendered=-10,wasRunning=false,inFocus=false,noGL=false
-const art=exhibit()
-let preferPhoto=true,fine=true,nowPlate=-1
-const invalidate=()=>dirty=true
-function refreshPlate(){
- const k=site>=0?9+site:noGL?Math.floor(p):Number.isInteger(p)?p:-1
- const visible=preferPhoto&&art.has(k)&&(site>=0||mode===0&&!inFocus)
- const which=visible?k:-1
- if(nowPlate===which)return
- nowPlate=which;art.show(which)
- $$('[data-mode]').forEach(e=>{const on=!visible&&+e.dataset.mode===mode;e.classList.toggle('active',on);e.setAttribute('aria-pressed',on)})
- invalidate()
-}
-function interact(){
- if(!preferPhoto)return
- preferPhoto=false;refreshPlate()
-}
-function flipPhoto(){
- if(art.active()){
-  if(noGL){art.expand();return}
-  interact();return
- }
- pause()
- if(site>=0){
-  if(!art.has(9+site))return
-  if(map)switchMode(3,views[site].pose,true)
- }else{
-  if(!Number.isInteger(p))setP(Math.round(p))
-  if(map)switchMode(0)
- }
- preferPhoto=true;refreshPlate()
-}
+let p=0,idx=-1,mode=0,jump=null,auto=false,tempo=1,hold=0,time=0,motion=!reduce.matches,marks=true,goal=0,fine=true
+let lastRendered=-10,wasRunning=false,noGL=false,developed=0,touched=0,ready=false
+const pictureBook=gallery(),view=new View(canvas,()=>{touched=performance.now();invalidate()})
+// What needs the finished set stays out of reach until it stands; the time bar and the texts work from the first moment.
+const needs=[...$$('.viewer>:is(.views,.compass,.labelLayer,.tools)'),canvas],asks=[$('#inspect'),$('[data-popup="compare"]')]
+const reach=(set,pages=set)=>{for(const e of needs)e.inert=!set;for(const b of asks)b.disabled=!pages}
+// A picture that is still being asked for keeps the renderer busy; otherwise it finishes the still and rests.
+const invalidate=()=>{developed=0}
+const announce=t=>{$('#announce').textContent=t}
 function quality(){
- if(!map)return
- fine=!fine;map.quality(fine)
+ if(!ready)return
+ fine=!fine;view.smoothMode(!fine)
  const b=$('#quality');b.textContent=fine?'精細':'流暢';b.setAttribute('aria-pressed',fine)
  b.title=fine?'目前為精細模式，按 Q 改用流暢模式':'目前為流暢模式，按 Q 改用精細模式'
- $('#announce').textContent=fine?'精細模式':'流暢模式'
- if(art.active())interact()
- invalidate()
+ announce(fine?'精細模式':'流暢模式');invalidate()
 }
-
+function setLight(name,cut){
+ $$('[data-light]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.light===name));if(!ready){view.light=name;return}
+ view.setLight(name,{cut:cut||reduce.matches});announce(LIGHTS[name][0]);invalidate()
+}
 function controls(){
  $('#prev').disabled=(jump?goal:p)<=.00001
  $('#next').disabled=(jump?goal:p)>=last-.00001
  let k=auto?'pause':p===last?'replay':'play'
  if(play.dataset.state!==k){play.innerHTML='<i>'+icon(k)+'</i>';play.dataset.state=k;play.setAttribute('aria-label',auto?'暫停院史':p===last?'重新播放':'播放院史')}
 }
-function setLabel(t,i){
- let extra=status(t),control=$('#construction')
- if(control.textContent!==extra)control.textContent=extra
- control.hidden=!extra
- let c=chapters[i]
- if(t>=1.34&&t<2)c=chapters[2]
- if(t>=2.55&&t<3)c=chapters[3]
- if(t>=3.45&&t<4)c=chapters[4]
- if(t>=4.3&&t<5)c=chapters[5]
- if(t>=5.27&&t<6)c=chapters[6]
- if(t>6.45&&t<7)c=chapters[7]
- if(label.textContent!==c.topic)label.textContent=c.topic
- return c
-}
-let active,edition,record
+let edition,record
 function showing(p,i){
  const sub=periods.find(q=>p>=q[0]&&p<q[1])
  if(!sub)return chapters[i]
- const [start,end,id,era,title,text,f1,f2,refs,archive,caption]=sub
+ const [,,id,era,title,text,f1,f2,refs,archive,caption]=sub
  const c=chapters[id]
- return {...c,era,title,text,refs,archive:archive||c.archive,caption:caption||c.caption,fields:[f1,f2],year:yearAt(p),note:text+' 此段的街景和施工時間分配為示意。'}
+ return {...c,era,title,text,refs,archive:archive||c.archive,caption:caption||c.caption,fields:[f1,f2],year:yearAt(p),note:text+'此段的街景和施工時間分配為示意。'}
 }
 function sync(force=false,yearOverride){
  let i=Math.max(0,Math.min(last,Math.floor(p+1e-9)))
  let yr=yearOverride??yearAt(p)
  function set(name,val){const x=$(name);if(x.textContent!==val)x.textContent=val}
- active=setLabel(p,i)
+ const stage=status(p);set('#construction',stage);$('#construction').hidden=!stage
+ set('#label',pin(p,()=>null).name)
  set('#year',yr+'')
  foot.style.setProperty('--pct',100*p/last+'%');foot.style.setProperty('--ratio',p/last)
  scrub.value=p;scrub.setAttribute('aria-valuetext',yr+' 年')
@@ -100,30 +65,31 @@ function sync(force=false,yearOverride){
   set('#chapter',c.title);set('#summary',c.text)
   $('#facts').innerHTML=c.fields.map(([k,v])=>'<dt>'+k+'</dt><dd>'+v+'</dd>').join('')
   const photo=$('#photo'),yr=frameYear(c)
-  photo.src=pictures[yr];photo.alt=yr+' 年馬場視角的院舍重構'
-  set('#caption',yr+' 年馬場定鏡重構　·　點圖查閱院方史料');set('#announce',c.year+' 年，'+c.title)
+  photo.src=pictures[yr];photo.alt=yr+' 年的院舍重構'
+  set('#caption',yr+' 年院舍重構　·　點圖查閱院方史料');announce(c.year+' 年，'+c.title)
   years.querySelectorAll('button').forEach((b,k)=>{b.classList.toggle('current',k===i);b.classList.toggle('passed',k<=i);b.setAttribute('aria-current',k===i?'step':'false')})
   if(!reduce.matches&&!dragging&&i>0)$('#update').animate([{opacity:.52},{opacity:1}],{duration:210,easing:'cubic-bezier(.23,1,.32,1)'})
   if(!mobile.matches)$('#story').scrollTop=0
   document.documentElement.dataset.stage=i
   if(noGL)showStill(i)
  }
- controls();refreshPlate();invalidate()
+ controls();invalidate()
 }
 function setP(value,yearOverride){p=Math.min(last,Math.max(0,value));sync(false,yearOverride)}
+// The name of the building stands above its point. Where it would leave the picture or cover the buttons at the upper left it stands beside
+// the point, on the side with room for it; a point behind the buttons has none.
+let taken={}
 function locate(){
- if(!map)return
- const anchor=active.at.slice()
- if(p>=1.34&&p<2)anchor[2]=3+20.8*ss(1.5,2,p)
- if(p>=2.55&&p<3)anchor[2]=3+28.6*ss(2.62,3,p)
- if(p>=3.45&&p<4)anchor[2]=3+65*ss(3.45,3.94,p)
- if(p>=4.3&&p<5)anchor[2]=4+48*ss(4.28,5,p)
- if(p>=5.27&&p<6)anchor[2]=69+74*ss(5.3,6,p)
- const [x,y,z]=map.project(anchor),w=stage.clientWidth,h=stage.clientHeight
- const show=marks&&mode!==3&&!inFocus&&z<1&&z>-1&&x>66&&y>6&&y<h-41&&x<w-58&&!(y<114&&x<Math.min(w*.73,408)&&mode!==2)
+ const [x,y,z]=view.project(pin(p,(part,name)=>view.stage.anchor(part,name)).at),w=canvas.clientWidth,h=canvas.clientHeight,name=label.textContent
+ if(taken.name!==name||taken.w!==w||taken.h!==h){
+  const b=$('.views');locator.hidden=false;locator.classList.remove('lateral')
+  taken={name,w,h,x:b.offsetLeft+b.offsetWidth+7,y:b.offsetTop+b.offsetHeight+7,wide:label.offsetWidth,flat:label.offsetHeight/2,tall:locator.offsetHeight-6}
+ }
+ const show=marks&&mode!==3&&site<0&&z<1&&z>-1&&x>66&&y>6&&y<h-41&&x<w-58&&!(x<taken.x&&y-taken.flat<taken.y)
  locator.hidden=!show
  if(show){
-  locator.classList.toggle('lateral',y<132)
+  locator.classList.toggle('lateral',y<132||y-taken.tall<taken.y&&x-taken.wide/2<taken.x)
+  locator.classList.toggle('turned',x+taken.wide+46>w)
   locator.style.left=x+'px';locator.style.bottom=(h-y-5.5)+'px'
  }
 }
@@ -133,15 +99,14 @@ function exitSurvey(restore=false){
  site=-1
  $('#story').hidden=false;$('#survey').hidden=$('#observing').hidden=true
  $('#inspect').setAttribute('aria-pressed','false')
- document.body.classList.remove('checking')
- if(restore&&prior){pause();setP(prior.p);switchMode(prior.mode,prior.focus);preferPhoto=prior.photo}
+ document.body.classList.remove('checking');if(view.rig)view.rig.lock=0
+ if(restore&&prior){pause();setP(prior.p);setLight(prior.light);switchMode(prior.mode,prior.focus)}
  if(noGL)showStill(idx)
- refreshPlate()
 }
 function inspect(n){
- if(!map&&!noGL)return
- if(site<0)prior={p,mode,focus:map?.focused(),photo:preferPhoto}
- site=(n+views.length)%views.length
+ if(!ready&&!noGL)return
+ if(site<0)prior={p,mode,light:view.light,focus:ready&&view.rig.free?view.rig.goal.slice():null}
+ const first=site<0;site=(n+views.length)%views.length
  const spot=views[site]
  pause();setP(8)
  $('#story').hidden=true;$('#survey').hidden=$('#observing').hidden=false
@@ -155,44 +120,39 @@ function inspect(n){
  $('#orientation').innerHTML=mapLayers(true)+views.map(({E,N},i)=>i===site?'':'<circle cx="'+E+'" cy="'+(-N)+'" r="2.1" fill="#967032" stroke="white" stroke-width=".8"/>').join('')+
  '<g transform="translate('+spot.E+' '+(-spot.N)+') rotate('+spot.hd+')"><path d="M0 0-35 -46 Q0 -63 35 -46Z" fill="#d47726" fill-opacity=".39"/><path d="M0 0V-52" stroke="#b04d13" stroke-width="1.5" stroke-dasharray="3 2"/><circle r="5.2" fill="#c26524" stroke="white" stroke-width="1.4"/><path d="M-2 2 0-3 2 2 0 1Z" fill="white"/></g>'
  $$('#places button').forEach((el,i)=>el.setAttribute('aria-pressed',i===site))
- $('#announce').textContent='實景核對，第 '+(site+1)+' 個位置，'+spot.name
+ announce('街景對照，第 '+(site+1)+' 個位置，'+spot.name)
  if(noGL){
   $('#stillFrame').src='stills/check'+(site+1)+'.jpg'
   $('#stillFrame').alt=spot.name+' 靜態模型預覽'
-  $('#stillYear').textContent='2022 年院舍　·　靜態核對'
- }else switchMode(3,spot.pose,true)
- refreshPlate()
+  $('#stillYear').textContent='2022 年院舍　·　靜態對照'
+ }else{if(first)setLight('day');view.rig.lock=1;switchMode(3,spot.pose,true)} // the panoramas cover 90 degrees across
  $('#survey').scrollTop=0
  if(mobile.matches&&scrollY>100)window.scrollTo({top:0})
-}
-function resetFocus(){
- if(site>=0){let pref=preferPhoto;exitSurvey();mode=0;switchMode(0);preferPhoto=pref;refreshPlate();return}
-
- if(!inFocus)return
- map?.move(mode);inFocus=false
 }
 function pause(){jump=null;auto=false;hold=0;controls()}
 function goto(v){
  let to=Math.max(0,Math.min(last,v))
- pause();resetFocus();goal=to
- if(reduce.matches||Math.abs(to-p)<.025||noGL)setP(to)
+ pause();if(site>=0){exitSurvey();switchMode(0)}goal=to
+ if(reduce.matches||Math.abs(to-p)<.025||!ready)setP(to)
  else jump={from:p,to,dur:2.25+.49*(Math.abs(to-p)-1),t:0}
  controls();invalidate()
 }
 function previous(){goto(Math.ceil((jump?goal:p)-.000001)-1)}
 function next(){goto(Math.floor((jump?goal:p)+.000001)+1)}
 function toggle(){
+ if(!ready){goto(p>=last?0:Math.floor(p+.000001)+1);return} // without moving pictures the chapters are turned one by one
  if(auto||jump){pause();return}
  if(p>=last-.000001)setP(0)
- resetFocus();auto=true;hold=Number.isInteger(p)?2.6:0;controls();invalidate()
+ if(site>=0){exitSurvey();switchMode(0)}auto=true;hold=Number.isInteger(p)?1.6:0;controls();invalidate()
 }
 let dragging=false
 function frame(now){
- let dt=Math.max(.001,Math.min(.084,(now-lastRendered)*.001))
  requestAnimationFrame(frame)
- if(movie.active()||popup.open||art.open()||document.hidden)return
- const animating=auto||jump||dragging||dirty
- if(!animating&&(!motion||art.active()||now-lastRendered<32))return
+ if(!ready||film.active()||oldFilm.active()||popup.open||pictureBook.open()||document.hidden||view.busy)return
+ let dt=Math.max(.001,Math.min(.2,(now-lastRendered)*.001)) // down to five pictures a second everything still takes its proper time
+ const ride=!!(auto||jump),rested=now-lastRendered>350,busy=ride||dragging||view.k<1||now-touched<2500
+ // Nobody is steering: thirty pictures a second are enough for a street, and none once a still has been developed.
+ if(!busy&&(motion?now-lastRendered<30:developed>70))return
  lastRendered=now
  if(jump){
   jump.t+=dt*tempo
@@ -204,28 +164,22 @@ function frame(now){
   else {
    let next=Math.min(last,Math.floor(p)+1)
    setP(Math.min(next,p+dt*tempo/(p<1?3.7:p>=5&&p<6?7.25:5.4)))
-   if(p===next){hold=4.7;if(p===last)pause()}
+   if(p===next){hold=4.2;if(p===last)pause()}
   }
  }
  if(motion)time+=dt
- dirty=false
- if(map){
-  let out=map.render(p,time,dt)
-  angle.style.transform='rotate('+(2.41839+out.angle)+'rad)'
-  locate()
-  if(out.need)invalidate()
-  if(!fine&&perf.length<65&&dt<.083){
-   perf.push(dt)
-   if(perf.length===65&&perf.slice(8).reduce((a,b)=>a+b)/57>.051)map.adjust()
-  }
- }
+ // The page's own ride through the years is never a jump, however fast. By hand it is one if the bar moves far at once, or after a rest.
+ const reach=ride?9:rested?0:Math.max(dragging?.35:0,4*Math.min(dt,.06))
+ view.governor.begin();const moving=view.render(p,time,dt,{reach,street:motion,still:!motion&&!busy||!motion&&developed>0});if(busy&&view.engine.going>1)view.governor.end(dt,s=>view.apply(s))
+ developed=moving?0:developed+1
+ angle.style.transform='rotate('+(-view.heading())+'rad)'
+ locate()
 }
-function switchMode(k,point=null,inspecting=false){
- if(!inspecting){exitSurvey();preferPhoto=false}
- if(!map)return
- mode=k;inFocus=!!point;map.move(k,point)
- $$('[data-mode]').forEach(e=>{let on=!art.active()&&+e.dataset.mode===k;e.classList.toggle('active',on);e.setAttribute('aria-pressed',on)})
- refreshPlate();invalidate()
+function switchMode(k,pose=null,inspecting=false,cut=false){
+ if(!inspecting)exitSurvey()
+ mode=k;$$('[data-mode]').forEach(e=>{let on=+e.dataset.mode===k;e.classList.toggle('active',on);e.setAttribute('aria-pressed',on)})
+ if(!ready)return
+ view.rig.move(k,pose,{cut:cut||reduce.matches,time:inspecting?1.5:1.9});invalidate()
 }
 function pointYear(t){return Math.round(t/last*10000)/100+'%'}
 function hovering(e){
@@ -233,12 +187,18 @@ function hovering(e){
  const t=clip((e.clientX-rect.left-9)/(rect.width-18))*last
  bubble.classList.add('active');bubble.style.setProperty('--at',pointYear(t));bubble.textContent=yearAt(t)
 }
+// The street can be made to stand still, with the key or, where there is no keyboard, from the help page.
+function stir(on=!motion){
+ motion=on;const b=$('#stir');if(b){b.textContent=motion?'暫停街景動態':'繼續街景動態';b.hidden=noGL}
+ invalidate()
+}
 function openPop(kind){
  if(popup.open)return
  wasRunning=auto;auto=false
- if(kind==='compare'&&noGL)return
- if(kind==='compare'&&map){compare(map,p,time,idx);return}
- openDialog(kind==='compare'?'map':kind,idx,pictures[frameYear(record)],{...record,frameYear:frameYear(record)})
+ if(kind==='compare'){if(ready)compare(view,idx);return}
+ openDialog(kind,idx,pictures[frameYear(record)],{...record,frameYear:frameYear(record)})
+ const book=$('#openBook'),old=$('#openOldFilm');if(book)book.onclick=()=>{popup.close();pictureBook.show(idx)};if(old)old.onclick=()=>{popup.close();oldFilm.open()}
+ if(kind==='help'){stir(motion);$('#stir').onclick=()=>stir()}
 }
 function fullscreen(){
  if(document.fullscreenElement)document.exitFullscreen()
@@ -249,27 +209,27 @@ function setFull(){
  const has=document.fullscreenElement||document.body.classList.contains('fit')
  $('#fullscreen').innerHTML='<i>'+icon(has?'min':'max')+'</i><span>'+(has?'退出全螢幕':'全螢幕')+'</span>'
  $('#fullscreen').setAttribute('aria-label',has?'退出全螢幕':'全螢幕')
- map?.resize();invalidate()
+ invalidate()
 }
-function goNorth(){let a=map?.position();if(!a)return;switchMode(2,[a[0],a[1],Math.min(a[2],33),-2.41839,1.485,Math.max(a[5],192)])}
+function goNorth(){if(!ready)return;const g=view.rig.goal;switchMode(2,[g[0],g[1],Math.min(g[2],33),131.4,g[5]>4?Math.max(g[4],48):50,Math.max(g[5],230),36])}
 init();miniMap()
-const movie=theatre({
- photos:pictures,available:()=>!!map,full:fullscreen,
- release(){lastRendered=performance.now();map?.resize();invalidate()},
- inspect(shot){
-  if(!map)return
-  pause();exitSurvey();setP(shot.timeline,Math.floor(shot.year+.000001));time=shot.spinTime
-  switchMode(0,[...shot.view,shot])
-  if(mobile.matches&&scrollY>100)window.scrollTo({top:0})
+const film=theatre({canvas,load:f=>view.load(f),governor:view.governor,older(){oldFilm.open(0,true)},
+ onOpen(){pause();exitSurvey();view.away=true;if(view.rig)view.rig.off=true},
+ // Back on the page in the year the film had reached, seen from the standard place.
+ onClose({p:at}){
+  view.away=false;canvas.hidden=noGL;if(at!=null)setP(at);if(!view.live)return
+  view.rig.off=false;view.now={...view.to};view.k=1;view.engine.state.race=0;view.engine.invalidate(true) // nothing may keep the light of the film
+  if(ready){view.rig.p=p;switchMode(0,null,false,true);view.resize()}else begin()
+  lastRendered=touched=performance.now();invalidate()
  }
 })
-$('#photoMode').onclick=flipPhoto
+const oldFilm=archiveFilm({
+ photos:pictures,available:()=>ready,full:fullscreen,release(){lastRendered=performance.now();invalidate()},
+ inspect(shot){if(!ready)return;pause();exitSurvey();setP(shot.timeline,Math.floor(shot.year+.000001));switchMode(0);if(mobile.matches&&scrollY>100)window.scrollTo({top:0})}
+})
+$('#filmStart').onclick=()=>film.open(0,{auto:!reduce.matches})
 $('#quality').onclick=quality
-stage.addEventListener('pointerdown',interact,{capture:true})
-stage.addEventListener('wheel',interact,{passive:true,capture:true})
-for(const q of ['#plus','#minus'])$(q).addEventListener('click',interact)
-document.addEventListener('plateDismiss',()=>{lastRendered=performance.now();invalidate()})
-
+$$('[data-light]').forEach(b=>b.onclick=()=>setLight(b.dataset.light))
 for(let [i,v] of views.entries()){
  const b=document.createElement('button')
  b.textContent=pad(i+1);b.title=v.name;b.setAttribute('aria-label',v.name)
@@ -289,34 +249,30 @@ $('#speed').onclick=()=>{
  tempo=tempo===1?1.5:tempo===1.5?2:tempo===2?.5:1;$('#speed').textContent=tempo+'×'
  $('#speed').setAttribute('aria-label','播放速度 '+tempo+' 倍')
 }
-scrub.oninput=()=>{pause();resetFocus();setP(+scrub.value)}
+scrub.oninput=()=>{pause();if(site>=0){exitSurvey();switchMode(0)}setP(+scrub.value)}
 let downX=0
 scrub.onpointerdown=e=>{downX=e.clientX;pause();dragging=true;hovering(e)}
 scrub.onpointerup=e=>{dragging=false;bubble.classList.remove('active');if(Math.abs(p-Math.round(p))<(Math.abs(e.clientX-downX)<3?.118:.008))setP(Math.round(p))}
 scrub.onpointercancel=()=>{dragging=false;bubble.classList.remove('active')}
 scrub.onpointermove=hovering;scrub.onpointerleave=()=>{if(!dragging)bubble.classList.remove('active')}
-$$('[data-mode]').forEach(b=>b.onclick=()=>{
- if(+b.dataset.mode===3&&p>=7){
-  inspect(site<0?0:site);interact()
- }else switchMode(+b.dataset.mode)
-})
-$('#plus').onclick=()=>map?.dolly(.78);$('#minus').onclick=()=>map?.dolly(1.28)
-$('#reset').onclick=()=>site<0?switchMode(0):inspect(site)
+$$('[data-mode]').forEach(b=>b.onclick=()=>switchMode(+b.dataset.mode))
+$('#plus').onclick=()=>view.rig?.dolly(.78);$('#minus').onclick=()=>view.rig?.dolly(1.28)
+$('#reset').onclick=()=>site<0?switchMode(mode):inspect(site)
 $('#marks').onclick=()=>{marks=!marks;$('#marks').setAttribute('aria-pressed',marks);$('#marks').title=marks?'隱藏建築標註':'顯示建築標註';invalidate()}
-locator.onclick=()=>{pause();switchMode(idx===8?2:1,active.focus)}
+locator.onclick=()=>{pause();switchMode(1)}
 $('.compass').onclick=goNorth
 $('#fullscreen').onclick=fullscreen;document.addEventListener('fullscreenchange',setFull)
 $$('[data-popup]').forEach(b=>b.onclick=()=>openPop(b.dataset.popup))
 $('#close').onclick=()=>popup.close()
 popup.onclick=e=>{if(e.target===popup){let box=popup.getBoundingClientRect();if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)popup.close()}}
-popup.onclose=()=>{map?.resize();if(wasRunning)auto=true;invalidate();controls()}
+popup.onclose=()=>{if(wasRunning)auto=true;lastRendered=performance.now();invalidate();controls()}
+document.addEventListener('plateDismiss',()=>{lastRendered=performance.now();invalidate()})
 window.addEventListener('keydown',e=>{
- if(e.ctrlKey||e.metaKey||e.altKey||popup.open||art.open()||movie.active())return
+ if(e.ctrlKey||e.metaKey||e.altKey||popup.open||pictureBook.open()||film.active()||oldFilm.active())return
  let key=e.key.toLowerCase()
- if(key==='t'&&!$('#cinemaStart').disabled)movie.open()
- else if(key==='p')flipPhoto()
- else if(key==='e'&&art.active())art.expand()
+ if(key==='t')film.open(0,{auto:!reduce.matches})
  else if(key==='q')quality()
+ else if(key==='l'){const k=Object.keys(LIGHTS);setLight(k[(k.indexOf(view.light)+1)%k.length])}
  else if(key==='v')$('#inspect').click()
  else if(site>=0&&key==='escape')exitSurvey(true)
  else if(site>=0&&key==='arrowright')inspect(site+1)
@@ -325,19 +281,22 @@ window.addEventListener('keydown',e=>{
  else if(key==='arrowleft'||key==='pageup')previous()
  else if(key==='home')goto(0)
  else if(key==='end')goto(last)
- else if(key===' ')toggle()
+ else if(key===' '){if(e.target.closest?.('button'))return;toggle()}
  else if(key==='r')$('#reset').click()
  else if(key==='f')fullscreen()
  else if(key==='c')openPop('compare')
  else if(key==='m')openPop('map')
- else if(key==='s'){motion=!motion;invalidate();$('#announce').textContent=motion?'街景動態已開啟':'街景動態已暫停'}
+ else if(key==='p')pictureBook.show(idx)
+ else if(key==='s'){stir();announce(motion?'街景動態已開啟':'街景動態已暫停')}
  else if(key==='escape'&&document.body.classList.contains('fit')){document.body.classList.remove('fit');setFull()}
- else if(key==='+'||key==='='){interact();map?.dolly(.8)}
- else if(key==='-'||key==='_'){interact();map?.dolly(1.25)}
+ else if(key==='+'||key==='=')view.rig?.dolly(.8)
+ else if(key==='-'||key==='_')view.rig?.dolly(1.25)
  else return
  e.preventDefault()
 })
 reduce.addEventListener('change',()=>{motion=!reduce.matches;invalidate()})
+// A canvas of a new size is empty: it has to be drawn again before the browser shows it.
+new ResizeObserver(()=>{if(ready&&!film.active()){view.resize();if(!view.busy)view.render(p,time,0);invalidate()}}).observe($('.viewer'))
 sync()
 function showStill(i){
  const ph=$('#stillFrame')
@@ -345,28 +304,40 @@ function showStill(i){
  ph.alt=chapters[i].year+' 年院舍模型靜態畫面'
  $('#stillYear').textContent=chapters[i].year+' 年　·　靜態預覽'
 }
+function begin(){
+ if(ready)return;ready=true;reach(true);view.resize();const want=view.light;view.light='dawn';if(want!=='dawn')setLight(want,true)
+ view.rig.p=p;switchMode(mode,null,false,true);view.render(p,time,0);locate();$('#wait').classList.add('gone');setTimeout(()=>{$('#wait').hidden=true},900);lastRendered=performance.now();touched=lastRendered;requestAnimationFrame(frame)
+}
+view.onlost=()=>{
+ ready=false;reach(false);if(film.active())film.leave();if(popup.open)popup.close();const w=$('#wait');w.hidden=false;w.classList.remove('gone');w.classList.add('lost');w.style.setProperty('--load','0%');$('#waitText').textContent='顯示卡中斷了三維畫面';$('#again').hidden=false;$('#again').onclick=()=>location.reload()
+}
+// Addresses that lead straight to one part of the page.
+function visit(hash){
+ if(hash==='#documentary')film.open(0,{auto:!reduce.matches})
+ else if(/^#street-[1-7]$/.test(hash))inspect(+hash.at(-1)-1)
+ else if(hash==='#cinema')oldFilm.open(0,!reduce.matches)
+}
 async function start(){
+ const hash=location.hash
+ reach(false)
  try{
-  $('#cinemaStart').disabled=false
-  if(location.hash==='#cinema')movie.open(0,!reduce.matches)
-  await document.fonts.ready
-  map=await world(stage,'model/campus.glb.gz',invalidate)
-  if(location.hash==='#3d')interact()
-  $('#filmTo3d').hidden=false
-  if(/^#street-[1-7]$/.test(location.hash))inspect(+location.hash.at(-1)-1)
-  if(location.hash==='#2022')setP(8)
-  refreshPlate();await art.frame(Math.max(0,nowPlate))?.decode();map.render(p,time,2);locate();$('#wait').hidden=true
+  await Promise.race([document.fonts.ready,new Promise(k=>setTimeout(k,4000))])
+  if(hash==='#2022')setP(8)
+  // The film shows its own loading screen; the page behind it wakes up when the film is left.
+  if(hash==='#documentary')visit(hash)
+  await view.load((v,name)=>{const n=Math.round(v*100);$('#wait').style.setProperty('--load',n+'%');$('.loadingline').setAttribute('aria-valuenow',n);if(name)$('#waitText').textContent=name})
+  if(film.active())return
+  begin();if(hash!=='#documentary')visit(hash)
  }catch(e){
   console.warn('3D unavailable. Using stills.',e.message)
-  noGL=true;motion=false;map=null
+  noGL=true;motion=false;reach(false,true)
   $('.viewer').classList.add('staticOnly')
   $('[data-popup="compare"]').hidden=true
   $('#wait').hidden=true
-  stage.hidden=true
-  showStill(idx);refreshPlate()
-  if(/^#street-[1-7]$/.test(location.hash))inspect(+location.hash.at(-1)-1)
-  if(location.hash==='#2022')setP(8)
+  canvas.hidden=!film.active()
+  showStill(idx)
+  if(hash!=='#documentary')visit(hash)
  }
- requestAnimationFrame(frame)
 }
+addEventListener('hashchange',()=>{if(ready&&!film.active()&&!oldFilm.active()&&!popup.open)visit(location.hash)})
 start()

@@ -1,9 +1,14 @@
 import {views,satellite} from './views.js'
 import survey from './blocks.json'
-import {geo,ss} from './geo.js'
+import {geo} from './geo.js'
 import {chapters,references} from './history.js'
 export const $=k=>document.querySelector(k),$$=k=>[...document.querySelectorAll(k)]
 export const icons={
+ dawn:'<path d="M3 18.5h18M6.5 18.5a5.5 5.5 0 0 1 11 0M12 9.5V5m0 0L9.6 7.2M12 5l2.4 2.2M4.6 12.4l1.6 1.2m13.2-1.2-1.6 1.2"/>',
+ day:'<circle cx="12" cy="12" r="4.2"/><path d="M12 3v2.4m0 13.2V21M3 12h2.4m13.2 0H21M5.6 5.6l1.7 1.7m9.4 9.4 1.7 1.7m0-12.8-1.7 1.7m-9.4 9.4-1.7 1.7"/>',
+ dusk:'<path d="M3 18.5h18M6.5 18.5a5.5 5.5 0 0 1 11 0M12 5v4.5m0 0L9.6 7.3M12 9.5l2.4-2.2M4.6 12.4l1.6 1.2m13.2-1.2-1.6 1.2"/>',
+ night:'<path d="M19.6 14.6A8.2 8.2 0 0 1 9.4 4.4a8.2 8.2 0 1 0 10.2 10.2Z"/>',
+ rain:'<path d="M7.2 14.5a4 4 0 0 1-.3-8 5.6 5.6 0 0 1 10.7 1.6 3.3 3.3 0 0 1-.4 6.4M8.8 17.2l-1 2.6m5-2.6-1 2.6m5-2.6-1 2.6"/>',
  cc:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 11h3m3 0h6M6 15h6m3 0h3"/>',
  movie:'<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m10 9 5 3-5 3zM6 4v16M18 4v16M2 9h4m12 0h4M2 15h4m12 0h4"/>',
  sound:'<path d="m3 9 4 0 5-4v14l-5-4H3zM15.7 8.6a5 5 0 0 1 0 6.8M18 5.8a8 8 0 0 1 0 12.4"/>',
@@ -65,6 +70,27 @@ function source(n){
  let inner='<strong>'+title+'</strong><span>'+desc+(unavailable?'　·　原網址已失效':'')+'</span>'
  return unavailable?'<div class="source">'+inner+'</div>':'<a class="source" href="'+url+'"'+rel+'>'+inner+'<i>'+icon('arrowUp')+'</i></a>'
 }
+const CC='<a href="https://creativecommons.org/licenses/by/4.0/"'+rel+'>CC BY 4.0</a>',CC3='<a href="https://creativecommons.org/licenses/by/3.0/"'+rel+'>CC BY 3.0</a>',rows=l=>'<div class="commands basis">'+l.map(([a,b])=>'<div><b>'+a+'</b><span>'+b+'</span></div>').join('')+'</div>'
+// How far the model can be trusted, in four steps.
+const TRUST=[
+ ['按測量','現存院舍及院外約 1.2 公里內樓宇的輪廓、底部和頂部標高，取自地政總署「建築物」圖層。道路、電車軌和山形取自公開的地圖及地形資料。'],
+ ['按照片','已拆卸或改建的院舍沒有圖則可用。模型由歷年照片反推鏡頭位置，再求出樓宇的位置、層高和開間。現存院舍的開窗、折角、平台和入口按 Google 街景量度，背面和天台按 Google 地球的立體影像量度。'],
+ ['推算','用色、室內、舊院舍的背面和夜間亮燈的房間；1922 年由大閘到花園的路；1925 年泥石流的確實路線；1928 年病房的位置和外形；花園外牆後移、大宅改建和拆卸、南翼露台圍封的年份；施工期間每層的日期；鄰近樓宇的落成年份、早年的街道設施、樹林和海岸線；遠處約五千幢樓宇的高度。'],
+ ['虛構','行人、招牌字號、廣告、車輛編號和路線，以及馬場賽事，只用來表達年代。天氣和燈光並非當日紀錄。']
+]
+// Everybody whose data, pictures or recordings are in here, with the words they ask for.
+const CREDITS=[
+ ['樓宇測量','© 香港特別行政區政府及相關機構。改編自空間數據共享平台的地政總署「建築物」圖層。'],
+ ['街道地圖','© <a href="https://www.openstreetmap.org/copyright"'+rel+'>OpenStreetMap 貢獻者</a>、<a href="https://overturemaps.org/"'+rel+'>Overture Maps Foundation</a>，按 <a href="https://opendatacommons.org/licenses/odbl/1-0/"'+rel+'>ODbL 1.0</a> 使用。由此整理的<a href="data/city.bin.gz" download>城市資料檔</a>以相同授權開放。'],
+ ['樓宇輪廓','部分取自 Shi 等人的<a href="https://doi.org/10.5281/zenodo.8174931"'+rel+'>東亞樓宇輪廓數據</a>（'+CC+'），經簡化。'],
+ ['地形','<a href="https://registry.opendata.aws/terrain-tiles/"'+rel+'>Terrain Tiles</a> by Mapzen。SRTM 及 GMTED2010 由美國地質調查局提供，ETOPO1 由美國國家海洋及大氣管理局提供。'],
+ ['土地覆蓋','<span lang="en">© <a href="https://esa-worldcover.org/en"'+rel+'>ESA WorldCover</a> project 2021, contains modified Copernicus Sentinel data (2021) processed by the ESA WorldCover consortium</span>（'+CC+'）'],
+ ['樹冠高度','<a href="https://arxiv.org/abs/2304.07213"'+rel+'>Canopy Height Map</a>，Meta（Data for Good），由 Taylor Geospatial Engine Labs 整理（'+CC+'），經改編。'],
+ ['物料貼圖','部分以 <a href="https://polyhaven.com/license"'+rel+'>Poly Haven</a>（CC0）的貼圖製作，其餘由程式繪製。'],
+ ['鋼琴','Salamander Grand Piano V3，Alexander Holm（'+CC3+'）'],
+ ['獨奏樂器','管樂、銅管、豎琴和大提琴取自 tonejs-instruments，N. P. Brosowsky（'+CC3+'）'],
+ ['樂團','MuseScore General，S. Christian Collins（MIT）。弦樂為 VSCO 2 Community Edition，Versilian Studios（CC0）。圓號組和定音鼓為 FluidR3 GM，Frank Wen（MIT）。各樂器樣本均經調音、濾波和混音。']
+]
 export function openDialog(type,idx,photo,c=chapters[idx]){
  const popup=$('#popup')
  const key=$('.kicker'),content=$('#content')
@@ -72,31 +98,31 @@ export function openDialog(type,idx,photo,c=chapters[idx]){
  if(type==='help'){
   key.textContent='操作指南'
   html='<h2>院舍導覽與簡報操作</h2><div class="commands">'+[
-   ['工程延時','按 T 觀看由馬場望向養和的百年定鏡。再按 T 返回。空白鍵播放或暫停，1 至 8 跳章，左右鍵移動五秒，按逗號或句號逐格查看，按 C 開關工程字幕，按 M 開關配樂，按 I 查看史料。','T'],
-   ['寫實重構','在九個年份與沿街位置看 AI 重構靜態圖。按 P 切回對應的可旋轉模型。','P'],
-   ['放大重構圖','在寫實圖按 E，點選細節、用滾輪或雙指放大，拖動平移，左右鍵翻閱，Esc 返回。','E'],
-   ['繪圖品質','精細模式增加像素和抗鋸齒取樣。簡報電腦較慢時，可切換流暢模式。','Q'],
+   ['紀錄片','觀看即時運算的紀錄片《山村道二號》，片長 4 分 40 秒。空白鍵播放或暫停，左右鍵跳章，加按 Shift 移動四秒，C 切換字幕，M 開關聲音，Esc 離開。暫停時可拖動環視四周。','T'],
+   ['時間天氣','在清晨、日間、黃昏、入夜和雨天之間切換。日間太陽的位置按跑馬地的經緯度推算。','L'],
    ['逐章講解','按左右方向鍵，或點選下方年份。','←　→'],
-   ['播放或暫停','按播放鍵，或用空白鍵暫停年代推進。','空白鍵'],
-   ['查看工程','慢慢拖動時間軸，停在施工階段。按右下角倍速可切換速度。','0.5× – 2×'],
-   ['調整視角','拖動旋轉，滾動或雙指開合縮放。按住 Shift 拖動可平移。','＋　−'],
+   ['播放暫停','按播放鍵，或用空白鍵暫停年代推進。','空白鍵'],
+   ['查看工程','慢慢拖動時間軸，停在施工階段，看樓宇逐層搭建。按右下角的倍數可切換速度。','0.5× – 2×'],
+   ['調整視角','拖動旋轉，滾動或雙指開合縮放，按住 Shift 拖動可平移。在街景中，滾動會沿街前行。','＋　−'],
    ['重設視角','點選建築名稱可近看，按重設鍵返回。','R'],
    ['今昔對照','選取兩個年份，左右拉動分隔線比較同一地點。','C'],
-   ['實景核對','按左右鍵切換七個街景位置。點選 Google 街景核對同一方向，按 Esc 返回院史。','V'],
+   ['街景對照','站到七個 Google 街景的位置，朝同一方向觀看模型。左右鍵切換位置，Esc 返回院史。','V'],
    ['查看地圖','點選左下角地圖，對照現代街道與院舍。','M'],
-   ['簡報模式','切換全螢幕。按 Esc 關閉彈窗或離開全螢幕。','F'],
-   ['街景動態','暫停或繼續行人與車輛活動。','S']
-  ].map(([name,desc,k])=>'<div><b>'+name+'</b><span>'+desc+'</span><kbd>'+k+'</kbd></div>').join('')+'</div><p class="fine">時間軸以里程碑分段。各段長度並不代表相同年數，工程過程為示意動畫。靜態預覽模式保留章節畫面、時間軸與圖文，啟用 WebGL 2 後可使用 3D 操作與今昔對照。</p>'
+   ['繪圖品質','開啟時會按裝置自動選擇品質。畫面不夠順暢時，可切換至流暢模式。','Q'],
+   ['全螢幕','適合簡報。按 Esc 關閉彈窗或離開全螢幕。','F'],
+   ['街景動態','暫停或繼續行人、車輛、樹木和雲層的活動。<button id="stir" type="button"></button>','S'],
+   ['想像圖冊','翻閱早期以 AI 繪製的想像圖。這些圖像與現時的模型無關。','P']
+  ].map(([name,desc,k])=>'<div><b>'+name+'</b><span>'+desc+'</span><kbd>'+k+'</kbd></div>').join('')+'</div><p class="fine">時間軸以里程碑分段。各段長度並不代表相同年數，工程過程為示意動畫。裝置未能使用 WebGL 2 時，網頁會改為顯示各年份的靜態畫面，時間軸與圖文照常可用。</p>'
  }else if(type==='sources'){
   key.textContent='史料來源　/　'+c.year
-  let other=references.map((_,i)=>i).filter(i=>i<13&&!c.refs.includes(i))
-  html='<h2>'+c.title+'</h2><p>'+c.note+'</p><div class="sourceset">'+c.refs.map(source).join('')+'</div><h3>圖像與模型</h3><p>標有「AI 寫實重構」的是根據 3D 鏡位繪製的靜態想像圖。樹木、窗數、機電、交通、人物、招牌、街道及局部外牆可能與史實或模型不同。對照圖取自馬場定鏡重構影片。院方史料以外部連結提供。建築動畫、今昔對照與自由視角直接使用 Blender 幾何模型。部分植物及物料取自 <a href="https://polyhaven.com/license" target="_blank" rel="noopener">Poly Haven（CC0）</a>。</p><h3>重建方法與限制</h3><p>院址為跑馬地山村道 2 號。現代樓宇按香港特別行政區政府地政總署「建築物」圖層的輪廓及標高建模，道路及電車線參考 OpenStreetMap。用 Google 地圖、衛星圖及 2024 年 1 月街景核對折角、開窗、平台及入口。相機高度、街道坡度、各層分佈及反光是估算。早年院舍的外形、比例、色彩與花園，按院史照片推算。</p><p>年份標示已知的院史事件。拖動時的搭建次序、施工進度、街景、服飾及車流屬示意，並無逐年實測。未展示建築內部或地庫。</p><h3>沿街核對位置</h3><div class="sourceset">'+views.map((v,i)=>'<a class="source" href="'+v.url+'"'+rel+'><strong>0'+(i+1)+'　'+v.name+'</strong><span>Google 街景　'+v.lat+'° N　'+v.lon+'° E　方向 '+v.hd+'°</span><i>'+icon('arrowUp')+'</i></a>').join('')+'</div><h3>地圖及樓宇資料</h3><div class="sourceset">'+[13,14,15,16].map(source).join('')+'</div><p class="fine">2024 年 1 月街景只作現代外觀比對，沒有嵌入街景或衛星照片。地政總署記錄李樹培院底部及頂部標高為 11.2 及 151.7 米，兩者相差 140.5 米。天台裝飾、機電設備及樓層分界按照片推算。政府數據取自空間數據共享平台，知識產權屬香港特別行政區政府及相關機構。</p><details><summary>其他文獻與圖資</summary><div class="sourceset">'+other.map(source).join('')+'</div></details><p class="fine">此為獨立歷史重構，與養和醫療集團沒有從屬關係。院方照片版權屬養和及原權利人。地圖 © '+ext('OpenStreetMap 貢獻者','https://www.openstreetmap.org/copyright')+'，按 ODbL 使用。地形資料來自 Mapzen Terrain Tiles，全球 GMTED2010 及 SRTM 數據由美國地質調查局提供。</p><details><summary>軟件及字體授權</summary><pre id="license"></pre></details>'
+  let other=references.map((_,i)=>i).filter(i=>(i<13||i>16)&&!c.refs.includes(i))
+  html='<h2>'+c.title+'</h2><p>'+c.note+'</p><div class="sourceset">'+c.refs.map(source).join('')+'</div><h3>測量與推算</h3><p>院址為跑馬地山村道 2 號。模型可以說明院舍如何一步步改變，不能用來量度實際的工期或尺寸。</p>'+rows(TRUST)+'<p class="fine">地政總署記錄李樹培院底部和頂部的標高為 11.2 及 151.7 米，相差 140.5 米。舊照片、街景和航拍影像只用作量度，沒有嵌入網頁，也沒有用作貼圖。模型沒有重建地庫，地下部分只在文字列明。</p><h3>圖像與聲音</h3><p>三維場景、今昔對照和紀錄片《山村道二號》都由同一個模型即時運算，沒有使用 AI 圖像。紀錄片的配樂為影片而作，環境聲由程式合成。</p><p>較早期的 AI 想像圖和定鏡影片另行存放，其中的建築細節與史實及現時的模型都有出入。</p><div class="maplinks"><button id="openBook">翻閱 AI 想像圖冊</button><button id="openOldFilm">觀看舊版定鏡影片</button></div><h3>街景對照位置</h3><p>七個位置都按 2024 年 1 月的 Google 街景核對。</p><div class="sourceset">'+views.map((v,i)=>'<a class="source" href="'+v.url+'"'+rel+'><strong>0'+(i+1)+'　'+v.name+'</strong><span>Google 街景　'+v.lat+'° N　'+v.lon+'° E　方向 '+v.hd+'°</span><i>'+icon('arrowUp')+'</i></a>').join('')+'</div><h3>地圖及樓宇資料</h3><div class="sourceset">'+[13,14,15,16].map(source).join('')+'</div><details><summary>其他文獻與圖資</summary><div class="sourceset">'+other.map(source).join('')+'</div></details><h3>資料來源及授權</h3>'+rows(CREDITS)+'<p class="fine">此為獨立歷史重構，與養和醫療集團沒有從屬關係。院方照片版權屬養和及原權利人。</p><details><summary>軟件及字體授權</summary><pre id="license"></pre></details>'
  }else if(type==='map'){
   key.textContent='院舍位置　/　現代地圖'
   html='<h2>香港跑馬地山村道 2 號</h2><svg role="img" aria-label="跑馬地馬場以南的養和醫院及鄰近道路" class="bigmap" viewBox="-186 -167 375 308">'+mapLayers(false)+'</svg><div class="mapkey"><span>養和院舍</span><span>電車軌道</span><span>綠地</span></div><p class="fine">院址參考點　22.26931° N　114.18294° E<br>深綠色為現代院舍，米白色細線為院內行車路線。底圖 © OpenStreetMap 貢獻者。院舍輪廓取自香港特別行政區政府地政總署空間數據共享平台，相關知識產權歸政府及相關機構所有。</p><div class="maplinks">'+ext('Google 衛星圖',satellite)+ext('Google 地圖','https://www.google.com/maps/@22.26946,114.18282,19z')+ext('OpenStreetMap','https://www.openstreetmap.org/?mlat=22.26931&mlon=114.18294#map=18/22.26931/114.18294')+ext('© OpenStreetMap 貢獻者','https://www.openstreetmap.org/copyright')+'</div>'
  }else{
-  key.textContent='馬場定鏡　/　'+c.frameYear+' 年重構'
-  html='<h2>'+c.title+'</h2><div class="plate"><img alt="'+c.frameYear+' 年建築重構" src="'+photo+'"></div><p>'+c.note+'</p><h3>院方史料</h3><p>'+c.caption+'</p><div class="maplinks">'+ext('查看院方原圖','https://www.hksh.com/A100/timelines/images/'+c.archive+'a-tc.jpg')+ext('養和百周年年表','https://www.hksh.com/A100/zh-hant/a100.html')+'</div>'
+  key.textContent='院舍重構　/　'+c.frameYear+' 年'
+  html='<h2>'+c.title+'</h2><div class="plate"><img alt="'+c.frameYear+' 年建築重構" src="'+photo+'"></div><p>'+c.note+'</p><h3>院方史料</h3><p>'+c.caption+'</p><div class="maplinks">'+ext('查看院方原圖','https://www.hksh.com/A100/timelines/images/'+c.archive+'a-tc.jpg')+ext('養和醫院網頁','https://www.hksh.com/zh-hk/about-hksh/li-shu-fan-medical-foundation/hong-kong-sanatorium-hospital')+'</div>'
  }
  content.innerHTML=html
  if($('#license'))$('#license').textContent=$('#licenses').textContent
