@@ -80,6 +80,8 @@ main{display:grid;grid-template-columns:minmax(0,1fr) var(--aside);min-height:0}
 .viewer:has(#steering:not([hidden])) .viewerInfo{display:none}
 .viewer:has(#steering:not([hidden])) #campus{outline:none}
 @media(hover:none){[data-mode="4"],[data-mode="5"]{display:none}} /* both need a keyboard */
+@media(max-width:1110px){#steering{left:16px;right:68px;bottom:100px;width:auto;max-width:none;justify-content:flex-start;gap:6px 12px;padding:8px 11px;font-size:12px}}
+@media(hover:hover) and (max-width:900px){.compass{margin-top:46px}} /* clear of the two more buttons */
 .viewerInfo i{font-size:17px}.viewerInfo span{height:11px;border-left:1px solid #faf6e88c}
 #construction{bottom:28px;left:50%;transform:translateX(-50%);padding:10px 16px;font-size:13px;letter-spacing:.07em;color:#faedd2;background:var(--pine);border-radius:6px;font-weight:600}
 .viewer:has(#construction:not([hidden])) .viewerInfo{display:none}

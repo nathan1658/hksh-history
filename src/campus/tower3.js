@@ -84,7 +84,7 @@ vec3 mirrored(vec3 P,vec3 R){
   mix(vec3(lum(e)),e,.4)*mix(.4,.7,q),e,smoothstep(-.02,.17,d.y)); // the valley and the houses opposite stand dark under a bright sky (photograph of 2008)
 }
 // Blue sky comes back as deep cyan, clouds almost white, trees and houses as dull shapes; at a glancing angle everything keeps its own colour, as do lamps at night
-vec3 coating(vec3 e,float q){float b=smoothstep(.04,.3,(e.b-e.g)/max(e.b,1e-4));float n=uScene.y*(1.-b);return mix(mix(vec3(lum(e)),e,mix(.4,.8,n)),e,b)*mix(mix(mix(vec3(.7,1.48,1.68),vec3(.95,1.2,1.2),n),vec3(.46,2.,2.45),b),vec3(1.),q*q);}
+vec3 coating(vec3 e,float q){float b=smoothstep(.04,.3,(e.b-e.g)/max(e.b,1e-4));float n=uScene.y*(1.-b);return mix(mix(vec3(lum(e)),e,mix(.4,.8,n)),e,b)*mix(mix(mix(vec3(.86,1.34,1.46),vec3(.95,1.2,1.2),n),vec3(.98,1.62,1.86),b),vec3(1.),q*q);}
 `
 const COAT=`if(vM==${GL.tower}||vM==${GL.spandrel}){
  vec2 g=vec2(1.47,vM==${GL.spandrel}?1.2:2.),id=floor(vUv/g),f=fract(vUv/g)-.5;vec4 h=vec4(hash22(id*1.31+5.1),hash22(id*2.17+1.7))-.5;

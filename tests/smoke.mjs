@@ -43,6 +43,12 @@ const visits={
   assert(!asked.some(u=>/\.(mp4|webm|m4a)$/.test(u)),'film or sound was fetched before it was asked for');k.say('open, '+asked.length+' files')
   await click('#points button:last-child');await until(()=>document.querySelector('#year').textContent==='2022'&&document.querySelector('#points button:last-child').getAttribute('aria-current')==='step');await k.drawn();await picture('2022')
   for(const m of [1,3,2,0]){await click(`[data-mode="${m}"]`);assert.equal(await p.locator(`[data-mode="${m}"]`).getAttribute('aria-pressed'),'true')}
+  // Flying and walking take the space bar for themselves: neither the year nor the player may notice.
+  await k.within('.modes button');const pressed=m=>p.locator(`[data-mode="${m}"]`).getAttribute('aria-pressed'),playing=()=>p.locator('#play').getAttribute('aria-label'),before=[await text('#year'),await playing()]
+  await click('[data-mode="4"]');assert.equal(await pressed(4),'true');assert(await k.seen('#steering'),'no word about the keys');assert.equal(await k.focus(),'campus')
+  for(const c of ['Space','ControlLeft','KeyW','KeyC']){await p.keyboard.down(c);await p.waitForTimeout(400);await p.keyboard.up(c)}
+  await k.drawn();await picture('fly');await key('h');assert.equal(await pressed(5),'true');await p.keyboard.down('KeyW');await p.waitForTimeout(400);await p.keyboard.up('KeyW');await k.drawn();await picture('walk')
+  assert.deepEqual([await text('#year'),await playing()],before,'steering moved the time bar');await key('Escape');if(await pressed(0)!=='true')await key('Escape');assert.equal(await pressed(0),'true');assert(!await k.seen('#steering'));k.say('flying and walking')
   await click('[data-light="night"]');assert.equal(await p.locator('[data-light="night"]').getAttribute('aria-pressed'),'true');await p.waitForTimeout(3000);await k.drawn();await picture('night');k.say('timeline, views and light')
   await click('.archive');assert.match(await p.locator('#content a').first().getAttribute('href'),/^https:\/\//);await key('Escape')
   await click('[data-popup="sources"]');const links=await p.locator('#content a').evaluateAll(l=>l.map(a=>a.href));assert(links.length>3&&links.every(u=>u.startsWith('https://')||u.startsWith(base)),'sources need https links')

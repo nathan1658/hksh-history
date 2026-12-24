@@ -45,7 +45,7 @@ vec3 canyon(vec3 wall,float up){return wall*uScene.y*mix(mix(vec3(.5,.30,.13),ve
 const NEAR_WALL=NET+`
 void surface(inout Surf s){
  if(s.ng.y<.5&&vUv.y<0.){tableSurface(s,${MAT.concrete},vUv,vP,vec3(.27,.25,.215));return;}
- fSoot=soot()*1.4;fCool=smoothstep(1956.,1978.,uYear);fGoods=1.;facadeSurface(s);if(s.ng.y<.5&&vA2.w>0.)s.emit+=canyon(s.alb,vUv.y);netting(s);
+ fSoot=soot()*1.4;fCool=smoothstep(1956.,1978.,uYear);facadeSurface(s);if(s.ng.y<.5&&vA2.w>0.)s.emit+=canyon(s.alb,vUv.y);netting(s);
 }
 `
 const FAR_WALL='uniform vec4 uSt['+Object.keys(STYLES).length*4+`];uniform float uLit;uniform vec3 uGlow;in vec4 vA,vA2;

@@ -8,9 +8,9 @@ import {PARTS} from './parts.js'
 // The five kinds of light on the page's switch. Shadows in daylight stay cool, as the open sky leaves them.
 const FRESH={halation:.03,lift:[-.006,.006,.03],gamma:[1.035,1,.955],key:-2.7}
 export const LIGHTS={
- dawn:['清晨',look({hour:6.75,day:172,cover:.34,cirrus:.7,haze:1.45,fog:.0009,fall:.03,shaft:1.25,temperature:.12,contrast:1.2,ev:.5,wind:.2,adapt:.8,late:1,...FRESH})],
- day:['日間',look({hour:9.4,day:150,cover:.42,haze:1.15,veil:.145,fog:.00007,fall:.02,air:.0001,fogTint:[.6,.94,1.38],adapt:.8,halation:.03,key:-2,ev:.32,contrast:1.34,saturation:1.1,lift:[-.001,.001,.010],gamma:[1.004,1,.988],colour:[1.07,1.075,1.092]})], // white walls are white in the sun, the sky is pale blue and the hills fade into blue, as in the hospital's own colour photographs of 2008 and 2012
- dusk:['黃昏',look({hour:18.55,day:172,cover:.42,cirrus:.95,haze:1.35,fog:.0002,fall:.02,shaft:1,temperature:.13,ev:.5,streak:.03,adapt:1.6,key:-3.05,most:2.05,contrast:1.35,lit:.7,lamps:1,lift:[-.004,.002,.018]})],
+ dawn:['清晨',look({hour:6.75,day:172,cover:.34,cirrus:.7,haze:1.45,fog:.0009,fall:.03,shaft:1.25,temperature:.12,contrast:1.2,saturation:1,ev:.5,wind:.2,adapt:.8,late:1,...FRESH})],
+ day:['日間',look({hour:9.4,day:150,cover:.42,haze:1.15,veil:.145,fog:.00007,fall:.02,air:.0001,fogTint:[.6,.94,1.38],adapt:.8,halation:.03,key:-2,ev:.3,contrast:1.27,saturation:.97,lift:[-.001,.001,.010],gamma:[1.004,1,.988],colour:[1.07,1.075,1.092]})], // white walls are white in the sun, the sky is pale blue and the hills fade into blue, as in the hospital's own colour photographs of 2008 and 2012
+ dusk:['黃昏',look({hour:18.55,day:172,cover:.42,cirrus:.95,haze:1.35,fog:.0002,fall:.02,shaft:1,temperature:.13,ev:.5,streak:.03,adapt:1.6,key:-3.05,most:2.05,contrast:1.35,saturation:1.02,lit:.7,lamps:1,lift:[-.004,.002,.018]})],
  night:['入夜',look({hour:20,day:300,cover:.36,cirrus:.4,haze:1.6,fog:.0005,fall:.02,moon:.8,moonAz:.1,moonEl:.6,sky:.4,glow:1.3,stars:.4,ev:-.3,bloom:.07,streak:.04,wind:.2,adapt:.8,key:-3.7})],
  rain:['雨天',look({hour:10.6,day:166,cover:1,shade:1,cloudBase:.75,cloudThick:2.3,cirrus:0,haze:2.7,fog:.00026,fogBase:45,fall:-.022,air:.0002,ambient:.8,shaft:0,wet:1,rain:.8,puddles:.8,wind:1,saturation:1.1,temperature:-.5,ev:.05,contrast:1.48,lit:.7,lamps:.7,adapt:1.6,key:-2.45,most:2.3,colour:[.965,1,1.05],lift:[-.004,.002,.014]})]
 }

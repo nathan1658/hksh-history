@@ -1,7 +1,7 @@
 // Glass and façades. Windows are not painted on: each pane looks into a room traced analytically, sits in a
 // recess with its own shadow, and reflects the probe through slightly uneven glass.
 import {T,U} from './util.js'
-import {MAT} from './surface.js'
+import {LAYERS,MAT} from './surface.js'
 // Glass types for modelled buildings: room width, floor height, room depth, - | reflectance, pane w, pane h, waviness | share of lit rooms, share of dressed windows, coolness,
 // kind of dressing (0 homes, 1 hospital before the war: white half curtains and holland blinds, 2 hospital since: pleated curtains, slatted blinds; for roof glass: what is under it)
 export const GLASS={
@@ -38,22 +38,21 @@ export const windowUniforms=()=>({uGl:U(Object.values(GLASS).flat().map(vec)),uS
 export const WINDOW=`
 uniform float uLit;uniform vec3 uGlow; // share of windows lit | interior light level
 vec3 lampTint(float c,float h){return mix(vec3(1.,.60,.27),mix(vec3(1.,.80,.56),vec3(.86,.95,1.),h*.6+.2),c);}
+// One of the rooms photographed from its open side, the far wall half as large as the opening: the picture is laid on walls, floor and ceiling.
+float fModern=1.; // 0: before there was television
+vec3 photo(int sheet,float n,vec3 p,vec3 room,float px){
+ float s=1./(1.+p.z/room.z),S=float(textureSize(tAlb,0).x)*.25,l=clamp(log2(max(px*S*s/room.y,1e-3)),0.,5.),e=.6*exp2(l)/S;vec2 q=clamp(.5+(p.xy/room.xy-.5)*s,e,1.-e);
+ return textureLod(tAlb,vec3((vec2(mod(n,4.),floor(n*.25))+vec2(q.x,1.-q.y))*.25,float(${LAYERS.length}+sheet)),l).rgb;
+}
 // One room behind a window. f: position in the bay (m), d: ray into the room (z inwards), day: light falling on the window, px: metres per pixel.
 vec3 interior(vec2 f,vec3 d,vec3 room,vec4 h,vec4 g,vec3 day,float px){
  d.z=max(d.z,.02);vec3 e=(step(0.,d)*room-vec3(f,0.))/(d+vec3(1e-5));float k=min(e.x,min(e.y,e.z));vec3 p=vec3(f,0.)+d*k;
- float on=step(h.x*.92+.04,uLit*g.x*1.5),sick=step(.5,g.w);vec3 lc=lampTint(g.z,h.y)*uGlow*mix(.55,1.25,h.z);
- vec3 wall=mix(mix(vec3(.74,.69,.60),vec3(.62,.67,.66),h.z),vec3(.80,.78,.74),g.z),c;float glow=0.;
- wall=mix(wall,mix(vec3(.45,.55,.47),vec3(.57,.56,.47),step(.5,h.y)),sick*step(p.y,1.35)); // oil paint up to the shoulder, as in every ward
- if(k==e.y){if(d.y>0.){c=vec3(.78);vec2 q=vec2(p.x/room.x*2.,p.z/1.9);glow=g.z>.4?step(abs(fract(q.x)-.5),.34)*step(abs(fract(q.y)-.5),.10):1.-smoothstep(.10,.16,length(p.xz-vec2(room.x*.5,room.z*.42)));}
-  else c=mix(vec3(.36,.25,.16),vec3(.47,.46,.44),max(step(.5,h.w),sick));}
- else if(k==e.x)c=wall*.9;
- else{c=wall;vec2 q=p.xy;float dr=step(abs(q.x-room.x*(.25+.5*h.w)),.45)*step(q.y,2.05);c=mix(c,mix(vec3(.30,.20,.13),vec3(.60,.58,.50),sick),dr*.8);float pic=step(abs(q.x-room.x*(.8-.55*h.w)),.38)*step(abs(q.y-1.65),.27);c=mix(c,vec3(.24,.30,.32)*(.5+h.y),pic);}
- // furniture as a few upright boxes part-way into the room; round the beds of later wards a curtain hangs from the ceiling
- float z=room.z*(.16+.36*h.y),t=z/d.z;if(t<k){vec2 q=f+d.xy*t;float n=floor(q.x/.85+h.z*9.),r=hash12(vec2(n,h.x*91.)),v=hash12(vec2(n,h.y*71.));
-  if(q.y>0.&&q.y<.35+.85*r&&r>.25){c=mix(vec3(.22,.15,.10),mix(vec3(.55,.54,.50),vec3(.76,.76,.72),sick),max(v,sick*.55));p=vec3(q,z);glow=0.;}
-  else if(g.w>1.5&&r<.16&&q.y>.3&&q.y<room.y-1.1){c=mix(vec3(.60,.70,.64),vec3(.62,.66,.72),v)*(.86+.14*sin(q.x*40.)*(1.-smoothstep(.03,.08,px)));p=vec3(q,z);glow=0.;}}
- vec3 L=day*.33/(1.+p.z*p.z*.26)*(.55+.45*smoothstep(0.,1.4,p.y))+lc*on*(.42+.58*exp(-length(p-vec3(room.x*.5,room.y,room.z*.45))*.32));
- c=c/PI*L*3.+glow*on*lc*3.2;
+ float on=step(h.x*.92+.04,uLit*g.x*1.5);vec3 lc=lampTint(g.z,h.y)*uGlow*mix(.55,1.25,h.z);
+ bool shop=g.x>8.,hall=!shop&&g.y<=0.;int sheet=shop?3:hall||g.w>1.5?2:g.w>.5?1:0;
+ float n=hall?(h.y<.5?4.:10.):floor(fract(h.y*7.3+h.w*3.1)*16.);if(sheet==0&&fModern<.5)n-=mod(n,2.); // halls: the desk or the lounge; no television in the first and third column
+ vec3 a=photo(sheet,n,vec3(h.z>.5?p.x:room.x-p.x,p.yz),room,px);
+ vec3 L=day*.42/(1.+p.z*p.z*.12)*(.55+.45*smoothstep(0.,1.4,p.y))+lc*on*.8*(k==e.z?1.-smoothstep(.0,.10,a.b-a.r):1.); // the window in the far wall was photographed by day
+ vec3 c=a*L*2.2+smoothstep(.72,.95,min(a.r,min(a.g,a.b)))*step(k,e.y)*step(0.,d.y)*on*lc*3.2;
  // What hangs just inside the glass: drapes, a roller blind, a slatted blind, a net, or the white half curtains of old wards
  if(h.w<g.y){
   vec2 q=f+d.xy/d.z*.12;float x=q.x/room.x,u=fract(h.w*41.3+h.x*7.7),hue=fract(h.w*97.+h.y*5.3),open=h.z*.95+.05,cover,fold=1.,pl=sin(q.x*46.+sin(q.x*9.+h.x*20.)*2.2)*(1.-smoothstep(.04,.10,px));
@@ -85,7 +84,7 @@ void surface(inout Surf s){
 }`
 const FACADE_SURFACE=`uniform vec4 uSt[${NS*4}];`+WINDOW+`
 in vec4 vA;in vec4 vA2; // edge length, height, floor height, seed (roofs: -, turn x 8, -, seed) | ground floor kind, shop light, -, -
-float fSoot=1.,fCool=1.,fGoods=0.; // set beforehand by whoever draws the wall: soot of its years, share of air conditioners by then, goods in the shops
+float fSoot=1.,fCool=1.; // set beforehand by whoever draws the wall: soot of its years, share of air conditioners by then
 // How much of a line w wide shows at distance x from its middle when a pixel covers px: thin lines turn into a faint tone before they sparkle.
 float seam(float x,float w,float px){return clamp((w*.5-abs(x))/px+.5,0.,1.)*min(1.,w/px);}
 // A box that stands e metres out of the wall (b: left, foot, right, top). Where the line through f that leans by r per metre meets it:
@@ -200,10 +199,9 @@ void surface(inout Surf s){
   vec3 fc=vec3(mix(.10,.72,fs));if(bar>.5&&fine<.5){s.alb=fc;s.rough=.45;s.n=s.ng;s.sun=inSun;s.ao=sky*.8;return;}
   // some panes carry dark or silvered film, some stand open
   float film=step(.86,hash12(cell*2.9+s0+floor((q.x-x0)/pw)))*step(kind,1.5)*(ground?0.:1.),f0=mix(B.z,.24,film),F=f0+(1.-f0)*pow(1.-sat(dot(V,s.ng)),5.);
-  vec3 room=vec3(ground?4.6:max(2.6,bay),fh,ground?7.:4.6),c=interior(q,p.d,room,h,ground?vec4(9.,.1,.7,0.):vec4(C.x,B.w,C.y,0.),day,px);
+  fModern=step(.5,fCool);vec3 room=vec3(ground?4.6:max(2.6,bay),fh,ground?7.:4.6),c=interior(q,p.d,room,h,ground?vec4(9.,.1,.7,0.):vec4(C.x,B.w,C.y,0.),day,px);
   vec3 av=mix(vec3(.05),vec3(.17,.16,.145),h.z*h.z)*day*.6+step(h.x*.92+.04,uLit*C.x*1.5)*lampTint(C.y,h.y)*uGlow*.42;c=mix(av,c,det)*(1.-.35*film);
   if(kind>3.5&&kind<4.5)c*=.8;
-  if(ground&&fGoods>0.){float e=1.-smoothstep(.06,.17,px);vec3 m=vec3(.34);if(e>0.){vec2 z=q+p.d.xy/max(p.d.z,.25)*1.9,i=floor(z/vec2(.31,.40));float k=hash12(i+floor(seed*811.)),low=step(z.y,2.15)*step(.18,k);m=mix(m,mix(.42,.10+.40*k,low)*mix(vec3(1.),mix(vec3(1.35,.62,.42),vec3(.62,.95,1.10),hash12(i+floor(seed*417.)+31.)),low*.6),e);}c*=mix(vec3(1.),m,fGoods);} // shelves and goods
   if(kind>4.5&&kind<5.5){s.alb=vec3(.16);s.rough=.9;s.emit=c*.4;s.sun=inSun*.4;return;}
   s.n=unevenGlass(s.ng,p,uv,floor(vec2(q.x/pw,1.))+cell*7.,1.4*det);s.alb=mix(vec3(.012),fc,part);s.f0=f0*(1.-part);s.rough=mix(mix(.12,.04,det),.5,part);s.emit=c*(1.-F)*.85*(1.-part);s.sun=inSun;return;
  }

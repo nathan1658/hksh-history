@@ -4,6 +4,8 @@
     python tools/textures/build.py lime mosaic   only these (names of the scripts next to this file)
     python tools/textures/build.py --check       only check what is there
 
+The photographs in photo/ were generated: node tools/textures/photo/generate.mjs tools/textures/photo/prompts.json outDir (rooms.json for the rooms).
+
 Needs numpy, scipy, numba, pillow, opencv-python-headless, scikit-image. bark.py also reads the bark scan of the npm package
 @dgreenheck/ez-tree 1.1.0 (Poly Haven bark_brown_02, CC0): unpack it with `npm pack @dgreenheck/ez-tree@1.1.0`
 and point EZTREE at the package folder. Every generator is seeded; the same versions give the same files.
@@ -20,7 +22,9 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.environ.get('TEX_OUT', os.path.join(os.path.dirname(os.path.dirname(HERE)), 'docs', 'textures'))
 SURFACES = ['lime', 'render', 'mosaic', 'granite', 'stoneclad', 'concrete', 'asphalt', 'paver', 'turf', 'ground', 'rooftile', 'gravelroof', 'timber', 'bark', 'metal', 'weather']
-JOBS = {k: [k] for k in SURFACES}
+# A surface with a photograph is made from that (photo/convert.py). The generators of the same names draw what was there before.
+JOBS = {k: ['photo/convert ' + k] if os.path.exists(os.path.join(HERE, 'photo', k + '.jpg')) else [k] for k in SURFACES}
+JOBS['rooms'] = ['photo/convert rooms_' + k for k in ('home', 'old', 'ward', 'shop')]
 JOBS.update(foliage=['foliage'], noise=['noise shape detail', 'noise weather', 'noise blue'])
 LIMIT = 11e6
 # 0.35 ... 0.60 for light materials; dark ones keep their real value

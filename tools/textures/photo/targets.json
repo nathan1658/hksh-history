@@ -1,0 +1,17 @@
+{
+ "lime": {"size_m": 3.0, "mean_albedo": [0.5565, 0.5342, 0.487], "mean_roughness": 0.897, "slope": 0.0387},
+ "render": {"size_m": 3.0, "mean_albedo": [0.5768, 0.5658, 0.554], "mean_roughness": 0.814, "slope": 0.0199},
+ "mosaic": {"size_m": 1.2, "mean_albedo": [0.479, 0.4708, 0.4418], "mean_roughness": 0.347, "slope": 0.1178, "note": "50 mm module; grout lines on multiples of 1/24"},
+ "granite": {"size_m": 2.4, "mean_albedo": [0.2342, 0.2015, 0.1643], "mean_roughness": 0.798, "slope": 0.2182, "note": "bed joints near multiples of 1/8; running bond"},
+ "stoneclad": {"size_m": 2.4, "mean_albedo": [0.4549, 0.4402, 0.4088], "mean_roughness": 0.41, "slope": 0.0702, "note": "joints centred on u = 0, 0.5 and v = 0, 0.25, 0.5, 0.75"},
+ "concrete": {"size_m": 2.4, "mean_albedo": [0.3834, 0.3754, 0.3548], "mean_roughness": 0.709, "slope": 0.0325, "note": "1.2 m panels start at u = 0, 0.5 and v = 0, 0.5; tie holes at odd eighths"},
+ "asphalt": {"size_m": 4.0, "mean_albedo": [0.0994, 0.0984, 0.0936], "mean_roughness": 0.885, "slope": 0.069},
+ "paver": {"size_m": 1.6, "mean_albedo": [0.1922, 0.1671, 0.1395], "mean_roughness": 0.798, "slope": 0.1516, "note": "herringbone on a 100 mm module, period 0.4 m"},
+ "turf": {"size_m": 4.0, "mean_albedo": [0.0658, 0.118, 0.0314], "mean_roughness": 0.865, "slope": 0.3014},
+ "ground": {"size_m": 4.0, "mean_albedo": [0.151, 0.1131, 0.07], "mean_roughness": 0.861, "slope": 0.2166},
+ "rooftile": {"size_m": 2.4, "mean_albedo": [0.1427, 0.1062, 0.0818], "mean_roughness": 0.827, "slope": 0.3766, "note": "rolls run along V, eaves towards -V; roll axes at odd multiples of 1/20"},
+ "gravelroof": {"size_m": 3.0, "mean_albedo": [0.1774, 0.17, 0.1546], "mean_roughness": 0.799, "slope": 0.0957},
+ "timber": {"size_m": 1.5, "mean_albedo": [0.4691, 0.4603, 0.4363], "mean_roughness": 0.555, "slope": 0.0913, "note": "boards run along V, 125 mm wide, joints on multiples of 1/12"},
+ "bark": {"size_m": 1.2, "mean_albedo": [0.1633, 0.1493, 0.1237], "mean_roughness": 0.861, "slope": 0.2908, "note": "fibres run along V"},
+ "metal": {"size_m": 1.0, "mean_albedo": [0.4936, 0.5036, 0.5064], "mean_roughness": 0.473, "slope": 0.0107, "note": "brushing runs along U"}
+}

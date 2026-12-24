@@ -1,5 +1,6 @@
-// Render pictures from the engine without opening the site: node tools/render/shoot.mjs scene.js [--out dir] [--size 960x400] [--tier high] [--only a,b] [--base docs] [--limits 1]
+// Render pictures from the engine without opening the site: node tools/render/shoot.mjs scene.js [--out dir] [--size 960x400] [--tier high] [--only a,b] [--base docs] [--limits 1] [--gl metal]
 // --limits lists the shaders that come close to what every WebGL 2 device guarantees: 16 textures, 16 attributes, 15 values handed from vertex to pixel.
+// --gl metal draws on the graphics card of a Mac, with the installed Google Chrome, instead of in software.
 // --set '{"tex":512}' overrides single values of the quality tier.
 // A scene file exports default async (engine, T, args) => [{name, frames?, still?, size?: [w, h], type?: 'jpeg' | 'webp', quality?, setup?(engine), tick?(engine, i)}].
 import {build} from 'esbuild'
@@ -55,7 +56,7 @@ const server=createServer(async(q,s)=>{const u=decodeURIComponent(q.url.split('?
  if(u.startsWith('/base/')&&!u.includes('..')){const f=join(base,u.slice(6)),d=await readFile(f);return s.writeHead(200,{'content-type':mime[extname(f)]||'application/octet-stream'}).end(d)}
  s.writeHead(404).end()}catch{s.writeHead(404).end()}}).listen(0,'127.0.0.1')
 await new Promise(r=>server.once('listening',r))
-const browser=await chromium.launch({args:['--enable-webgl','--ignore-gpu-blocklist','--enable-unsafe-swiftshader','--use-angle=swiftshader']})
+const browser=await chromium.launch({...(arg('gl')?{channel:'chrome'}:{}),args:['--enable-webgl','--ignore-gpu-blocklist','--enable-unsafe-swiftshader','--use-angle='+arg('gl','swiftshader')]})
 let code2=0
 try{
  const page=await browser.newPage({viewport:{width:Math.max(W,300),height:Math.max(H,200)}});let finish;const ended=new Promise(r=>finish=r)
