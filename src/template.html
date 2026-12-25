@@ -11,7 +11,21 @@
 <meta property="og:description" content="非官方歷史重構。從跑馬地馬場眺望養和，觀看一百年間的院舍變遷。">
 <meta property="og:image" content="https://nathan1658.github.io/hksh-history/frames/2007.webp">
 <link rel="icon" type="image/svg+xml" href="crest.svg">
-<link rel="stylesheet" href="site.css">
+<script>
+// The browser may keep this page some minutes longer than the site keeps the files it names. Then the page is fetched anew, once, if a file
+// is there after all or if today's page names another; otherwise the visitor is told. by: the visitor asked for it.
+async function renew(file,by){
+ const get=u=>fetch(u,{cache:'reload'}).then(r=>r.ok&&r.text())
+ try{if((by||performance.getEntriesByType('navigation')[0]?.type!=='reload')&&(await get(file)||!(await get(location.pathname+location.search)).includes(file))){location.reload();return true}}catch{}
+ return false
+}
+async function missing(e){
+ const file=(e.src||e.href).split('/').pop();if(await renew(file)||!e.src)return
+ const wait=document.querySelector('#wait'),again=document.querySelector('#again');wait.classList.add('lost');document.querySelector('#waitText').textContent='網頁未能載入';again.hidden=false
+ again.onclick=async()=>{if(!await renew(file,true))location.reload()}
+}
+</script>
+<link rel="stylesheet" href="__STYLE__" onerror="missing(this)">
 <noscript><style>
 body{display:block;height:auto;overflow:auto}header{height:var(--head)}nav,main,footer{display:none!important}
 .plain{max-width:760px;margin:auto;padding:28px var(--edge) 60px;line-height:1.8}.plain h2{font:600 24px/1.5 var(--serif);margin:44px 0 12px}.plain img{display:block;width:100%;height:auto;margin-bottom:12px}
@@ -142,6 +156,6 @@ __FILM__
 <script type="text/plain" id="licenses">__LICENSES__</script>
 <noscript><div class="plain"><p>互動導覽和紀錄片需要開啟 JavaScript。以下是各年份的靜態畫面和圖文。</p>
 __CHAPTERS__</div></noscript>
-<script defer src="site.js"></script>
+<script defer src="__SITE__" onerror="missing(this)"></script>
 </body>
 </html>
