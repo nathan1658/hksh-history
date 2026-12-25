@@ -57,6 +57,7 @@ first checks flying and walking against a small made-up street, then runs the pa
 
 | | |
 | --- | --- |
+| `src/app.js`, `src/set.js` | The page itself, published as `site.js`, and everything that draws, published as `set.js` and fetched by the page once its texts stand |
 | `src/engine/` | Renderer on three.js: sky, volumetric clouds, sun shadows, light probe, haze, lens and film stock, façade shaders, walls that weather with the years, a small modelling kit |
 | `src/campus/` | The hospital, one file per building, in site metres. `site.js` holds the plan, the levels and the dates; `fittings.js`, `furnish.js` and `rooftop.js` the pipes, lamps, windows, furniture and roof plant that the buildings share |
 | `src/world/` | Terrain, streets, racecourse, city, neighbours, plants, vehicles and people, each for any year from 1922 to 2022 |

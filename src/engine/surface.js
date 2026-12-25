@@ -39,11 +39,13 @@ export async function surfaces(renderer,{base='textures/',size=1024,aniso=8}={})
  }
  // Everything is asked for at once and uploaded in order: the mip chain is built once, after the last layer.
  const get=url=>{const f=ask(url).then(r=>r.ok?r.blob():Promise.reject(Error('Cannot load '+url)));f.catch(()=>{});return f},files=LAYERS.map(k=>[get(base+k+'.webp'),get(base+k+'_n.webp')]),extra=sheets.map(k=>get(base+k+'.webp'))
+ const painted=(async()=>{
  for(let i=0;i<n;i++)await put(alb,i,files[i][0],true,[...metas[i].mean_albedo,1],false)
  for(let i=n;i<all;i++)await put(alb,i,extra[i-n],true,i<n+ROOMS.length?[.3,.27,.22,1]:[.4,.4,.4,1],i===all-1)
  for(let i=0;i<n;i++)await put(nrm,i,files[i][1],false,[.5,.5,.8,1],i===n-1)
  blit.dispose()
- return {alb,nrm,metas,uniforms:surfaceUniforms(alb.texture,nrm.texture,metas)}
+ })();painted.catch(()=>{})
+ return {alb,nrm,metas,painted,uniforms:surfaceUniforms(alb.texture,nrm.texture,metas)}
 }
 function surfaceUniforms(alb,nrm,metas){
  const a=[],b=[],l=[]

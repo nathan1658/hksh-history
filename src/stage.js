@@ -44,14 +44,14 @@ function letGo(scene,...more){for(const s of [scene,...more])s.traverse(o=>{cons
  scene.traverse(o=>{const g=o.geometry;if(!g||g.isInstancedBufferGeometry)return;for(const a of [g.index,...Object.values(g.attributes)])if(a?.isBufferAttribute&&!a.isInstancedBufferAttribute&&a.usage===T.StaticDrawUsage)a.onUpload(sent)})}
 export class Stage{
  // parts: [name, module, share of the loading bar, label]. A part that fails is reported and left out; the rest still opens.
- constructor(engine,parts,{detail=engine.tier.density||1,opts={}}={}){
-  Object.assign(this,{engine,list:parts,detail,opts});this.parts=[];this.by={};this.anchors={};this.failed=[];this.stats=[];this.extra={}
+ constructor(engine,parts,{detail=engine.tier.density||1,opts={},city}={}){
+  Object.assign(this,{engine,list:parts,detail,opts,city});this.parts=[];this.by={};this.anchors={};this.failed=[];this.stats=[];this.extra={}
   this.s={p:0,year:1922,pace:0,rate:0,time:0,dt:0,real:0,night:0,wet:0,race:0,traffic:1,state:engine.state,camera:engine.camera}
   this.lampKey='';this.cloudTime=0;this.rush=0;this.now=look()
  }
  async build(progress=()=>{}){
   const {engine}=this,signs=engine.signs
-  const city=this.city=await loadCity(engine.base+'data/city.bin.gz'),ground=this.ground=buildGround(city);site.setHill(ground.height)
+  const city=this.city=await(this.city||loadCity(engine.base+'data/city.bin.gz')),ground=this.ground=buildGround(city);site.setHill(ground.height)
   const asked=this.asked={plants:[],people:[],cars:[]},put=list=>(kind,x,y,z,o={})=>{list.push({kind,x,y,z,...o})}
   const ctx={engine,T,S,Kit,site,city,ground,height:ground.height,detail:this.detail,rng,asked,signs,opts:this.opts,plant:put(asked.plants),person:put(asked.people),car:put(asked.cars)}
   // Feet, wheels and trunks stand on the finished floor of whichever part covers the spot; what is built later counts first.
@@ -65,7 +65,7 @@ export class Stage{
    engine.r.getContext().flush() // hand the drawing of textures over now: too much waiting at once makes some devices drop work
    done+=share
   }
-  engine.patches.cut(new Set((this.by.city?.parts||[]).map(p=>p.m)))
+  await engine.patches.cut(new Set((this.by.city?.parts||[]).map(p=>p.m)))
   progress(1);letGo(engine.scene,engine.shadows.scene,engine.fx,engine.fall)
   this.rain=new Rain(engine,{count:Math.round(8000*mix(.5,1,this.detail))})
   return this

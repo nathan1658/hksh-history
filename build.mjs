@@ -12,7 +12,10 @@ export async function publish({out='docs/',plugins=[],minify=true,check=true}={}
  if(check)for(const f of ['data/city.bin.gz','fonts/song.woff2','fonts/sign-serif.woff2','fonts/sign-sans.woff2','fonts/sign-roman.woff2','textures/manifest.json','audio/score.webm','audio/score.m4a'])if(!fs.existsSync('docs/'+f)||!fs.statSync('docs/'+f).size)throw Error('Missing asset '+f)
  fs.mkdirSync(out+'fonts',{recursive:true})
  for(const font of ['newsreader','manrope'])fs.copyFileSync('node_modules/@fontsource-variable/'+font+'/files/'+font+'-latin-'+(font==='manrope'?'wght':'standard')+'-normal.woff2',out+'fonts/'+font+'.woff2')
- const made=await build({entryPoints:['src/app.js'],bundle:true,minify,target:OLDEST,outfile:out+'site.js',legalComments:'inline',plugins,metafile:true})
+ // The page and, asked for by it, all that draws. The two share no state, only a few helpers and the texts, so each is whole by itself.
+ const js={bundle:true,minify,target:OLDEST,legalComments:'inline',plugins,metafile:true}
+ await build({...js,entryPoints:['src/app.js'],outfile:out+'site.js',external:['./set.js']})
+ const made=await build({...js,entryPoints:['src/set.js'],outfile:out+'set.js',format:'esm'})
  const licenses=['three','@fontsource-variable/newsreader','@fontsource-variable/manrope','@fontsource/noto-serif-tc','@fontsource/libre-baskerville','fflate'].map(p=>p+'\n'+read('node_modules/'+p+'/LICENSE')).concat(SNIPPETS.map(([name,by])=>name+'\nMIT License\n\n'+by+'\n'+MIT)).join('\n\n')
  // The story in pictures and words, for browsers without JavaScript
  const plain=chapters.map((c,i)=>'<h2>'+c.year+' 年　'+c.title+'</h2><img src="stills/'+i+'.jpg" width="1129" height="760" alt="'+c.year+' 年院舍模型靜態畫面"><p>'+c.text+'</p>\n').join('')

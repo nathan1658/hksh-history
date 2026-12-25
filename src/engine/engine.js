@@ -49,12 +49,11 @@ export class Engine{
   const r=this.r,b=this.base+'textures/',aniso=min(8,r.capabilities.getMaxAnisotropy())
   const vol=async(name,n)=>{const d=await gunzip(b+'noise/'+name);const t=new T.Data3DTexture(d,n,n,n);t.format=d.length>=n*n*n*4?T.RGBAFormat:T.RedFormat;t.type=T.UnsignedByteType;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.wrapS=t.wrapT=t.wrapR=T.RepeatWrapping;t.generateMipmaps=true;t.needsUpdate=true;t.unpackAlignment=1;return t}
   const img=async(name,o={})=>{const t=new T.Texture(await bitmap(b+'noise/'+name));t.flipY=false;t.colorSpace=T.NoColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;Object.assign(t,o);t.needsUpdate=true;return t}
-  await Signs.fonts(this.base);this.signs=new Signs(this)
-  const [shape,detail,weather,blue]=await Promise.all([vol('cloud_shape_64.bin.gz',64),vol('cloud_detail_32.bin.gz',32),img('weather_512.webp',{minFilter:T.LinearMipmapLinearFilter,generateMipmaps:true}),img('blue_128.png',{minFilter:T.NearestFilter,magFilter:T.NearestFilter,generateMipmaps:false})])
+  const [shape,detail,weather,blue]=await Promise.all([vol('cloud_shape_64.bin.gz',64),vol('cloud_detail_32.bin.gz',32),img('weather_512.webp',{minFilter:T.LinearMipmapLinearFilter,generateMipmaps:true}),img('blue_128.png',{minFilter:T.NearestFilter,magFilter:T.NearestFilter,generateMipmaps:false}),Signs.fonts(this.base)]);this.signs=new Signs(this)
   progress(.2)
   this.atmo=new Atmosphere(r);this.clouds=new Clouds(r,this.atmo,{shape,detail,weather,blue},{dome:this.tier.clouds?[512,160]:[1024,288],near:this.tier.clouds});this.shadows=new Shadows(r,this.tier.shadow);this.shadows.far=this.tier.far;this.patches=new Patches(this);this.weak=this.tier.name==='low';if(this.weak)this.shadows.turns=[1,2,3,6]
   this.probe=new Probe(r,this.atmo,this.clouds,this.shadows,{size:this.tier.probe})
-  const surf=await surfaces(r,{base:b,size:this.tier.tex,aniso});progress(.55);this.surf=surf
+  const surf=await surfaces(r,{base:b,size:this.tier.tex,aniso});progress(.55);this.surf=surf;this.painted=surf.painted // nothing may be drawn before
   const grey=new T.DataTexture(new Float32Array([0]),1,1,T.RedFormat,T.FloatType);grey.needsUpdate=true;this.dummy=new T.WebGLCubeRenderTarget(1)
   this.lampRT=target(1024,512)
   this.shared={...surf.uniforms,...windowUniforms(),uGlow:U(new T.Vector3(1,1,1)),...this.shadows.uniforms,...this.clouds.field,...this.probe.uniforms,uCloudShadow:this.clouds.shadow,

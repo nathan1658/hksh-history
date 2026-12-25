@@ -25,7 +25,7 @@ const canvas=document.querySelector('canvas');canvas.width=W;canvas.height=H
 const log=(...a)=>console.log('[shoot]',...a)
 try{
  const t0=performance.now(),engine=new Engine(canvas,{tier:q.get('tier'),base:'/base/',preserve:true});engine.tier.pixels=engine.tier.out=1e9;Object.assign(engine.tier,JSON.parse(q.get('set')||'{}'))
- await engine.load();engine.resize(W,H,1);window.engine=engine;log('engine ready',Math.round(performance.now()-t0)+' ms')
+ await engine.load();await engine.painted;engine.resize(W,H,1);window.engine=engine;log('engine ready',Math.round(performance.now()-t0)+' ms')
  const shots=await scene(engine,T,Object.fromEntries(q));log('scene ready',Math.round(performance.now()-t0)+' ms')
  for(const s of shots){if(only.length&&!only.includes(s.name))continue
   const t1=performance.now();if(s.size)engine.resize(...s.size,1);await s.setup?.(engine);engine.dirty=2;engine.cut();const n=+(q.get('frames')||s.frames||12)

@@ -126,7 +126,8 @@ export class Patches{
  constructor(engine){this.engine=engine;this.plain=[];this.dark=[];this.herds=[];this.shades=[];const s=this,x=engine.r.getContext().getExtension('WEBGL_multi_draw');this.gap=(x?100:500)*3;this.coarse={low:1.1,medium:.4}[engine.tier.name]||.2;this.grain={low:2.2,medium:1.5}[engine.tier.name]||1.3 // smallest widths worth drawing: in pixels for a thing by itself, in texels of a shadow map
   engine.scene.onBeforeRender=(r,sc,cam)=>s.view(cam);engine.shadows.scene.onBeforeRender=(r,sc,cam)=>s.shade(cam)}
  // Everything still that stands in the scene now. grown: meshes of which only the beginning is drawn in some years
- cut(grown=new Set()){
+ // It takes a phone several seconds, so whoever touches the page meanwhile is let in between.
+ async cut(grown=new Set()){
   const {engine:e}=this,twin=new Map(e.shadows.pairs),of=new Map(),groups=new Map(),id=new Map(),name=o=>id.get(o)??(id.set(o,id.size),id.size-1)
   e.scene.traverse(o=>{
    if(!o.isMesh||o.isInstancedMesh||o.userData.cut||o.frustumCulled===false&&!o.userData.proxyOnly)return;const g=o.geometry;if(!g.index?.array||g.isInstancedBufferGeometry||!g.attributes.position?.array||g.groups.length)return
@@ -136,7 +137,8 @@ export class Patches{
   const order=new Map(),wide=g=>{let q=order.get(g);if(q===undefined){q=g.index?.array&&g.attributes.aTint&&g.attributes.position?.array?byWidth(g):null;order.set(g,q)}return q}
   e.scene.traverse(o=>{if(!o.isInstancedMesh&&!o.userData.size||o.userData.cut)return;o.userData.cut=true;const t=twin.get(o),q=wide(o.geometry);if(q&&o.frustumCulled)this.herds.push(new Herd(o,o,q,false));if(t)this.shades.push(new Herd(t,o,t.geometry===o.geometry?q:wide(t.geometry),true))})
   const shape=(g,set)=>{let q=of.get(g);if(q===undefined){q=g.index.count/3>=LEAST?new Shape(g,[{I:g.index.array,...set}],g.index.array.BYTES_PER_ELEMENT):null;if(q){g.index.array.set(q.index);q.index=null}of.set(g,q)}return q}
-  for(const l of groups.values()){
+  let t0=performance.now();for(const l of groups.values()){
+   if(performance.now()-t0>40){await new Promise(r=>setTimeout(r));t0=performance.now()}
    let o=l[0],g=o.geometry,q,t=twin.get(o);const n=l.reduce((a,m)=>a+m.geometry.index.count/3,0);if(n<LEAST&&l.length<2)continue
    if(l.length>1||o.userData.stands){
     if(l.length>1&&new Set(l.map(m=>m.geometry)).size<l.length)continue

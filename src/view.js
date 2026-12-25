@@ -4,6 +4,7 @@ import {T,S,mix,smooth,smoother,min,max,PI} from './engine/util.js'
 import {Governor,measure,pick} from './engine/governor.js'
 import {Stage,look,blend} from './stage.js'
 import {Rig} from './rig.js'
+import {loadCity} from './world/data.js'
 import {PARTS} from './parts.js'
 // The five kinds of light on the page's switch. Shadows in daylight stay cool, as the open sky leaves them.
 const FRESH={halation:.03,lift:[-.006,.006,.03],gamma:[1.035,1,.955],key:-2.7}
@@ -30,8 +31,10 @@ export class View{
  async open(tell){
   tell(0,'準備光線與物料');const q=new URLSearchParams(location.search).get('tier'),ms=measure(),phone=matchMedia('(pointer:coarse)').matches&&min(screen.width,screen.height)<820,tier=q||pick(ms,{mobile:phone,memory:navigator.deviceMemory||8})
   if(!TIERS[tier])throw Error('WebGL 2 unavailable');this.level=tier;this.speed=ms
+  // The town is asked for together with the first files of the engine. The photographs of the surfaces go on arriving while the set is built.
+  const city=loadCity('data/city.bin.gz');city.catch(()=>{})
   const e=this.engine=new Engine(this.canvas,{tier:phone?{...TIERS[tier],tex:512}:tier});await e.load(v=>tell(v*.1));e.resize(this.canvas.clientWidth||800,this.canvas.clientHeight||500,this.ratio())
-  const s=this.stage=new Stage(e,PARTS);await s.build((v,name)=>tell(.1+v*.78,name));this.rig=new Rig(this.canvas,s,this.changed);this.rig.aspect=e.camera.aspect;this.rig.move(0,null,{cut:true})
+  const s=this.stage=new Stage(e,PARTS,{city});await s.build((v,name)=>tell(.1+v*.78,name));await e.painted;this.rig=new Rig(this.canvas,s,this.changed);this.rig.aspect=e.camera.aspect;this.rig.move(0,null,{cut:true})
   tell(.88,'調校光線');s.light(this.now,{time:0});await e.warm(v=>tell(.88+v*.12))
   if(e.r.getContext()?.isContextLost())throw Error('the graphics card gave up while the set was built')
   tell(1);this.live=true;return s

@@ -1,9 +1,6 @@
-import {theatre} from './film/theatre.js'
 import {gallery} from './plates.js'
 import {views,satellite} from './views.js'
-import {View,LIGHTS} from './view.js'
 import {periods} from './mini.js'
-import {compare} from './compare.js'
 import {chapters,milestones,yearAt,status,pin} from './history.js'
 import {$,$$,init,miniMap,openDialog,icon,mapLayers} from './ui.js'
 import {clip,lerp,ss} from './geo.js'
@@ -15,7 +12,9 @@ const count=chapters.length,last=count-1,years=$('#points'),counter=$('.counter 
 const pad=i=>String(i).padStart(2,'0')
 let p=0,idx=-1,mode=0,jump=null,auto=false,tempo=1,hold=0,time=0,motion=!reduce.matches,marks=true,goal=0,fine=true
 let lastRendered=-10,wasRunning=false,noGL=false,developed=0,touched=0,ready=false
-const pictureBook=gallery(),view=new View(canvas,()=>{touched=performance.now();invalidate()})
+const pictureBook=gallery()
+// Until the file that draws has arrived, the light somebody chooses is noted here and the film waits for it.
+let view={light:'dawn'},film={active:()=>false,open:(...a)=>arrived.then(()=>film.open(...a),()=>{})},compare
 // What needs the finished set stays out of reach until it stands; the time bar and the texts work from the first moment.
 const needs=[...$$('.viewer>:is(.views,.compass,.labelLayer,.tools)'),canvas],asks=[$('#inspect'),$('[data-popup="compare"]')]
 const reach=(set,pages=set)=>{for(const e of needs)e.inert=!set;for(const b of asks)b.disabled=!pages}
@@ -31,7 +30,7 @@ function quality(){
 }
 function setLight(name,cut){
  $$('[data-light]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.light===name));if(!ready){view.light=name;return}
- view.setLight(name,{cut:cut||reduce.matches});announce(LIGHTS[name][0]);invalidate()
+ view.setLight(name,{cut:cut||reduce.matches});announce($(`[data-light="${name}"]`).getAttribute('aria-label'));invalidate()
 }
 function controls(){
  $('#prev').disabled=(jump?goal:p)<=.00001
@@ -226,7 +225,9 @@ function setFull(){
 }
 function goNorth(){if(!ready)return;const g=view.rig.goal;switchMode(2,[g[0],g[1],Math.min(g[2],33),131.4,g[5]>4?Math.max(g[4],48):50,Math.max(g[5],230),36])}
 init();miniMap()
-const film=theatre({canvas,load:f=>view.load(f),governor:view.governor,
+const arrived=import('./set.js').then(set=>{
+ compare=set.compare;view=Object.assign(new set.View(canvas,()=>{touched=performance.now();invalidate()}),{light:view.light});view.onlost=lost
+ film=set.theatre({canvas,load:f=>view.load(f),governor:view.governor,
  onOpen(){pause();exitSurvey();letGo();view.away=true;if(view.rig)view.rig.off=true},
  // Back on the page in the year the film had reached, seen from the standard place.
  onClose({p:at}){
@@ -235,7 +236,9 @@ const film=theatre({canvas,load:f=>view.load(f),governor:view.governor,
   if(ready){view.rig.p=p;switchMode(0,null,false,true);view.resize()}else begin()
   lastRendered=touched=performance.now();invalidate()
  }
+ })
 })
+arrived.catch(()=>{$('#filmStart').hidden=true}) // without that file there is no film either
 $('#filmStart').onclick=()=>film.open(0,{auto:!reduce.matches})
 $('#quality').onclick=quality
 $$('[data-light]').forEach(b=>b.onclick=()=>setLight(b.dataset.light))
@@ -288,7 +291,7 @@ window.addEventListener('keydown',e=>{
  let key=e.key.toLowerCase()
  if(key==='t')film.open(0,{auto:!reduce.matches})
  else if(key==='q')quality()
- else if(key==='l'){const k=Object.keys(LIGHTS);setLight(k[(k.indexOf(view.light)+1)%k.length])}
+ else if(key==='l'){const k=$$('[data-light]').map(b=>b.dataset.light);setLight(k[(k.indexOf(view.light)+1)%k.length])}
  else if(key==='v')$('#inspect').click()
  else if(key==='g'||key==='h'){if(ready)switchMode(key==='g'?4:5)}
  else if(mode>3&&key==='escape')switchMode(0)
@@ -326,7 +329,7 @@ function begin(){
  if(ready)return;ready=true;reach(true);view.resize();const want=view.light;view.light='dawn';if(want!=='dawn')setLight(want,true)
  view.rig.p=p;switchMode(mode,null,false,true);view.render(p,time,0);locate();$('#wait').classList.add('gone');setTimeout(()=>{$('#wait').hidden=true},900);lastRendered=performance.now();touched=lastRendered;requestAnimationFrame(frame)
 }
-view.onlost=()=>{
+function lost(){
  ready=false;reach(false);if(film.active())film.leave();if(popup.open)popup.close();const w=$('#wait');w.hidden=false;w.classList.remove('gone');w.classList.add('lost');w.style.setProperty('--load','0%');$('#waitText').textContent='顯示卡中斷了三維畫面';$('#again').hidden=false;$('#again').onclick=()=>location.reload()
 }
 // Addresses that lead straight to one part of the page. #cinema belonged to an earlier film and leads to the present one.
@@ -341,6 +344,7 @@ async function start(){
  try{
   await Promise.race([document.fonts.ready,new Promise(k=>setTimeout(k,4000))])
   if(hash==='#2022')setP(8)
+  await arrived
   // The film shows its own loading screen; the page behind it wakes up when the film is left.
   if(screening(hash))visit(hash)
   await view.load((v,name)=>{const n=Math.round(v*100);$('#wait').style.setProperty('--load',n+'%');$('.loadingline').setAttribute('aria-valuenow',n);if(name)$('#waitText').textContent=name})
