@@ -1,3 +1,4 @@
+import {door} from './film/door.js'
 import {gallery} from './plates.js'
 import {views,satellite} from './views.js'
 import {periods} from './mini.js'
@@ -13,8 +14,8 @@ const pad=i=>String(i).padStart(2,'0')
 let p=0,idx=-1,mode=0,jump=null,auto=false,tempo=1,hold=0,time=0,motion=!reduce.matches,marks=true,goal=0,fine=true
 let lastRendered=-10,wasRunning=false,noGL=false,developed=0,touched=0,ready=false
 const pictureBook=gallery()
-// Until the file that draws has arrived, the light somebody chooses is noted here and the film waits for it.
-let view={light:'dawn'},film={active:()=>false,open:(...a)=>arrived.then(()=>film.open(...a),()=>{})},compare
+// Until the file that draws has arrived, the light somebody chooses is noted here and the film has only its door.
+let view={light:'dawn'},film=door(),compare
 // What needs the finished set stays out of reach until it stands; the time bar and the texts work from the first moment.
 const needs=[...$$('.viewer>:is(.views,.compass,.labelLayer,.tools)'),canvas],asks=[$('#inspect'),$('[data-popup="compare"]')]
 const reach=(set,pages=set)=>{for(const e of needs)e.inert=!set;for(const b of asks)b.disabled=!pages}
@@ -127,7 +128,7 @@ function inspect(n){
  $('#survey').scrollTop=0
  if(mobile.matches&&scrollY>100)window.scrollTo({top:0})
 }
-function pause(){jump=null;auto=false;hold=0;controls()}
+function pause(){ahead='';jump=null;auto=false;hold=0;controls()}
 function goto(v){
  let to=Math.max(0,Math.min(last,v))
  pause();if(site>=0){exitSurvey();switchMode(0)}goal=to
@@ -204,7 +205,7 @@ function stir(on=!motion){
  invalidate()
 }
 function openPop(kind){
- if(popup.open)return
+ if(popup.open||film.active())return
  letGo()
  wasRunning=auto;auto=false
  if(kind==='compare'){if(ready)compare(view,idx);return}
@@ -212,6 +213,9 @@ function openPop(kind){
  const book=$('#openBook');if(book)book.onclick=()=>{popup.close();pictureBook.show(idx)}
  if(kind==='help'){stir(motion);$('#stir').onclick=()=>stir()}
 }
+// Only one thing lies over the page at a time: whatever is open goes before the next one comes.
+function shut(){wasRunning=false;if(popup.open)popup.close();if(pictureBook.open())$('#stillViewer').close();if(film.active())film.leave()}
+function screen(){shut();pause();film.open(0,{auto:!reduce.matches})}
 function fullscreen(){
  if(document.fullscreenElement)document.exitFullscreen()
  else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{document.body.classList.toggle('fit');setFull()})
@@ -226,7 +230,7 @@ function setFull(){
 function goNorth(){if(!ready)return;const g=view.rig.goal;switchMode(2,[g[0],g[1],Math.min(g[2],33),131.4,g[5]>4?Math.max(g[4],48):50,Math.max(g[5],230),36])}
 init();miniMap()
 const arrived=import('./'+SET).then(set=>{ // SET is the name build.mjs gave to src/set.js
- compare=set.compare;view=Object.assign(new set.View(canvas,()=>{touched=performance.now();invalidate()}),{light:view.light});view.onlost=lost
+ const wanted=film.active();film.leave();compare=set.compare;view=Object.assign(new set.View(canvas,()=>{touched=performance.now();invalidate()}),{light:view.light});view.onlost=lost
  film=set.theatre({canvas,load:f=>view.load(f),governor:view.governor,
  onOpen(){pause();exitSurvey();letGo();view.away=true;if(view.rig)view.rig.off=true},
  // Back on the page in the year the film had reached, seen from the standard place.
@@ -237,9 +241,10 @@ const arrived=import('./'+SET).then(set=>{ // SET is the name build.mjs gave to 
   lastRendered=touched=performance.now();invalidate()
  }
  })
+ if(wanted)screen()
 })
-arrived.catch(()=>{$('#filmStart').hidden=true;globalThis.renew?.(SET)}) // without that file there is no film either; renew() is in the head of the page
-$('#filmStart').onclick=()=>film.open(0,{auto:!reduce.matches})
+arrived.catch(()=>{film.fail();globalThis.renew?.(SET)}) // without that file there is no film either; renew() is in the head of the page
+$('#filmStart').onclick=screen
 $('#quality').onclick=quality
 $$('[data-light]').forEach(b=>b.onclick=()=>setLight(b.dataset.light))
 for(let [i,v] of views.entries()){
@@ -289,7 +294,7 @@ window.addEventListener('keydown',e=>{
  if(steering()&&STEER.has(e.code)&&!e.metaKey&&!e.altKey){view.rig.keys.add(e.code);touched=performance.now();invalidate();e.preventDefault();return}
  if(e.ctrlKey||e.metaKey||e.altKey||popup.open||pictureBook.open()||film.active())return
  let key=e.key.toLowerCase()
- if(key==='t')film.open(0,{auto:!reduce.matches})
+ if(key==='t')screen()
  else if(key==='q')quality()
  else if(key==='l'){const k=$$('[data-light]').map(b=>b.dataset.light);setLight(k[(k.indexOf(view.light)+1)%k.length])}
  else if(key==='v')$('#inspect').click()
@@ -327,40 +332,38 @@ function showStill(i){
 }
 function begin(){
  if(ready)return;ready=true;reach(true);view.resize();const want=view.light;view.light='dawn';if(want!=='dawn')setLight(want,true)
- view.rig.p=p;switchMode(mode,null,false,true);view.render(p,time,0);locate();$('#wait').classList.add('gone');setTimeout(()=>{$('#wait').hidden=true},900);lastRendered=performance.now();touched=lastRendered;requestAnimationFrame(frame)
+ view.rig.p=p;switchMode(mode,null,false,true);view.render(p,time,0);locate();$('#wait').classList.add('gone');setTimeout(()=>{$('#wait').hidden=true},900);lastRendered=performance.now();touched=lastRendered;requestAnimationFrame(frame);if(ahead)visit(ahead)
 }
 function lost(){
  ready=false;reach(false);if(film.active())film.leave();if(popup.open)popup.close();const w=$('#wait');w.hidden=false;w.classList.remove('gone');w.classList.add('lost');w.style.setProperty('--load','0%');$('#waitText').textContent='顯示卡中斷了三維畫面';$('#again').hidden=false;$('#again').onclick=()=>location.reload()
 }
 // Addresses that lead straight to one part of the page. #cinema belonged to an earlier film and leads to the present one.
 const screening=hash=>hash==='#documentary'||hash==='#cinema'
+let ahead='' // an address that needs the finished set, unless the visitor does something else before that
 function visit(hash){
- if(screening(hash))film.open(0,{auto:!reduce.matches})
- else if(/^#street-[1-7]$/.test(hash))inspect(+hash.at(-1)-1)
+ if(screening(hash)){if(!film.active())screen();return}
+ if(!/^#(2022|street-[1-7])$/.test(hash)){if(film.active())film.leave();return}
+ shut();if(hash==='#2022')goto(last);else if(ready||noGL)inspect(+hash.at(-1)-1);else ahead=hash
 }
 async function start(){
- const hash=location.hash
- reach(false)
+ reach(false);visit(location.hash)
  try{
   await Promise.race([document.fonts.ready,new Promise(k=>setTimeout(k,4000))])
-  if(hash==='#2022')setP(8)
   await arrived
   // The film shows its own loading screen; the page behind it wakes up when the film is left.
-  if(screening(hash))visit(hash)
   await view.load((v,name)=>{const n=Math.round(v*100);$('#wait').style.setProperty('--load',n+'%');$('.loadingline').setAttribute('aria-valuenow',n);if(name)$('#waitText').textContent=name})
   if(film.active())return
-  begin();if(!screening(hash))visit(hash)
+  begin()
  }catch(e){
   console.warn('3D unavailable. Using stills.',e.message)
   noGL=true;motion=false;reach(false,true)
   $('.viewer').classList.add('staticOnly')
   $('[data-popup="compare"]').hidden=true
   $('#wait').hidden=true
-  canvas.hidden=!film.active()
+  canvas.hidden=!$('#reel').contains(canvas)
   showStill(idx)
-  if(!screening(hash))visit(hash)
+  if(ahead)visit(ahead)
  }
 }
-// The film brings its own loading screen and its own word of regret, and inspect() waits for a picture by itself: neither needs the finished set here.
-addEventListener('hashchange',()=>{if(!film.active()&&!popup.open)visit(location.hash)})
+addEventListener('hashchange',()=>{ahead='';visit(location.hash)})
 start()

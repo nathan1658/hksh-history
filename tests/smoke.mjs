@@ -101,6 +101,18 @@ const visits={
    const {p,click,until}=k,works=async()=>{await until(()=>document.querySelector('.viewer').classList.contains('staticOnly'));await click('#next');await until(()=>document.querySelector('#year').textContent==='1927')}
    await works();none=true;pages=1;await p.goto('about:blank');await p.goto(base+'?tier=none');await until(()=>document.querySelector('#again').checkVisibility());await p.waitForTimeout(1200);assert(pages<=3,'the page went round in circles: '+pages);await k.picture('missing');none=false;await click('#again');await works()
   })},
+ // The film asked for before the file that draws has arrived: its room opens at once and alone, and whoever leaves it has called the film off.
+ async early(){let free,none=false,pages=0;const held=()=>new Promise(k=>free=k);let gate=held()
+  await visit('early',{size:[390,844],mobile:true,hash:'?tier=none',allow:/^(3D|Film) unavailable/,lost:/\/set\.[0-9a-f]{8}\.js$/,before:async p=>{p.on('request',r=>{if(r.isNavigationRequest())pages++});await p.route(/\/set\.[0-9a-f]{8}\.js$/,async r=>{await gate;await(none?r.fulfill({status:404}):r.continue())})}},async k=>{
+   const {p,click,until,asked}=k,film=()=>k.seen('#film'),stills=()=>until(()=>document.querySelector('.viewer').classList.contains('staticOnly'))
+   await click('#filmStart');assert(await film(),'the room does not open at once');assert(await p.locator('header').evaluate(e=>e.inert));await k.within('#filmLeave');await k.picture('door');await p.locator('#filmLeave').tap();assert(!await film());assert.equal(await k.focus(),'filmStart')
+   await p.evaluate(()=>{location.hash='#cinema'});await until(()=>!document.querySelector('#film').hidden);await p.goBack();await until(()=>document.querySelector('#film').hidden)
+   await click('[data-popup="help"]');free();await stills();await p.waitForTimeout(300);assert(!await film(),'the film came back by itself');assert(await k.seen('#popup'));await p.locator('#close').tap();assert(!await k.seen('#popup'))
+   // An address that comes while a dialog is open closes it first.
+   await click('[data-popup="help"]');await p.evaluate(()=>{location.hash='#documentary'});await until(()=>document.querySelector('#slateBack').checkVisibility());assert(!await k.seen('#popup'));await click('#slateBack');await leftFilm(k)
+   // Without that file the room says so and leads back, and the page is not fetched again for it.
+   asked.length=0;gate=held();none=true;pages=0;await p.goto('about:blank');await p.goto(base);await click('#filmStart');free();await until(()=>document.querySelector('#slateBack').checkVisibility());await click('#slateBack');await leftFilm(k);await stills();assert.equal(await k.focus(),'filmStart');assert(!asked.some(u=>/audio/.test(u)));assert.equal(pages,1,'the page was fetched again')
+  })},
  // Without JavaScript the nine years stand there as pictures and words.
  async plain(){await visit('plain',{size:[390,700],mobile:true,script:false,hash:'#cinema'},async k=>{
   const {p}=k;assert.equal(await p.locator('.plain h2').count(),9);assert(await k.seen('.plain'));assert(!await k.seen('#wait'))
