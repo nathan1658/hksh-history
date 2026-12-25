@@ -15,9 +15,9 @@ const base=hosted||'http://127.0.0.1:'+site.address().port+'/hksh-history/',CHRO
 const launch=()=>chromium.launch({...(CHROME?{executablePath:CHROME}:{channel:'chrome'}),headless:true,args:['--enable-webgl','--ignore-gpu-blocklist','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']})
 const t0=Date.now(),say=(...a)=>console.log(((Date.now()-t0)/1000).toFixed(0).padStart(4)+' s ',...a),only=process.argv.slice(2)
 // One visit. Every visit gets its own browser and its own list of faults, so the visits can run side by side.
-async function visit(name,{size,mobile=false,hash='',allow=/^$/,script=true},walk){
+async function visit(name,{size,mobile=false,hash='',allow=/^$/,lost=/^$/,script=true,before},walk){
  const browser=await launch(),p=await browser.newPage({viewport:{width:size[0],height:size[1]},isMobile:mobile,hasTouch:mobile,javaScriptEnabled:script}),faults=[],asked=[];p.setDefaultTimeout(400000)
- p.on('pageerror',e=>faults.push('script error: '+(e.stack||e)));p.on('response',r=>{if(r.status()>=400)faults.push(r.status()+' '+r.url())});p.on('request',r=>asked.push(r.url()))
+ p.on('pageerror',e=>faults.push('script error: '+(e.stack||e)));p.on('response',r=>{if(r.status()>=400&&!lost.test(r.url()))faults.push(r.status()+' '+r.url())});p.on('request',r=>asked.push(r.url()))
  p.on('console',m=>{const t=m.text();if(allow.test(t))return;if(m.type()==='error'&&!/^Failed to load resource/.test(t))faults.push('console: '+t.slice(0,400));else if(/left out|3D unavailable|Film unavailable|Comparison failed|atlas is|sheet is full/.test(t))faults.push(t.slice(0,300))})
  const kit={p,asked,say:(...a)=>say(name+':',...a),click:q=>p.locator(q).click(),key:k=>p.keyboard.press(k),text:q=>p.locator(q).textContent(),until:(f,a)=>p.waitForFunction(f,a),focus:()=>p.evaluate(()=>document.activeElement.id),
   seen:q=>p.locator(q).isVisible(),picture:async n=>{if(process.env.CAPTURE)await p.screenshot({path:process.env.CAPTURE+'-'+name+'-'+n+'.jpg',type:'jpeg',quality:88})},
@@ -26,6 +26,7 @@ async function visit(name,{size,mobile=false,hash='',allow=/^$/,script=true},wal
   // Every control has to lie inside the window, or nobody can press it.
   within:async q=>{const out=await p.locator(q).evaluateAll(l=>l.filter(e=>e.checkVisibility()).map(e=>[e.id||e.textContent,e.getBoundingClientRect()]).filter(([,r])=>r.left<-1||r.top<-1||r.right>innerWidth+1||r.bottom>innerHeight+1).map(([n])=>n));assert.deepEqual(out,[],name+': outside the window')}}
  try{
+  await before?.(p)
   assert.equal((await p.goto(base+hash,{waitUntil:'domcontentloaded'})).status(),200);await walk(kit)
   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name+': the page scrolls sideways')
   assert.deepEqual(asked.filter(u=>!u.startsWith(base)&&!/^(data|blob):/.test(u)),[],name+': asked another host');assert.deepEqual(asked.filter(u=>/\.mp4$/.test(u)),[],name+': asked for the earlier film');assert.deepEqual(faults,[]);say(name+': passed')
@@ -86,6 +87,20 @@ const visits={
   await p.waitForTimeout(500);assert(!await k.seen('#film'),'the film opened again by itself')
   await p.evaluate(()=>{location.hash='#documentary'});await refused();await click('#filmLeave');await leftFilm(k);await p.evaluate(()=>{location.hash='#cinema'});await refused();await click('#slateBack');await leftFilm(k)
  })},
+ // A page the browser has kept from before the files carried a mark in their names: it still has the button of the earlier film and asks for site.js.
+ async kept(){await visit('kept',{size:[390,700],mobile:true,hash:'?tier=none#cinema',allow:/^(3D|Film) unavailable/,
+  before:p=>p.route(u=>u.pathname.endsWith('/hksh-history/'),async r=>{const a=await r.fetch();await r.fulfill({response:a,body:(await a.text()).replace(/<script>[^]*?<\/script>/,'').replace(/ onerror="[^"]*"/g,'').replace(/site\.[0-9a-f]{8}\./g,'site.').replaceAll('slateBack','slateOld').replace('<script type="text/plain"','<dialog id="theatre"></dialog>$&')})})},async k=>{
+  const {p,click,until,text}=k;assert.equal(await p.locator('script[src="site.js"]').count(),1,'the page is not one from before');await until(()=>document.querySelector('#slateBack')?.checkVisibility());await k.within('#film button');await click('#slateBack');await leftFilm(k)
+  await click('#next');await until(()=>document.querySelector('#year').textContent==='1927');assert.equal(await p.locator('#theatre').count(),0);assert.match(await text('#chapter'),/./)
+ })},
+ // The site has moved on and the files a kept page names are gone: it is fetched anew by itself. If a file is missing altogether the page says so, and stops there.
+ async gone(){let pages=0,none=false;const mine=u=>u.pathname.endsWith('/hksh-history/')
+  await visit('gone',{size:[1280,800],hash:'?tier=none',allow:/^3D unavailable/,lost:/\/site\.[0-9a-f]{8}\.js$/,before:async p=>{
+   await p.route(mine,async r=>{const a=await r.fetch();pages++;await r.fulfill({response:a,body:(await a.text()).replace(/site\.[0-9a-f]{8}\.js/g,pages>1?'$&':'site.00000000.js')})})
+   await p.route(/\/site\.[0-9a-f]{8}\.js$/,r=>none?r.fulfill({status:404}):r.continue())}},async k=>{
+   const {p,click,until}=k,works=async()=>{await until(()=>document.querySelector('.viewer').classList.contains('staticOnly'));await click('#next');await until(()=>document.querySelector('#year').textContent==='1927')}
+   await works();none=true;pages=1;await p.goto('about:blank');await p.goto(base+'?tier=none');await until(()=>document.querySelector('#again').checkVisibility());await p.waitForTimeout(1200);assert(pages<=3,'the page went round in circles: '+pages);await k.picture('missing');none=false;await click('#again');await works()
+  })},
  // Without JavaScript the nine years stand there as pictures and words.
  async plain(){await visit('plain',{size:[390,700],mobile:true,script:false,hash:'#cinema'},async k=>{
   const {p}=k;assert.equal(await p.locator('.plain h2').count(),9);assert(await k.seen('.plain'));assert(!await k.seen('#wait'))

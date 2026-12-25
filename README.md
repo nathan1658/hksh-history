@@ -51,7 +51,13 @@ Visit http://127.0.0.1:4173/hksh-history/. The source is in `src/`; GitHub Pages
 npm test
 ```
 
-first checks flying and walking against a small made-up street, then runs the page in the installed Google Chrome: a desktop, a street comparison, the film, a phone, and the picture fallback for browsers without WebGL 2. `CHROME=/path/to/chrome` picks another browser, `SITE_URL=https://nathan1658.github.io/hksh-history/` checks the published copy, and `npm test phone` runs one visit only (`desktop`, `phone`, `stills`, `legacy`, `plain`, `address`; the film is part of the first two).
+first checks flying and walking against a small made-up street, then runs the page in the installed Google Chrome: a desktop, a street comparison, the film, a phone, and the picture fallback for browsers without WebGL 2. `CHROME=/path/to/chrome` picks another browser, `SITE_URL=https://nathan1658.github.io/hksh-history/` checks the published copy, and `npm test phone` runs one visit only (`desktop`, `phone`, `stills`, `legacy`, `kept`, `gone`, `plain`, `address`; the film is part of the first two).
+
+### Publishing
+
+GitHub Pages lets browsers keep every file for ten minutes, the page included. The build therefore names scripts and style after their contents (`site.1a2b3c4d.js`), and a page only ever asks for the files it was made with; if they are gone it fetches today's page once by itself. Whatever else changes its contents (models, textures, sounds, pictures) needs a new name as well.
+
+`docs/site.js` and `docs/site.css` are the names from before. `src/bridge.js` gives pages from that time the present files; it may go once the first release with marked names has been out for a day.
 
 ### Where things are
 

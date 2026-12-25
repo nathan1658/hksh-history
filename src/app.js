@@ -225,7 +225,7 @@ function setFull(){
 }
 function goNorth(){if(!ready)return;const g=view.rig.goal;switchMode(2,[g[0],g[1],Math.min(g[2],33),131.4,g[5]>4?Math.max(g[4],48):50,Math.max(g[5],230),36])}
 init();miniMap()
-const arrived=import('./set.js').then(set=>{
+const arrived=import('./'+SET).then(set=>{ // SET is the name build.mjs gave to src/set.js
  compare=set.compare;view=Object.assign(new set.View(canvas,()=>{touched=performance.now();invalidate()}),{light:view.light});view.onlost=lost
  film=set.theatre({canvas,load:f=>view.load(f),governor:view.governor,
  onOpen(){pause();exitSurvey();letGo();view.away=true;if(view.rig)view.rig.off=true},
@@ -238,7 +238,7 @@ const arrived=import('./set.js').then(set=>{
  }
  })
 })
-arrived.catch(()=>{$('#filmStart').hidden=true}) // without that file there is no film either
+arrived.catch(()=>{$('#filmStart').hidden=true;globalThis.renew?.(SET)}) // without that file there is no film either; renew() is in the head of the page
 $('#filmStart').onclick=()=>film.open(0,{auto:!reduce.matches})
 $('#quality').onclick=quality
 $$('[data-light]').forEach(b=>b.onclick=()=>setLight(b.dataset.light))
