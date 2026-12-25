@@ -57,7 +57,7 @@ def main():
     a.add_argument('--noto', default='/usr/share/fonts/opentype/noto')
     a.add_argument('--roman', default=os.path.join(ROOT, 'node_modules/@fontsource/libre-baskerville/files/libre-baskerville-latin-700-normal.woff2'))
     a = a.parse_args()
-    page = chars('src/*.js', 'src/*.html', 'src/film/*', 'src/cinema/*.js', 'src/cinema/*.html')
+    page = chars('src/*.js', 'src/*.html', 'src/film/*')
     signs = chars('src/campus/*.js', 'src/world/*.js', 'src/engine/signs.js')
     bad = cut(face(a.noto, 'NotoSerifCJK-SemiBold.ttc', 'Noto Serif CJK TC'), page | set(LATIN + MARKS), 'song.woff2', 'HKSH Song', {c for c in page if ord(c) > 0x2E80})
     bad += cut(face(a.noto, 'NotoSerifCJK-Bold.ttc', 'Noto Serif CJK HK'), signs | set(LATIN + MARKS), 'sign-serif.woff2', 'HKSH Serif', {c for c in signs if ord(c) > 0x2E80})

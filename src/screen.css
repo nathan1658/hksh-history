@@ -418,3 +418,8 @@ dialog.largePhoto .plate img{position:absolute;inset:0;width:100%;max-width:none
  .playback,.speed{position:static;transform:none}
  #points button{padding-inline:3px;font-size:12px!important}
 }
+@media (min-width:761px) and (max-width:1240px){.dateSpan{display:none}nav{gap:clamp(10px,1.55vw,17px)}nav button{font-size:13px;gap:5px}}
+@media (min-width:761px) and (max-width:980px){nav button span{display:none}nav button{width:36px}nav{gap:12px}}
+@media (max-width:420px){header{padding-inline:9px}.brand{gap:5px}nav{gap:2px}nav button{width:27px}}
+@media (max-width:375px){.crest{display:none}}
+@media (max-width:339px){.brand h1{font-size:15px}.brand .subtitle{letter-spacing:0}nav button{width:24px}}

@@ -10,8 +10,7 @@ const LINES=[['中英',1,1],['中文',1,0],['Eng',0,1],['無字幕',0,0]]
 // Text shows itself out of soft focus and leaves a little faster than it came.
 const presence=(a,b,t,i=1.1,o=.8)=>smooth(a,a+i,t)*(1-smooth(b-o,b,t))
 const rest=ms=>new Promise(r=>setTimeout(r,ms))
-// older opens the earlier film, for machines that cannot draw this one.
-export function theatre({canvas,load,governor,onOpen,onClose,older}){
+export function theatre({canvas,load,governor,onOpen,onClose}){
  const room=$('#film'),frame=$('#frame'),reel=$('#reel'),deck=$('#deck'),slate=$('#slate'),seek=$('#filmSeek'),done=$('.railDone'),exit=$('#filmLeave'),sound=new Sound(),home=canvas.parentNode,mark=document.createComment('canvas')
  let open=false,playing=false,t=0,last=0,director=null,stage=null,line=0,raf=0,idle=0,dragging=false,view={yaw:0,pitch:0,push:0},ended=false,want=0,wasPlaying=false,sleep,dirty=true,turned=false,late=0,lit=null,litAt=0,visit=0,back=null,behind=[]
  PARTS.forEach(([at,year,name],i)=>{const b=document.createElement('button');b.style.left=at/FILM.length*100+'%';b.innerHTML='<b>'+year+'</b><span>'+name+'</span>';b.title=year+'　'+name;b.setAttribute('aria-label',year+' '+name);b.onclick=()=>go(at+.02);$('#filmParts').append(b)})
@@ -86,7 +85,7 @@ export function theatre({canvas,load,governor,onOpen,onClose,older}){
  function go(x){const on=playing;t=max(0,min(FILM.length-.05,x));ended=false;last=t;lit=null;view={yaw:0,pitch:0,push:0};sound.seek(t);if(on)sound.play(t);dirty=true;if(director&&on)director.set(t,0);dial();words();buttons();wake()}
  const step=d=>{if(d<0){const i=part(t);go(t-PARTS[i][0]>2.5||i===0?PARTS[i][0]+.02:PARTS[i-1][0]+.02)}else go((PARTS[part(t)+1]?.[0]??FILM.length-.2)+.02)}
  // The card with the title covers the room until there is a picture to show. What it hides cannot be reached with the keyboard either.
- function cover(text){slate.hidden=false;slate.classList.remove('gone');slate.inert=false;deck.inert=true;$('#slateStart').hidden=$('#slateOld').hidden=true;$('#slateBar').hidden=$('#slate small').hidden=false;$('#slateText').textContent=text}
+ function cover(text){slate.hidden=false;slate.classList.remove('gone');slate.inert=false;deck.inert=true;$('#slateStart').hidden=$('#slateBack').hidden=true;$('#slateBar').hidden=$('#slate small').hidden=false;$('#slateText').textContent=text}
  function lift(){slate.classList.add('gone');slate.inert=true;deck.inert=false;setTimeout(()=>{if(slate.classList.contains('gone'))slate.hidden=true},1300);if(slate.contains(document.activeElement))room.focus({preventScroll:true})}
  function offer(text,button='#slateStart'){$('#slateText').textContent=text;$('#slateBar').hidden=true;$(button).hidden=false;$(button).focus({preventScroll:true})}
  async function start(at=0,{auto=true}={}){
@@ -103,7 +102,7 @@ export function theatre({canvas,load,governor,onOpen,onClose,older}){
    if(mine!==visit||slate.classList.contains('gone'))return // left, or already started by hand
    if(want===2||want&&(sound.failed||sound.ctx?.state==='running'))play();else offer(auto?'場景已經備妥':'場景已經備妥。影片的鏡頭會持續移動。')
    dirty=true;buttons()
-  }catch(e){if(mine!==visit)return;console.warn('Film unavailable:',e.message);$('#slate small').hidden=true;offer('這部裝置未能即時運算影片，可以改看較早前輸出的定鏡影片。','#slateOld')}
+  }catch(e){if(mine!==visit)return;console.warn('Film unavailable:',e.message);$('#slate small').hidden=true;offer('這部裝置未能即時運算影片，可以返回院史，逐年觀看圖文。','#slateBack')}
  }
  function leave(){
   if(!open)return;visit++;pause();sound.close();open=false;cancelAnimationFrame(raf);clearTimeout(sleep);fingers.clear();dragging=false;const p=director&&stage?director.phase(director.at(t),t):null;director?.rest();lit=null
@@ -112,7 +111,7 @@ export function theatre({canvas,load,governor,onOpen,onClose,older}){
  }
  const full=()=>document.fullscreenElement?document.exitFullscreen():room.requestFullscreen?.().catch(()=>{})
  sound.onstop=()=>pause();sound.onstart=()=>{if(open&&director)play();else sound.pause()}
- $('#slateStart').onclick=()=>{sound.open();play()};$('#slateOld').onclick=()=>{leave();older()}
+ $('#slateStart').onclick=()=>{sound.open();play()};$('#slateBack').onclick=leave
  $('#filmPlay').onclick=()=>{sound.open();playing?pause():play()};$('#filmBack').onclick=()=>step(-1);$('#filmOn').onclick=()=>step(1);exit.onclick=leave;$('#filmWide').onclick=full
  $('#filmSubs').onclick=()=>{line=(line+1)%LINES.length;$('#filmSubs span').textContent=LINES[line][0];$('#filmSubs').setAttribute('aria-label','字幕，'+LINES[line][0]);words();wake()}
  $('#filmTone').onclick=()=>{sound.open();if(sound.blocked){sound.blocked=false;if(playing)sound.play(t)}else sound.mute(!sound.on);buttons();wake()}

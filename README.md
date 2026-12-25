@@ -26,8 +26,6 @@
 
 空白鍵播放或暫停，左右鍵跳章，加按 Shift 移動四秒，**C** 切換字幕，**M** 開關聲音，**F** 全螢幕，**Esc** 離開。
 
-早前以 Blender 輸出的[兩分鐘工程延時](https://nathan1658.github.io/hksh-history/#cinema)仍可在「史料來源」內開啟。
-
 ## 模型根據甚麼重建
 
 - **位置與高度**：地政總署的建築物輪廓及標高，加上 OpenStreetMap 和 Overture Maps 的街道資料。
@@ -53,7 +51,7 @@ Visit http://127.0.0.1:4173/hksh-history/. The source is in `src/`; GitHub Pages
 npm test
 ```
 
-first checks flying and walking against a small made-up street, then runs the page in the installed Google Chrome: a desktop, a street comparison, the film, a phone, and the picture fallback for browsers without WebGL 2. `CHROME=/path/to/chrome` picks another browser, `SITE_URL=https://nathan1658.github.io/hksh-history/` checks the published copy, and `npm test phone` runs one visit only (`desktop`, `phone`, `stills`, `address`; the film is part of the first two).
+first checks flying and walking against a small made-up street, then runs the page in the installed Google Chrome: a desktop, a street comparison, the film, a phone, and the picture fallback for browsers without WebGL 2. `CHROME=/path/to/chrome` picks another browser, `SITE_URL=https://nathan1658.github.io/hksh-history/` checks the published copy, and `npm test phone` runs one visit only (`desktop`, `phone`, `stills`, `legacy`, `plain`, `address`; the film is part of the first two).
 
 ### Where things are
 

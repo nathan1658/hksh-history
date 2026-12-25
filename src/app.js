@@ -1,5 +1,4 @@
 import {theatre} from './film/theatre.js'
-import {theatre as archiveFilm} from './cinema/player.js'
 import {gallery} from './plates.js'
 import {views,satellite} from './views.js'
 import {View,LIGHTS} from './view.js'
@@ -48,9 +47,9 @@ function showing(p,i){
  const c=chapters[id]
  return {...c,era,title,text,refs,archive:archive||c.archive,caption:caption||c.caption,fields:[f1,f2],year:yearAt(p),note:text+'此段的街景和施工時間分配為示意。'}
 }
-function sync(force=false,yearOverride){
+function sync(force=false){
  let i=Math.max(0,Math.min(last,Math.floor(p+1e-9)))
- let yr=yearOverride??yearAt(p)
+ let yr=yearAt(p)
  function set(name,val){const x=$(name);if(x.textContent!==val)x.textContent=val}
  const stage=status(p);set('#construction',stage);$('#construction').hidden=!stage
  set('#label',pin(p,()=>null).name)
@@ -75,7 +74,7 @@ function sync(force=false,yearOverride){
  }
  controls();invalidate()
 }
-function setP(value,yearOverride){p=Math.min(last,Math.max(0,value));sync(false,yearOverride)}
+function setP(value){p=Math.min(last,Math.max(0,value));sync()}
 // The name of the building stands above its point. Where it would leave the picture or cover the buttons at the upper left it stands beside
 // the point, on the side with room for it; a point behind the buttons has none.
 let taken={}
@@ -148,7 +147,7 @@ function toggle(){
 let dragging=false
 function frame(now){
  requestAnimationFrame(frame)
- if(!ready||film.active()||oldFilm.active()||popup.open||pictureBook.open()||document.hidden||view.busy)return
+ if(!ready||film.active()||popup.open||pictureBook.open()||document.hidden||view.busy)return
  let dt=Math.max(.001,Math.min(.2,(now-lastRendered)*.001)) // down to five pictures a second everything still takes its proper time
  const ride=!!(auto||jump),rested=now-lastRendered>350,busy=ride||dragging||view.k<1||now-touched<2500
  // Nobody is steering: thirty pictures a second are enough for a street, and none once a still has been developed.
@@ -178,7 +177,7 @@ function frame(now){
 // Flying and walking: the mouse turns the head while the picture holds it, and these keys, told by their place on the keyboard, come before all others.
 // C goes down as well as Ctrl, because browsers on Windows close the page at Ctrl W.
 const STEER=new Set(['KeyW','KeyA','KeyS','KeyD','KeyC','Space','ShiftLeft','ShiftRight','ControlLeft','ControlRight'])
-const steering=()=>ready&&!!view.rig.pilot&&!popup.open&&!pictureBook.open()&&!film.active()&&!oldFilm.active()
+const steering=()=>ready&&!!view.rig.pilot&&!popup.open&&!pictureBook.open()&&!film.active()
 const holds=()=>document.pointerLockElement===canvas
 const grab=()=>{try{canvas.requestPointerLock()?.catch?.(()=>{})}catch{}} // refused: dragging turns the head instead
 function letGo(){view.rig?.keys.clear();if(holds())document.exitPointerLock()}
@@ -211,7 +210,7 @@ function openPop(kind){
  wasRunning=auto;auto=false
  if(kind==='compare'){if(ready)compare(view,idx);return}
  openDialog(kind,idx,pictures[frameYear(record)],{...record,frameYear:frameYear(record)})
- const book=$('#openBook'),old=$('#openOldFilm');if(book)book.onclick=()=>{popup.close();pictureBook.show(idx)};if(old)old.onclick=()=>{popup.close();oldFilm.open()}
+ const book=$('#openBook');if(book)book.onclick=()=>{popup.close();pictureBook.show(idx)}
  if(kind==='help'){stir(motion);$('#stir').onclick=()=>stir()}
 }
 function fullscreen(){
@@ -227,7 +226,7 @@ function setFull(){
 }
 function goNorth(){if(!ready)return;const g=view.rig.goal;switchMode(2,[g[0],g[1],Math.min(g[2],33),131.4,g[5]>4?Math.max(g[4],48):50,Math.max(g[5],230),36])}
 init();miniMap()
-const film=theatre({canvas,load:f=>view.load(f),governor:view.governor,older(){oldFilm.open(0,true)},
+const film=theatre({canvas,load:f=>view.load(f),governor:view.governor,
  onOpen(){pause();exitSurvey();letGo();view.away=true;if(view.rig)view.rig.off=true},
  // Back on the page in the year the film had reached, seen from the standard place.
  onClose({p:at}){
@@ -236,10 +235,6 @@ const film=theatre({canvas,load:f=>view.load(f),governor:view.governor,older(){o
   if(ready){view.rig.p=p;switchMode(0,null,false,true);view.resize()}else begin()
   lastRendered=touched=performance.now();invalidate()
  }
-})
-const oldFilm=archiveFilm({
- photos:pictures,available:()=>ready,full:fullscreen,release(){lastRendered=performance.now();invalidate()},
- inspect(shot){if(!ready)return;pause();exitSurvey();setP(shot.timeline,Math.floor(shot.year+.000001));switchMode(0);if(mobile.matches&&scrollY>100)window.scrollTo({top:0})}
 })
 $('#filmStart').onclick=()=>film.open(0,{auto:!reduce.matches})
 $('#quality').onclick=quality
@@ -289,7 +284,7 @@ window.addEventListener('keyup',e=>view.rig?.keys.delete(e.code))
 window.addEventListener('beforeunload',e=>{if(steering()&&view.rig.keys.size)e.preventDefault()}) // Ctrl W pressed by whoever flies on and down
 window.addEventListener('keydown',e=>{
  if(steering()&&STEER.has(e.code)&&!e.metaKey&&!e.altKey){view.rig.keys.add(e.code);touched=performance.now();invalidate();e.preventDefault();return}
- if(e.ctrlKey||e.metaKey||e.altKey||popup.open||pictureBook.open()||film.active()||oldFilm.active())return
+ if(e.ctrlKey||e.metaKey||e.altKey||popup.open||pictureBook.open()||film.active())return
  let key=e.key.toLowerCase()
  if(key==='t')film.open(0,{auto:!reduce.matches})
  else if(key==='q')quality()
@@ -334,11 +329,11 @@ function begin(){
 view.onlost=()=>{
  ready=false;reach(false);if(film.active())film.leave();if(popup.open)popup.close();const w=$('#wait');w.hidden=false;w.classList.remove('gone');w.classList.add('lost');w.style.setProperty('--load','0%');$('#waitText').textContent='顯示卡中斷了三維畫面';$('#again').hidden=false;$('#again').onclick=()=>location.reload()
 }
-// Addresses that lead straight to one part of the page.
+// Addresses that lead straight to one part of the page. #cinema belonged to an earlier film and leads to the present one.
+const screening=hash=>hash==='#documentary'||hash==='#cinema'
 function visit(hash){
- if(hash==='#documentary')film.open(0,{auto:!reduce.matches})
+ if(screening(hash))film.open(0,{auto:!reduce.matches})
  else if(/^#street-[1-7]$/.test(hash))inspect(+hash.at(-1)-1)
- else if(hash==='#cinema')oldFilm.open(0,!reduce.matches)
 }
 async function start(){
  const hash=location.hash
@@ -347,10 +342,10 @@ async function start(){
   await Promise.race([document.fonts.ready,new Promise(k=>setTimeout(k,4000))])
   if(hash==='#2022')setP(8)
   // The film shows its own loading screen; the page behind it wakes up when the film is left.
-  if(hash==='#documentary')visit(hash)
+  if(screening(hash))visit(hash)
   await view.load((v,name)=>{const n=Math.round(v*100);$('#wait').style.setProperty('--load',n+'%');$('.loadingline').setAttribute('aria-valuenow',n);if(name)$('#waitText').textContent=name})
   if(film.active())return
-  begin();if(hash!=='#documentary')visit(hash)
+  begin();if(!screening(hash))visit(hash)
  }catch(e){
   console.warn('3D unavailable. Using stills.',e.message)
   noGL=true;motion=false;reach(false,true)
@@ -359,8 +354,9 @@ async function start(){
   $('#wait').hidden=true
   canvas.hidden=!film.active()
   showStill(idx)
-  if(hash!=='#documentary')visit(hash)
+  if(!screening(hash))visit(hash)
  }
 }
-addEventListener('hashchange',()=>{if(ready&&!film.active()&&!oldFilm.active()&&!popup.open)visit(location.hash)})
+// The film brings its own loading screen and its own word of regret, and inspect() waits for a picture by itself: neither needs the finished set here.
+addEventListener('hashchange',()=>{if(!film.active()&&!popup.open)visit(location.hash)})
 start()

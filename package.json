@@ -1,7 +1,7 @@
 {
   "name": "hksh-campus-history",
   "version": "1.0.0",
-  "description": "養和醫院建築史 1922–2022 · 跑馬地歷史重構與工程延時",
+  "description": "養和醫院建築史 1922–2022 · 跑馬地歷史重構與紀錄片",
   "scripts": {
     "build": "node build.mjs",
     "start": "node serve.mjs",

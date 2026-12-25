@@ -3,7 +3,7 @@ import {createServer} from 'node:http'
 import {fileURLToPath} from 'node:url'
 import {resolve,sep,extname} from 'node:path'
 const root=fileURLToPath(new URL('./docs/',import.meta.url))
-const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.mp4':'video/mp4','.svg':'image/svg+xml','.woff2':'font/woff2','.webp':'image/webp','.jpg':'image/jpeg','.png':'image/png','.gz':'application/gzip','.json':'application/json; charset=utf-8','.webm':'audio/webm','.m4a':'audio/mp4','.bin':'application/octet-stream'}
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.woff2':'font/woff2','.webp':'image/webp','.jpg':'image/jpeg','.png':'image/png','.gz':'application/gzip','.json':'application/json; charset=utf-8','.webm':'audio/webm','.m4a':'audio/mp4','.bin':'application/octet-stream'}
 export function server(){
  return createServer((req,res)=>{
   const fail=code=>{res.writeHead(code);res.end()}

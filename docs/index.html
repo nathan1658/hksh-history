@@ -12,6 +12,10 @@
 <meta property="og:image" content="https://nathan1658.github.io/hksh-history/frames/2007.webp">
 <link rel="icon" type="image/svg+xml" href="crest.svg">
 <link rel="stylesheet" href="site.css">
+<noscript><style>
+body{display:block;height:auto;overflow:auto}header{height:var(--head)}nav,main,footer{display:none!important}
+.plain{max-width:760px;margin:auto;padding:28px var(--edge) 60px;line-height:1.8}.plain h2{font:600 24px/1.5 var(--serif);margin:44px 0 12px}.plain img{display:block;width:100%;height:auto;margin-bottom:12px}
+</style></noscript>
 </head>
 <body>
 <header>
@@ -145,7 +149,7 @@
  <div id="slate">
   <div class="slateMark"><i></i><i></i><i></i></div><strong>山村道二號</strong><p id="slateText" role="status">正在搭建場景</p>
   <div class="slateBar" id="slateBar" role="progressbar" aria-label="載入進度" aria-valuemin="0" aria-valuemax="100"><span></span></div>
-  <button id="slateStart" hidden><i data-i="play"></i>開始放映</button><button id="slateOld" hidden><i data-i="movie"></i>觀看舊版定鏡影片</button>
+  <button id="slateStart" hidden><i data-i="play"></i>開始放映</button><button id="slateBack" hidden><i data-i="book"></i>返回院史</button>
   <small>即時運算的三維紀錄片，片長 4 分 40 秒。建議開啟聲音<span id="slateWide">，並以全螢幕觀看</span>。<span class="turnPhone">手機橫放時，畫面會更闊。</span></small>
  </div>
  <div id="deck">
@@ -164,55 +168,6 @@
  </div>
  <button id="filmLeave" title="離開放映 Esc" aria-label="離開放映"><i data-i="close"></i></button>
 </section>
-
-<dialog id="theatre" aria-label="馬場定鏡　養和醫院工程延時">
- <div id="filmBoard">
-  <div id="rigTop">
-   <div class="filmName"><i data-i="movie"></i><strong>馬場定鏡</strong><span>養和醫院百年建築史　1922 — 2022</span></div>
-   <div class="filmActs">
-    <button id="filmTo3d" title="離開影片，在同一工程階段查看 3D 模型" aria-label="查看這一刻的 3D 模型"><i data-i="cube"></i><span>同進度 </span>3D</button>
-    <button id="filmNotes" aria-expanded="false" aria-controls="filmFile" title="查閱本章史料 I"><i data-i="book"></i>史料核對</button>
-    <button id="filmExit" aria-label="返回互動院史" title="返回互動院史 Esc"><i data-i="close"></i></button>
-   </div>
-  </div>
-  <div id="filmWindow">
-   <video id="projection" playsinline muted disablepictureinpicture preload="none" aria-label="馬場定鏡，養和醫院百年建築史，120 秒連續定鏡重構，內含中文字幕及器樂配樂"></video>
-   <div id="filmLine" hidden></div>
-   <div id="buffer" role="status"><i data-i="movie"></i>正在準備影片</div>
-   <button id="cinemaResume" aria-label="繼續播放" hidden></button>
-  </div>
-  <div id="rigFoot">
-   <div id="cueText" aria-live="off"><span></span><strong></strong><p></p></div>
-   <div id="filmRail">
-    <div id="reelBase"></div>
-    <div id="filmCutMarks"></div>
-    <input type="range" min="0" max="120" value="0" step="0.041666666666666664" id="filmTime" aria-label="影片播放位置">
-    <div id="filmTool" hidden></div>
-   </div>
-   <div id="transport">
-    <div class="transportButtons">
-     <button id="filmPrevious" title="上一章" aria-label="上一章"><i data-i="prev"></i></button>
-     <button id="filmRun" aria-label="播放影片" title="播放或暫停　空白鍵"><i data-i="play"></i></button>
-     <button id="filmNext" title="下一章" aria-label="下一章"><i data-i="next"></i></button>
-    </div>
-    <span id="filmClock"><b>00:00</b> <span>/　02:00</span></span>
-    <span id="filmCurrent" aria-live="polite"></span>
-    <div class="filmExtra">
-     <button id="filmCC" title="工程字幕 C" aria-label="工程字幕" aria-controls="filmLine" aria-pressed="false"><i data-i="cc"></i><span>字幕</span></button>
-     <button id="filmSound" aria-label="開啟配樂" aria-pressed="false" title="開啟配樂 M"><i data-i="silence"></i><span>配樂</span></button>
-     <button id="filmRate" title="切換播放速度" aria-label="切換播放速度">1×</button>
-     <button id="filmFull" title="全螢幕 F" aria-label="全螢幕"><i data-i="max"></i></button>
-    </div>
-   </div>
-   <div id="filmChapters" role="group" aria-label="選擇工程章節"></div>
-  </div>
- </div>
- <div id="filmFile" role="region" aria-label="本章史料及重構說明" hidden>
-  <div id="proofBar"><strong>史料核對</strong><button id="fileClose" aria-label="關閉史料核對"><i data-i="close"></i></button></div>
-  <div id="filmRecord"></div>
- </div>
-</dialog>
-
 
 <script type="text/plain" id="licenses">three
 The MIT License
@@ -716,7 +671,17 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.</script>
-<noscript>請啟用 JavaScript 觀看互動導覽，或<a href="video/timelapse.mp4">直接播放工程延時影片</a>。</noscript>
+<noscript><div class="plain"><p>互動導覽和紀錄片需要開啟 JavaScript。以下是各年份的靜態畫面和圖文。</p>
+<h2>1922 年　從愉園到養和園</h2><img src="stills/0.jpg" width="1129" height="760" alt="1922 年院舍模型靜態畫面"><p>跑馬地馬場旁的愉園，原是市民遊樂的地方。一群華人西醫和社會賢達買下園址，把兩幢樓房改作療養院，讓病人留院時仍可由自己的醫生照顧。</p>
+<h2>1927 年　護士學校成立</h2><img src="stills/1.jpg" width="1129" height="760" alt="1927 年院舍模型靜態畫面"><p>1925 年 6 月，院後山泥傾瀉，院舍停用了一年多。李樹芬醫生於 1926 年接掌醫院，重組院務，翌年開辦護士學校，為擴充病房培訓人手。</p>
+<h2>1932 年　病房面向花園</h2><img src="stills/2.jpg" width="1129" height="760" alt="1932 年院舍模型靜態畫面"><p>新建的中院把病房排成一列，每間病房前後都有露台。病人可以從房裏望見花園。院方也改用暖色佈置病房，希望減輕病人住院時的不安。</p>
+<h2>1956 年　李樹芬院南翼開幕</h2><img src="stills/3.jpg" width="1129" height="760" alt="1956 年院舍模型靜態畫面"><p>八層高的南翼在中院旁落成。新翼沿馬場一側伸展，分隔整齊的露台取代早年拱廊的形式。從黃泥涌道望去，院舍開始連成一列。</p>
+<h2>1993 年　李樹培院開幕</h2><img src="stills/4.jpg" width="1129" height="760" alt="1993 年院舍模型靜態畫面"><p>第一期大樓在 1991 年竣工，兩年後正式開幕。工程師設計地基和上蓋結構時，已把日後加建樓層的重量計算在內，為第三期向上擴建作準備。</p>
+<h2>2000 年　新翼連接第一期</h2><img src="stills/5.jpg" width="1129" height="760" alt="2000 年院舍模型靜態畫面"><p>院方在主樓後方的山坡加建新翼，利用山坡的高差安排地庫和半地庫。門診、專科診所、放射科和手術室都在這一期獲得新空間，院內亦增設演講廳和護士宿舍。</p>
+<h2>2007 年　在運作中的醫院上加建</h2><img src="stills/6.jpg" width="1129" height="760" alt="2007 年院舍模型靜態畫面"><p>下層病房仍在運作，上方要加建二十層。工程團隊選用鋼結構，減少現場泥水工序和對病房的影響。院方在 4 月 26 日舉行平頂儀式，之後才大規模鋪上玻璃，再完成裝修和設備安裝。</p>
+<h2>2008 年　玻璃幕牆連起新舊樓層</h2><img src="stills/7.jpg" width="1129" height="760" alt="2008 年院舍模型靜態畫面"><p>第三期完成後，淡藍色的雙層中空玻璃幕牆覆蓋整幢大樓。從馬場再看，已很難分辨當年的十八層和後來加建的二十層。新增樓面容納病房、產科、物理治療和心臟科等服務。</p>
+<h2>2022 年　百年院舍，同一山坡</h2><img src="stills/8.jpg" width="1129" height="760" alt="2022 年院舍模型靜態畫面"><p>從跑馬地馬場望向山坡，玻璃高樓旁仍可看到白色的李樹芬院。轉到鳥瞰視角，沿兩座樓之間往後看，還可找到 1932 年啟用的中院。</p>
+</div></noscript>
 <script defer src="site.js"></script>
 </body>
 </html>

@@ -15,8 +15,8 @@ const base=hosted||'http://127.0.0.1:'+site.address().port+'/hksh-history/',CHRO
 const launch=()=>chromium.launch({...(CHROME?{executablePath:CHROME}:{channel:'chrome'}),headless:true,args:['--enable-webgl','--ignore-gpu-blocklist','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']})
 const t0=Date.now(),say=(...a)=>console.log(((Date.now()-t0)/1000).toFixed(0).padStart(4)+' s ',...a),only=process.argv.slice(2)
 // One visit. Every visit gets its own browser and its own list of faults, so the visits can run side by side.
-async function visit(name,{size,mobile=false,hash='',allow=/^$/},walk){
- const browser=await launch(),p=await browser.newPage({viewport:{width:size[0],height:size[1]},isMobile:mobile,hasTouch:mobile}),faults=[],asked=[];p.setDefaultTimeout(400000)
+async function visit(name,{size,mobile=false,hash='',allow=/^$/,script=true},walk){
+ const browser=await launch(),p=await browser.newPage({viewport:{width:size[0],height:size[1]},isMobile:mobile,hasTouch:mobile,javaScriptEnabled:script}),faults=[],asked=[];p.setDefaultTimeout(400000)
  p.on('pageerror',e=>faults.push('script error: '+(e.stack||e)));p.on('response',r=>{if(r.status()>=400)faults.push(r.status()+' '+r.url())});p.on('request',r=>asked.push(r.url()))
  p.on('console',m=>{const t=m.text();if(allow.test(t))return;if(m.type()==='error'&&!/^Failed to load resource/.test(t))faults.push('console: '+t.slice(0,400));else if(/left out|3D unavailable|Film unavailable|Comparison failed|atlas is|sheet is full/.test(t))faults.push(t.slice(0,300))})
  const kit={p,asked,say:(...a)=>say(name+':',...a),click:q=>p.locator(q).click(),key:k=>p.keyboard.press(k),text:q=>p.locator(q).textContent(),until:(f,a)=>p.waitForFunction(f,a),focus:()=>p.evaluate(()=>document.activeElement.id),
@@ -28,7 +28,7 @@ async function visit(name,{size,mobile=false,hash='',allow=/^$/},walk){
  try{
   assert.equal((await p.goto(base+hash,{waitUntil:'domcontentloaded'})).status(),200);await walk(kit)
   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name+': the page scrolls sideways')
-  assert.deepEqual(asked.filter(u=>!u.startsWith(base)&&!/^(data|blob):/.test(u)),[],name+': asked another host');assert.deepEqual(faults,[]);say(name+': passed')
+  assert.deepEqual(asked.filter(u=>!u.startsWith(base)&&!/^(data|blob):/.test(u)),[],name+': asked another host');assert.deepEqual(asked.filter(u=>/\.mp4$/.test(u)),[],name+': asked for the earlier film');assert.deepEqual(faults,[]);say(name+': passed')
  }catch(e){if(faults.length)console.log(name,faults);await kit.picture('failed').catch(()=>{});throw e}finally{await browser.close()}
 }
 const opened=k=>k.until(()=>document.querySelector('#wait').hidden),leftFilm=k=>k.until(()=>document.querySelector('#film').hidden)
@@ -66,6 +66,7 @@ const visits={
    // The jump leads from a bright morning into an evening: nothing may keep the light of the shot before.
    if(t===231)assert(level<110,'the evening of 2022 is as bright as day: '+level.toFixed(0))}
   await key('c');await key('m');await key('m');assert(asked.some(u=>/audio\/score\./.test(u)),'the score was not fetched');await key('Escape');await leftFilm(k);assert.equal(await text('#year'),'2022');assert.equal(await k.focus(),'filmStart');await k.drawn();k.say('chapters, captions, way back')
+  await p.evaluate(()=>{location.hash='#cinema'});await until(()=>document.querySelector('#film').classList.contains('running'));await click('#filmLeave');await leftFilm(k);k.say('the earlier address opens the film')
  })},
  async phone(){await visit('phone',{size:[390,700],mobile:true},async k=>{
   const {p,click,text,until,picture}=k
@@ -74,10 +75,21 @@ const visits={
   assert(await k.seen('#filmStart'));await click('#next');await until(()=>document.querySelector('#year').textContent==='1927');await k.drawn();k.say('next chapter')
   await runFilm(k);await k.drawn();k.say('film runs');await k.within('#film button');await picture('film');await p.locator('#frame').tap();await click('#filmLeave');await leftFilm(k);await k.drawn();k.say('way back')
  })},
- // Without WebGL the page must still tell the story with pictures, and offer the older film in place of the new one.
+ // Without WebGL the page must still tell the story with pictures, and the film has to lead back to them.
  async stills(){await visit('stills',{size:[1280,800],hash:'?tier=none',allow:/^(3D|Film) unavailable/},async k=>{
   const {p,click,until,text}=k;await until(()=>document.querySelector('.viewer').classList.contains('staticOnly'));await p.locator('#stillFrame').evaluate(e=>e.decode());await click('#next');await until(()=>/stills\/1\.jpg$/.test(document.querySelector('#stillFrame').src));assert.equal(await text('#year'),'1927')
-  await click('#filmStart');await until(()=>!document.querySelector('#slateOld').hidden);await click('#slateOld');await until(()=>document.querySelector('#theatre').open);assert(!await k.seen('#film'))
+  await click('#filmStart');await until(()=>!document.querySelector('#slateBack').hidden);await click('#slateBack');await leftFilm(k);assert(await k.seen('#stillFrame'));assert.equal(await text('#year'),'1927')
+ })},
+ // #cinema was the address of an earlier film. It leads to the present one, or back to the pictures where that cannot be drawn.
+ async legacy(){await visit('legacy',{size:[1280,800],hash:'?tier=none#cinema',allow:/^(3D|Film) unavailable/},async k=>{
+  const {p,click,until}=k,refused=()=>until(()=>!document.querySelector('#film').hidden&&!document.querySelector('#slateBack').hidden);await refused();await click('#slateBack');await leftFilm(k);assert(await k.seen('#stillFrame'));assert(await k.seen('#story'))
+  await p.waitForTimeout(500);assert(!await k.seen('#film'),'the film opened again by itself')
+  await p.evaluate(()=>{location.hash='#documentary'});await refused();await click('#filmLeave');await leftFilm(k);await p.evaluate(()=>{location.hash='#cinema'});await refused();await click('#slateBack');await leftFilm(k)
+ })},
+ // Without JavaScript the nine years stand there as pictures and words.
+ async plain(){await visit('plain',{size:[390,700],mobile:true,script:false,hash:'#cinema'},async k=>{
+  const {p}=k;assert.equal(await p.locator('.plain h2').count(),9);assert(await k.seen('.plain'));assert(!await k.seen('#wait'))
+  for(const i of await p.locator('.plain img').all()){await i.scrollIntoViewIfNeeded();const b=await i.boundingBox();assert(b.width>200&&b.height>100)}
  })},
  // Addresses that lead straight into the page.
  async address(){await visit('address',{size:[844,390],hash:'?tier=none#street-3',allow:/^3D unavailable/},async k=>{const {p,text,until}=k;await until(()=>!document.querySelector('#survey').hidden);assert.equal(await text('#siteIndex'),'03 / 07');await k.within('header button,footer button,#observing button,#backStory');await p.locator('#stillFrame').evaluate(e=>e.decode())})}

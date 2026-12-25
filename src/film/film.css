@@ -68,8 +68,8 @@
 .slateMark i:nth-child(1){height:12px}.slateMark i:nth-child(2){height:24px;animation-delay:.25s}.slateMark i:nth-child(3){height:42px;animation-delay:.5s}
 @keyframes rise{0%,100%{opacity:.35;transform:scaleY(.6)}50%{opacity:1;transform:none}}
 .slateMark i{transform-origin:bottom}#slate:has(.slateBar[hidden]) .slateMark i{animation:none}
-#slateStart,#slateOld{gap:9px;height:46px;padding:0 24px;border-radius:24px;background:#f4e8cc;color:#0e362f;font-weight:650;letter-spacing:.08em}
-@media (hover:hover){#deck button:hover{color:#f0d49a}#filmPlay:hover{background:#f0d49a;color:#0e362f!important}:is(#slateStart,#slateOld):hover{background:#fff6de}#filmLeave:hover{background:#274a40}}
+#slateStart,#slateBack{gap:9px;height:46px;padding:0 24px;border-radius:24px;background:#f4e8cc;color:#0e362f;font-weight:650;letter-spacing:.08em}
+@media (hover:hover){#deck button:hover{color:#f0d49a}#filmPlay:hover{background:#f0d49a;color:#0e362f!important}:is(#slateStart,#slateBack):hover{background:#fff6de}#filmLeave:hover{background:#274a40}}
 @media (max-width:760px){
  #filmParts b{font-size:12px}#filmParts span{display:none}#filmPart{margin-left:8px;font-size:12px}#filmStamp{margin-left:6px;font-size:12px}
  .deckRow{gap:1px}.deckRow button{min-width:38px;padding:0 4px}#filmSubs span{display:none}#subtitle{max-width:88%;bottom:calc(6% + var(--lift,0px))}#filmHint{font-size:11px;top:10px}
