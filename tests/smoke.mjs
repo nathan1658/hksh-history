@@ -38,6 +38,8 @@ async function runFilm(k){
  await k.click('#filmStart');await k.until(()=>document.querySelector('#slate').classList.contains('gone')||!document.querySelector('#slateStart').hidden)
  if(!await k.p.locator('#slate').evaluate(e=>e.classList.contains('gone')))await k.click('#slateStart');await k.until(()=>document.querySelector('#film').classList.contains('running')&&+document.querySelector('#filmSeek').value>.3)
 }
+// Turns the page into one from before its files carried a mark in their names
+const former=p=>p.route(u=>u.pathname.endsWith('/hksh-history/'),async r=>{const a=await r.fetch();await r.fulfill({response:a,body:(await a.text()).replace(/<script>[^]*?<\/script>/,'').replace(/ onerror="[^"]*"/g,'').replace(/site\.[0-9a-f]{8}\./g,'site.').replaceAll('slateBack','slateOld').replace('<script type="text/plain"','<dialog id="theatre"></dialog>$&')})})
 const visits={
  async desktop(){await visit('desktop',{size:[1000,640]},async k=>{
   const {p,click,key,text,until,asked,picture}=k;await opened(k);assert(!(await p.locator('.viewer').evaluate(e=>e.classList.contains('staticOnly'))),'WebGL did not start');await k.drawn();await k.within('header button,footer button');await picture('1922')
@@ -89,9 +91,21 @@ const visits={
  })},
  // A page the browser has kept from before the files carried a mark in their names: it still has the button of the earlier film and asks for site.js.
  async kept(){await visit('kept',{size:[390,700],mobile:true,hash:'?tier=none#cinema',allow:/^(3D|Film) unavailable/,
-  before:p=>p.route(u=>u.pathname.endsWith('/hksh-history/'),async r=>{const a=await r.fetch();await r.fulfill({response:a,body:(await a.text()).replace(/<script>[^]*?<\/script>/,'').replace(/ onerror="[^"]*"/g,'').replace(/site\.[0-9a-f]{8}\./g,'site.').replaceAll('slateBack','slateOld').replace('<script type="text/plain"','<dialog id="theatre"></dialog>$&')})})},async k=>{
+  before:former},async k=>{
   const {p,click,until,text}=k;assert.equal(await p.locator('script[src="site.js"]').count(),1,'the page is not one from before');await until(()=>document.querySelector('#slateBack')?.checkVisibility());await k.within('#film button');await click('#slateBack');await leftFilm(k)
   await click('#next');await until(()=>document.querySelector('#year').textContent==='1927');assert.equal(await p.locator('#theatre').count(),0);assert.match(await text('#chapter'),/./)
+ })},
+ // The same page while the files behind site.js cannot be had: it says so, a try in vain changes nothing, and once they are back one tap is enough.
+ async cut(){let none=true;await visit('cut',{size:[390,844],mobile:true,hash:'?tier=none',allow:/^3D unavailable/,lost:/\/site\.[0-9a-f]{8}\.js$/,
+  before:async p=>{await former(p);await p.route(/\/site\.[0-9a-f]{8}\.js$/,r=>none?r.fulfill({status:404}):r.continue())}},async k=>{
+  const {p,click,until}=k,offered=()=>until(()=>document.querySelector('#again').checkVisibility()&&!document.querySelector('#again').disabled);await offered();await k.within('#again');await k.picture('offered');await click('#again');await p.waitForTimeout(300);await offered()
+  none=false;await p.locator('#again').dblclick();await until(()=>document.querySelector('.viewer').classList.contains('staticOnly'));assert(!await k.seen('#wait'));assert.equal(await p.locator('#points button').count(),9,'the page was set up twice');await click('#next');await until(()=>document.querySelector('#year').textContent==='1927')
+ })},
+ // The text font is late. The film's address opens its room all the same, at once and alone; whoever leaves it, or goes back, has called the film off.
+ async late(){let free;const gate=new Promise(k=>free=k);await visit('late',{size:[390,844],mobile:true,hash:'?tier=none#cinema',allow:/^(3D|Film) unavailable/,before:p=>p.route(/\/fonts\/song\.woff2$/,async r=>{await gate;await r.continue()})},async k=>{
+  const {p,until}=k,film=()=>k.seen('#film'),leave=()=>p.locator('#filmLeave').tap(),shown=on=>until(on=>document.querySelector('#film').hidden!==on,on);await shown(true);assert(await p.locator('header').evaluate(e=>e.inert));await leave();assert(!await film())
+  await p.evaluate(()=>{location.hash='#main'});await p.evaluate(()=>{location.hash='#documentary'});await shown(true);await p.evaluate(()=>history.back());await shown(false)
+  await p.locator('[data-popup="help"]').tap();assert(await k.seen('#popup'));free();await until(()=>document.querySelector('.viewer').classList.contains('staticOnly'));await p.waitForTimeout(400);assert(!await film(),'the film came by itself');await p.locator('#close').tap();assert(!await k.seen('#popup'))
  })},
  // The site has moved on and the files a kept page names are gone: it is fetched anew by itself. If a file is missing altogether the page says so, and stops there.
  async gone(){let pages=0,none=false;const mine=u=>u.pathname.endsWith('/hksh-history/')
