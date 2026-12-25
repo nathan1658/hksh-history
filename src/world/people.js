@@ -1,7 +1,7 @@
 // People of every period. Bodies, clothes, hats and tools are small patches kept in one texture; a skeleton in the
 // vertex shader walks, sits, sweeps, hammers and talks with them as a pure function of time, so a street of 1922 and
 // a race night of 2022 are the same few draw calls. Feet are solved from the ground up and never slide.
-import {T,PI,U,sin,cos,abs,min,max,exp,pow,sqrt,floor,atan2,hypot,sat,mix,smooth,rng} from '../engine/util.js'
+import {T,PI,U,sin,cos,abs,min,max,exp,pow,sqrt,floor,atan2,hypot,sat,mix,smooth,rng,breathe} from '../engine/util.js'
 import {tone} from '../engine/kit.js'
 import {LAYERS,ROOMS} from '../engine/surface.js'
 import {WALKS,LANES,CYCLE,WIDENED,ROW,signal,offset} from './lanes.js'
@@ -1171,7 +1171,7 @@ const STEADY={mist:[0,.7],reopening:[0,.85],'first steel':[0,.7],'blue hour':[1,
 const RESTS=[0,.05,.68,.965,1,2,2.215,2.25,2.655,3,4,5,5.5,6,7,8]
 const FADE=.005 // how much of a year somebody takes to come or go when the years pass slowly; when they rush by, it takes most of a second
 const KERB=.125 // footways stand this much above the carriageway
-export function build(ctx){
+export async function build(ctx){
  const {engine,height,rng,asked={people:[]},opts={}}=ctx,detail=ctx.detail??1,shape=shapes(),tris=shape.n,move=acts(shape),cast=[],pool={},r=rng(1922)
  // ---- dress everybody
  const join=(name,o)=>{if(o.walk===ACT.load)o.hat=null;const t=outfit(shape,o);t.wear=[o.f?1:0,o.top,o.hat||'',...[...tone(o.c[0]),...tone(o.c[o.own||o.leg!=='bareP'?1:0])].map(sqrt)];t.walk=o.walk||ACT.stand;t.rain=ACT[r()<.25?'umbrellabag':'umbrella'];(pool[name]||(pool[name]=[])).push(cast.push(t)-1);return t}
@@ -1187,13 +1187,13 @@ export function build(ctx){
   for(let i=0;i<8;i++){const g=i%2,o=civilian(r,e,e<2?(g?'samfuW':'servant'):e<4?(g?'pupilG':'pupilB'):(g?r.pick(['teeW','pupilG']):r.pick(['tee','pupilB'])),!!g,{kid:1,age:.05});hue(o.up==='knit'?'tee':'',e,o);join('kid'+e,o);if(e===5)join('kidmasked',{...o,mask:1})}
   for(let i=0;i<(e<2?14:8);i++){const [name,,f]=pickFrom(r,[['suit',.3,0],['white',e<2?.22:0,0],['changshan',e<2?.22:0,0],['magua',e<2?.06:0,0],[e<2?'qipao':'frock',.3,1],['shirt',e<2?.03:.2,0]]),o=hue(name,e,civilian(r,e,e<1&&name==='qipao'?'frock':name,f));o.walk=ACT[habit(e,o)];join('visitor'+e,o)}}
  for(const k in KINDS)for(let i=0;i<KINDS[k][1];i++){const e=/2020/.test(k)?5:/2000|patient2|police3/.test(k)?4:/1950|patient1|police/.test(k)?2:/1930/.test(k)?1:0,o=civilian(r,e,KINDS[k][0],false);join(k,o)}
- pool.police2=pool.police
+ pool.police2=pool.police;await breathe();
  // Nobody walks beside a double: the walkers of a year come in an order in which everybody looks unlike the seven before and after him.
  const unlike=(a,b)=>{const u=a.wear,v=b.wear,d=i=>hypot(u[i]-v[i],u[i+1]-v[i+1],u[i+2]-v[i+2]);return (u[0]!==v[0]?.5:0)+(u[1]!==v[1]?.15:0)+(u[2]!==v[2]?.2:0)+1.6*d(3)+d(6)}
  const queue=l=>{ // places are exchanged as long as that sets people who look alike farther apart
   const n=l.length,q=l.map((c,i)=>i),alike=l.map(a=>l.map(b=>exp(-unlike(cast[a],cast[b])/.16))),near=i=>{let s=0;for(let k=1;k<8;k++)s+=(alike[q[i]][q[(i+k)%n]]+alike[q[i]][q[(i+n-k)%n]])/(k<2?.4:k);return s},swap=(i,j)=>{const a=q[i];q[i]=q[j];q[j]=a}
   for(let m=0;m<n*80;m++){const i=floor(hash(m,n,1)*n),j=floor(hash(m,n,2)*n),was=near(i)+near(j);swap(i,j);if(near(i)+near(j)>was)swap(i,j)}return q.map(i=>l[i])}
- const turns={};for(const k of ['street0','street1','street2','street3','street4','street5','sars']){const l=pool[k];if(l)turns[k]=[queue(l),queue(l.filter(c=>cast[c].slow===1))]}
+ const turns={};for(const k of ['street0','street1','street2','street3','street4','street5','sars']){const l=pool[k];await breathe();if(l)turns[k]=[queue(l),queue(l.filter(c=>cast[c].slow===1))]}
  turns.masked=turns.street5.map(l=>l.map(c=>pool.masked[pool.street5.indexOf(c)]))
  // ---- one table of figures and one list of patches per grid. On a race night 1,705 people can be in the picture at once.
  const ROWS=1760,WIDE=52,fig=new Float32Array(ROWS*WIDE),figT=new T.DataTexture(fig,WIDE/4,ROWS,T.RGBAFormat,T.FloatType);figT.needsUpdate=true
@@ -1202,7 +1202,7 @@ export function build(ctx){
  const list=(key,g,size,cast=true)=>{const [nu,nv]=GRID[g],c=nu+1,geo=new T.InstancedBufferGeometry(),id=new Float32Array(c*(nv+1)*3),ix=[];for(let i=0;i<c*(nv+1);i++)id[i*3]=i;for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){const a=j*c+i;ix.push(a,a+1,a+c+1,a,a+c+1,a+c)}
   geo.setAttribute('position',new T.BufferAttribute(id,3));geo.setIndex(ix);const a=new T.InstancedBufferAttribute(new Float32Array(size*2),2);a.setUsage(T.DynamicDrawUsage);geo.setAttribute('aPart',a);geo.instanceCount=0
   const m=new T.Mesh(geo);m.frustumCulled=false;m.visible=false;m.name='people '+key;m.userData.size=1.8;engine.add(m,mat,{cast,probe:false});return lists[key]={a:a.array,at:a,geo,m,n:0,max:size,tris:nu*nv*2}}
- const L5=KEYS.map((g,i)=>list(g,g,[160,800,1536,6144,9216,4096,6144][i])),LE=list('dots','F',ROWS,false),CE=shape.at.crowd.F,SE=shape.at.seated.F
+ await breathe();const L5=KEYS.map((g,i)=>list(g,g,[160,800,1536,6144,9216,4096,6144][i])),LE=list('dots','F',ROWS,false),CE=shape.at.crowd.F,SE=shape.at.seated.F
  // ---- candidates of this frame: x y z yaw phase gait stride slope side seed fade seat look time | cast, act, distance share, inside the picture
  const MAX=ROWS,spot=new Float32Array(MAX*32),V=new Float32Array(MAX*16),I=new Int32Array(MAX*3);let n=0,ex=0,ey=0,ez=0,lens=1,page=false,was=new Map(),is=new Map(),half=0 // where in spot everybody's pose in the last picture and in this one is kept
  const cam={f:new T.Frustum(),m:new T.Matrix4(),s:new T.Sphere()}
@@ -1258,14 +1258,14 @@ export function build(ctx){
  let ways=0;const walk=(pts,o)=>{for(const [off,dir,v,two=o.pairs??.24] of o.lanes){const id=ways++,seed=id*17+3,make=(from,to)=>{const p=(max(0,from??0)+min(8,to??8))/2,path=new Path(off?offset(pts,off):pts,(x,y)=>floorAt(x,y,p),{flat:true}),gap=o.gap||8,m=max(1,floor(path.len/gap));return {id,path,dir,v,m,gap:path.len/m,seed,share:o.share??1,fence:o.fence,from:from??-9,to:to??99,shut:o.shut,spread:o.spread??.2,pairs:two,yoke:o.yoke??.085,g:group(o.group||'street')}}
   // Where the ground of the early years lay differently the same people walk on a line of their own
   const now=make(3.35,o.to),old=make(o.from,3.35);if((o.from??0)<3.35&&(o.to??8)>3.35&&old.path.z.some((z,i)=>abs(z-now.path.z[i])>.08))streams.push(old,now);else streams.push(make(o.from,o.to))}}
- ROUTES(walk,nearWalk)
+ await breathe();ROUTES(walk,nearWalk);await breathe();
  // Trips across the road. Stops are points on the way; a trip knows how far along they lie.
  const trips=[],trip=(pts,stops,o)=>{const path=new Path(pts,(x,y)=>floorAt(x,y,o.signals?6:(o.from??0)>2.6?3.2:1.5,!o.signals),{round:2,step:.4,flat:true}).even(4),near=q=>{let b=1e9,k=0;for(let i=0;i<=path.n;i++){const d=hypot(path.x[i]-q[0],path.y[i]-q[1]);if(d<b){b=d;k=i}}return k*path.step};const S=stops.map(near);trips.push({path,stops:S,b:S[S.length-1]+13,n:o.n||6,slot:o.slot||0,cycle:o.signals?CYCLE:o.cycle,signals:!!o.signals,from:o.from??-9,to:o.to??99,shut:o.shut,d0:o.door0?.5:4,d1:o.door1?.5:4,seed:trips.length*31+7,g:group('crossings')})}
  // When does the green figure come on after a moment, if there is less than about five seconds of it left?
  const GREEN=(()=>{let a=0;while(signal(2,a)!==2)a+=.25;let b=a;while(signal(2,b)===2)b+=.25;return [a,b]})(),green=t=>{const c=floor(t/CYCLE)*CYCLE,q=t-c;return q<GREEN[0]?c+GREEN[0]:q<GREEN[1]-3?t:c+CYCLE+GREEN[0]}
- CROSSINGS(trip,nearWalk)
+ CROSSINGS(trip,nearWalk);await breathe();
  for(const [l,name] of [[STREETLIFE,'street life'],[TRAMSTOP,'tram stop'],[GARDEN(),'garden']]){extras(l,name);group(name).out=1}extras([...OPENING(),...BALCONY()],'opening 1932');extras(WATCH(),'night duty');extras(SOUTHSIDE(),'balconies 1956')
- const rail=railside(ctx,floorAt,rng(1846))
+ await breathe();const rail=railside(ctx,floorAt,rng(1846))
  // Whoever was asked for beside a car stands beside it, not in its side
  for(const q of still)if(!q.path)for(const c of ctx.asked?.standing||[]){if(q.from>=c.to||q.to<=c.from||abs((q.z??floorAt(q.x,q.y,max(q.from,.05)))-c.z)>1.2)continue;const n=sin(c.yaw),m=cos(c.yaw),dx=q.x-c.x,dy=q.y-c.y,u=dx*m+dy*n,v=dy*m-dx*n,L=c.L/2+.26,B=c.W/2+.26;if(abs(u)>=L||abs(v)>=B)continue
   if(B-abs(v)<=L-abs(u)){const g=(v<0?-B:B)-v;q.x-=n*g;q.y+=m*g}else{const g=(u<0?-L:L)-u;q.x+=m*g;q.y+=n*g}}

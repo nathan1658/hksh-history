@@ -5,7 +5,7 @@
 // into the building, z is the site level. Levels and joints were read from street-level photographs of 2009-2026 with
 // solved cameras; the state of 1991-2007 comes from the 1993 aerial photograph and two views from the street of 1 July 2006 and
 // 13 August 2008. Phase Two and the foot of the tower toward it were measured in today's aerial views, two at a time.
-import {T,PI,sin,cos,min,max,hypot,mix,sat,rng} from '../engine/util.js'
+import {T,PI,sin,cos,min,max,hypot,mix,sat,rng,breathe} from '../engine/util.js'
 import {fxMaterial} from '../engine/fx.js'
 import {tone} from '../engine/kit.js'
 import {coated} from './tower3.js'
@@ -1188,15 +1188,15 @@ export function bed(x,y,p){
 // The outlines of those hollows, so that the ground can be cut along them.
 const box=(u0,v0,u1,v1)=>[[u0,v0],[u1,v0],[u1,v1],[u0,v1]]
 export const HOLLOW=[box(CAVE[0]-2.4,CAVE[1]-2.4,CAVE[2]+2.4,CAVE[3]+2.4),SIDEWALK,BASE,YARD2,box(-3.8,-8,9,9),box(-9,16,9,22.6)].map(r=>r.map(q=>toS(...q)))
-export function build(ctx){
+export async function build(ctx){
  const {engine,Kit,site,signs,detail=1,plant=()=>{},person=()=>{},car=()=>{}}=ctx;SIGN=signage(signs)
  // The years behind a name: when that part was finished and when it was painted again.
  // A face drawn on its own is a piece too, otherwise it would stand there from the first moment of its stage.
  class Own extends Kit{face(...a){return this.cur?super.face(...a):this.one(()=>super.face(...a))}}
  const kit=(name,seed,style,...painted)=>new Own({name:'podium '+name,seed,detail,style,painted}),clear=new Clear(),clear91=new Clear(),clear08=new Clear()
  const K={frame:kit('frame',21,'grow',1990,2007),tile:kit('forecourt',22,'grow',1991,2007),corner:kit('corner',29,'grow',1991,2007,2016),signs:kit('corner signs',30,'pop',2007),lane:kit('lane wall',31,'grow',1969,1991,2007),lens:kit('downlights',32,'pop',2007),white:kit('1991',23,'grow',1991),old:kit('canopy of 1991',33,'grow',1991,2000),late:kit('entrance of 2008',34,'pop',2008),metal:kit('metal',24,'pop',2007),glass:kit('glass',25,'pop',2007),hall:kit('hall',26,'pop',2008),frame2:kit('phase two frame',27,'grow',1999),skin2:kit('phase two',28,'pop',2000,2012)}
- structure(K.frame);forecourt(K.tile);corner(K.corner);cornerSigns(K.signs);boards(K.signs);laneWall(K.lane);inF(K.tile,()=>carPark(K.tile));wing(K.tile);stairHouse(K.tile,site);white93(K.white);canopy91(K.old,clear91);metal08(K.metal,K.lens);late08(K.late,K.lens,clear08);foot(K.metal,K.glass);glass08(K.glass,clear);hall08(K.hall);frame2(K.frame2);skin2(K.skin2);hut(K.skin2,site)
- const B={};for(const n in K)B[n]=K[n].build(engine,{probe:!['hall','signs','lens'].includes(n)});const panes=clear.build(engine),panes91=clear91.build(engine),panes08=clear08.build(engine),room={value:.85}
+ structure(K.frame);forecourt(K.tile);corner(K.corner);cornerSigns(K.signs);boards(K.signs);laneWall(K.lane);await breathe();inF(K.tile,()=>carPark(K.tile));wing(K.tile);stairHouse(K.tile,site);white93(K.white);canopy91(K.old,clear91);await breathe();metal08(K.metal,K.lens);late08(K.late,K.lens,clear08);foot(K.metal,K.glass);glass08(K.glass,clear);hall08(K.hall);frame2(K.frame2);skin2(K.skin2);hut(K.skin2,site)
+ const B={};for(const n in K){await breathe();B[n]=K[n].build(engine,{probe:!['hall','signs','lens'].includes(n)})}await breathe();const panes=clear.build(engine),panes91=clear91.build(engine),panes08=clear08.build(engine),room={value:.85}
  if(engine.material)coated(engine,B.glass) // the storey under the tower and the link have the tower's solar glass
  if(engine.material){const m=engine.material({name:'lit room',assembled:true,uniforms:{...B.hall.uniforms,uRoom:room},surface:ROOM});B.hall.group.traverse(o=>{if(o.material?.name==='solid')o.material=m.main})}
  greenery(plant);crowd(person,car)

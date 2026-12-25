@@ -6,7 +6,7 @@
 // Heights and widths were read from the 1993 racecourse photograph (bands, louvres, roof boxes), the plan is the survey,
 // the tile comes from a 2006 street photograph.
 import {GL,glassMaterial} from '../engine/facade.js'
-import {T} from '../engine/util.js'
+import {T,breathe} from '../engine/util.js'
 import {acSplit,bulkhead,catLadder,conduit,extractFan,louvrePanel,pipeRun,ventCap} from './fittings.js'
 import {aerial,airUnit,beacon,cableTray,coolingTower,cowl,duct,gondola,gooseneck,hatch,lightningTape,outlet,pipeRack,upstand,waterTank} from './rooftop.js'
 import {steelDoor} from './furnish.js'
@@ -603,10 +603,11 @@ function boards(ctx,F){
  return k
 }
 // ---- together
-export function build(ctx){
+export async function build(ctx){
  const {engine,S,site,detail,person}=ctx,F=site.TOWER.floors.map((z,i)=>i?z+UP:z),V=LEVELS(F),stands=site.stands
- const kits=[...frame(ctx,F),skin(ctx,F),roofWorks(ctx),piling(ctx),falsework(ctx),climber(ctx),crane(ctx),scaffold(ctx,F),boards(ctx,F),falsework(ctx,WIDE,'falsework, foot'),hoist(ctx,F)]
- const built=kits.map(k=>k.name==='phase one skin'?peeling(engine,k):k.build(engine,{probe:false})),[body,wards,white,top,rig,deck,climb,jib,cane,open,deck0,lift]=built
+ const kits=[...frame(ctx,F),(await breathe(),skin(ctx,F)),(await breathe(),roofWorks(ctx)),piling(ctx),falsework(ctx),climber(ctx),crane(ctx),(await breathe(),scaffold(ctx,F)),boards(ctx,F),falsework(ctx,WIDE,'falsework, foot'),hoist(ctx,F)]
+ const built=[];for(const k of kits){await breathe();built.push(k.name==='phase one skin'?peeling(engine,k):k.build(engine,{probe:false}))}
+ const [body,wards,white,top,rig,deck,climb,jib,cane,open,deck0,lift]=built
  const hub=S(HUB[0],HUB[1],0);jib.group.position.copy(hub)
  // gang at the piling rig, then workers on every third floor while it is the top one, and on the roof at the end
  const when=j=>3.64+.3*cyc(j)

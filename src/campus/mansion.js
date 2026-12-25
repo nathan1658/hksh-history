@@ -9,7 +9,7 @@
 // period.
 //
 // House frame: x 0-17.4 along the garden front, y into the house, z above the garden.
-import {PI,sin,cos,min,max,hypot,mix,sat,rng} from '../engine/util.js'
+import {PI,sin,cos,min,max,hypot,mix,sat,rng,breathe} from '../engine/util.js'
 import {MAT} from '../engine/surface.js'
 import * as fit from './fittings.js'
 import * as loft from './rooftop.js'
@@ -1070,31 +1070,31 @@ function scaffold(k,ring,top,{gap=1.95,lift=1.9,open=[]}={}){
   }})
 }
 
-export function build(ctx){
+export async function build(ctx){
  const {engine,Kit,site,signs,detail,plant,person}=ctx,{OLD,WHEN,VILLA,WHITE,span}=site
  const framed=O=>{const a=O.deg*PI/180,c=cos(a),s=sin(a);return (x,y,z=0)=>[O.x+x*c-y*s,O.y+x*s+y*c,O.z+z]},at=framed(OLD),atVilla=framed(VILLA),atWhite=framed(WHITE)
  const old=(k,fn)=>k.frame(OLD.x,OLD.y,OLD.z,OLD.deg,()=>fn(k)),second=(k,fn)=>k.frame(VILLA.x,VILLA.y,VILLA.z,VILLA.deg,()=>fn(k)),white=(k,fn)=>k.frame(WHITE.x,WHITE.y,WHITE.z,WHITE.deg,()=>fn(k))
- const kit=(name,seed,fn,o={})=>{const k=new Kit({name,seed,detail,style:'grow',...o.kit});fn(k);return k.build(engine,o.build)},plain={build:{probe:false}}
+ const kit=async(name,seed,fn,o={})=>{await breathe();const k=new Kit({name,seed,detail,style:'grow',...o.kit});fn(k);return k.build(engine,o.build)},plain={build:{probe:false}}
  const below=(p,z)=>site.ground(p[0],p[1],2.6)<WHITE.z+z-.2 // is the slope lower than z there?
  const paint=years=>({kit:{painted:years}})
- const west=kit('garden house, bays 1-2',101,k=>old(k,()=>{garden(k,true);chimney(k,true)}),paint(COATS.house))
- const east=kit('garden house, bays 3-6',102,k=>old(k,()=>{garden(k,false);balcony(k,false);stair(k)}),paint(COATS.house))
- const clay=kit('garden house, clay roofs',116,k=>old(k,()=>{roofs(k);chimney(k,false)}),paint(COATS.house)),hung=kit('garden house, timber gallery',117,k=>old(k,()=>{balcony(k,true);leftDoors(k)}),paint(COATS.timber))
- const flat=kit('garden house, flat roof and gallery',107,k=>old(k,()=>flatRoof(k)),paint(COATS.flat))
- const lamp=kit('verandah lamp',103,k=>old(k,lampKit),plain),flame={value:{x:1,y:1,z:1}} // its own brightness, so that it can burn alone
+ const west=await kit('garden house, bays 1-2',101,k=>old(k,()=>{garden(k,true);chimney(k,true)}),paint(COATS.house))
+ const east=await kit('garden house, bays 3-6',102,k=>old(k,()=>{garden(k,false);balcony(k,false);stair(k)}),paint(COATS.house))
+ const clay=await kit('garden house, clay roofs',116,k=>old(k,()=>{roofs(k);chimney(k,false)}),paint(COATS.house)),hung=await kit('garden house, timber gallery',117,k=>old(k,()=>{balcony(k,true);leftDoors(k)}),paint(COATS.timber))
+ const flat=await kit('garden house, flat roof and gallery',107,k=>old(k,()=>flatRoof(k)),paint(COATS.flat))
+ const lamp=await kit('verandah lamp',103,k=>old(k,lampKit),plain),flame={value:{x:1,y:1,z:1}} // its own brightness, so that it can burn alone
  lamp.group.traverse(o=>{if(o.material?.uniforms)o.material.uniforms.uEmit=flame})
- const names=kit('Happy Retreat boards',104,k=>old(k,()=>boards(k,signs)),plain)
- const plate=kit('hospital name and masts',105,k=>old(k,()=>nameboard(k,signs)),plain)
- const hood=kit('hoods over the arches',118,k=>old(k,()=>hoods(k)),paint(COATS.later)),peak=kit('gable',119,k=>old(k,()=>gable(k)),paint(COATS.later)),more=kit('awning and clock',106,k=>{old(k,()=>additions(k,signs));second(k,()=>loft.aerial(k,5.12,7.7,V22.roof,{kind:'wire30',span:11.6,h:4.9,deg:90,birth:.74,style:'pop'}))},paint(COATS.later))
- const hut=kit('pavilion behind',108,k=>old(k,()=>pavilion(k)),paint(COATS.hut))
- const home=kit('second house',120,k=>second(k,()=>villa(k)),paint(COATS.villa)),cast=kit('second house, cast rail',121,k=>second(k,()=>villaRail(k)),paint(COATS.villa)),shut=kit('second house, closed balcony',122,k=>second(k,()=>villaClosed(k)),paint(COATS.villa))
- const wards=kit('private wards 1928',109,k=>old(k,()=>annexe(k)),paint(COATS.wards)),slab=kit('white block',115,k=>white(k,()=>block(k,below)),paint(COATS.block)),upper=kit('white block, top storey',123,k=>white(k,()=>topStorey(k)),paint(COATS.block))
+ const names=await kit('Happy Retreat boards',104,k=>old(k,()=>boards(k,signs)),plain)
+ const plate=await kit('hospital name and masts',105,k=>old(k,()=>nameboard(k,signs)),plain)
+ const hood=await kit('hoods over the arches',118,k=>old(k,()=>hoods(k)),paint(COATS.later)),peak=await kit('gable',119,k=>old(k,()=>gable(k)),paint(COATS.later)),more=await kit('awning and clock',106,k=>{old(k,()=>additions(k,signs));second(k,()=>loft.aerial(k,5.12,7.7,V22.roof,{kind:'wire30',span:11.6,h:4.9,deg:90,birth:.74,style:'pop'}))},paint(COATS.later))
+ const hut=await kit('pavilion behind',108,k=>old(k,()=>pavilion(k)),paint(COATS.hut))
+ const home=await kit('second house',120,k=>second(k,()=>villa(k)),paint(COATS.villa)),cast=await kit('second house, cast rail',121,k=>second(k,()=>villaRail(k)),paint(COATS.villa)),shut=await kit('second house, closed balcony',122,k=>second(k,()=>villaClosed(k)),paint(COATS.villa))
+ const wards=await kit('private wards 1928',109,k=>old(k,()=>annexe(k)),paint(COATS.wards)),slab=await kit('white block',115,k=>white(k,()=>block(k,below)),paint(COATS.block)),upper=await kit('white block, top storey',123,k=>white(k,()=>topStorey(k)),paint(COATS.block))
  const poles=[
-  kit('scaffold, wards',111,k=>old(k,()=>scaffold(k,[[-4.9,14.06],[-4.9,14.05],[6.3,14.05],[6.3,20.6],[-4.9,20.6]],7.6,{open:[0,1]})),plain),
-  kit('scaffold, garden house',113,k=>old(k,()=>scaffold(k,[[-2.9,-2.9],[20.2,-2.9],[20.2,11.3],[17.85,11.3],[17.85,14.46],[-2.9,14.46]],11.4,{open:[3]})),plain),
-  kit('scaffold, second house',112,k=>second(k,()=>scaffold(k,[[-1.3,-2],[8.2,-2],[8.2,14],[-1.3,14]],12.4,{open:[2]})),plain),
-  kit('scaffold, white block',114,k=>white(k,()=>scaffold(k,[[-.75,12.2],[-.75,-1.2],[8.3,-1.2],[8.3,2]],14.6,{open:[3]})),plain),
-  kit('scaffold, top storey',124,k=>white(k,()=>k.frame(0,0,WB.p,0,()=>scaffold(k,[[-.17,12.6],[-.17,-.6],[8,-.6],[8,12.6]],4.6,{lift:1.6,open:[3]}))),plain)]
+  await kit('scaffold, wards',111,k=>old(k,()=>scaffold(k,[[-4.9,14.06],[-4.9,14.05],[6.3,14.05],[6.3,20.6],[-4.9,20.6]],7.6,{open:[0,1]})),plain),
+  await kit('scaffold, garden house',113,k=>old(k,()=>scaffold(k,[[-2.9,-2.9],[20.2,-2.9],[20.2,11.3],[17.85,11.3],[17.85,14.46],[-2.9,14.46]],11.4,{open:[3]})),plain),
+  await kit('scaffold, second house',112,k=>second(k,()=>scaffold(k,[[-1.3,-2],[8.2,-2],[8.2,14],[-1.3,14]],12.4,{open:[2]})),plain),
+  await kit('scaffold, white block',114,k=>white(k,()=>scaffold(k,[[-.75,12.2],[-.75,-1.2],[8.3,-1.2],[8.3,2]],14.6,{open:[3]})),plain),
+  await kit('scaffold, top storey',124,k=>white(k,()=>k.frame(0,0,WB.p,0,()=>scaffold(k,[[-.17,12.6],[-.17,-.6],[8,-.6],[8,12.6]],4.6,{lift:1.6,open:[3]}))),plain)]
  const all=[west,east,clay,hung,flat,lamp,names,plate,hood,peak,more,hut,home,cast,shut,wards,slab,upper,...poles],bulbs={value:{x:0,y:0,z:0}} // the small lamps are out by day and while the town is dark
  for(const b of [west,east,more,hut,home,wards])b.group.traverse(o=>{if(o.material?.uniforms)o.material.uniforms.uEmit=bulbs})
 

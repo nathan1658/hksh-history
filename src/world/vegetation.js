@@ -3,7 +3,7 @@
 // from chunks of an instanced mesh, so all kinds share a handful of draw calls. Cards are sorted so that the first few
 // already cover the whole crown: with distance the shader drops the rest and lets the survivors grow, without a step.
 // Plants are modelled in three.js axes (y up, metres, foot at the origin); site x,y,z become x,z,-y when they are planted.
-import {T,Pass,U,target,bitmap,rng,sat,mix,smooth,max,min,abs,floor,sin,cos,sqrt,PI} from '../engine/util.js'
+import {T,Pass,U,target,bitmap,rng,sat,mix,smooth,max,min,abs,floor,sin,cos,sqrt,PI,breathe} from '../engine/util.js'
 import {MAT} from '../engine/surface.js'
 import {TRACK,KERB_COURSE} from './lanes.js'
 import {LOT,OLDLOT,RING,PANELS,CLEARED,TURN as CHANGE,SLIDE,TRACK as PATH,FLIGHTS,follow,lotAt,inside as within,edge as rim} from '../campus/site.js'
@@ -717,9 +717,9 @@ export async function build(ctx){
  for(const k of ['top','turf','level','keepOut'])opts[k]=ctx.opts?.[k]||ctx[k]
  // ---- models
  const models=[],kind={};let seed=101
- for(const k in KINDS){kind[k]=[];for(let v=0;v<KINDS[k][0];v++){const M=new Model(seed+=37);M.name=k;KINDS[k][1](M,v);M.finish();kind[k].push(models.push(M)-1)}}
+ for(const k in KINDS){kind[k]=[];for(let v=0;v<KINDS[k][0];v++){await breathe();const M=new Model(seed+=37);M.name=k;KINDS[k][1](M,v);M.finish();kind[k].push(models.push(M)-1)}}
  const items=models.reduce((s,m)=>s+m.cards.length+m.fronds.length+m.wood.length+m.near.reduce((n,b)=>n+b.l.length,0),0),rows=Math.ceil(items*4/1024),data=new Float32Array(rows*4096);let at=0
- const store=(c,w,e,f,g,h)=>{const k=at++*16,{p,n,c:u}=c;for(let i=0;i<3;i++){data[k+i]=p[i];data[k+4+i]=n[i];data[k+8+i]=u[i]}data[k+3]=c.h;data[k+7]=w;data[k+11]=c.ao;data[k+12]=e;data[k+13]=f;data[k+14]=g;data[k+15]=h}
+ await breathe();const store=(c,w,e,f,g,h)=>{const k=at++*16,{p,n,c:u}=c;for(let i=0;i<3;i++){data[k+i]=p[i];data[k+4+i]=n[i];data[k+8+i]=u[i]}data[k+3]=c.h;data[k+7]=w;data[k+11]=c.ao;data[k+12]=e;data[k+13]=f;data[k+14]=g;data[k+15]=h}
  for(const m of models){
   m.c0=at;for(const c of m.cards)store(c,c.roll,c.cell+(c.up?64:0),c.bend,0,0)
   m.f0=at;for(const c of m.fronds)store(c,0,c.cell,c.bend,c.up,c.wide)
@@ -735,7 +735,7 @@ export async function build(ctx){
   const lean=o.lean??(o.rot===undefined&&m.R>1.5?.05:0),z=o.z??height(x,y)-.05,size=o.s??1,q={m,x,y:z,z:-y,size,c:cos(a),s:sin(a),lx:r.range(-lean,lean),lz:r.range(-lean,lean),seed:r(),t:m.tint.map((v,i)=>v*(o.light??b)*(1+(o.hue??h)*[1,0,-1][i])),kin:o.kin||0,close:0,ring:0,y0:o.y0??-1e4,y1:o.y1??1e4,tau:o.tau||0,span:o.span||.04,from:o.from??-9,to:o.to??99,far:o.far??(m.R*size<1.2?150:m.R*size<2.2?340:6000),gx:o.gx||0,gz:o.gz||0,up:o.tall||1,loose:false,name}
   plants.push(q);return q
  }
- wild({...ctx,opts},add,R,detail)
+ await breathe();wild({...ctx,opts},add,R,detail);await breathe()
  // The photograph of about 1930 looks over the garden from here: trees that would stand before the lens had gone by then, all but the big
  // one at its left edge. They come back smaller once the garden is behind us.
  const EYE=[29.8,-28],BIG=[16.4,-34.6],woody=a=>!(a.from>1.2)&&a.to>1.2,at31=a=>hypot(a.x-BIG[0],a.y-BIG[1])
@@ -749,10 +749,10 @@ export async function build(ctx){
   const u=rng((a.x*517+a.y*389)|0),bush=(k==='shrub'||!kind[k])&&a.v===undefined
   const vine=k==='creeper',high=a.from>2.2&&a.z-height(a.x,a.y)>4&&/^(shrub|hedge|screen|fern|brush)$/.test(k) // what hangs from a house or stands on its roof is part of its picture across the whole valley
   add(kind[k]?k:'shrub',a.x+(bush?u.range(-.14,.14)*s:0),a.y+(bush?u.range(-.14,.14)*s:0),{z:(a.z??height(a.x,a.y))+up,s:bush?s*u.range(.72,1.24):vine?s*u.range(.82,1.16):s,rot:a.rot===undefined?a.rot:a.rot+(bush?u.range(-60,60):0),from:a.from,to:a.to,v:a.v,span:a.span,far:a.far??(vine||high?900:undefined),tall:bush?u.range(.8,1.3):vine?u.range(.75,1.3):1,light:bush||vine?u.range(.78,1.2):undefined,hue:bush||vine?u.range(-.08,.12):undefined,kin:bush&&u()<.22?u()<.5?4:5:0})}
- rough(opts,height,ctx.low,plants,detail)
+ await breathe();rough(opts,height,ctx.low,plants,detail);await breathe();
  const blades=lawns(opts,height,detail),blade={m:null,x:0,y:0,z:0,c:1,s:0,lx:0,lz:0,gx:0,gz:0,up:1,t:[1,1,1],seed:0,loose:false,kin:0,close:0}
  // ---- meshes
- const mover=engine.mover(),bloom=new Float32Array(6),uniforms={...await leafTextures(engine),tPlant:U(plantTex),uEye:U(new T.Vector3()),uReach:U(1),uNear:U(0),uBefore:U(0),uTwig:U(0),uBloom:U(bloom)},side=T.DoubleSide
+ await breathe();const mover=engine.mover(),bloom=new Float32Array(6),uniforms={...await leafTextures(engine),tPlant:U(plantTex),uEye:U(new T.Vector3()),uReach:U(1),uNear:U(0),uBefore:U(0),uTwig:U(0),uBloom:U(bloom)},side=T.DoubleSide
  const leaf=o=>engine.material({name:'leaves',mover,tinted:false,side,uniforms,attributes:LEAFV,vertex:LEAFD,varyings:LEAFF,surface:LEAFS,fmain:'amb*=.4;',cut:LEAFCUT,...o}),card=leaf({}),fr=leaf({name:'fronds',defines:{FROND:''}}),wood=engine.material({name:'wood',mover,tinted:false,uniforms,defines:{AMB:'1.5'},attributes:WOODV,vertex:WOODD,varyings:WOODF,surface:WOODS,fmain:'amb*=.6;'})
  const FEW=12,TWIG=.00096,near=new Layer(engine,cardChunk(32,2),cardChunk(14,1,.5,32/14),card,1800,32),far=new Layer(engine,cardChunk(28,1),cardChunk(12,1,.55,28/12),card,10000,28,{probe:true}),small=new Layer(engine,cardChunk(FEW,1),cardChunk(5,1,.55,FEW/5),card,7000,FEW) // small plants and tufts far off need no more than a few cards
  const fronds=new Layer(engine,frondChunk(12,6),frondChunk(12,3,.001),fr,600,12),limb=new Layer(engine,woodChunk(8,11,2),woodChunk(8,5,2),wood,900,8),stick=new Layer(engine,woodChunk(8,5),woodChunk(8,3),wood,3000,8),twig=new Layer(engine,woodChunk(8,3),undefined,wood,5000,8,{cast:false})
@@ -837,10 +837,10 @@ export async function build(ctx){
    for(const c of w.pts){const x=c[0]-q.x,y=c[1]-q.y,z=c[2]-q.z;if(hypot(x,z)>m.R*g+.8||y>m.top*g+.8||y<-1)continue
     for(const l of [m.cards,m.fronds])for(const c of l)if(hypot(g*(q.c*c.p[0]+q.lx*c.p[1]+q.s*c.p[2])-x,g*c.p[1]-y,g*(-q.s*c.p[0]+q.lz*c.p[1]+q.c*c.p[2])-z)<.7+c.h*g*.6)return true}}
   return false}
- {let n=0;for(const q of plants)if(!touches(q))plants[n++]=q;plants.length=n;key=new Float64Array(n)}
+ {let n=0;for(const q of plants){await breathe();if(!touches(q))plants[n++]=q}plants.length=n;key=new Float64Array(n)}
  // How closely others stand around each tree, for the shade between the crowns
  {const cells=new Map(),at=(a,b)=>a*4096+b,tall=q=>q.m.top*q.size*q.up,big=plants.filter(q=>q.m.leaves&&tall(q)>4.5);for(const q of big){const k=at(floor(q.x/8),floor(q.z/8)),l=cells.get(k);l?l.push(q):cells.set(k,[q])}
-  for(const q of big){let n=0,ring=0;const i=floor(q.x/8),j=floor(q.z/8);for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)for(const o of cells.get(at(i+a,j+b))||[])if(o!==q&&hypot(o.x-q.x,o.z-q.z)<7.6&&o.y+tall(o)>q.y+tall(q)*.7&&min(o.y1,q.y1)>max(o.y0,q.y0)&&min(o.to,q.to)>max(o.from,q.from)){n++;ring|=1<<octant(o.x-q.x,o.z-q.z)}q.close=min(7,Math.round(n*1.5));q.ring=ring}}
+  for(const q of big){await breathe();let n=0,ring=0;const i=floor(q.x/8),j=floor(q.z/8);for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)for(const o of cells.get(at(i+a,j+b))||[])if(o!==q&&hypot(o.x-q.x,o.z-q.z)<7.6&&o.y+tall(o)>q.y+tall(q)*.7&&min(o.y1,q.y1)>max(o.y0,q.y0)&&min(o.to,q.to)>max(o.from,q.from)){n++;ring|=1<<octant(o.x-q.x,o.z-q.z)}q.close=min(7,Math.round(n*1.5));q.ring=ring}}
  // The stretches of time in which something planted by the other parts comes up or goes: there the choice is made anew in every picture
  const busy=[];for(const q of plants){if(q.from>0)busy.push([q.from,q.from+q.span]);if(q.to<9)busy.push([q.to-.04,q.to])}busy.sort((a,b)=>a[0]-b[0]);{let n=0;for(const b of busy)if(n&&b[0]<=busy[n-1][1]+.004)busy[n-1][1]=max(busy[n-1][1],b[1]);else busy[n++]=b;busy.length=n}
  const astir=(p,q)=>busy.some(([a,b])=>max(p,q)>a&&min(p,q)<b)

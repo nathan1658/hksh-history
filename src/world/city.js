@@ -3,7 +3,7 @@
 // them and old houses sink away, in the picture and in the shadow maps alike, so any year is shown without touching
 // geometry. Near buildings use the full façade shader and real relief; farther ones a light shader whose window grid is
 // averaged exactly, so that distant towers neither shimmer nor turn into plain blocks.
-import {T,U,PI,sat,mix,min,max,abs,floor,hypot,sin,cos,atan2,sqrt} from '../engine/util.js'
+import {T,U,PI,sat,mix,min,max,abs,floor,hypot,sin,cos,atan2,sqrt,breathe} from '../engine/util.js'
 import {MAT} from '../engine/surface.js'
 import {ST,STYLES,facadeMaterial} from '../engine/facade.js'
 import {tone} from '../engine/kit.js'
@@ -275,7 +275,7 @@ const STOOD=[
 const VILLAGE=[-265,-60,-130,-95,-108,-60,-118,10,-190,25,-260,0]
 const PLOTS=[[-228,-196,-14,3,15,1929],[-262,-168,-14,2,12,1926.5],[-300,-206,-14,3,12,1928],[-345,-176,-14,3,11,1930],[-196,-128,-14,2,13,1925.6],[-150,-118,-14,2,9,1927.2],[-388,-150,-14,3,10,1931],[-300,-128,-14,2,12,1927.6]]
 
-export function build(ctx){
+export async function build(ctx){
  const {engine,city,height,detail=1,signs}=ctx,B=city.buildings,uYear=U(1922),uPace=U(0),uStep=U(0),W=site.LOT
  // ---- roads as a map of 2.5 m cells: 1 street, 2 service road, 4 path
  const CELL=2.5,NC=1600,ORG=-2000,map=new Uint8Array(NC*NC),road=(x,y)=>{const i=floor((x-ORG)/CELL),j=floor((y-ORG)/CELL);return i<0||j<0||i>=NC||j>=NC?0:map[j*NC+i]}
@@ -301,14 +301,14 @@ export function build(ctx){
 
  // ---- which tower stands on which podium
  const G=80,grid=new Map(),spread=(b,to)=>{const r=b.ring;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(let k=0;k<r.length;k+=2){x0=min(x0,r[k]);x1=max(x1,r[k]);y0=min(y0,r[k+1]);y1=max(y1,r[k+1])}for(let u=floor(x0/G);u<=floor(x1/G);u++)for(let v=floor(y0/G);v<=floor(y1/G);v++){const c=u*4096+v;to.has(c)?to.get(c).push(b):to.set(c,[b])}},cellOf=(x,y)=>floor(x/G)*4096+floor(y/G)
- B.forEach((b,i)=>spread({ring:b.ring,i},grid))
+ await breathe();B.forEach((b,i)=>spread({ring:b.ring,i},grid))
  const host=new Int32Array(B.length).fill(-1),tall=new Float32Array(B.length)
  B.forEach((b,i)=>{tall[i]=max(b.floors||round((b.top-b.base)/3.2),round((b.top-b.base)/4.4),1);if(!b.stacked)return;let best=1e9;for(const {i:j} of grid.get(cellOf(b.x,b.y))||[]){const h=B[j];if(j===i||h.top>b.base+3||h.base>=b.base-.5)continue;const d=b.base-h.top;if(d<best&&inside(h.ring,b.x,b.y)){best=d;host[i]=j}}})
  const rootOf=i=>{let g=0;while(host[i]>=0&&g++<8)i=host[i];return i}
  B.forEach((b,i)=>{const r=rootOf(i);if(r!==i)tall[r]=max(tall[r],(b.top-B[r].base)/3.3)})
 
  // ---- dates for the surveyed buildings
- const done=new Float32Array(B.length)
+ const done=new Float32Array(B.length);await breathe();
  const dateOf=i=>{
   if(done[i])return done[i];const b=B[i],k=byPlace(b.x,b.y),r=rootOf(i);if(r!==i&&host[i]>=0&&!(k&&k[2]===14&&k[4].st!=='podium'))return done[i]=dateOf(r)+.35;if(k)return done[i]=k[3]
   const h=hash(i,1),kow=offshore(KOWLOON,b.x,b.y);let kind=b.kind;if(kind===6&&tall[i]>9)kind=2
@@ -352,7 +352,7 @@ export function build(ctx){
  })
  // A part starts on the finished roof of the one below it. The tallest keeps its date: the podium was there before, the rooms on the roof come
  // after. crowned: one more part is drawn on top by hand
- const crowned=new Set([5172,6072,6073,6074,6076,6189]),chain=i=>{const c=[i];while(recs[host[i]]&&c.length<7)c.push(i=host[i]);return c},piled=[]
+ await breathe();const crowned=new Set([5172,6072,6073,6074,6076,6189]),chain=i=>{const c=[i];while(recs[host[i]]&&c.length<7)c.push(i=host[i]);return c},piled=[]
  recs.forEach((q,i)=>{const c=chain(i),r=c.at(-1),l=c.map(j=>recs[j]),m=l.reduce((m,q,k)=>q.top-q.foot>l[m].top-l[m].foot?k:m,0),fit=(k,d)=>{const late=l[k+1].born+rise(l[k+1].top-l[k+1].foot)-l[k].born-.1,q=d>0?l[k]:l[k+1];if(late>0){q.born+=late*d;q.year+=late*d}}
   for(let k=m;k<l.length-1;k++)fit(k,-1);for(let k=m-1;k>=0;k--)fit(k,1);piled[r]=max(piled[r]||0,c.length+(crowned.has(i)?1:0))})
  recs.forEach((q,i)=>{const c=chain(i);q.gone=NEVER+c.length-1+8*(piled[c.at(-1)]-1)})
@@ -418,17 +418,17 @@ export function build(ctx){
   for(const b of on)if(b.born<s.gone+c)b.born=s.gone+c
  }
  stood.forEach(s=>add(1,s))
- for(const p of plots)if(!taken.has(p.i))before(p,p.i,p.born)
- village(list[1],{add,clear,low,height,road,detail,course,yards:Object.values(blocks.blocks).map(b=>b[4].flat()).filter(r=>hypot(r[0]+150,r[1]+30)<170)})
+ for(const p of plots)if(!taken.has(p.i)){await breathe();before(p,p.i,p.born)}
+ await breathe();village(list[1],{add,clear,low,height,road,detail,course,yards:Object.values(blocks.blocks).map(b=>b[4].flat()).filter(r=>hypot(r[0]+150,r[1]+30)<170)})
 
  // ---- landmarks that the survey shows as plain blocks
  const special=(old,b,draw)=>{b.draw=draw;b.box=b.box||{cx:b.x,cy:b.y,ux:1,uy:0,w:10,d:10};b.H=b.top-b.base;b.zone=max(1,b.zone??zoneOf(b.box.cx,b.box.cy));list[old].push(b);return b}
- landmarks({B,height,special,blocks:blocks.blocks,recs,crown})
+ await breathe();landmarks({B,height,special,blocks:blocks.blocks,recs,crown})
 
  // ---- write everything, in the order the draw range needs: the finished city by the year works begin, the old town by the year it goes
  list[0].sort((a,b)=>a.born-b.born);list[1].sort((a,b)=>b.gone+fall(b.top-b.foot)-a.gone-fall(a.top-a.foot))
  const boards=new Boards(signs,detail),dress=new Dress({detail,boards})
- for(const old of [0,1])for(const b of list[old]){
+ for(const old of [0,1])for(const b of list[old]){await breathe();
   const c=shellFor(old,b.zone,b.box.cx,b.box.cy),w=c.walls,s=c.solid
   if(b.draw)b.draw(w,b,s);else{walls(w,b,facing);dress.do(w,s,b,old);boards.dress(b,old)}
   const key=old?b.gone+fall(b.top-b.foot):b.born;w.mark(key);s.mark(key)
@@ -439,13 +439,13 @@ export function build(ctx){
  const solid=engine.material({name:'city relief',attributes:LIFE,vertex:GROW,varyings:MOVED+'in float vNet,vAge;',surface:'void surface(inout Surf s){gAge=.08+.92*smoothstep(0.,36.,vAge);tableSurface(s,vM,vUv,vP,vTint.rgb*vTint.rgb);}',trace:TRACE,uniforms:{uYear,uPace,uStep}})
  const parts=[];let tris=0
  const put=(sh,mat,c,o)=>{if(!sh.i)return;const when=Float64Array.from(sh.when),upto=Uint32Array.from(sh.upto),m=sh.mesh(`city ${c.old?'old':'new'} ${c.zone}`);m.renderOrder=c.zone>1?2:c.zone;m.matrixAutoUpdate=false;engine.add(m,mat,o);parts.push({m,when,upto,old:c.old,n:-1});tris+=m.geometry.index.count/3}
- for(const c of chunks.values()){const cast=c.zone<2;put(c.walls,c.zone?far:near,c,{cast,probe:c.zone<3});put(c.solid,solid,c,{cast,probe:false})}
- const board=boards.build(engine,{uYear,uPace,uStep}),lampset=beacons(engine,{uYear,uPace,uStep},list[0]);if(board)tris+=board.tris;tris+=lampset.tris
+ for(const c of chunks.values()){await breathe();const cast=c.zone<2;put(c.walls,c.zone?far:near,c,{cast,probe:c.zone<3});put(c.solid,solid,c,{cast,probe:false})}
+ await breathe();const board=boards.build(engine,{uYear,uPace,uStep}),lampset=beacons(engine,{uYear,uPace,uStep},list[0]);if(board)tris+=board.tris;tris+=lampset.tris
  // How much of a chunk is needed in a given year (both lists are sorted for this)
  const need=(p,y)=>{const a=p.when;let lo=0,hi=a.length;while(lo<hi){const m=(lo+hi)>>1;if(p.old?a[m]>y:a[m]<y)lo=m+1;else hi=m}return lo?p.upto[lo-1]:0}
  const count=y=>{let n=0;for(const p of parts)n+=need(p,y)/3;return round(n)}
  // Highest roof over a point in a given year, for cameras and for anyone who must not stand inside a house.
- const roofs=new Map();for(const old of [0,1])for(const b of list[old])if(!b.draw&&b.zone<2)spread(b,roofs)
+ await breathe();const roofs=new Map();for(const old of [0,1])for(const b of list[old])if(!b.draw&&b.zone<2)spread(b,roofs)
  // The arcaded building on the later temple plot, the white corner houses and the upper row of Fung Fai Terrace are drawn by other parts: trees have to keep clear of them too.
  // Of that terrace the whole platform is closed to plants (roof 0), but only the houses on it stand in anybody's way: its street stays open to whoever walks there.
  for(const [ring,born,gone,top] of [[[78,-50,112.7,-50.3,113,-44,78.3,-43.6],1929.7,1952.7,10.6],[[-43.7,-85.7,-36.4,-72,-50,-64.4,-58,-79.5],1880,1945.9,14],[[-64.1,25.1,-38.4,47.2,-97,112.5,-122.1,90.8],1926,NEVER,0],[[-60.1,27.6,-44,41.8,-100.1,109.6,-117.2,95],1926,NEVER,32.4]])spread({ring,born,gone,top,foot:top},roofs)

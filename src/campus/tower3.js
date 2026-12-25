@@ -2,7 +2,7 @@
 // insulated-glass skin round all thirty-eight, closed by the crown ring. Joints, fins, louvres and the ring were read off
 // photographs of 2008 to 2026; the outline is the survey ring (site.RING.tower) with its rounded corners restored. Toward the
 // hill the survey shows the foot: above 35 m both walls stand 2.5-3 m further in and meet in one rounded corner.
-import {sin,cos,tan,PI,min,max,abs,hypot,atan2,floor,sat,mix,smooth} from '../engine/util.js'
+import {sin,cos,tan,PI,min,max,abs,hypot,atan2,floor,sat,mix,smooth,breathe} from '../engine/util.js'
 import {GL,glassMaterial} from '../engine/facade.js'
 import {slats} from '../engine/kit.js'
 import {MAT} from '../engine/surface.js'
@@ -616,9 +616,9 @@ function screens(ctx,F,C,J){
  const b=k.build(ctx.engine,{probe:false});b.uniforms.uCentre.value.set(-22,9,0,0);return b
 }
 
-export function build(ctx){
+export async function build(ctx){
  const {site,person}=ctx,{span,TOWER}=site,F=TOWER.floors,C=curve(PLAN),J=joints(C)
- const steel=steelwork(ctx,F),floors=floorwork(ctx,F),bare=bareWalls(ctx,F),glazing=skin(ctx,F),back=hillSide(ctx,F),top=crown(ctx,F),beam=lastBeam(ctx,F),screen=screens(ctx,F,C,J),all=[steel,floors,bare,...glazing,back,top.built,beam,screen]
+ const steel=steelwork(ctx,F),floors=(await breathe(),floorwork(ctx,F)),bare=(await breathe(),bareWalls(ctx,F)),glazing=(await breathe(),skin(ctx,F)),back=(await breathe(),hillSide(ctx,F)),top=(await breathe(),crown(ctx,F)),beam=(await breathe(),lastBeam(ctx,F)),screen=(await breathe(),screens(ctx,F,C,J)),all=[steel,floors,bare,...glazing,back,top.built,beam,screen]
  // The gang: on the old roof first, then two floors behind the steel
  const ask=(u,v,z,face,from,to)=>{const [x,y]=toXY(u,v);person?.('worker2000',x,y,z,{face:face+DEG,from,to})}
  for(const [u,v,f] of [[6,4,-80],[12.3,8.55,20],[19.6,3.4,-60],[27.2,6.2,90],[35,4,-120],[21,18,140]])ask(u,v,70.2,f,5.78,5.85)

@@ -6,7 +6,7 @@
 //    Paint, patches and manholes redraw the road beneath them, so worn paint shows real asphalt.
 //  - Lamps, poles, signals and railings are instanced and carry the years in which they stood.
 import {fxMaterial} from '../engine/fx.js'
-import {T,U,PI,rng,sat,mix,smooth,min,max,abs,floor,hypot,sin,cos,atan2,sqrt} from '../engine/util.js'
+import {T,U,PI,rng,sat,mix,smooth,min,max,abs,floor,hypot,sin,cos,atan2,sqrt,breathe} from '../engine/util.js'
 import {MAT} from '../engine/surface.js'
 import {Kit} from '../engine/kit.js'
 import {LOT,OLDLOT,OLDFRONT,inside,edge} from '../campus/site.js'
@@ -1094,46 +1094,46 @@ function lampline(net,z,things,lights,thin){
  const o=[0,0];return (x,y)=>{o[0]=o[1]=0;const r=max(abs(x),abs(y));if(r<286)return o;const u=floor(x/24)+99,v=floor(y/24)+99;let m=0,b=0;for(let j=-1;j<2;j++)for(let i=-1;i<2;i++){const c=cells.get(key(u+i,v+j));if(c)for(const q of c){const d=((q[0]-x)**2+(q[1]-y)**2)/576;if(d<1){const e=(.13/(d+.13))**1.5*(1-d)*(1-d);m+=e;if(q[3])b+=e}}}const k=sat((r-286)/12);m*=k;b*=k;o[0]=round(min(1,m)*255);o[1]=round(min(1,b*.45)*255);return o}
 }
 
-export function build(ctx){
+export async function build(ctx){
  const t0=performance.now(),{engine,city,height,detail=1,signs}=ctx,times={},lap=k=>{times[k]=round(performance.now()-t0)}
- const net=new Network(city,new Outline(front,4.4),new Outline(frontOld,9)),levels=new Levels(height);lap('network')
+ const net=new Network(city,new Outline(front,4.4),new Outline(frontOld,9)),levels=new Levels(height);lap('network');await breathe()
  const uP=U(8),sig=[0,1,2].map(()=>new T.Vector3()),[X0,Y0,X1,Y1]=BOX,{uPix=U(.0009),uLow=U(.0015)}=engine.shared||{},uniforms={uP,uPix,uLow,uSig:U(sig),tMap:U(null),tSign:U(signs.tex),uMapA:U(new T.Vector4(X0,Y0,1/(X1-X0),1/(Y1-Y0))),uS0:U(frame(80,-54)[0]-80)}
  const gullies=drains(net),mat=engine.material({name:'streets',tinted:false,uniforms,...VERTEX,surface:GLSL}),things=new Things(engine,detail,uniforms),pieces=new Pieces(ctx),wires=new Wires(),lights=[],group=[]
- uniforms.tMap.value=wearMap(engine.tier.tex>600?6:4,gullies);lap('map')
+ uniforms.tMap.value=wearMap(engine.tier.tex>600?6:4,gullies);lap('map');await breathe()
  const mesher=new Mesher(net,levels,null),near=new Sheet(65536),z=(x,y)=>mesher.at(x,y)
  // 1. The measured streets on a grid of one metre, with real kerbs, rails, islands and paint
  mesher.patch(near,{x0:X0,y0:Y0,step:1,nx:X1-X0,ny:Y1-Y0,fine:true,skip:olden})
  const piece=part=>mesher.patch(near,{x0:OLDEN[0],y0:OLDEN[1],step:1,nx:OLDEN[2]-OLDEN[0],ny:OLDEN[3]-OLDEN[1],fine:true,part}),even0=()=>0
- net.era(0);piece({lot:OLDLOT,from:byte(BEFORE),to:byte(TAKEN[1]),flush:even0});net.era(1);piece({from:byte(TAKEN[0])});lap('near')
+ net.era(0);await breathe();piece({lot:OLDLOT,from:byte(BEFORE),to:byte(TAKEN[1]),flush:even0});net.era(1);await breathe();piece({from:byte(TAKEN[0])});lap('near');await breathe()
  const modern=(x,y)=>x>-20&&y<-54.6&&y>-77.3?ONEWAY:BEFORE,cut=(q,test)=>q.filter(p=>test(p[0],p[1])),box=(x,y)=>x>=X0-.5&&x<=X1+.5&&y>=Y0-.5&&y<=Y1+.5
- kerbs(near,z,thin(cut(front,box),.006,1.6),{hand:1,from:(x,y)=>olden(x,y)?TAKEN[0]:BEFORE});kerbs(near,z,thin(frontOld.filter((p,i)=>[-1,0,1].some(k=>olden(...(frontOld[i+k]||p)))),.006,1.6),{hand:1,to:()=>TAKEN[1],flush:even0})
+ await breathe();kerbs(near,z,thin(cut(front,box),.006,1.6),{hand:1,from:(x,y)=>olden(x,y)?TAKEN[0]:BEFORE});kerbs(near,z,thin(frontOld.filter((p,i)=>[-1,0,1].some(k=>olden(...(frontOld[i+k]||p)))),.006,1.6),{hand:1,to:()=>TAKEN[1],flush:even0})
  kerbs(near,z,thin(cut(course,box),.006,1.6),{hand:-1});kerbs(near,z,thin(cut(south,box),.006,1.6),{hand:-1,from:modern});kerbs(near,z,thin(cut(village,box),.006,1.6),{hand:-1})
  for(const q of ISLANDS)island(near,z,q.pts,{pave:q.pave,from:ONEWAY-.02})
  // Before that the corner of Shan Kwong Road reached farther out
  {const out=thin(even(OLD_CORNER.slice(0,11),.6,1),.006,1.6),inn=OLD_CORNER.slice(11).map(([x,y])=>{let m=1e9,b;for(let i=1;i<south.length;i++){const d=dist(south[i],[x,y]);if(d<m){m=d;b=i}}const a=south[b-1],c=south[b],l=dist(a,c)||1;return [x+(c[1]-a[1])/l*.3,y-(c[0]-a[0])/l*.3]}),t=byte(ONEWAY),seen=new Map()
   kerbs(near,z,out,{hand:-1,to:()=>ONEWAY,flush:()=>0});const v=p=>{const k=round(p[0]*500)+','+round(p[1]*500);let n=seen.get(k);if(n===undefined)seen.set(k,n=near.v(p[0],p[1],z(p[0],p[1])+RISE-.003,0,0,1,2,0,FOOT,26,0,t));return n};lay([...out,...inn],1.5,(a,b,c)=>near.t(v(a),v(b),v(c)))}
  track(near,z,thin(even(TR.filter(p=>p[0]<=X1+.01&&p[1]>=Y0-1.2),1.5,0),.004,1.6),{fine:true,lift:.006});track(near,z,SI,{fine:true,lift:.001,from:P(1981),to:P(1998)});closed(near,z,SI,BEFORE,P(1981)+.08);closed(near,z,SI,P(1998)-.08,ALWAYS)
- const marks=new Marks(near,z);marks.when(ONEWAY-.02,ALWAYS,()=>today(marks,signs));earlier(marks);ironwork(marks,gullies);lap('marks')
+ const marks=new Marks(near,z);marks.when(ONEWAY-.02,ALWAYS,()=>today(marks,signs));earlier(marks);ironwork(marks,gullies);lap('marks');await breathe()
  // side channels before the garden wall, on either side of the gate, and along the lower street as far as the temple
  for(const [a,b] of [[5.2,25.7],[29.5,31.1]])channel(near,z,even([[a,0],...OLDFRONT.slice(0,10).filter(p=>p[0]>a&&p[0]<b),[b,0]].map(([x])=>{let i=1;while(i<9&&x>OLDFRONT[i][0])i++;const [u,v]=OLDFRONT[i-1],[m,n]=OLDFRONT[i];return [x,mix(v,n,(x-u)/(m-u))-.24]}),1.6,0),BEFORE,TAKEN[1])
  channel(near,z,even([[33,-48.06],[77.6,-48.93]],2,0),BEFORE,TAKEN[1])
  // 2. Farther out on coarser grids; each reaches one cell under the finer one and lies a little lower there
  const inBox=(x,y)=>x>X0+2&&x<X1-2&&y>Y0+2&&y<Y1-2,under=(b,d)=>(x,y)=>x>b[0]+.1&&x<b[2]-.1&&y>b[1]+.1&&y<b[3]-.1?d:0,mids=[],R=detail<.5?480:750
- for(const [x0,y0] of [[-200,-200],[0,-200],[-200,0],[0,0]]){const s=new Sheet(16384);mesher.patch(s,{x0,y0,step:2,nx:100,ny:100,skip:inBox,low:under(BOX,.05)});mids.push(['streets to 200 m',s])}lap('mid')
+ for(const [x0,y0] of [[-200,-200],[0,-200],[-200,0],[0,0]]){const s=new Sheet(16384);mesher.patch(s,{x0,y0,step:2,nx:100,ny:100,skip:inBox,low:under(BOX,.05)});mids.push(['streets to 200 m',s])}lap('mid');await breathe()
  mesher.lamps=lampline(net,z,things,lights,detail<.7)
  // The ring of cells just inside the finer square belongs to the tiles beside it; corner tiles leave it alone.
  const e=[-R,-200,0,200,R];for(let j=0;j<4;j++)for(let i=0;i<4;i++){
-  const ci=i===1||i===2,cj=j===1||j===2;if(ci&&cj)continue;const gx=ci||!cj?0:5,gy=cj||!ci?0:5,x0=e[i]-(i===3?gx:0),y0=e[j]-(j===3?gy:0),s=new Sheet(16384)
+  await breathe();const ci=i===1||i===2,cj=j===1||j===2;if(ci&&cj)continue;const gx=ci||!cj?0:5,gy=cj||!ci?0:5,x0=e[i]-(i===3?gx:0),y0=e[j]-(j===3?gy:0),s=new Sheet(16384)
   mesher.patch(s,{x0,y0,step:5,nx:(e[i+1]-e[i]+gx)/5,ny:(e[j+1]-e[j]+gy)/5,skip:ci?(x,y)=>abs(y)<200&&abs(x)>195:null,low:under([-200,-200,200,200],.06),flat:true});mids.push(['streets to 750 m',s])
  }lap('far')
  // 3. The rest of the tram loop, roads to the horizon and everything on piers
  const loop=[...city.tram[2]].reduce((a,v,i)=>(i&1?a[a.length-1].push(v):a.push([v]),a),[]),rest=[...city.tram[3]].reduce((a,v,i)=>(i&1?a[a.length-1].push(v):a.push([v]),a),[]),clip=q=>q.filter(p=>max(abs(p[0]),abs(p[1]))<REACH-12)
  const before=clip(loop).filter(p=>p[1]<-190),after=clip(rest).filter(p=>p[0]>575),far=new Sheet(16384),flatz=(x,y)=>z(x,y)+.03
  track(far,flatz,thin(even([...before,...TR.filter(p=>p[1]<=Y0)],3,1),.03,9),{fine:false,lift:0});track(far,flatz,thin(even([...TR.filter(p=>p[0]>=X1),...after],3,1),.03,9),{fine:false,lift:0})
- farRoads(far,city,detail<.5?1900:3100);const piers=decks(far,city,levels);lap('horizon')
- furnish(ctx,things,pieces,wires,net,z,lights);lap('things')
+ farRoads(far,city,detail<.5?1900:3100);const piers=decks(far,city,levels);lap('horizon');await breathe()
+ furnish(ctx,things,pieces,wires,net,z,lights);lap('things');await breathe()
  let tris=0;for(const [n,s] of [['streets at the hospital',near],...mids,['far roads',far]]){const m=s.mesh(n,mat,engine);if(m){tris+=m.geometry.index.count/3;group.push(m)}}
- tris+=things.build(pieces)+pieces.build(engine,things,uniforms,signs)+wires.build(engine,uniforms);lap('meshes')
+ tris+=things.build(pieces);await breathe();tris+=pieces.build(engine,things,uniforms,signs)+wires.build(engine,uniforms);lap('meshes')
  const lens=(v,g,t)=>{const s=signal(g,t);if(g===2)v.set(s===0?1:0,0,s===2||s===3&&(t*2%1)<.5?1:0);else v.set(s<2?1:0,s===1||s===3?1:0,s===2?1:0)}
  const onIsland=(x,y)=>ISLANDS.some(q=>inside(q.pts,x,y))
  return {name:'streets',tris,times,piers,lights,anchors:{tramStop:[66,-70.5,z(66,-70.5)+.1],busStop:[86,-51.2,z(86,-51.2)+.12],crossing:[30.4,-53.2,z(30.4,-53.2)],rail:[60,-60.25,z(60,-60.25)]},

@@ -3,7 +3,7 @@
 // measured in street panoramas of 2009 and 2026 and in the photographs of 1924, 1931, about 1958, 1993 and 2008.
 // Each building is a set with its own dates. All sets share a few meshes, and their index lists hold only what stands at the moment.
 import blocks from '../blocks.json'
-import {T,U,sat,mix,smooth,min,max,hypot,rng,PI} from '../engine/util.js'
+import {T,U,sat,mix,smooth,min,max,hypot,rng,PI,breathe} from '../engine/util.js'
 import {MAT} from '../engine/surface.js'
 import {ST,GL,GLASS,facadeMaterial,glassMaterial} from '../engine/facade.js'
 import {Kit,tone} from '../engine/kit.js'
@@ -1060,11 +1060,11 @@ function onTop(q,e,d,top,i){
 const FOLK=[['231234',0,.3,'amah',60,-1,2.6],['231234',0,.7,'coolie',-20,-1,2.4],['212828',3,.5,'visitor1920',90,-1,1.9],['212826',5,.4,'visitor1950',-60,2.3,3.3],['231234',0,.5,'visitor1950',100,2.5,3.35],['212830',0,.35,'visitor1950',170,2.45,3.2],['212830',0,.44,'amah',-10,2.45,3.3],
  ['212830',0,.3,'visitor2000',185,4,9],['212830',0,.37,'visitor2000',5,4,9],['212830',6,.5,'visitor2000',95,5,9],['231234',0,.35,'visitor2000',180,4.2,9],['231234',0,.62,'worker2000',10,4.2,9],['235670',1,.7,'visitor2000',70,4.7,9],['212828',3,.4,'visitor2000',120,4,9]]
 // ---- build
-export function build(ctx){
+export async function build(ctx){
  const {engine,height,detail=1,signs}=ctx,own=new Set(Object.values(RING)),RIDGE=['176830','175933','176825','176385','103409'],t0=Date.now()
  const town={ctx,height,detail,signs:lettering(signs),sets:[],lamps:[],courts:[],plans:[],all:near(Object.keys(B).filter(id=>!own.has(ring(id))&&!RIDGE.includes(id)))}
  const south=new Quarter(town,'south row',701),hill=new Quarter(town,'hill road',702),back=new Quarter(town,'back streets',703),Q=[south,hill,back]
- cornerHouse(south);pinkTower(south);southRow(south);hillRoad(hill);plots(town,back,hill);before(town,south,hill,back)
+ for(const f of [()=>cornerHouse(south),()=>pinkTower(south),()=>southRow(south),()=>hillRoad(hill),()=>plots(town,back,hill),()=>before(town,south,hill,back)]){await breathe();f()}await breathe()
  for(const [id,i,t,kind,turn,from,to] of FOLK){const e=edges(ring(id))[i],x=mix(e.a[0],e.b[0],t)+e.nx*1.7,y=mix(e.a[1],e.b[1],t)+e.ny*1.7;ctx.person?.(kind,x,y,height(x,y)+.15,{face:atan2(e.ny,e.nx)*180/PI+turn,from,to})}
  const sets=town.sets,n=sets.length,data=new Float32Array(n*4),tex=new T.DataTexture(data,n,1,T.RGBAFormat,T.FloatType),work=U(tex),group=new T.Group();tex.needsUpdate=true;group.name='neighbours';engine.scene.add(group);for(const q of Q)q.finish(engine,work,group)
  let last=NaN

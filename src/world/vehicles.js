@@ -3,7 +3,7 @@
 // so paint reflects the street in long unbroken lines. Each model has four levels of detail and is drawn instanced.
 // Traffic is computed once per period with a car-following model over a loop of 288 seconds, four signal cycles; at run time every position is
 // read back from that loop, so any moment of any year can be shown in any order.
-import {T,U,rng,sat,mix,smooth,min,max,abs,sin,cos,sqrt,hypot,floor,PI} from '../engine/util.js'
+import {T,U,rng,sat,mix,smooth,min,max,abs,sin,cos,sqrt,hypot,floor,PI,breathe} from '../engine/util.js'
 import {tone} from '../engine/kit.js'
 import {fxMaterial} from '../engine/fx.js'
 import {TRACK,LANES,KERB_TOWN,KERB_TOWN_OLD,WIDENED,KERB_COURSE,CYCLE,signal,offset} from './lanes.js'
@@ -1420,17 +1420,17 @@ function tramOf(n,p,out){
  out.kind=kind;const v=out.v;v.a=a;v.b=b;v.livery=livery;v.age=age;v.number=num;v.opt=opt;v.seed=u;v.load=.35+.6*((h*13)%101/101);return out
 }
 let TRAMP,GREENS
-export function build(ctx){
+export async function build(ctx){
  const {engine,city,height}=ctx,opts=ctx.opts||{},t0=performance.now(),tex=artwork(engine),detail=ctx.detail||1
  TRAMP={brown:lin('#4a2014'),canary:lin('#d9a92e'),green:lin('#1f4434'),white:lin('#e6e0cc'),jade:lin('#205444')};GREENS=[lin('#203f30'),0,lin('#ffffff'),lin('#e6e0cc')]
  const mover=engine.mover(),look={solid:engine.material({name:'vehicles',uniforms:{tArt:U(tex),uTall:U(800)},attributes:ATTR,vertex:SLIM+'void displace(inout vec3 p,inout vec3 n){slim(p,n);motion(p,n);}',vmain:'\n#ifdef MOVES\n{vec3 r=w.xyz-instanceMatrix[3].xyz;float c=cos(iM.w),s=sin(iM.w);movedBy=iM.xyz+r-vec3(r.x*c-r.z*s,r.y,r.x*s+r.z*c);}\n#endif\n',mover,alive:true,surface:SURFACE}),glass:fxMaterial(engine,{name:'vehicle glass',vertexShader:GLASS_VERT,fragmentShader:GLASS_FRAG})}
  // The road as the streets part has laid it; without that part, the terrain with its thin layer of asphalt.
  const road=p=>(x,y)=>ctx.level?.(x,y,p)??height(x,y)+.05
  const kinds={},pools=new Pools(engine,72),many={tram22:12,tram25:12,tram50:12,tram87:12,tram11:12,mixer:8,chair:6,handcart:6,ambulance:6,ambulance50:6}
- const kind=k=>kinds[k]||(kinds[k]=new Kind(engine,look,k,FLEET[k],many[k]||30));for(const k in FLEET)kind(k)
+ const kind=k=>kinds[k]||(kinds[k]=new Kind(engine,look,k,FLEET[k],many[k]||30));for(const k in FLEET){await breathe();kind(k)}
  const t1=performance.now(),net=network(city,road),{track}=net,sims=[],R=PI/180
  // ---- standing vehicles: those other parts asked for, and a few at the kerb by the hospital
- const still=[],place=(word,x,y,z,face,from,to,k,o={})=>{const d=dress(word,rng(k*17+5),k,max(from,.1));Object.assign(d.v,o);still.push({kind:d.kind,v:d.v,from,to,x,y,z,yaw:face*R,pitch:0,L:FLEET[d.kind][1],W:FLEET[d.kind][2],seed:d.v.seed})}
+ await breathe();const still=[],place=(word,x,y,z,face,from,to,k,o={})=>{const d=dress(word,rng(k*17+5),k,max(from,.1));Object.assign(d.v,o);still.push({kind:d.kind,v:d.v,from,to,x,y,z,yaw:face*R,pitch:0,L:FLEET[d.kind][1],W:FLEET[d.kind][2],seed:d.v.seed})}
  const kerb=(x,p=9)=>{const K=p<WIDENED?KERB_TOWN_OLD:KERB_TOWN;for(let i=1;i<K.length;i++){const a=K[i-1],b=K[i];if(x>=a[0]&&x<b[0])return mix(a[1],b[1],(x-a[0])/(b[0]-a[0]))}return -51}
  // Rickshaws wait in the gutter, not on the footway where people walk
  const gutter=c=>c.kind!=='rickshaw'||c.x<-138||c.x>246?[c]:[[c.from??-1,min(c.to??9,WIDENED)],[max(c.from??-1,WIDENED),c.to??9]].filter(([a,b])=>b>a).map(([from,to])=>{const y=kerb(c.x,from);return abs(c.y-y)<3.2?{...c,from,to,y:y-.85,z:road(max(from,.1))(c.x,y-.85),face:0}:{...c,from,to}})
@@ -1444,7 +1444,7 @@ export function build(ctx){
  if(opts.cars){still.length=0;opts.cars.forEach((c,i)=>still.push({kind:c.kind,v:{a:lin(c.a||'#7f8c93'),b:lin(c.b||'#d8d4c8'),flake:c.flake||0,seed:c.seed??(.37+i*.13)%1,plate:c.plate??i*3,number:c.number??120,opt:c.opt??128,livery:c.livery||0,load:c.load??1,age:c.age??.9},from:-9,to:99,x:c.x,y:c.y,z:c.z??road(8)(c.x,c.y),yaw:(c.face||0)*R,pitch:0,L:1,W:1,seed:c.seed??(.37+i*.13)%1,lamps:1,turn:c.turn||0,brake:c.brake||0}))}
  if(ctx.asked)ctx.asked.standing=still // people keep out of them
  // ---- slow movers of the early years keep to the kerbs; each sets off only when its whole way is free
- const town=p=>{const q=[];for(let x=-138;x<246;x+=p<WIDENED?3:4){const w=smooth(48,56,x)*(1-smooth(82,90,x));q.push([x,kerb(x,p)-1.35-1.8*w])}return new Path(q,road(p),2.2)}
+ await breathe();const town=p=>{const q=[];for(let x=-138;x<246;x+=p<WIDENED?3:4){const w=smooth(48,56,x)*(1-smooth(82,90,x));q.push([x,kerb(x,p)-1.35-1.8*w])}return new Path(q,road(p),2.2)}
  const course=new Path(offset([...KERB_COURSE].reverse().filter(q=>q[0]>-53||q[1]<-150),1.45),road(1),1.2),ways=[[town(1),course],[town(2.9),course]]
  const O={x:0,y:0,z:0,yaw:0,pitch:0,run:0,steer:0,brake:0,turn:0,lamps:0,cabin:0},pose=(P,s,wb,o)=>{const a=s-wb/2,b=s+wb/2,X=P.X,Y=P.Y,Z=P.Z,x0=P.get(X,a),y0=P.get(Y,a),z0=P.get(Z,a),x1=P.get(X,b),y1=P.get(Y,b),z1=P.get(Z,b);o.x=(x0+x1)/2;o.y=(y0+y1)/2;o.z=(z0+z1)/2;o.yaw=Math.atan2(y1-y0,x1-x0);o.pitch=Math.atan2(z1-z0,wb);let t=Math.atan2(P.get(Y,b+.8)-P.get(Y,b-.2),P.get(X,b+.8)-P.get(X,b-.2))-o.yaw;if(t>PI)t-=TAU;if(t<-PI)t+=TAU;o.steer=clamp(t*1.5,-.6,.6);o.run=s;return o}
  const along=(c,age)=>{const u=age/.5,i=min(u|0,c.S.length/2-2),f=u-i,q=f*f,w=q*f,S=c.S;return S[i*2]*(2*w-3*q+1)+S[i*2+2]*(3*q-2*w)+.5*(S[i*2+1]*(w-2*q+f)+S[i*2+3]*(w-q))}
@@ -1506,7 +1506,7 @@ export function build(ctx){
   }}
  for(const k in kinds)kinds[k].big=/^(tram|bus|dd|minibus)/.test(k);kinds.mixer.drum=true;for(const k of ['rickshaw','chair','handcart','moto'])kinds[k].shade=.6;for(const k of ['tram22','tram25','rickshaw'])kinds[k].beam=.35
  // The first period is worked out now, the others a little at a time while the page is idle, nearest first, or at the latest when they are first shown.
- let near=eraOf(opts.p??0);simulate(near);const idle=globalThis.requestIdleCallback||(f=>setTimeout(()=>{const t=performance.now();f({timeRemaining:()=>6-performance.now()+t})},50))
+ await breathe();let near=eraOf(opts.p??0);simulate(near);const idle=globalThis.requestIdleCallback||(f=>setTimeout(()=>{const t=performance.now();f({timeRemaining:()=>6-performance.now()+t})},50))
  const ahead=d=>{const [i]=ERAS.map((_,k)=>k).filter(k=>!sims[k]).sort((a,b)=>abs(a-near-.1)-abs(b-near-.1));if(i===undefined)return;const g=begun[i]||=work(i);while(!g.next().done&&d.timeRemaining()>3);idle(ahead)};idle(ahead)
  if(opts.log)console.log('[veh] models',Math.round(t1-t0),'network and traffic',Math.round(performance.now()-t1))
  return api

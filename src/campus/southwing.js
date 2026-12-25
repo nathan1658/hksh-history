@@ -1,6 +1,7 @@
 // Li Shu Fan Block (李樹芬院): the South Wing of 1956, sick rooms behind deep sun balconies with a stair tower and a planted
 // porte-cochère, and the North Wing of 1967 that carries the same line on to the temple. Around 1980 the balconies were closed in.
 // One plan serves every date: it was solved from the photographs of 1956 and 1957 and the street panoramas of 2009 and 2026.
+import {breathe} from '../engine/util.js'
 import {SOUTH} from './site.js'
 import {staging} from './central.js'
 import {MAT} from '../engine/surface.js'
@@ -785,9 +786,9 @@ function services({Kit,engine,detail}){
 }
 
 // ================================================================
-export function build(ctx){
- const {site,plant,person,car}=ctx,W=site.WHEN,span=site.span,bones=frame(ctx),form=props(ctx),brow=props(ctx,true),ajar=[],shell=skin(ctx,ajar),fit=open(ctx,ajar),shut=glazed(ctx),low=north(ctx,false),upper=north(ctx,true),stack=chimney(ctx),steelwork=crown(ctx),
-  huts=heads(ctx),awning=canvas(ctx),loft=attic(ctx),lifts=motor(ctx),block=plantblock(ctx),plant0=drums(ctx),plant1=cream(ctx),plant2=ribbed(ctx),plant3=services(ctx),age=rusty(ctx),
+export async function build(ctx){
+ const {site,plant,person,car}=ctx,W=site.WHEN,span=site.span,bones=frame(ctx),form=(await breathe(),props(ctx)),brow=(await breathe(),props(ctx,true)),ajar=[],shell=(await breathe(),skin(ctx,ajar)),fit=(await breathe(),open(ctx,ajar)),shut=(await breathe(),glazed(ctx)),low=(await breathe(),north(ctx,false)),upper=(await breathe(),north(ctx,true)),stack=(await breathe(),chimney(ctx)),steelwork=(await breathe(),crown(ctx)),
+  huts=(await breathe(),heads(ctx)),awning=(await breathe(),canvas(ctx)),loft=(await breathe(),attic(ctx)),lifts=(await breathe(),motor(ctx)),block=(await breathe(),plantblock(ctx)),plant0=(await breathe(),drums(ctx)),plant1=(await breathe(),cream(ctx)),plant2=(await breathe(),ribbed(ctx)),plant3=(await breathe(),services(ctx)),age=(await breathe(),rusty(ctx)),
   poles=[staging(ctx,'south wing staging 1967',71,[[[X0-.3,-23.6],[X0-.3,-36.2]],[[XN-.1,-11.65],[47.3,-11.65]]],35,38.6),staging(ctx,'south wing staging 1967, terrace',72,[[[X0+.35,-36.42],[XT-.3,-36.42]]],31.5,38.4,{stand:true,near:.76}),staging(ctx,'south wing staging 1988',73,[[[46.7,-18],[46.7,-27.9],[54.6,-27.9]]],38.2,42.2,{stand:true}),staging(ctx,'north wing staging 2012',74,[[[CUT+.3,NF],[XE-.1,NF]],[[XE-.1,-19],[CUT+.3,-19]]],24.75,36.1)]
  const all=[bones,form,brow,shell,fit,shut,low,upper,stack,steelwork,huts,awning,loft,lifts,block,plant0,plant1,plant2,plant3,age,...poles],[s0,s1]=W.south.in,ss=s1-s0,at=(a,b)=>[s0+ss*a,s0+ss*b],[n0,n1]=W.north.in
  const T={bones:at(0,.72),shell:at(.3,1),fit:at(.66,1.02),late:[3.019,3.03],shut:W.southGlazed.in,off:[W.southGlazed.in[0],W.southGlazed.in[0]+.1],north:W.north.in,duct:[7.062,7.08],cut:[7.3,7.44],crown:[7.45,7.58],

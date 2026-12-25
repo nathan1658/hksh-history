@@ -1,7 +1,7 @@
 // The ground of the hospital lot in every period, the pleasure garden of 1922 and what was made of it, the walls on today's street
 // line, and the street front of the 1950s. Plan positions were read from the photographs of about 1910, 1920, 1930, 1932, 1956, 1957 and
 // 1960 through their solved cameras; the road stands about 6 m below the garden, so nearly every edge here is a retaining wall.
-import {T,U,sat,mix,smooth,min,max,abs,sin,cos,PI,hypot,rng} from '../engine/util.js'
+import {T,U,sat,mix,smooth,min,max,abs,sin,cos,PI,hypot,rng,breathe} from '../engine/util.js'
 import {MAT} from '../engine/surface.js'
 import {tone} from '../engine/kit.js'
 import {LOT,OLDLOT,STRIP,OLD,RING,SLIDE,GATE,TERR22,TERR31,YARD,DECK,MODERN,TRACK,FLIGHTS,PANELS,CLEARED,LOWER22,lower22,WALK22,WELL32,VILLA,WHITE as WHITE46,STAIR22,TURN,stageAt,lotAt,garden,lawn,terrace,follow,hillside,inside,edge,ground} from './site.js'
@@ -480,13 +480,13 @@ void displace(inout vec3 p,inout vec3 n){
 const LS33=lengths(LINE33),fresh=(plans,x,y)=>{const [a,b,c]=[plans[1][1],plans[2][1],plans[3][1]];return [b===S.pave||b===S.trod||b===S.white&&(a!==S.white||inside(DRIVE33,x,y)&&!inside(FRONT33,x,y))||b===S.lawn&&(a===S.white||a===S.path),c===S.concrete&&inside(DECK,x,y)]}
 const wear=(s,m,x,y)=>{const n=(vn(x*.45+3,y*.45)-.5)*.7;if(s===2&&m===S.white)return sat(smooth(4.5,8,vOf(x,y))+n*.5);if(m[0]!=='turf')return 0;return s===2?sat(max(1-smooth(2.5,9.5,edge(MAIN,x,y)),1-smooth(1.8,5.5,abs(near(LINE33,LS33,x,y)[0])),.95-smooth(5,11,hypot(x-22,y+41)))+n):sat(1-smooth(2.5,10,edge(SOUTH56,x,y))+n)}
 const MUDLINE=u=>6.35+.3*sin(u*.62+.4)+.09*sin(u*1.55+1.) // seen from low down a livelier line looks like the teeth of a saw
-function skin({engine,detail,trees,cars}){
+async function skin({engine,detail,trees,cars}){
  const xs=[],ys=[],fine=detail>.6;for(let x=-68;x<=80;x+=fine&&x>=-36&&x<36?1:2)xs.push(x);for(let y=-56;y<=46;y+=fine&&y>=-54&&y<0?1:2)ys.push(y)
  const nx=xs.length-1,ny=ys.length-1,rings=[OLDLOT,STRIP,REAR4,SLAB4,BANK4,FACE58,FOOT,WALLFOOT,...RAMPCUT,TRENCHLINE,G((L=>[...L,...L.slice().reverse()])(Array.from({length:37},(_,i)=>[-6+i*.5,MUDLINE(-6+i*.5)]))),...HOLLOW,...HALLOW,TERR22,TERR31,LOWER22,WALKBED,CUTTING,WELL,YARD,DECK,TRENCH,TOPRUN,MODERN,HOUSE,HOUSE2,BLOCK46,MAIN,SOUTH56,YARD22,TEA,PATHA,PATHB,PATHC,PROM,WEST22,DRIVE31,YARD31,WARDYARD,WALK31,HEAD31,PATHDOOR,DRIVE33,FRONT33,WALK32,STRIP32,COURT60,
   circle(22,-28,19,24),circle(...FOUNT,4.25,28),circle(...FOUNT,5.6,20),poolRing(3,7),[[14.4,-39.3],[14.4,-24],[14.41,-24]],[[14.4,-36.4],[5,-36.4],[5,-36.41]],[[14.4,-29],[5,-29],[5,-29.01]],[[14.4,-35.7],[42.4,-35.7],[42.4,-35.71]],[[24.6,-36.15],[14.4,-36.15],[24.6,-36.16]],[[24.6,-36.15],[24.6,1.2],[24.61,1.2]],G([[-8,3.4],[40,3.4],[40,3.41]]),G([[-6,7.4],[12,7.4],[12,7.41]]),G([[-2,0],[-2,40],[-1.99,40]]),G([[6,0],[6,40],[6.01,40]])]
  // Which ring edges cross which cell.
  const cell=new Map(),low=(a,v)=>{let i=0,j=a.length-2;while(i<j){const m=i+j+1>>1;a[m]<=v?i=m:j=m-1}return i}
- for(const R of rings)for(let i=0;i<R.length;i++){const a=R[i],b=R[(i+1)%R.length];if(hypot(a[0]-b[0],a[1]-b[1])<1e-6)continue
+ for(const R of rings)for(let i=0;i<R.length;i++){await breathe();const a=R[i],b=R[(i+1)%R.length];if(hypot(a[0]-b[0],a[1]-b[1])<1e-6)continue
   const e=1e-4,i0=low(xs,min(a[0],b[0])-e),i1=low(xs,max(a[0],b[0])+e),j0=low(ys,min(a[1],b[1])-e),j1=low(ys,max(a[1],b[1])+e)
   for(let q=j0;q<=j1;q++)for(let p=i0;p<=i1;p++){let t0=0,t1=1;const d=[b[0]-a[0],b[1]-a[1]],B=[[xs[p]-e,xs[p+1]+e],[ys[q]-e,ys[q+1]+e]]
    for(let k=0;k<2;k++){if(abs(d[k])<1e-9){if(a[k]<B[k][0]||a[k]>B[k][1])t1=-1}else{const u=(B[k][0]-a[k])/d[k],v=(B[k][1]-a[k])/d[k];t0=max(t0,min(u,v));t1=min(t1,max(u,v))}}
@@ -495,12 +495,12 @@ function skin({engine,detail,trees,cars}){
  const split=(P,a,b)=>{const nx=b[1]-a[1],ny=a[0]-b[0],l=hypot(nx,ny),d=P.map(p=>((p[0]-a[0])*nx+(p[1]-a[1])*ny)/l),e=2e-4;if(d.every(v=>v>-e)||d.every(v=>v<e))return [P]
   const A=[],B=[];P.forEach((p,i)=>{const j=(i+1)%P.length,q=P[j],u=d[i],v=d[j];if(u>=-e)A.push(p);if(u<=e)B.push(p);if(u>e&&v<-e||u<-e&&v>e){const t=u/(u-v),m=[snap(p[0]+(q[0]-p[0])*t),snap(p[1]+(q[1]-p[1])*t)];A.push(m);B.push(m)}});return [A,B].filter(Q=>Q.length>2&&area(Q)>2e-4)}
  const polys=new Map()
- for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const c=j*nx+i,cut=cell.get(c),x0=xs[i],x1=xs[i+1],y0=ys[j],y1=ys[j+1];if(!cut&&!inside(OLDLOT,(x0+x1)/2,(y0+y1)/2))continue
+ for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){if(!i)await breathe();const c=j*nx+i,cut=cell.get(c),x0=xs[i],x1=xs[i+1],y0=ys[j],y1=ys[j+1];if(!cut&&!inside(OLDLOT,(x0+x1)/2,(y0+y1)/2))continue
   let P=[[[x0,y0],[x1,y0],[x1,y1],[x0,y1]]];if(cut){for(const [a,b] of cut)P=P.flatMap(p=>split(p,a,b));P=P.filter(p=>{const m=mid(p);return inside(OLDLOT,...m)})}if(P.length)polys.set(c,P)}
  // Points a hair apart become one, then vertices that lie on a neighbour's edge are added there too: the surface stays watertight.
  const grid=new Map(),weld=v=>{const i=round(v[0]*125),j=round(v[1]*125);for(let a=-1;a<2;a++)for(let b=-1;b<2;b++){const q=grid.get((i+a)*1e5+j+b);if(q&&hypot(q[0]-v[0],q[1]-v[1])<.007)return q}grid.set(i*1e5+j,v);return v}
  for(const c of cell.keys())for(const [i,j] of [[0,0],[1,0],[1,1],[0,1]])weld([xs[c%nx+i],ys[floor(c/nx)+j]]) // corners of the net come first: the uncut squares beside hold on to them
- for(const c of cell.keys()){const P=polys.get(c);if(P)polys.set(c,P.map(p=>p.map(weld).filter((v,i,a)=>v!==a[(i+1)%a.length])).filter(p=>p.length>2))}
+ for(const c of cell.keys()){await breathe();const P=polys.get(c);if(P)polys.set(c,P.map(p=>p.map(weld).filter((v,i,a)=>v!==a[(i+1)%a.length])).filter(p=>p.length>2))}
  const loose=new Map();for(const c of cell.keys()){const P=polys.get(c);if(P){const m=new Map();for(const p of P)for(const v of p)m.set(v[0]+','+v[1],v);loose.set(c,[...m.values()])}}
  const put={pos:[],uv:[],n:[[],[],[],[],[]],t:[[],[],[],[],[]],h:[],o:[],idx:[]},edges=new Map()
  const tn=(m,f)=>{const t=tone(m[1]),q=Math.sqrt(f);return [min(255,t[0]*q),min(255,t[1]*q),min(255,t[2]*q),MAT[m[0]]|(KIND.get(m)||0)<<6]}
@@ -510,7 +510,7 @@ function skin({engine,detail,trees,cars}){
  let count=0
  const add=(x,y,H,N,C,uv,W)=>{put.pos.push(x,H[0],-y);put.uv.push(...(uv||[x,y]));put.h.push(H[1],H[2],H[3],H[4]);put.o.push(...orders(x,y));for(let s=0;s<5;s++){put.n[s].push(N[s][0]*127,N[s][2]*127,-N[s][1]*127,W&&s?W[s-1]*127:0);put.t[s].push(...C[s])}return count++}
  const e=.35,slope=(z,x,y)=>{const a=(z(x-e,y)-z(x+e,y))/(2*e),b=(z(x,y-e)-z(x,y+e))/(2*e),l=hypot(a,b,1);return [a/l,b/l,1/l]}
- for(const [c,P] of polys){
+ for(const [c,P] of polys){await breathe();
   const near=[c,c-1,c+1,c-nx,c+nx].filter(q=>loose.has(q)),busy=near.length>0,pts=near.flatMap(q=>loose.get(q))
   for(let p of P){
    const [cx,cy]=mid(p),plans=PLAN.map(f=>f(cx,cy)),laid=fresh(plans,cx,cy),bare=(i,x,y)=>laid[i]?1:wear(i+2,plans[i+2][1],x,y),bareMid=[!laid[0]&&plans[2][1]===S.white?+(vOf(cx,cy)>MUDLINE(uOf(cx,cy))):bare(0,cx,cy),bare(1,cx,cy)]
@@ -523,15 +523,15 @@ function skin({engine,detail,trees,cars}){
    for(let i=0;i<n;i++){const a=p[i],b=p[(i+1)%n],ka=a[0]+','+a[1],kb=b[0]+','+b[1],key=ka<kb?ka+'|'+kb:kb+'|'+ka,o=edges.get(key);o?o.push([a,b,plans]):edges.set(key,[[a,b,plans]])}
   }}
  // Where the pit of today's plan has a step, its upper edge has crumbled and lies in a heap at the foot: the same for the skin and for the faces between.
- const crumb=(i,d)=>put.o[i*4+3]=(128+64*max(-1.9,min(1.9,d)))/255,stood=new Map(),post=(x,y)=>round(x*200)+','+round(y*200);for(let i=0;i<count;i++){const x=put.pos[i*3],y=-put.pos[i*3+2],q=post(x,y),z=put.h[i*4+3],soil=(put.t[4][i*4+3]&63)===MAT.ground;let e=stood.get(q);if(!e)stood.set(q,e=[z,z,soil,soil]);if(z<e[0]){e[0]=z;e[2]=soil}if(z>e[1]){e[1]=z;e[3]=soil}}
+ await breathe();const crumb=(i,d)=>put.o[i*4+3]=(128+64*max(-1.9,min(1.9,d)))/255,stood=new Map(),post=(x,y)=>round(x*200)+','+round(y*200);for(let i=0;i<count;i++){const x=put.pos[i*3],y=-put.pos[i*3+2],q=post(x,y),z=put.h[i*4+3],soil=(put.t[4][i*4+3]&63)===MAT.ground;let e=stood.get(q);if(!e)stood.set(q,e=[z,z,soil,soil]);if(z<e[0]){e[0]=z;e[2]=soil}if(z>e[1]){e[1]=z;e[3]=soil}}
  const worn4=(x,y,z)=>{const e=stood.get(post(x,y));if(!e)return 0;const h=e[1]-e[0],k=smooth(.5,1.7,h);return k<=0?0:z>e[1]-.2?(e[3]?-k*(.04+.62*vn(x*.46,y*.46)+.2*vn(x*1.7,y*1.7)):0):z<e[0]+.2&&e[2]?k*min(.36*h,.10+1.15*vn(x*.31+5,y*.31)**1.5+.12*vn(x*1.9,y*1.9)):0}
- for(let i=0;i<count;i++)crumb(i,worn4(put.pos[i*3],-put.pos[i*3+2],put.h[i*4+3]))
+ for(let i=0;i<count;i++){if(!(i&255))await breathe();crumb(i,worn4(put.pos[i*3],-put.pos[i*3+2],put.h[i*4+3]))}
  // Earth faces wherever two neighbours differ in level in any period, and a skirt under the lot line; a low step keeps the colour
  // of the surface that ends there.
  const brown=S.earth,close=(a,b)=>hypot(a[0]-b[0],a[1]-b[1])<.02,open=[...edges.values()].filter(([e,f])=>!f&&edge(OLDLOT,(e[0][0]+e[1][0])/2,(e[0][1]+e[1][1])/2)>=.004)
  // Edges left alone by a sliver that was dropped find their partner here.
  for(let i=0;i<open.length;i++)if(open[i].length===1)for(let j=i+1;j<open.length;j++){const [a,b]=open[i][0],[c,d]=open[j][0];if(open[j].length===1&&close(a,d)&&close(b,c)){open[i].push([d,c,open[j][0][2]]);open[j].push(null);break}}
- for(const [,E] of edges){if(E[1]===null)continue
+ for(const [,E] of edges){await breathe();if(E[1]===null)continue
   if(E.length>2){let far=-1,two;E.forEach((e,i)=>E.slice(0,i).forEach(f=>{const g=max(...PLAN.map((_,s)=>abs(e[2][s][0](...e[0])-f[2][s][0](...f[0]))));if(g>far){far=g;two=[f,e]}}));E.splice(0,2,...two)} // slivers folded onto an edge: the step lies between the two that differ most
   const [a,b,P]=E[0],Q=E[1]?.[2],[a2,b2]=E[1]?.[0]===b||!E[1]?[a,b]:close(E[1][0],a)?E[1]:[a,b];let k=0,own=0,za,zb,ya,yb
   if(Q){za=P.map(q=>q[0](...a));zb=P.map(q=>q[0](...b));ya=Q.map(q=>q[0](...a2));yb=Q.map(q=>q[0](...b2));k=max(...za.map((v,i)=>max(abs(v-ya[i]),abs(zb[i]-yb[i]))),a2===a?0:1)}
@@ -541,7 +541,7 @@ function skin({engine,detail,trees,cars}){
   const Ca=C(...a),Cb=C(...b),o=k>.5?.013:.004,lap=(p,w)=>[p[0]+d[0]*w,p[1]+d[1]*w],under=(p,q)=>[1,2,3,4].map(s=>min(1,max(0,q[s]-p[s])/16)),q=[add(...lap(a2,-o),ya,N,Ca,[u,ya[0]],under(ya,za)),add(...lap(b2,o),yb,N,Cb,[u+l,yb[0]],under(yb,zb)),add(...lap(b,o),zb,N,Cb,[u+l,zb[0]],under(zb,yb)),add(...lap(a,-o),za,N,Ca,[u,za[0]],under(za,ya))]; // neighbours overlap a little, so no light comes through their joints
   [[a2,ya],[b2,yb],[b,zb],[a,za]].forEach(([p,v],i)=>crumb(q[i],worn4(...p,v[4])))
   put.idx.push(q[0],q[1],q[2],q[0],q[2],q[3])}
- const g=new T.BufferGeometry(),set=(k,A,n,norm)=>g.setAttribute(k,new T.BufferAttribute(A,n,norm)),bytes=(K,a)=>{const b=new K(a.length);for(let i=0;i<b.length;i++)b[i]=round(a[i]);return b},i8=a=>bytes(Int8Array,a),u8=a=>bytes(Uint8Array,a)
+ await breathe();const g=new T.BufferGeometry(),set=(k,A,n,norm)=>g.setAttribute(k,new T.BufferAttribute(A,n,norm)),bytes=(K,a)=>{const b=new K(a.length);for(let i=0;i<b.length;i++)b[i]=round(a[i]);return b},i8=a=>bytes(Int8Array,a),u8=a=>bytes(Uint8Array,a)
  set('position',new Float32Array(put.pos),3);set('uv',new Float32Array(put.uv),2);set('aH',new Float32Array(put.h),4);set('aOrd',u8(put.o.map(v=>sat(v)*255)),4,true)
  ;['normal','aN1','aN2','aN3','aN4'].forEach((k,s)=>set(k,i8(put.n[s]),4,true));['aTint','aT1','aT2','aT3','aT4'].forEach((k,s)=>set(k,u8(put.t[s]),4,true))
  g.setIndex(new T.BufferAttribute(new Uint32Array(put.idx),1));g.boundingSphere=new T.Sphere(new T.Vector3(5,9,2),96);g.boundingBox=new T.Box3(new T.Vector3(-70,-2,-48),new T.Vector3(82,28,56))
@@ -1671,12 +1671,12 @@ const RAMPS={
  hill:[[2.54,0],[2.66,.485],[3.64,.485],[3.74,1]],
  boulders:[[2.6,0],[2.78,1],[3.17,1],[3.25,0]]
 }
-export function build(ctx){
+export async function build(ctx){
  const {engine,Kit,signs,detail}=ctx,trees=[],cars=[];planting({...ctx,plant:(...a)=>{trees.push(a);ctx.plant(...a)},car:(...a)=>{cars.push(a);ctx.car(...a)}})
- const skinned=skin({engine,detail,trees,cars})
- const mk=(name,seed,fn,painted=null)=>{const k=new Kit({name,seed,detail,birth:()=>.5,painted});fn(k,signs);return k.build(engine,SPREAD)}
- const B={walls:mk('old walls',11,oldWalls),fill:mk('walls of the filling',21,fillWalls,[1927]),newWall:mk('wall of 1950',22,newWall,[1952.5,1972]),garden22:mk('garden 1922',12,garden22,[1919,1933,1951]),notice:mk('notice 1922',22,notice22),garden31:mk('garden 1931',13,garden31,[1929,1951]),yard:mk('yard 1932',14,yardWalls,[1931.8,1955]),yardFinish:mk('yard paths',15,yardFinish,[1932,1951]),works32:mk('yard 1932 earth',32,works32,[1932]),
-  front:mk('front 1956',16,frontStructure,[1956,1966,1977]),finish:mk('front finish',17,frontFinish,[1956,1966,1977]),later:mk('front later',18,later,[1967,1977]),hill:mk('hill walls',19,hillWalls,[1956,1994]),boulders:mk('boulders',20,boulders),pit:mk('pit of 1988',88,pit88)},names=Object.keys(B)
+ const skinned=await skin({engine,detail,trees,cars})
+ const mk=async(name,seed,fn,painted=null)=>{await breathe();const k=new Kit({name,seed,detail,birth:()=>.5,painted});fn(k,signs);await breathe();return k.build(engine,SPREAD)}
+ const B={walls:await mk('old walls',11,oldWalls),fill:await mk('walls of the filling',21,fillWalls,[1927]),newWall:await mk('wall of 1950',22,newWall,[1952.5,1972]),garden22:await mk('garden 1922',12,garden22,[1919,1933,1951]),notice:await mk('notice 1922',22,notice22),garden31:await mk('garden 1931',13,garden31,[1929,1951]),yard:await mk('yard 1932',14,yardWalls,[1931.8,1955]),yardFinish:await mk('yard paths',15,yardFinish,[1932,1951]),works32:await mk('yard 1932 earth',32,works32,[1932]),
+  front:await mk('front 1956',16,frontStructure,[1956,1966,1977]),finish:await mk('front finish',17,frontFinish,[1956,1966,1977]),later:await mk('front later',18,later,[1967,1977]),hill:await mk('hill walls',19,hillWalls,[1956,1994]),boulders:await mk('boulders',20,boulders),pit:await mk('pit of 1988',88,pit88)},names=Object.keys(B)
  // The globes of the forecourt and the older lanterns are out by day and while the town is dark. The lanterns have pale glass and a warm flame.
  const bulbs={value:{x:0,y:0,z:0}},gas={value:{x:0,y:0,z:0}};for(const n of names)B[n].group.traverse(o=>{if(o.material?.uniforms)o.material.uniforms.uEmit=n==='garden22'||n==='yardFinish'?gas:bulbs})
  let last=NaN

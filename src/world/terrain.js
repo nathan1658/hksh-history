@@ -3,7 +3,7 @@
 //  - What grows or is built on it is painted from four dated maps (1922, 1950, 1980, 2022) that are drawn on the graphics card at start-up.
 //  - Woods beyond the planted trees are a shell over the hillside in which every pixel looks for the crown it hits.
 //  - The harbour has the shoreline of the year: Praya East, Causeway Bay, Wan Chai North and Central fill up one after the other.
-import {T,Pass,target,U,rng,sat,mix,smooth,min,max,hypot} from '../engine/util.js'
+import {T,Pass,target,U,rng,sat,mix,smooth,min,max,hypot,breathe} from '../engine/util.js'
 import {COMMON} from '../engine/glsl.js'
 import {Kit} from '../engine/kit.js'
 import blocks from '../blocks.json'
@@ -1018,19 +1018,19 @@ function hemMeshes({height}){
 }
 // Far street lamps against today's: a few dim gas lamps first, full strength from the 1980s
 const lampShare=y=>table([[1922,.04],[1932,.10],[1956,.25],[1985,1]],y)
-export function build(ctx){
+export async function build(ctx){
  const t0=performance.now(),{engine,city,ground,detail=1}=ctx,tier=engine.tier,times={},lap=k=>{times[k]=round(performance.now()-t0)}
- spur(ground);const roads=roadField(ground),H=surfaceLevel(ctx,roads),h=lattice(H);lap('lattice')
+ spur(ground);const roads=roadField(ground),H=surfaceLevel(ctx,roads),h=lattice(H);lap('lattice');await breathe()
  // The hospital's lot is a hole in the ground: the estate draws what lies inside. The hole has the size of the old garden, which reached
  // farther into the street; since 1952 the paving covers that strip.
  const holes=ears(OLDLOT),small=(r,x,y)=>r<110&&edge(OLDLOT,x,y)<4?2.9:x>610&&x<970&&y>-420&&y<-150?10:LEG(r)
- const on=refine(h,tolerance(detail),small);lap('refine')
- const mesh=landMesh(h,on,H,holes);skirt(mesh,OLDLOT,2.4);const land=finish(mesh,treeHeights(ctx));lap('mesh')
+ const on=refine(h,tolerance(detail),small);lap('refine');await breathe()
+ const mesh=landMesh(h,on,H,holes);skirt(mesh,OLDLOT,2.4);const land=finish(mesh,treeHeights(ctx));lap('mesh');await breathe()
  // what grows below the trees, and where
  const tex=tier.tex>=1024?1024:512,flat=[...Object.values(blocks.blocks).map(b=>b[4]),...city.buildings.filter(b=>abs(b.ring[0]-20)<360&&abs(b.ring[1]-100)<360).map(b=>flatRing(b.ring)),...Object.values(RING)].filter(Boolean),strip=(L,w)=>{const a=L[0],b=L.at(-1),l=hypot(b[0]-a[0],b[1]-a[1])||1,x=(b[0]-a[0])/l*w,y=(b[1]-a[1])/l*w;return [[a[0]-x+y,a[1]-y-x],[b[0]+x+y,b[1]+y-x],[b[0]+x-y,b[1]+y+x],[a[0]-x-y,a[1]-y+x]]}
- let beds;const grown=grow({city,ground,roads,rings:flat,inside,edge,size:tex,detail,planted:H=>[...(beds=gardens(H)).plants,...seedlings(H)],kept:(x,y)=>abs(x)<90&&abs(y)<60&&(inside(LOT,x,y)||inside(OLDLOT,x,y)||edge(LOT,x,y)<(x>78&&y>-44&&y<9?.3:1.5)),
+ let beds;await breathe();const grown=grow({city,ground,roads,rings:flat,inside,edge,size:tex,detail,planted:H=>[...(beds=gardens(H)).plants,...seedlings(H)],kept:(x,y)=>abs(x)<90&&abs(y)<60&&(inside(LOT,x,y)||inside(OLDLOT,x,y)||edge(LOT,x,y)<(x>78&&y>-44&&y<9?.3:1.5)),
   out:[[1945,1967,PLOTS],[2005,9999,PANELS],[2005,9999,CLEARED],[1994,9999,SPRAYED],[1953.5,1971,PLASTERED],[1925.45,1931,SCAR],...FLIGHTS.map(l=>[2009,9999,strip(l,1.9)]),...TRACK.slice(1).map((q,i)=>[2009,9999,strip([TRACK[i],q],1.4)])]});lap('growth')
- const maps=bake(ctx,tex,grown.map);lap('bake')
+ const maps=bake(ctx,tex,grown.map);lap('bake');await breathe()
  // ---- materials
  const u={tMap:U(maps.maps),tTile:U(maps.tiles),tRise:U(maps.rise),uCover:U(new T.Vector4(0,0,0,1)),uShore:U(new T.Vector4(0,0,0,1)),uEra:U(new T.Vector4()),uChunam:U(new T.Vector2()),uYears:U(new T.Vector3()),uHill:U(new T.Vector4()),uLampCol:U(new T.Vector3(1,.7,.4)),uTree:U(new T.Vector4(0,0,0,1)),uTex:U(maps.size),uLow:U(new T.Vector4()),
   tSky:U(engine.atmo.skyRT.texture),tDome:U(engine.clouds.domeRT.texture),uNightSky:engine.probe.night}
@@ -1044,32 +1044,32 @@ export function build(ctx){
   g.boundingSphere=new T.Sphere(new T.Vector3((lo[0]+hi[0])/2,(lo[1]+hi[1])/2+lift/2,(lo[2]+hi[2])/2),hypot(hi[0]-lo[0],hi[1]-lo[1]+lift,hi[2]-lo[2])/2+lift)
   const m=new T.Mesh(g,mat.main);m.name=name;m.renderOrder=order;engine.add(m,mat,{cast:false,parent:group});return m}
  let tris=0
- for(let k=0;k<TILES;k++){
+ for(let k=0;k<TILES;k++){await breathe();
   const I=land.I.subarray(land.runs[k]*3,land.runs[k+1]*3);if(!I.length)continue;part(I,landMat,'land '+k,3,50);tris+=I.length/3
   const w=[];for(let t=0;t<I.length;t+=3){let tall=0,near=1e9,out=0;for(let e=0;e<3;e++){const i=I[t+e];tall=max(tall,land.trees[i*4],land.trees[i*4+1],land.trees[i*4+2],land.trees[i*4+3]);const d=hypot(land.P[i*3]-WOOD[0],land.P[i*3+2]+WOOD[1]);near=min(near,d);out=max(out,d)}if(tall&&near<SHELL&&out>248)w.push(I[t],I[t+1],I[t+2])}
   if(w.length){part(new Uint32Array(w),crownMat,'crowns '+k,2,26);tris+=w.length/3}
  }
  const sea=new T.Mesh(seaMesh(),seaMat.main);sea.name='sea';sea.renderOrder=4;sea.frustumCulled=false;engine.add(sea,seaMat,{cast:false,parent:group});tris+=sea.geometry.index.count/3
- lap('parts')
+ lap('parts');await breathe()
  // ---- a coarse twin a little below the ground: it throws the hills' shadows and stands in for the land in mirrors.
  // It must nowhere come above the ground, or dark patches lie on the grass that nothing explains
  const drop=(x,y)=>{const r=hypot(x,y);return r<360?1.25:r<1700?1.25+(r-360)*.0034:5.8},far=(i,j)=>h(i,j)-drop((i-HALFN)*2,(j-HALFN)*2)
  const rough=finish(landMesh(far,refine(h,r=>r<360?.9:r<1700?.9+(r-360)*.0042:6.5+(r-1700)*.004,r=>r<360?32:r<1500?128:1e9),H,holes,4600)),cg=new T.BufferGeometry()
- cg.setAttribute('position',at(rough.P,3));cg.setAttribute('normal',at(rough.N,4,true));cg.setAttribute('uv',flag(rough.n,(o,k)=>{o[k+1]=255}));cg.setIndex(at(rough.I,1));cg.computeBoundingSphere()
+ await breathe();cg.setAttribute('position',at(rough.P,3));cg.setAttribute('normal',at(rough.N,4,true));cg.setAttribute('uv',flag(rough.n,(o,k)=>{o[k+1]=255}));cg.setIndex(at(rough.I,1));cg.computeBoundingSphere()
  // Hills behind the shadow camera are flattened onto its near plane, or they would throw no shadow at sunrise and sunset
  const caster=engine.material({name:'land-shadow',tinted:false,surface:'void surface(inout Surf s){}',vmain:'float zv=(viewMatrix*w).z;if(zv>-1.)w.xyz-=vec3(viewMatrix[0].z,viewMatrix[1].z,viewMatrix[2].z)*(zv+1.);'})
  const shade=new T.Mesh(cg,caster.main);shade.name='land shadow';shade.frustumCulled=false;engine.add(shade,caster,{parent:group});shade.visible=false;shade.userData.proxyOnly=true
  const mirror=new T.Mesh(cg,landMat.main);mirror.name='land in mirrors';engine.add(mirror,landMat,{cast:false,probe:true,parent:group});mirror.layers.set(1)
- const sea2=new T.Mesh(sea.geometry,seaMat.main);sea2.name='sea in mirrors';engine.add(sea2,seaMat,{cast:false,probe:true,parent:group});sea2.layers.set(1);times.coarse=rough.I.length/3;lap('caster')
+ const sea2=new T.Mesh(sea.geometry,seaMat.main);sea2.name='sea in mirrors';engine.add(sea2,seaMat,{cast:false,probe:true,parent:group});sea2.layers.set(1);times.coarse=rough.I.length/3;lap('caster');await breathe()
  // ---- walls
  const near=[...Object.values(blocks.blocks).map(b=>b[4]),...city.buildings.map(b=>b.ring)].filter(r=>r&&hypot(r[0][0],r[0][1])<330).map(r=>({r,x0:min(...r.map(p=>p[0])),x1:max(...r.map(p=>p[0])),y0:min(...r.map(p=>p[1])),y1:max(...r.map(p=>p[1]))}))
  const runs=wallRuns(ctx,(x,y)=>near.some(b=>x>b.x0&&x<b.x1&&y>b.y0&&y<b.y1&&inside(b.r,x,y))),W=walls(ctx,runs),built=[];for(const k in W.kits){const b=W.kits[k].build(engine,{assembled:false,probe:false,parent:group}),late=k==='late';tris+=b.tris;built.push([b.group,late?1977:k.startsWith('new upper')?1964:k.startsWith('new')?1950:0,k.endsWith('until')?1977:3000])}
  if(W.strips.length){const m=new T.Mesh(patches(W.strips),landMat.main);engine.add(m,landMat,{cast:false,parent:group});tris+=W.strips.length*2}
  const seam=hemMeshes(ctx).map(g=>{const m=new T.Mesh(g,landMat.main);m.name='turf over the lot line';engine.add(m,landMat,{cast:false,parent:group});tris+=g.index.count/3;return m})
- const [works,graves,channels,rim,zigzag]=slopeWorks(ctx).map((k,i)=>k.build(engine,{probe:false,assembled:i!==1,parent:group}));tris+=works.tris+graves.tris+channels.tris+rim.tris+zigzag.tris
- lap('walls')
+ await breathe();const [works,graves,channels,rim,zigzag]=slopeWorks(ctx).map((k,i)=>k.build(engine,{probe:false,assembled:i!==1,parent:group}));tris+=works.tris+graves.tris+channels.tris+rim.tris+zigzag.tris
+ lap('walls');await breathe()
  const garden=beds.kit.build(engine,{probe:false,cast:false,parent:group}),steps=new T.Mesh(patches(beds.quads),landMat.main),lowly=new Low(ctx,grown,u,group);steps.name='garden terraces';engine.add(steps,landMat,{cast:false,parent:group});tris+=garden.tris+beds.quads.length*2;lap('low growth')
- const fleet=boats(engine,group),level=heightMap(ctx);tris+=fleet.tris;lap('boats')
+ const fleet=boats(engine,group),level=heightMap(ctx);tris+=fleet.tris;lap('boats');await breathe()
  // The landslide follows the phase; the film may take it over until the phase moves on (as in the part that builds the mud itself)
  const FLOW=SLIDE.slice(1).reduce((n,q,i)=>n+hypot(q[0]-SLIDE[i][0],q[1]-SLIDE[i][1]),9);let slip=null,was=NaN
  function update(s){

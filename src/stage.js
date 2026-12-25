@@ -1,7 +1,7 @@
 // The set: one engine, every part of the world, and the light for any hour of any year.
 // The interactive view and the documentary both draw from it.
 import {solar,compass,defaults} from './engine/engine.js'
-import {T,S,rng,mix,smooth,max} from './engine/util.js'
+import {T,S,rng,mix,smooth,max,breathe} from './engine/util.js'
 import {Kit} from './engine/kit.js'
 import {Rain} from './engine/fx.js'
 import * as site from './campus/site.js'
@@ -36,7 +36,6 @@ export const darkness=sun=>1-smooth(-.13,.035,sun.y)
 
 // How much light the town throws into the night sky, by phase.
 const CITY=steps([[0,.1],[2,.18],[2.7,.26],[3.2,.5],[4,.85],[5,1]])
-const breathe=()=>new Promise(r=>setTimeout(r))
 // Once a finished shape is on the graphics card, the copy in ordinary memory (some 300 MB in all) is let go. Shapes that change were already changed before they were sent.
 function sent(){if(this.version===0)this.array=null}
 // Sizes are measured first, for the simpler shadow shapes too: they can share the numbers that are about to go.

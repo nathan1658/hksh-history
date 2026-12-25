@@ -2,7 +2,7 @@
 // that face the camera, the corner of a street that lies in the picture, and in a shadow map nothing finer than its texels.
 // The triangles are put in order once: wide ones first, then by the way they face, then by place. A pass draws runs of that
 // order, all runs of a shape with one call where the browser can.
-import {T,max,min,abs,floor,sqrt} from './util.js'
+import {T,max,min,abs,floor,sqrt,breathe} from './util.js'
 const WIDE=[1.5,.5,.25,.12,.05],LEAST=150,CELL=800,DENSE=.06 // widths in metres that part the classes; triangles worth cutting; triangles for one place; share of a surface
 const ONE=new T.Matrix4(),NONE=new T.Sphere(new T.Vector3(),-1e9)
 // Shapes that move in their shader: how far they may go down and up from where they are stored, whether their walls keep facing the same
@@ -134,11 +134,10 @@ export class Patches{
    // Meshes over the same corners in the same colours are drawn as one, each part of it while its own mesh would be seen
    const k=grown.has(o)||o.userData.stands?'own'+name(o):[name(o.material),name(o.parent),o.renderOrder,o.layers.mask,...Object.values(g.attributes).map(name)].join();if(groups.has(k))groups.get(k).push(o);else groups.set(k,[o])})
   // Lamps, rails and cars; plants and people have shapes that only their own shaders can read
-  const order=new Map(),wide=g=>{let q=order.get(g);if(q===undefined){q=g.index?.array&&g.attributes.aTint&&g.attributes.position?.array?byWidth(g):null;order.set(g,q)}return q}
+  await breathe();const order=new Map(),wide=g=>{let q=order.get(g);if(q===undefined){q=g.index?.array&&g.attributes.aTint&&g.attributes.position?.array?byWidth(g):null;order.set(g,q)}return q}
   e.scene.traverse(o=>{if(!o.isInstancedMesh&&!o.userData.size||o.userData.cut)return;o.userData.cut=true;const t=twin.get(o),q=wide(o.geometry);if(q&&o.frustumCulled)this.herds.push(new Herd(o,o,q,false));if(t)this.shades.push(new Herd(t,o,t.geometry===o.geometry?q:wide(t.geometry),true))})
   const shape=(g,set)=>{let q=of.get(g);if(q===undefined){q=g.index.count/3>=LEAST?new Shape(g,[{I:g.index.array,...set}],g.index.array.BYTES_PER_ELEMENT):null;if(q){g.index.array.set(q.index);q.index=null}of.set(g,q)}return q}
-  let t0=performance.now();for(const l of groups.values()){
-   if(performance.now()-t0>40){await new Promise(r=>setTimeout(r));t0=performance.now()}
+  for(const l of groups.values()){await breathe()
    let o=l[0],g=o.geometry,q,t=twin.get(o);const n=l.reduce((a,m)=>a+m.geometry.index.count/3,0);if(n<LEAST&&l.length<2)continue
    if(l.length>1||o.userData.stands){
     if(l.length>1&&new Set(l.map(m=>m.geometry)).size<l.length)continue

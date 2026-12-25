@@ -1,7 +1,7 @@
 // Central Block (中院), opened on 18 May 1932: wards behind deep verandahs that follow the garden and turn at the street,
 // a plain gable end, and the main entrance under the balconies on the garden side. Plan and heights were solved from
 // the photographs of 1956 and 1957 together with street panoramas of 2009 and 2026, so old and new views share one geometry.
-import {mix,sat} from '../engine/util.js'
+import {mix,sat,breathe} from '../engine/util.js'
 import {MAT} from '../engine/surface.js'
 import * as FX from './fittings.js'
 import * as RT from './rooftop.js'
@@ -649,7 +649,7 @@ function dark({Kit,engine,detail},up){
 }
 
 // ================================================================ what the years did to the garden side, as the photograph of 1956 shows it
-function aged({Kit,engine,detail}){
+async function aged({Kit,engine,detail}){
  const k=new Kit({name:'central weathering',seed:39,detail,style:'grow'})
  // Damp has settled on the undersides of the ledges: a thin uneven skin along the garden side, thickest under the roof storey, where the lip is black as well.
  // rows: [out, up, how dark], from below upwards
@@ -657,7 +657,7 @@ function aged({Kit,engine,detail}){
  const damp=(z,rows,b,k0)=>{const o=rows.map(([d])=>shift(GP,d));let u=0;for(let s=0;s<GP.length-1;s++){const L=hypot(GP[s+1][0]-GP[s][0],GP[s+1][1]-GP[s][1]),n=max(1,round(L/1.05)),f=(x,j)=>1-min(.9,rows[j][2]*k0*(.45+1.1*drift(x*1.3+j*.21+z)*(.55+.45*drift(x*4.1+z*3))))
   for(let i=0;i<n;i++)k.piece({birth:b+.03*i/n+.02*s,style:'show'},()=>{const q=(j,t)=>[0,1].map(e=>mix(o[j][s][e],o[j][s+1][e],t)),t0=i/n,t1=(i+1)/n;for(let j=0;j<rows.length-1;j++){const b=k.solid,v=b.n,x0=u+L*t0,x1=u+L*t1;k.use('limewash','#dad5c9',()=>k.face([[...q(j,t0),z+rows[j][1]],[...q(j,t1),z+rows[j][1]],[...q(j+1,t1),z+rows[j+1][1]],[...q(j+1,t0),z+rows[j+1][1]]],{uv:[[x0,j*.06],[x1,j*.06],[x1,j*.06+.06],[x0,j*.06+.06]]}))
    ;[f(x0,j),f(x1,j),f(x1,j+1),f(x0,j+1)].forEach((g,m)=>{for(let e=0;e<3;e++)b.tint[(v+m)*4+e]*=Math.sqrt(g)})}});u+=L}}
- ;[...E,LEDGE].forEach((e,j)=>{damp(e,UNDER,.05+.06*j,j===4?1.15:.85);damp(e,LIP,.08+.06*j,j===4?1.1:.5)})
+ for(const [j,e] of [...E,LEDGE].entries()){await breathe();damp(e,UNDER,.05+.06*j,j===4?1.15:.85);damp(e,LIP,.08+.06*j,j===4?1.1:.5)}
  // rain has drawn runs down the foot of the roof storey: grey under the string course, uneven streaks from there to the ledge, growth along its edge
  for(const [n,[a,b,x0,x1]] of [[P[1],P[2],0,1.4],[P[2],P[3],ROUND+.02,16.61],[P[3],P[4],-.01,8.34]].entries())run(k,a,b,()=>{const S=n===1?SLOTS:[],X=[x0,x1,...S.flatMap(o=>[o.x,o.x+o.w])],Z=[26.7,26.88,SLOTS[0].z,SLOTS[0].z+SLOTS[0].h,27.36,27.5,27.63]
   for(let x=x0+.2,i=0;x<x1-.1;x+=.13+.4*odd(i*1.7+n*31),i++)if(!X.some(q=>abs(q-x)<.05))X.push(x);X.sort((p,q)=>p-q)
@@ -666,7 +666,7 @@ function aged({Kit,engine,detail}){
    const q=k.solid,v=q.n;k.use('limewash','#dcd9cf',()=>k.face([[X[i],-.008,Z[j]],[X[i+1],-.008,Z[j]],[X[i+1],-.008,Z[j+1]],[X[i],-.008,Z[j+1]]]));[f(i,Z[j]),f(i+1,Z[j]),f(i+1,Z[j+1]),f(i,Z[j+1])].forEach((g,m)=>{for(let e=0;e<3;e++)q.tint[(v+m)*4+e]*=Math.sqrt(g)})}})})
  // dry stems cling to that wall, forked and never quite upright
  run(k,P[2],P[3],()=>k.piece({birth:.7},()=>k.fine(()=>k.use('flat','#8b8475',()=>{for(let i=0;i<64;i++){let x=1.5+i*.235+.2*odd(i+9),z=27.62,w=.005+.004*odd(i+37);const n=2+Math.floor(4*odd(i+2)),d=.16*(odd(i+77)-.5);for(let j=0;j<n;j++){const u=x+d+.12*(odd(i*7+j)-.5),v=z-.1-.1*odd(i*3+j);if(v<26.86)break;k.face([[u-w*.8,-.02,v],[u+w*.8,-.02,v],[x+w,-.02,z],[x-w,-.02,z]]);x=u;z=v;w*=.85}}}),.5)))
- bush(k,E[2])
+ await breathe();bush(k,E[2]);await breathe();
  return k.build(engine,{probe:false})
 }
 
@@ -968,9 +968,9 @@ function wartime({Kit,engine,detail}){
 const tape=(k,x0,z0,x1,z1,y)=>{const L=hypot(x1-x0,z1-z0),c=(z1-z0)/L*.018,s=(x1-x0)/L*.018,q=[[x0+c,y,z0-s],[x1+c,y,z1-s],[x1-c,y,z1+s],[x0-c,y,z0+s]];k.face(q)}
 
 // ================================================================
-export function build(ctx){
- const {site,plant,person}=ctx,W=site.WHEN,bones=structure(ctx),shell=envelope(ctx),fit=fittings(ctx),porch=entrance(ctx),gate=lattice(ctx),glass=glazing(ctx),cool=coolers(ctx),wing=rightWing(ctx),war=wartime(ctx),age=aged(ctx),
-  loft=fittings(ctx,true),first=roof32(ctx),added=raised(ctx),crest=crest50(ctx),white=lights57(ctx),ink=dark(ctx),ink2=dark(ctx,true),stack=flue57(ctx),nook=lookout(ctx),shaft=shaft67(ctx),huts=boxes(ctx),tower=roof80(ctx),bridge=link(ctx),
+export async function build(ctx){
+ const {site,plant,person}=ctx,W=site.WHEN,bones=structure(ctx),shell=(await breathe(),envelope(ctx)),fit=(await breathe(),fittings(ctx)),porch=(await breathe(),entrance(ctx)),gate=(await breathe(),lattice(ctx)),glass=(await breathe(),glazing(ctx)),cool=(await breathe(),coolers(ctx)),wing=(await breathe(),rightWing(ctx)),war=(await breathe(),wartime(ctx)),age=await aged(ctx),
+  loft=(await breathe(),fittings(ctx,true)),first=(await breathe(),roof32(ctx)),added=(await breathe(),raised(ctx)),crest=(await breathe(),crest50(ctx)),white=(await breathe(),lights57(ctx)),ink=(await breathe(),dark(ctx)),ink2=(await breathe(),dark(ctx,true)),stack=(await breathe(),flue57(ctx)),nook=(await breathe(),lookout(ctx)),shaft=(await breathe(),shaft67(ctx)),huts=(await breathe(),boxes(ctx)),tower=(await breathe(),roof80(ctx)),bridge=(await breathe(),link(ctx)),
   poles=[staging(ctx,'central staging 1950',61,[[REAR[6],[14.9,20.6],[3.2,2.4],[3.2,-5]],[STAIR[0],[4.75,-8.58]]],30.2,35.3),staging(ctx,'central staging 1987',62,[[[3.2,1.9],[3.2,-5]],[STAIR[0],[4.75,-8.58]]],34.4,40.4),staging(ctx,'central staging 2007',63,[[spot(P[2],P[3],-6.3,7.1),spot(P[2],P[3],22.4,7.1)]],30.24,34.4,{stand:true})],all=[bones,shell,fit,porch,gate,glass,cool,wing,war,age,loft,first,added,crest,white,ink,ink2,stack,nook,shaft,huts,tower,bridge,...poles]
  const [c0,c1]=W.central.in,[g0,g1]=W.centralGlazed.in,cs=c1-c0,gs=g1-g0,w=(a,b)=>[c0+cs*a,c0+cs*b],gw=(a,b)=>[g0+gs*a,g0+gs*b],bulbs={value:{x:0,y:0,z:0}},globe={value:{x:0,y:0,z:0}} // the lamps are out by day and while the town is dark
  for(const [b,u] of [[fit,bulbs],[loft,bulbs],[porch,globe]])b.group.traverse(o=>{if(o.material?.uniforms)o.material.uniforms.uEmit=u})

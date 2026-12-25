@@ -5,7 +5,7 @@
 // sits where it can be checked against a photograph.
 import {MAT} from '../engine/surface.js'
 import {tone} from '../engine/kit.js'
-import {ask} from '../engine/util.js'
+import {ask,breathe} from '../engine/util.js'
 import {inside,street} from './site.js'
 import * as WALL from './fittings.js'
 import {crest} from '../crest.js'
@@ -142,7 +142,10 @@ const curve=(P,v)=>{let i=0;while(i<P.length-2&&v>P[i+1][0])i++;const [a,p]=P[i]
 const dim=(c,f)=>tone(c).map((v,i)=>min(255,round(v*Math.sqrt(f[i]??f))))
 // Weathering: scales what fn draws by its place on the wall, so soot and lime fade out without an edge.
 // soil: how much of what runs down the wall there clings to it, 0 to 1; the shader breaks it up into tracks.
-const aged=(k,fn,f,soil)=>{const B=[k.solid,k.fineB],n=B.map(b=>b.n);fn();B.forEach((b,j)=>{for(let i=n[j];i<b.n;i++){const at=[b.pos[i*3],-b.pos[i*3+2],b.pos[i*3+1]],m=f(...at),t=i*4+3;for(let c=0;c<3;c++)b.tint[i*4+c]=min(255,round(b.tint[i*4+c]*Math.sqrt(m[c]??m)));if(soil)b.tint[t]=(b.tint[t]&63)+64*round(3*min(1,max(0,soil(...at))))}})}
+const wear=(b,i,f,soil)=>{const at=[b.pos[i*3],-b.pos[i*3+2],b.pos[i*3+1]],m=f(...at),t=i*4+3;for(let c=0;c<3;c++)b.tint[i*4+c]=min(255,round(b.tint[i*4+c]*Math.sqrt(m[c]??m)));if(soil)b.tint[t]=(b.tint[t]&63)+64*round(3*min(1,max(0,soil(...at))))}
+const aged=(k,fn,f,soil)=>{const B=[k.solid,k.fineB],n=B.map(b=>b.n);fn();B.forEach((b,j)=>{for(let i=n[j];i<b.n;i++)wear(b,i,f,soil)})}
+// The same for a whole wall, with pauses
+const agedWall=async(k,fn,f,soil)=>{const B=[k.solid,k.fineB],n=B.map(b=>b.n);fn();for(const [j,b] of B.entries())for(let i=n[j];i<b.n;i++){if(!(i&255))await breathe();wear(b,i,f,soil)}}
 // Weather louvres: posts, rails and sloping blades with a front lip, in front of a dark void.
 // Without a colour they are the old bands along the street: a grey frame, umber blades with dust along the foot and black under the next one, no two bays alike;
 // the dust has made their paint as dull as cloth, a gloss would throw the sun into the street.
@@ -261,41 +264,46 @@ export async function build(ctx){
  }
 
  // ================ 3 the visible wall: stone, tile bands, bastion, planters, clinic front, service bay
- const envelope=()=>{
+ const envelope=async()=>{
   const k=kit('wall',33),R=k.rand
   const lift=(l,f,q=[1])=>l.map((c,i)=>dim(c,(f.map?f:[f,f,f]).map(v=>v*q[i%q.length]))),calm=(l,q=.5)=>{const m=[0,1,2].map(i=>l.reduce((s,c)=>s+c[i],0)/l.length);return l.map(c=>c.map((v,i)=>round(v+(m[i]-v)*q)))},odd=[1.02,.96,1.06,.92,.985,1.03,.88,1.005],grey=calm(lift(['#b3ada2','#ada69b','#b9b2a7','#a59e93','#aba49b','#b7ad9f','#9b958c','#b2aca3'],[1.42,1.53,1.74],odd)),buff=calm(lift(['#b3a99a','#aba091','#b9ae9e','#a49a8c','#afa394','#b6ac9f','#9d9487','#b1a796'],[1.35,1.47,1.7],odd))
   const cool=calm(lift(['#aeaca6','#a4a29c','#b4b2ac','#9c9a94','#b0ada4','#a8a59d'],[.98,1,1.02],[1.05,.91,1.15,.8,1,.95]),.35),brown=lift(['#b5a996','#aca08e','#bdb19f','#b0a491','#b8ab96','#a89d8c','#c1b5a2','#b3a590','#ada190','#b9aa94'],[.67,.66,.68],[1.05,.92,1.1,.95,1.06,.83,1.14,.98,.88,1.08]),earth=lift(['#958b82','#8a8178','#9f9489','#948871','#857c74','#9b9085','#a39885','#908574'],[.57,.6,.64],[1.1,.85,1.2,.95,.78,1.06,1.15,.9])
   const level=(a,b)=>{const o=[b];for(let z=6.14;z>a-.415;z-=.415)o.unshift(z);return o} // courses of 0.415 m, one joint at 6.14
   // --- squared granite, left of the car park. Soot gathers under the soffit, splash along the foot, runs below a few leaking joints
+  await breathe()
   const LEAK=[[-9.1,.45,5.3,.45],[-6.35,.25,4.9,.68],[-2.3,.3,4.3,.7],[-13.75,.3,5.2,.68],[-20.5,.3,4.2,.74],[-23.5,.25,4.6,.8],[-26.9,.3,3.6,.8]],grime=(x,y,z)=>{let m=curve([[0,.7],[.45,.9],[1,1]],z-street(x,y-.6))*curve([[5.8,1],[6.5,.8]],z);for(const [c,w,e,d] of LEAK)m*=1-(1-d)*max(0,1-abs(x-c)/w)*curve([[e-.7,0],[e+.3,1]],z);return m}
   const drip=(x,y,z)=>{let q=.34*curve([[5.6,0],[6.5,1]],z);for(const [c,w,e,d] of LEAK)q=max(q,(1.45-d)*max(0,1-abs(x-c)/(w*1.9))*curve([[e-1,0],[e+.5,1]],z));return q}
   // stones laid out with a throw of their own; the common one runs on n places, so that the wall right of them keeps the pattern it was checked in
   const aside=(n,fn)=>{const r=k.rand;k.rand=rng(61);fn();k.rand=r;for(let i=0;i<n;i++)r()}
   const s1=STONE.ofX(-30.5),s2=STONE.ofX(-25),s3=STONE.ofX(2.12),hew={foot,w:[.33,.48],rock:.0075,wild:.0045,edge:.0055,joint:.0095},bed='#5f5c54';k.mat('concrete',bed)
   sheet(k,STONE,{b:s1,z0:2.4,z1:6.4,o:-.014});sheet(k,STONE,{a:s1,b:s2,z0:2.4,z1:7.33,open:[SQ],o:-.014});sheet(k,STONE,{a:s2,z0:1.2,z1:6.66,open:HOLES,o:-.014})
-  aged(k,()=>{const ts=(z,x)=>x<-17?grey:buff;aside(2442,()=>{masonry(k,STONE,{...hew,b:s1,rows:level(2.4,6.4),tones:ts});masonry(k,STONE,{...hew,a:s1,b:s2,rows:[...level(2.4,6.55),6.97,7.33],open:[SQ],tones:ts})});masonry(k,STONE,{...hew,a:s2,b:s3,rows:level(1.32,6.66),open:HOLES,tones:ts});masonry(k,STONE,{a:s3,rows:level(1.32,6.66),foot,w:[.16,.24],tones:ts})},grime,drip)
+  await agedWall(k,()=>{const ts=(z,x)=>x<-17?grey:buff;aside(2442,()=>{masonry(k,STONE,{...hew,b:s1,rows:level(2.4,6.4),tones:ts});masonry(k,STONE,{...hew,a:s1,b:s2,rows:[...level(2.4,6.55),6.97,7.33],open:[SQ],tones:ts})});masonry(k,STONE,{...hew,a:s2,b:s3,rows:level(1.32,6.66),open:HOLES,tones:ts});masonry(k,STONE,{a:s3,rows:level(1.32,6.66),foot,w:[.16,.24],tones:ts})},grime,drip)
   aside(388,()=>{}) // likewise for the planters and copings that follow
   // left of the name wall the stone ends lower, level with the planter beside it; right of it a pier stands as high as the wall
   k.piece({},()=>k.use('ashlar',grey[1],()=>k.prism([atName(-.3,.125),atName(.36,.125),atName(.36,1.2),atName(-.3,1.2)],6.34,6.4)));k.piece({},()=>k.use('ashlar',grey[2],()=>k.prism([atName(6.27,.09),atName(6.62,.09),atName(6.62,.5),atName(6.27,.5)],7.27,7.33)))
   // --- the piece right of the car park: even stones, rust-stained under the louvres; above the ledge it runs on to the tiled wall
+  await breathe()
   const J1=JAMB.ofX(8.9),J2=JAMB.ofX(13.92),stain=lift(['#a0977f','#978e78','#a69d87','#938b77'],[.72,.7,.68],[1,.85,1.12,.92]),jr=Array.from({length:13},(_,i)=>.912+.448*i),jt=z=>z>4.9?stain:cool;k.mat('concrete','#5f5c54');sheet(k,JAMB,{z0:.7,z1:6.62,o:-.014})
-  masonry(k,JAMB,{b:J1,rows:[...jr,6.62],foot,w:[.17,.26],tones:cool});aged(k,()=>{masonry(k,JAMB,{a:J1,b:J2,rows:jr.slice(0,7),foot,w:[.36,.47],tones:cool,rock:.008,wild:.0045,edge:.0055,joint:.0095});masonry(k,JAMB,{a:J1,rows:[...jr.slice(6),6.62],foot,w:[.36,.47],tones:jt,rock:.008,wild:.0045,edge:.0055,joint:.0095})},(x,y,z)=>curve([[0,.7],[.5,.92],[1,1]],z-street(x,y-.6)),(x,y,z)=>.3+.5*max(0,1-abs(x-11.4)/.5)*curve([[2.6,0],[4.6,1]],z)+.45*max(0,1-abs(x-13.2)/.35)*curve([[1.6,0],[4,1]],z)+.4*max(0,1-abs(x-9.7)/.3)*curve([[3,0],[5,1]],z))
+  masonry(k,JAMB,{b:J1,rows:[...jr,6.62],foot,w:[.17,.26],tones:cool});await agedWall(k,()=>{masonry(k,JAMB,{a:J1,b:J2,rows:jr.slice(0,7),foot,w:[.36,.47],tones:cool,rock:.008,wild:.0045,edge:.0055,joint:.0095});masonry(k,JAMB,{a:J1,rows:[...jr.slice(6),6.62],foot,w:[.36,.47],tones:jt,rock:.008,wild:.0045,edge:.0055,joint:.0095})},(x,y,z)=>curve([[0,.7],[.5,.92],[1,1]],z-street(x,y-.6)),(x,y,z)=>.3+.5*max(0,1-abs(x-11.4)/.5)*curve([[2.6,0],[4.6,1]],z)+.45*max(0,1-abs(x-13.2)/.35)*curve([[1.6,0],[4,1]],z)+.4*max(0,1-abs(x-9.7)/.3)*curve([[3,0],[5,1]],z))
   k.piece({},()=>on(k,JAMB,JAMB.ofX(10.2),JAMB.ofX(10.6),()=>{k.use('flat','#30150f',()=>k.box(.15,-.004,3.82,.235,.002,3.93,'k'));k.use('stucco','#cbc6b8',()=>{k.box(.13,-.007,3.935,.27,.002,4,'k');k.box(.245,-.006,3.8,.29,.002,3.95,'k')})}))
   // --- brown rubble under the tiled wall: rough stones in wandering courses with light pointing, a stone ledge on top
+  await breathe()
   const rows=[.55];while(rows[rows.length-1]<3.05)rows.push(rows[rows.length-1]+R.range(.27,.44));rows.push(3.45)
   k.mat('concrete','#7d766a');sheet(k,RUBBLEW,{z0:.45,z1:3.45,o:-.022});masonry(k,RUBBLEW,{rows,foot,w:[.32,.78],tones:earth,mat:'granite',deep:.02,joint:.011,edge:.016,wild:.03,rough:.018,rock:.014})
   k.mat('concrete','#928979');lengths(k,RUBBLEW.ofX(14.27),RUBBLEW.len,2.6,(a,b)=>strip(k,RUBBLEW,a,b,[[-.02,3.45],[.09,3.45],[.09,3.6],[.07,3.62],[-.1,3.62]]));k.piece({},()=>on(k,RUBBLEW,RUBBLEW.ofX(14.265),RUBBLEW.ofX(14.3),()=>k.box(0,-.09,3.45,.03,.1,3.62,'tbkr')))
   // --- battered brown stone wall toward the temple
+  await breathe()
   // weep holes in three staggered rows, pale lime below some of them, soot running down from the slab, rust along the top course
   const WEEP=[[3.86,42.6],[2.29,40.75],[.95,42.3]].flatMap(([z,x0],i)=>Array.from({length:7},(_,j)=>[x0+3.1*j,z,(i*5+j*3)%4<2?1:.25])).filter(([x])=>x<60&&abs(x-39.7)>.6)
   const SOOT=[[37.3,.42,2.6,.56],[41.2,.24,3.9,.66],[43.7,.36,2.3,.46],[44.85,.4,2.9,.52],[46.4,.2,3.6,.54],[47.9,.2,3.7,.6],[50.6,.36,2.9,.58],[51.8,.34,3.4,.66],[53.6,.42,3.7,.64],[55.5,.26,3.4,.54],[57,.36,2.3,.56],[60.25,.75,-.4,.56]]
   const worn=(x,y,z)=>{const m=[1,1,1],by=(...f)=>f.forEach((v,i)=>m[i]*=v),t=curve([[5.02,0],[5.07,1]],z),g=curve([[3,0],[4.6,1]],z);by(1-.24*t,1-.28*t,1-.33*t);by(1-.12*g*(1-t),1-.08*g*(1-t),1-.04*g*(1-t));const f=curve([[0,.72],[.5,.94],[1,1]],z-street(x,y-.6));by(f,f,f)
    for(const [c,w,e,d] of SOOT){const q=1-(1-d)*min(1,1.5*max(0,1-abs(x-c-.07*sin(z*4.3+c))/(w*(.55+.45*curve([[e,0],[5,1]],z)))))*curve([[e-.6,0],[e+1,1]],z);by(q,q+.03*(1-q),q+.08*(1-q))}for(const [c,h,q] of WEEP)if(z<h&&z>h-1.5&&abs(x-c)<.24){const b=q*(1-abs(x-c)/.24)*(1-(h-z)/1.5);by(1+.5*b,1+.62*b,1+.95*b)}return m}
-  k.mat('concrete','#938b7c');aged(k,()=>{for(let i=-1;i<11;i++)sheet(k,BROWN,{z0:i<0?-.4:i*.5-.04,z1:i*.5+.46,open:[PIPESLOT],o:-.009,lean:.06,zr:2,len:.45});masonry(k,BROWN,{rows:courses(-.2,5.46,.4),foot,w:[.3,.6],open:[PIPESLOT],tones:brown,mat:'granite',deep:.013,joint:.0115,edge:.011,rough:.01,rock:.016,lean:.06,zr:2,wild:.016})},worn,(x,y,z)=>{let q=.42*curve([[3.4,0],[5,1]],z);for(const [c,w,e,d] of SOOT)q=max(q,(1.5-d)*max(0,1-abs(x-c)/(w*1.7))*curve([[e-1.2,0],[e+.6,1]],z));return q})
+  k.mat('concrete','#938b7c');await agedWall(k,()=>{for(let i=-1;i<11;i++)sheet(k,BROWN,{z0:i<0?-.4:i*.5-.04,z1:i*.5+.46,open:[PIPESLOT],o:-.009,lean:.06,zr:2,len:.45});masonry(k,BROWN,{rows:courses(-.2,5.46,.4),foot,w:[.3,.6],open:[PIPESLOT],tones:brown,mat:'granite',deep:.013,joint:.0115,edge:.011,rough:.01,rock:.016,lean:.06,zr:2,wild:.016})},worn,(x,y,z)=>{let q=.42*curve([[3.4,0],[5,1]],z);for(const [c,w,e,d] of SOOT)q=max(q,(1.5-d)*max(0,1-abs(x-c)/(w*1.7))*curve([[e-1.2,0],[e+.6,1]],z));return q})
   k.mat('concrete','#8d7f6b');lengths(k,0,BROWN.len,3,(a,b)=>strip(k,BROWN,a,b,[[-.012-.2076,5.462],[-.62,5.462]]))
   k.fine(()=>{for(const [x,z] of WEEP)on(k,BROWN,BROWN.ofX(x-.1),BROWN.ofX(x+.1),L=>{const P=[];for(let i=0;i<10;i++)P.push([L/2+cos(i*PI/5)*.037,-.03,z+sin(i*PI/5)*.037]);k.use('flat','#15120d',()=>k.face(P))},-(z-2)*.06)})
 
   // --- white-tiled bands
+  await breathe()
   band(k,BAND,0,BAND.len,6.62,32);band(k,PAR,0,PAR.ofX(15.2),6.64,32,{back:1.32});band(k,PAR,PAR.ofX(15.55),PAR.len,6.64,32,{back:1.32});band(k,PANEL,0,PANEL.len,6.58,34,{len:3.2})
   k.piece({},()=>{const a=PAR.ofX(15.2),b=PAR.ofX(15.55),z=bandTop(6.64,32);on(k,PAR,a,b,L=>{k.mat('concrete','#8f877a');k.wall(0,6.64,L,8.262,[{x:0,z:6.64,w:L,h:1.62,depth:.11}]);k.face([[0,.11,6.64],[L,.11,6.64],[L,.11,8.26],[0,.11,8.26]]);tiled(k,()=>{k.mat('walltile',TILE);k.box(0,0,8.26,L,.24,z,'k')})})})
   // the return at the right end hangs free, so its back goes down to the edge and it has an underside
@@ -309,6 +317,7 @@ export async function build(ctx){
   k.mat('paint','#3a3633');k.piece({},()=>k.face([[60.6,-48.4],[60.6,-50.86],[60.45,-49.98],[60,-49.29],[59.3,-48.8],[58.3,-48.6],[58.3,-47.9]].map(p=>[...p,6.655])));k.mat('walltile',dim(TILE,SHADE));lengths(k,.6,BAND.len-.3,2.6,(a,b)=>{const q=BAND.part(a,b);for(let i=0;i<q.length-1;i++){const [A,B]=[q[i],q[i+1]],f=(p,o)=>[p.x+p.nx*o,p.y+p.ny*o,6.63];k.face([f(A,-.75),f(B,-.75),f(B,-.02),f(A,-.02)])}})
 
   // --- bastion, two more tiers set back above the band
+  await breathe()
   k.mat('walltile',TILE);band(k,TIER2,0,TIER2.len,8.78,32,{th:.3,len:2.2});k.mat('walltile',dim('#c9c4b8',.62));lengths(k,0,TIER2.len,2.4,(a,b)=>strip(k,TIER2,a,b,[[-.34,8.15],[-.34,8.8,'f']],8.15));k.mat('walltile',dim(TILE,SHADE));k.piece({},()=>{const q=TIER2.part(0,TIER2.len);for(let i=0;i<q.length-1;i++){const f=(p,o)=>[p.x+p.nx*o,p.y+p.ny*o,8.79];k.face([f(q[i],-.36),f(q[i+1],-.36),f(q[i+1],-.08),f(q[i],-.08)])}})
   k.mat('walltile',TILE);lengths(k,0,WALL3.ofX(-9.35),2.6,(a,b)=>strip(k,WALL3,a,b,[[0,8.1],[0,10.78,'f']],8.1));k.piece({},()=>{on(k,WALL3,0,.4,()=>tiled(k,()=>k.box(-.06,0,8.1,0,.5,10.76,'kr'),8.1))})
   band(k,TIER3,0,TIER3.len,10.74,32,{th:.38,back:1.6,len:2.4});k.mat('walltile',TILE);k.piece({},()=>{const q=TIER3.part(1,TIER3.len);for(let i=0;i<q.length-1;i++){const f=(p,o)=>[p.x+p.nx*o,p.y+p.ny*o,10.75];k.face([f(q[i],-.7),f(q[i+1],-.7),f(q[i+1],-.03),f(q[i],-.03)])}})
@@ -333,13 +342,16 @@ export async function build(ctx){
    M(PAR,6.66,8.42,2.3,7.2,12.4,17.3,21.9,28.4,34.6,40.8,47,53.2,59.4,65.6);M(PANEL,6.6,8.46,4.3,8.6);M(NAMEW,5.55,7.31,3.2)})
 
   // --- name wall in front of the stone, its top planted
+  await breathe()
   {const H=bandTop(5.53,32),n=NAME.len;band(k,NAMEW,0,NAMEW.len,5.53,32,{th:.26,back:H-5.53,len:3.3});k.piece({},()=>on(k,NAME,n-.3,n,L=>tiled(k,()=>{k.mat('walltile',TILE);k.box(L-.01,0,5.53,L+.002,.26,H-.004,'kl')},5.53)))
    k.piece({},()=>k.use('concrete','#8f8b81',()=>k.prism([...NAMEW.p.slice(1),atName(n,.26),atName(.36,.6)],5.542,5.56,{top:false,bottom:true,sides:false})))}
 
   // --- car-park mouth: tiled reveals and lintel
+  await breathe()
   tiled(k,()=>{k.mat('walltile',TILE);k.piece({},()=>{k.box(2.5,-45.35,1.2,2.735,-45.16,5.32,'l');k.box(8.325,-45.35,1.2,8.6,-45.06,5.32,'r')});k.mat('walltile','#d2ccbf');k.piece({},()=>k.box(2.45,-45.42,5.3,8.5,-45.16,5.78,''))},5.3)
 
   // --- clinic wall: tiles over the stone ledge, down to the footway near the door
+  await breathe()
   const f0=.4;k.mat('walltile',TILE);sheet(k,PLASTER,{z0:3.62,z1:6.6,open:[WIN1,WIN2,WIN3],kind:'f',zv:3.62});sheet(k,PLASTER,{a:PLASTER.ofX(26.3),z0:f0,z1:3.62,kind:'f',zv:3.62});k.piece({},()=>tiled(k,()=>{k.box(26.28,-47.9,f0,26.42,-47.7,3.62,'kr');k.box(15.065,-47.752,3.62,15.1,-47.6,6.6,'kr')},3.62))
   k.fine(()=>k.use('flat','#5b5850',()=>k.box(23.795,-47.785,3.62,23.812,-47.76,5.6,'k'))) // movement joint
   // white entrance bay, a head higher than its neighbours, with the door recess
@@ -350,7 +362,8 @@ export async function build(ctx){
   k.piece({},()=>{const z=street(32,-48.6)+.12;k.mat('concrete','#a9a499');k.box(30.2,-47.99,z-.6,34,-47.3,z,'k');k.use('polished','#8f8a80',()=>k.box(30.2,-47.3,z-.3,34,-42.5,z,'fklr'));k.mat('paintwall','#d3cfc3');k.face([[30.2,-42.6,z],[30.2,-47.2,z],[30.2,-47.2,4.6],[30.2,-42.6,6.4]].reverse());k.face([[34,-47.2,z],[34,-42.6,z],[34,-42.6,6.4],[34,-47.2,4.6]].reverse());k.face([[30.2,-42.6,z],[34,-42.6,z],[34,-42.6,6.4],[30.2,-42.6,6.4]]);k.face([[30.2,-42.6,4.9],[34,-42.6,4.9],[34,-47.2,3.42],[30.2,-47.2,3.42]]);k.mat('polished','#8d877c');k.steps(31.7,33.4,-45.9,z,14,{rise:.17,run:.25});k.mat('paint','#7a5a3c');for(const x of [31.7,33.4])k.tube([[x,-45.9,z+.9],[x,-42.7,z+3.2]],.025,6)})
 
   // --- service bay beside the temple: old painted render
-  aged(k,()=>{k.mat('limewash','#d9d6cd');const Z=[-.2,1.2,2.4,3.2,3.4,3.9,4.6,5.04,5.4,6.6];for(let i=0;i<Z.length-1;i++)sheet(k,YARD,{z0:Z[i],z1:Z[i+1],open:YH,o:-.02,len:.9})
+  await breathe()
+  await agedWall(k,()=>{k.mat('limewash','#d9d6cd');const Z=[-.2,1.2,2.4,3.2,3.4,3.9,4.6,5.04,5.4,6.6];for(let i=0;i<Z.length-1;i++)sheet(k,YARD,{z0:Z[i],z1:Z[i+1],open:YH,o:-.02,len:.9})
    k.box(63.6,-48.592,3.33,65,-48.58,3.68,'k')},(x,y,z)=>{const m=curve([[0,.62],[.4,.86],[1.2,1]],z-street(x,-49.2))*curve([[3.2,1],[3.4,.94],[3.9,.84],[4.6,.68],[5.04,.42],[5.4,.14]],z)*(y<-48.59?1.45:1),g=.06*sin(x*3.1+z)*sin(x*1.3-z*2.1);return [m*(1+g),m*(.99+g),m*(.95+g)]})
   k.mat('limewash',dim('#d9d6cd',[.44,.43,.38]));k.piece({},()=>k.box(65.82,-48.592,2.45,67.04,-48.58,3.25,'k'))
   k.fine(()=>k.piece({},()=>{k.mat('flat','#5b564b');for(const [a,b,c,d] of [[67.12,67.41,1.51,2.11],[67.89,68.19,2.22,3.02],[67.86,68.12,3.81,4.17]])for(let i=0;i<8;i++){const x=a+(b-a)*(i%2)+R.range(-.03,.03),z=c+(d-c)*((i>>1)+.5)/4+R.range(-.04,.04),w=R.range(.02,.035);k.face([[x-w,-48.585,z-w*.6],[x,-48.585,z-w*1.2],[x+w,-48.585,z],[x+w*.2,-48.585,z+w]])}}))
@@ -715,8 +728,8 @@ export async function build(ctx){
  }
 
  // ---- windows on the phase axis and how the pieces arrive
- const all=[[temporary(),p=>span(p,[3.66,3.8])*(1-span(p,[3.89,3.95])),{spread:.1,lift:3}],[structure(),p=>span(p,[3.7,3.84]),{spread:.12,lift:4}],[envelope(),p=>span(p,[3.78,3.93]),{spread:.07,lift:2.2}],[platform(),p=>span(p,[3.85,3.95]),{spread:.12,lift:5}],[fittings(),p=>span(p,[3.88,3.97]),{spread:.1,lift:2.5}],
-  [early(),p=>span(p,[3.95,3.99])*(1-span(p,[5.4,5.5])),{spread:.15,lift:4}],[clinics(),p=>span(p,[6.94,7])*(1-span(p,[7.5,7.55])),{spread:.2,lift:4}],[today(),p=>span(p,[7.55,7.62]),{spread:.2,lift:3}]]
+ const all=[[(await breathe(),temporary()),p=>span(p,[3.66,3.8])*(1-span(p,[3.89,3.95])),{spread:.1,lift:3}],[(await breathe(),structure()),p=>span(p,[3.7,3.84]),{spread:.12,lift:4}],[(await breathe(),await envelope()),p=>span(p,[3.78,3.93]),{spread:.07,lift:2.2}],[(await breathe(),platform()),p=>span(p,[3.85,3.95]),{spread:.12,lift:5}],[(await breathe(),fittings()),p=>span(p,[3.88,3.97]),{spread:.1,lift:2.5}],
+  [(await breathe(),early()),p=>span(p,[3.95,3.99])*(1-span(p,[5.4,5.5])),{spread:.15,lift:4}],[(await breathe(),clinics()),p=>span(p,[6.94,7])*(1-span(p,[7.5,7.55])),{spread:.2,lift:4}],[(await breathe(),today()),p=>span(p,[7.55,7.62]),{spread:.2,lift:3}]]
  const when=[null,null,null,[3.94,9],[3.96,9],[3.99,5.4],[7,7.5],[7.6,9]]
  all.forEach(([b],i)=>{if(when[i])for(const l of b.lights)out.push({...l,from:when[i][0],to:when[i][1]})})
 

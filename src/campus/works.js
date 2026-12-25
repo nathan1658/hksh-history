@@ -1,7 +1,7 @@
 // Everything that stands only while something is being built: bamboo, cranes, hoists, nets, heaps, huts, and the people at work.
 // Windows are on the phase axis (see history.js). A scaffold rises with its walls, never more than two storeys ahead, and is
 // struck from the top down once the plaster, tile or glass behind it is finished.
-import {T,PI,sin,cos,abs,min,max,hypot,atan2,floor,sat,mix,smooth,smoother} from '../engine/util.js'
+import {T,PI,sin,cos,abs,min,max,hypot,atan2,floor,sat,mix,smooth,smoother,breathe} from '../engine/util.js'
 import {MAT} from '../engine/surface.js'
 import {ROPE,farRopes} from '../engine/fx.js'
 import {garden} from './site.js'
@@ -390,7 +390,7 @@ const FACE=[3,4,5,6,7,8,9,0,1].map(i=>TALL[i]) // the sides seen from the road
 const P1=[toXY(-2.72,8.87),toXY(-2.66,0),[-16.6,-16.4],[-3.95,-16.4],[-2.9,-7.9],[3.16,-8.2],[3.39,1.4]],P2=[[-40.68,3.69],[-25.58,16.81],[-44.28,38.32],[-59.38,25.2]]
 const CRANE2=[-28,24.6],HOIST1=[13.2,-3.98],HOIST3=[-38.48,-3.28]
 
-export function build(ctx){
+export async function build(ctx){
  const {engine,Kit,site,S,detail,person}=ctx,ground=p=>(x,y)=>ctx.level?.(x,y,p)??site.ground(x,y,p),timed=[],moving=[],list=[],anchorsLive={}
  let tris=0
  const make=(name,seed,fn,{bamboo=false,style='drop',parent,painted}={})=>{const k=new Kit({name,seed,detail,style,plain:!bamboo,painted:painted??(seed>=400?[2002]:seed>=350?[1993]:seed>=340?[1984]:null)});fn(k);const b=k.build(engine,{probe:false,cast:!/rope/.test(name),parent});if(bamboo){const m=engine.material({name:'bamboo',assembled:true,uniforms:b.uniforms,surface:SKIN});b.group.traverse(o=>{if(o.material?.name==='solid')o.material=m.main})}tris+=b.tris;list.push([name,b.tris]);return b}
@@ -411,11 +411,11 @@ export function build(ctx){
 
  // ---- 1928
  when(make('stores for the wards',301,k=>wardYard(k,ground(1.15)),{bamboo:true}),1.035,1.085,1.225,1.27,{spread:.12,lift:2})
- {const g=ground(1.15),W=(u,v)=>{const [x,y]=WARDS(u,v);return [x,y,g(x,y)]};for(const [i,l] of [[[-3,-.6],[0,-1.3],[4,-1.4],[7.6,-2.1],[10,-3.2],[12.6,-3.6]],[[22.9,-6.5],[20.4,-6],[16,-5.5],[13.2,-5.1],[12.9,-4.2]]].entries())man('coolie',0,0,undefined,{path:l.map(([u,v])=>W(u,v).slice(0,2)),act:'pole',from:1.045,to:1.255,speed:.85,seed:.13+i*.27,start:i*5})
+ {await breathe();const g=ground(1.15),W=(u,v)=>{const [x,y]=WARDS(u,v);return [x,y,g(x,y)]};for(const [i,l] of [[[-3,-.6],[0,-1.3],[4,-1.4],[7.6,-2.1],[10,-3.2],[12.6,-3.6]],[[22.9,-6.5],[20.4,-6],[16,-5.5],[13.2,-5.1],[12.9,-4.2]]].entries())man('coolie',0,0,undefined,{path:l.map(([u,v])=>W(u,v).slice(0,2)),act:'pole',from:1.045,to:1.255,speed:.85,seed:.13+i*.27,start:i*5})
   for(const [u,v,act,f] of [[12.6,-3.05,'squatwork',47],[19.2,-7.7,'carry',300],[21.1,-4.25,'hammer',227],[21.7,-6.45,'squat',227]]){const q=W(u,v);man('worker1930',...q,{act,face:f,from:1.05,to:1.25})}}
 
  // ---- 1931-32
- {const g=ground(1.6),IN=1.424,UP=1.662,DOWN=1.896,END=1.968,span=[.05,2.6]
+ {await breathe();const g=ground(1.6),IN=1.424,UP=1.662,DOWN=1.896,END=1.968,span=[.05,2.6]
   const o={closed:true,z0:7.1,top:31.5,foot:g,lift:1.71}
   const CREW=[[14,.16,5,'reach',90],[14,.3,7,'hammer',90],[14,.46,3,'hang',90],[14,.55,9,'reach',90],[14,.68,7,'carry',0],[14,.8,5,'tie',90],[14,.88,11,'reach',90],[14,.22,11,'point',60],[14,.62,13,'tie',90],[15,.25,7,'reach',90],[15,.6,9,'hammer',90],[15,.8,3,'reach',90],[15,.4,13,'tie',90],[0,.2,5,'reach',90],[0,.5,9,'hammer',90],[0,.75,3,'tie',90],[0,.42,13,'tie',90],[0,.85,7,'carry',180],[11,.3,7,'reach',90],[11,.7,11,'hammer',90],[13,.5,9,'reach',90],[1,.2,9,'reach',90],[1,.5,5,'hammer',90],[1,.75,11,'tie',90]]
   when(make('scaffold, Central Block',311,k=>scaffold(k,OUTLINE,{...o,sides:[0,1,2,11,12,13,14,15],rows:[.36,1.12],bay:1.02,seg:2,knots:2,over:.75,deck:j=>j%2?.86:.1,feet:CREW,things:1,climb:[[15,1.2,1],[15,2.6,3],[15,1.2,5],[15,2.6,7],[15,1.2,9],[15,2.6,11],[14,14.6,3,-1],[14,13.2,5,-1],[14,5.2,1],[14,6.6,3],[14,5.2,5],[14,6.6,7],[14,5.2,9],[14,6.6,11],[0,8.6,1],[0,7.2,3],[0,8.6,5],[0,7.2,7],[0,8.6,9],[0,7.2,11],[1,6,1],[1,7.4,3],[1,6,5],[1,7.4,7],[1,6,9],[11,4,1],[11,5.4,3],[11,4,5],[11,5.4,7],[11,4,9]]}),{bamboo:true}),IN,UP,DOWN,END,{spread:span[0],lift:span[1]})
@@ -442,7 +442,7 @@ export function build(ctx){
  }
 
  // ---- 1955-57
- {const g=ground(2.8),o={z0:7.1,top:35.2,foot:g,lift:1.7,pal:AGED,strip:'#8c7850'}
+ {await breathe();const g=ground(2.8),o={z0:7.1,top:35.2,foot:g,lift:1.7,pal:AGED,strip:'#8c7850'}
   const MEN=[[1,.12,3,'reach'],[1,.3,7,'hammer'],[1,.52,5,'reach'],[1,.7,9,'tie'],[1,.85,13,'reach'],[1,.4,11,'hang'],[3,.4,7,'reach'],[3,.7,13,'tie'],[3,.3,3,'hammer'],[4,.2,9,'reach'],[4,.5,5,'hammer'],[1,.62,15,'tie']]
   // the lower lifts before the stair tower are struck when the porch is cast; the rest then stands on it
   when(make('scaffold at the porch',325,k=>scaffold(k,WEST,{...o,top:12.3,sides:[3],rows:[.4,1.16],bay:1.18,knots:1,putlog:2,ahead:1.5,above:(x,y)=>inPorch(x,y)?NONE:NEVER}),{bamboo:true}),2.703,2.748,2.797,2.809,{spread:.12,lift:2})
@@ -456,7 +456,7 @@ export function build(ctx){
   when(make('scaffold, gable of 1957',324,k=>gable(k,g),{bamboo:true}),3.004,3.0122,3.03,3.046,{spread:.08,lift:2})
   for(const [x,y,z,act,f,seed] of [[21.25,-36.32,20.19,'reach',90,.41],[19.5,-36.3,16.68,'hang',110,.18],[23.75,-35.55,30.33,'stand',150,.66]])man('worker1950',x,y,z,{act,face:f,from:3.0124,to:3.0315,seed})
  }
- {const g=ground(3.1),o={z0:7.1,top:36.4,foot:g,lift:1.7,pal:AGED,strip:'#75654a'}
+ {await breathe();const g=ground(3.1),o={z0:7.1,top:36.4,foot:g,lift:1.7,pal:AGED,strip:'#75654a'}
   const TEAM=[[0,.15,5,'reach'],[0,.35,9,'hammer'],[0,.55,3,'tie'],[0,.7,11,'reach'],[0,.88,7,'reach'],[0,.45,13,'tie']]
   when(make('scaffold, North Wing',331,k=>{scaffold(k,[[77.44,-31.5],[77.44,-22.7]],{...o,rows:[.27],bay:1.25,n:4,knots:1,over:.5});scaffold(k,NORTH,{...o,above:ledges,sides:[0,1],rows:[.4,1.16],bay:1.25,n:4,knots:1,putlog:2,over:.8,deck:j=>j%2?.7:0,feet:TEAM,climb:[[0,3,1],[0,4.4,3],[0,3,5],[0,4.4,7],[0,3,9],[0,4.4,11],[1,3,1],[1,4.4,3],[1,3,5],[1,4.4,7],[1,3,9]]});scaffold(k,NORTH,{...o,above:ledges,sides:[2,3,4],rows:[.45,1.16],bay:2,n:4,knots:0,putlog:2,brace:6})},{bamboo:true}),3.082,3.137,3.156,3.178,{spread:.06,lift:2.6})
   when(make('yard of 1967',332,k=>southYard(k,g,true),{bamboo:true}),3.078,3.085,3.166,3.178,{spread:.2,lift:2})
@@ -464,7 +464,7 @@ export function build(ctx){
   const l=offset(NORTH,.78);for(const [,t,j,act] of TEAM){const z=7.1+1.7*(j+1)+.15;man('worker1950',mix(l[0][0],l[1][0],t),l[0][1],z,{act,face:90,from:3.082+.055*sat((z-7.1)/29)+.005,to:3.156+.022*sat((36-z)/29)-.002})}}
 
  // ---- 1988-91: what the tower's own crane, climbing form and scaffold leave to add
- {const g=ground(3.75),kn=new Kit({name:'nets',seed:341,detail,style:'show'}),out=offset(eased(P1,2.2),1.72),b=z=>.02+.9*sat((z-15.7)/58)
+ {await breathe();const g=ground(3.75),kn=new Kit({name:'nets',seed:341,detail,style:'show'}),out=offset(eased(P1,2.2),1.72),b=z=>.02+.9*sat((z-15.7)/58)
   const skip=new Set();sheeting(kn,out,15.75,73.5,{born:b,colour:['#7f9a88','#8ba595','#769180'],keep:(c,j,z,x,y)=>{const h=Math.abs(sin(c*12.9898+j*78.233)*43758.5453)%1,q=Math.abs(sin((c>>2)*3.7+j*1.3))%1;return z>footing(x,y)-.4&&h>.12&&q>.3},belly:.16})
   when(make('catch-fans, Phase One',342,k=>{const p=eased(P1,2.2),q=eased([...P1.slice(0,5),[.4,-8.06]],2.2);for(const [i,z] of [19.2,33.4,48.8,63].entries())fan(k,kn,z<40?q:p,z,{b:b(z)+.03,o0:1.5,out:2.7,colour:['#6f8f7e','#768f88','#7f8f7c','#6f8f7e'][i]})},{bamboo:true}),3.765,3.905,3.914,3.968,{spread:.06,lift:2.5})
   when(net(kn,'nets, Phase One',.5),3.768,3.908,3.912,3.966,{spread:.03})
@@ -486,7 +486,7 @@ export function build(ctx){
  }
 
  // ---- 1998-2000: Phase Two on the slope behind
- {const g=ground(4.85),[mx,my]=CRANE2,z0=site.ground(mx,my,4.85),H1=48,H2=66.5,kn=new Kit({name:'nets',seed:351,detail,style:'show'}),b=z=>.02+.9*sat((z-13)/40.5),low=Math.min(...P2.map(q=>g(...q)))
+ {await breathe();const g=ground(4.85),[mx,my]=CRANE2,z0=site.ground(mx,my,4.85),H1=48,H2=66.5,kn=new Kit({name:'nets',seed:351,detail,style:'show'}),b=z=>.02+.9*sat((z-13)/40.5),low=Math.min(...P2.map(q=>g(...q)))
   // The decks round the block are cast first and carry it all. Over the glass passage and the canopy of the front and over the stair house
   // in the yard the poles start higher up. Measured along and out from each side.
   const by=(s,x,y)=>{const a=P2[s],b=P2[(s+1)%4],d=unit(a,b);return [(x-a[0])*d[0]+(y-a[1])*d[1],(x-a[0])*d[1]-(y-a[1])*d[0]]}
@@ -517,7 +517,7 @@ export function build(ctx){
 
  // ---- 2006-07: Phase Three. Two flat-topped cranes climb inside the steel; dark green nets, a red hoist, fans and hanging platforms follow
  const welds=[]
- {const g=ground(5.6)
+ {await breathe();const g=ground(5.6)
   const crane=(tag,seed,{uv,colour,white,jib,back,sections,ring,pick,aims,T0,late,rise,fall:down,key,off,foot})=>{
    const [x,y]=toXY(...uv),root=new T.Group(),lift=new T.Group();root.name='climbing crane '+tag;root.position.copy(S(x,y,0));root.rotation.y=41/DEG;engine.scene.add(root);root.add(lift)
    const mast=make('mast '+tag,seed,k=>{for(let i=0;i<sections;i++)k.piece({birth:.03+.9*(sections-1-i)/sections},()=>k.use('paint',colour,()=>column(k,.92,-SEC*(i+1),-SEC*i-(i?0:.35),{step:SEC/2,r:.085,rest:i%3===1})));

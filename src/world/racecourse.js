@@ -3,7 +3,7 @@
 //
 // Everything on the ground is one sheet per era with its surfaces side by side (never on top of each other), so nothing
 // flickers from far away. Markings, mown stripes and wear are drawn by the shader from distances in metres.
-import {T,U,rng,bitmap,sat,mix,smooth,min,max,abs,hypot,floor,sin,cos,PI} from '../engine/util.js'
+import {T,U,rng,bitmap,sat,mix,smooth,min,max,abs,hypot,floor,sin,cos,PI,breathe} from '../engine/util.js'
 import {tone,Kit} from '../engine/kit.js'
 import {MAT} from '../engine/surface.js'
 import {Puffs} from '../engine/fx.js'
@@ -1201,7 +1201,7 @@ function evening(time,L){
 export async function build(ctx){
  const {engine,city,height,detail=1,plant,person}=ctx,loops={old:new Loop(OLD,14),sand58:new Loop(SAND58),now:new Loop(pairs(city.course.track[1]))}
  const UN={uCo:U(new T.Vector4(0,0,8,.1)),uCo2:U(new T.Vector4(0,.5,1,2)),uEye:U(new T.Vector3()),uRun:U(Array.from({length:12},()=>new T.Vector4()))}
- const sheets=groundSheets(ctx,loops),pitches=pitchesToday(city.course),rings=pitches.map(p=>rect(p.at)),paths=pathTexture(city,loops,rings)
+ const sheets=groundSheets(ctx,loops),pitches=(await breathe(),pitchesToday(city.course)),rings=pitches.map(p=>rect(p.at)),paths=pathTexture(city,loops,rings)
  const C={engine,city,height,detail,plant,person,loops,U:UN,level:sheets.level,
   // the footway beside a wall: walls and fences stand as high as they look from the street
   walk:(x,y)=>{let z=-99;for(const [a,b] of [[0,0],[.5,.5],[-.5,.5],[.5,-.5],[-.5,-.5]])z=max(z,ctx.level?.(x+a,y+b,8)??-99);return z>-50?z:height(x,y)},sheets,pitches,kits:[],stamps:[],lights:[],rowList:[],extra:0,art:artwork(ctx.signs),field:bladeField(sheets.sheets,paths),
@@ -1216,9 +1216,9 @@ export async function build(ctx){
  {const foot=C.walk;C.walk=(x,y)=>{const z=foot(x,y);return x<95||x>182||y<-75||y>-70?z:max(z,min(max(foot(x-5,y),foot(x-9,y)),max(foot(x+5,y),foot(x+9,y))))}}
  const under=engine.material({name:'course ground',uniforms:{...UN,tPath:U(paths.tex),tBlade:U(tuft),uPathA:U(new T.Vector4(FIELD.x0,FIELD.y0,1/(FIELD.w*FIELD.s),1/(FIELD.h*FIELD.s)))},surface:GROUND.replace('flat in vec4 vQ;in vec4 vR;',''),varyings:'flat in vec4 vQ;in vec4 vR;',defines:{FINS:detail>.7?6:4},extra:{polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-6},...GROUND_IN})
  const floor3=sheets.sheets.map((s,i)=>{const m=new T.Mesh(s.geometry(),undefined);m.name='course ground '+i;engine.add(m,under,{cast:false,probe:true});return m})
- rails(C);masts(C);matsheds(C);stand19(C);stands31(C);stands57(C);stands95(C);boundary(C);furniture(C);life(C)
- const people=crowd(C),race=field(C,FLOOD,FLOOR,SAND);let turf=null
- turf=blades(C,tuft)
+ for(const f of [rails,masts,matsheds,stand19,stands31,stands57,stands95,boundary,furniture,life]){await breathe();f(C)}
+ await breathe();const people=crowd(C),race=field(C,FLOOD,FLOOR,SAND);let turf=null
+ await breathe();turf=blades(C,tuft);await breathe();
  // The sprinkler of the photograph of 1993: a jet from a stand on the turf that breaks into drops, thins out and drifts away
  const spray=new Puffs(engine,{name:'sprinkler',count:1400,from:[SPRINKLER[0]-.04,SPRINKLER[1]-.04,C.level(...SPRINKLER)+.80],to:[SPRINKLER[0]+.04,SPRINKLER[1]+.04,C.level(...SPRINKLER)+.86],velocity:[-9,5.2,8],spread:2.3,gravity:9.8,life:1.7,size:[.009,.0135],colour:'#f6f9fb',alpha:.17,stretch:.030,soft:.3,swirl:0,seed:21});spray.strength=0
  // ---- light for the street map: wide, cool, moderate, because the course surfaces add their own share

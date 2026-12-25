@@ -70,3 +70,13 @@ export async function bitmap(url){
  const r=await ask(url);if(!r.ok)throw Error('Cannot load '+url)
  return picture(await r.blob())
 }
+// While the set is built the page has to go on answering. breathe() stands between the steps of the work: after 40 ms it lets waiting clicks in, and once
+// somebody has touched the page it lets the picture through as well. A message instead of a timer, because browsers hold timers back by 4 ms each.
+let since=0,touched=false,gate
+const turn=()=>new Promise(r=>{gate??=new MessageChannel();gate.port1.onmessage=r;gate.port2.postMessage(0)}),shown=()=>new Promise(r=>{requestAnimationFrame(()=>setTimeout(r));setTimeout(r,120)})
+if(globalThis.document)for(const k of ['pointerdown','click','keydown','input'])addEventListener(k,()=>{touched=true},true)
+export async function breathe(){
+ if(performance.now()-since<40)return
+ await turn();while(touched){touched=false;await shown()}
+ since=performance.now()
+}

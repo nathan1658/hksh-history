@@ -3,7 +3,7 @@
 // landslide of June 1925 that went over all of it. Lines and levels are shared with the ground of the estate through site.js.
 // Read from: two postcards of the pleasure garden of about 1910 (pierced parapets, stair, lower garden), the view over the racecourse of
 // 1932-33 (wall, gatehouse), the photograph of the old wall of 1957 (stones), and the newspapers of 17 and 18 June 1925 (the slide).
-import {T,U,sat,mix,smooth,min,max,abs,sin,cos,PI,hypot,rng} from '../engine/util.js'
+import {T,U,sat,mix,smooth,min,max,abs,sin,cos,PI,hypot,rng,breathe} from '../engine/util.js'
 import {SLIDE,OLDFRONT,TERR22,GATE,STAIR22,WALK22,WELL32,lower22,hillside,ground,span} from './site.js'
 import {downpipe,noticeBoard,postBox} from './fittings.js'
 import {rock,even,stain,shade,unit,lengths,along,near,vn,steps,h2,chip,GRAN,IRON,masonry,backing,weep,ribbon,dressed,pier,bench,ironLeaf,gatePier,buttress,lampAt,caneChair,caneTable,pot,limb} from './estate.js'
@@ -231,24 +231,24 @@ function muddy(k,x,y,z,rx,ry,rz,...a){const b=k.solid,n=b.n;rock(k,x,y,z,rx,ry,r
  const at=new Map(),M=b.nor.slice(n*4,b.n*4);for(let i=n;i<b.n;i++){const q=[0,1,2].map(a=>round(b.pos[i*3+a]*500)).join();(at.get(q)||at.set(q,[]).get(q)).push(i-n)}
  for(const L of at.values())for(const i of L){const s=[0,0,0];for(const j of L)if(M[i*4]*M[j*4]+M[i*4+1]*M[j*4+1]+M[i*4+2]*M[j*4+2]>12400)for(let a=0;a<3;a++)s[a]+=M[j*4+a];const l=hypot(...s)||1;for(let a=0;a<3;a++)b.nor[(n+i)*4+a]=round(s[a]/l*127)}}
 // Mud, boulders and broken trees are one mesh with its own motion; run(k) moves it.
-function slide25({engine,Kit,detail}){
+async function slide25({engine,Kit,detail}){
  const k=new Kit({name:'landslide',seed:25,detail}),r=rng(25),Q=even(FLOWP,detail<.6?1.5:.8),n=Q.length,m=detail<.6?9:17,C=[],M=[]
  const tag=(c,v)=>{while(C.length<k.solid.n*4){C.push(...c);M.push(...v)}}
  const O=Array.from({length:m},(_,j)=>Q.map(([a,b],i)=>{const d=unit(Q[max(0,i-1)],Q[min(n-1,i+1)]),w=flowAt(i/(n-1)*FLOWL)[0]*(j/(m-1)*2-1)*1.28;return [a-d[1]*w,b+d[0]*w]}))
  // level of the ground, heap, depth of the mud, and how deep the sheet hides before it comes (deeper where the ground has a step)
- const Z=O.map(R=>R.map(([x,y])=>{const z=lv(x,y);let q=.3;for(let a=0;a<8;a++)q=max(q,.3+1.05*abs(z-lv(x+cos(a*PI/4),y+sin(a*PI/4))));return [z,heap(x,y),mudAt(x,y),q]})),P=(i,j)=>[...O[j][i],Z[j][i][0]+Z[j][i][1]+Z[j][i][2]],N=(i,j)=>{const a=P(max(0,i-1),j),b=P(min(n-1,i+1),j),c=P(i,max(0,j-1)),d=P(i,min(m-1,j+1)),u=[0,1,2].map(q=>b[q]-a[q]),v=[0,1,2].map(q=>d[q]-c[q]),o=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=hypot(...o)||1;return o.map(q=>q/l)}
- SHEET={n,m,z:(i,j)=>P(i,j)[2]}
+ const Z=[];for(const R of O){await breathe();Z.push(R.map(([x,y])=>{const z=lv(x,y);let q=.3;for(let a=0;a<8;a++)q=max(q,.3+1.05*abs(z-lv(x+cos(a*PI/4),y+sin(a*PI/4))));return [z,heap(x,y),mudAt(x,y),q]}))}const P=(i,j)=>[...O[j][i],Z[j][i][0]+Z[j][i][1]+Z[j][i][2]],N=(i,j)=>{const a=P(max(0,i-1),j),b=P(min(n-1,i+1),j),c=P(i,max(0,j-1)),d=P(i,min(m-1,j+1)),u=[0,1,2].map(q=>b[q]-a[q]),v=[0,1,2].map(q=>d[q]-c[q]),o=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=hypot(...o)||1;return o.map(q=>q/l)}
+ await breathe();SHEET={n,m,z:(i,j)=>P(i,j)[2]}
  const run=(a,b,n,m,at)=>{const R=Array.from({length:m},()=>new Float32Array(n));for(let q=0;q<m;q++){for(let p=1;p<n;p++)R[q][p]=R[q][p-1]+hypot(...at(p,q).map((v,e)=>v-at(p-1,q)[e]));const o=R[q][n>>1];for(let p=0;p<n;p++)R[q][p]-=o}return R},over=run(0,0,m,n,(j,i)=>P(i,j)),down=run(0,0,n,m,P) // lengths over the surface, across the flow and along it
- const mud=(i,j)=>shade(vn(i*.5,j*.7)>.55?'#6a5138':'#775a3d',.6+.62*vn(i*1.1+4,j*1.3))
+ await breathe();const mud=(i,j)=>shade(vn(i*.5,j*.7)>.55?'#6a5138':'#775a3d',.6+.62*vn(i*1.1+4,j*1.3))
  k.use('ground','#755a3e',()=>{for(let i=0;i<n-1;i++)for(let j=0;j<m-1;j++){const V=[[i,j],[i+1,j],[i+1,j+1],[i,j+1]];k.face(V.map(q=>P(...q)),{normals:V.map(q=>N(...q)),uv:V.map(([a,b])=>[over[a][b]*1.6,down[b][a]*1.5])});stain(k,V.map(q=>mud(...q)));for(const [a,b] of V){const s=a/(n-1)*FLOWL,d=unit(Q[max(0,a-1)],Q[min(n-1,a+1)]);const q=Z[b][a];C.push(q[1],q[0],q[3],s);M.push(d[0],-d[1],q[2],0)}}})
  // loose things: where they come to rest, how far they were carried and how often they turned over
- const put=(s,o,far,fn)=>{const [x,y,dx,dy]=along(FLOWP,FLOWS,s),w=flowAt(s)[0]*o,a=x-dy*w,b=y+dx*w,z=surf(a,b),[p,q]=along(FLOWP,FLOWS,max(0,s-far)),t=s/FLOWL;fn(a,b,z);tag([a,z,-b,s],[a-p+dy*w*.5,z-lv(p,q)-heap(p,q)-.4,-(b-q)-dx*w*.5,1.5+r()*7*(1-t*.3)+10*round((z-lv(a,b))*20)])}
+ await breathe();const put=(s,o,far,fn)=>{const [x,y,dx,dy]=along(FLOWP,FLOWS,s),w=flowAt(s)[0]*o,a=x-dy*w,b=y+dx*w,z=surf(a,b),[p,q]=along(FLOWP,FLOWS,max(0,s-far)),t=s/FLOWL;fn(a,b,z);tag([a,z,-b,s],[a-p+dy*w*.5,z-lv(p,q)-heap(p,q)-.4,-(b-q)-dx*w*.5,1.5+r()*7*(1-t*.3)+10*round((z-lv(a,b))*20)])}
  for(let i=0;i<78;i++){const q=r()<.2?r.range(.42,.85):r.range(.12,.36),s=i<14?r.range(20,100):mix(100,FLOWL-3,Math.pow(r(),.8));put(s,(r()*2-1)*.9,r.range(4,9),(x,y,z)=>muddy(k,x,y,z+q*.1,q*r.range(.9,1.3),q,q*r.range(.65,.9),700+i,q>.4?(detail<.6?2:3):detail>.6?2:1))}
  for(const [s,o,len,deg,tilt] of [[62,.2,5.5,-60,.12],[118,-.45,4.6,-20,.1],[137,.35,6.2,-95,.1],[156,-.3,3.8,12,.16],[178,.3,5.2,-70,.12],[197,.25,4.6,-50,.07],[211,-.4,5.6,-105,.08],[225,-.2,3.4,-120,.1]])put(s,o,7,(x,y,z)=>k.frame(x,y,z+.12,deg,()=>{const p=t=>[t*len-len*.4,.12*sin(t*5+s),t*len*tilt]
   k.use('bark','#5a4632',()=>{limb(k,[0,1,2,3,4,5].map(j=>p(j/5)),[.17,.149,.127,.105,.083,.062],7,'#8a7354',true);for(let j=0;j<7;j++){const a=j/7*2*PI,b=p(0);limb(k,[[b[0]+.1,b[1],b[2]],[b[0]-.35,b[1]+cos(a)*.38,b[2]+sin(a)*.34],[b[0]-.62,b[1]+cos(a+.3)*.62,b[2]+sin(a+.3)*.5]],[.05,.04,.018],5,'#8a7354')}
    for(let j=0;j<7;j++){const t=.4+j*.09,b=p(t),a=j*2.1;limb(k,[b,[b[0]+.5,b[1]+cos(a)*.7,b[2]+abs(sin(a))*.55],[b[0]+.95,b[1]+cos(a)*1.25,b[2]+abs(sin(a))*.9]],[.042,.032,.014],5,'#8a7354')}});k.use('ground','#6b4a2c',()=>k.lathe([[.34,-.1],[.3,.16],[0,.24]],-len*.4,.12*sin(s),-.05,8))}))
  // what it tore out of the works at Stubbs Road and out of the garden: planks, matshed poles, sheets of corrugated iron, a door, and stones of the broken walls
- const lie=(x,y,z,deg)=>{const c=cos(deg/DEG),q=sin(deg/DEG);return (u,v)=>surf(x+u*c-v*q,y+u*q+v*c)-z},flat=(h,a,b)=>{const [p,q,u,v]=[h(-a,-b),h(a,-b),h(a,b),h(-a,b)],m=(p+q+u+v)/4,i=(q+u-p-v)/4/a,j=(u+v-p-q)/4/b,up=max(0,h(0,0)-m);return (x,y)=>m+up*.7+i*x+j*y}
+ await breathe();const lie=(x,y,z,deg)=>{const c=cos(deg/DEG),q=sin(deg/DEG);return (u,v)=>surf(x+u*c-v*q,y+u*q+v*c)-z},flat=(h,a,b)=>{const [p,q,u,v]=[h(-a,-b),h(a,-b),h(a,b),h(-a,b)],m=(p+q+u+v)/4,i=(q+u-p-v)/4/a,j=(u+v-p-q)/4/b,up=max(0,h(0,0)-m);return (x,y)=>m+up*.7+i*x+j*y}
  if(detail>.45){for(let i=0;i<30;i++){const s=i<7?r.range(30,115):mix(118,FLOWL-5,r()),l=r.range(.9,3.4),o=(r()*2-1)*.86;put(s,o,r.range(4,8),(x,y,z)=>{const deg=r()*360,h=lie(x,y,z,deg),c=.06*(r()-.5),stuck=i%6===4,p=[-l*.4,0,stuck?h(-l*.4,0)-.22:h(-l*.4,0)+.035],q=[l*.6,c,stuck?p[2]+l*r.range(.3,.6):h(l*.6,c)+.045],m=[(p[0]+q[0])/2,.03,(p[2]+q[2])/2+.02];k.frame(x,y,z,deg,()=>{if(i%3)k.use('timber',shade('#8a7657',.62+r()*.5),()=>beam(k,p,q,r.range(.12,.26),.035));else k.use('bamboo',shade('#8d8163',.7+r()*.4),()=>limb(k,[p,m,q],[.045,.042,.038],6,undefined,true))})})}
   for(const [s,o] of [[128,.4],[182,.42],[204,.1],[214,.5]])put(s,o,6,(x,y,z)=>{const h=flat(lie(x,y,z,s*37),.45,.95);k.frame(x,y,z,s*37,()=>k.use('rust','#7a6455',()=>{const n=10,P=(i,v)=>{const u=mix(-.45,.45,i/n);return [u,v*.95,h(u,v*.95)+.05+(i&1?.034:0)+.05*v*v*max(0,i-5)*.5+.07*abs(v)]};for(let i=0;i<n;i++)for(const v of [-1,0]){const F=[P(i,v),P(i+1,v),P(i+1,v+1),P(i,v+1)];k.face(F);k.face(F.map(([a,b,c])=>[a,b,c-.008]).reverse())}}))})
   put(172,.35,7,(x,y,z)=>{const h=flat(lie(x,y,z,70),1.02,.42),H=(a,b)=>[a,b,h(a,b)+.05];k.frame(x,y,z,70,()=>{k.use('paint','#4f6456',()=>{for(const b of [-.42,.42])beam(k,H(-1.02,b),H(1.02,b),.11,.045);for(const a of [-.98,0,.98])beam(k,H(a,-.37),H(a,.37),.13,.045)});k.use('timber','#6d6350',()=>beam(k,H(-.95,0),H(.95,0),.74,.018))})})
@@ -383,7 +383,7 @@ function stall(k,x0){
 function flight(k,A,B,wide,seed){const r=rng(seed),L=hypot(B[0]-A[0],B[1]-A[1]),n=max(2,round((B[2]-A[2])/.165)),g=L/n,u=(B[2]-A[2])/n
  k.frame(A[0],A[1],A[2],atan2(B[1]-A[1],B[0]-A[0])*DEG,()=>{for(let i=0;i<n;i++){const c=r.range(-.35,.35);for(const [a,b] of [[-wide,c],[c,wide]])k.piece({},()=>worn(k,(u,v,z)=>[v,u,z],a+.004,b-.004,(i+1)*g+.05,i*g-.02,i*u-.12,(i+1)*u+.01-r()*.008,r,u=>.03*(1-smooth(.1,.8,abs(u-.08*sin(i))))))}
   for(const s of [-1,1])for(let x=-.1;x<L+.1;){const l=r.range(.42,.7),z=x/L*(B[2]-A[2]);k.piece({},()=>dressed(k,x,s*(wide+.17)-.15,z-.4,x+l-.015,s*(wide+.17)+.15,z+.24+r()*.05,r,{}));x+=l}})}
-function edge1922({engine,Kit,detail}){
+async function edge1922({engine,Kit,detail}){
  const k=new Kit({name:'terrace edge 1922',seed:31,detail,plain:true}),r=rng(31),zones=[],zone=(mode,fn)=>{const a=k.solid.n;fn();zones.push([a,k.solid.n,mode])},white=fn=>k.use('limewash',WHITE,fn),plinth=(L,g)=>k.use('stucco','#8f8674',()=>{const n=max(1,round(L/1.9));for(let i=0;i<n;i++){const a=L*i/n,b=L*(i+1)/n;k.piece({},()=>ribbon(k,[[a,0,g(a)],[b,0,g(b)]],[[0,-.35],[.15,-.35],[.15,.26],[.02,.36],[0,.36],[0,-.35]]))}})
  const beyond=(a,b,d)=>{const u=unit(a,b),L=hypot(b[0]-a[0],b[1]-a[1]);return x=>ground(mix(a[0],b[0],x/L)+u[1]*d,mix(a[1],b[1],x/L)-u[0]*d,0)} // ground d metres outside a wall
  const pots=(L,z,seed,o=.1,far=2.6)=>{const q=rng(seed);for(let x=.8;x<L-.5;x+=q.range(.45*far,far))if(q()<.75){const s=q.range(.62,.95),X=x;k.piece({},()=>pot(k,X,o,z(X)+.98,s,floor(q()*5)));POTS.push([...k.at(X,o,z(X)+.98+.24*s),s])}}
@@ -405,7 +405,7 @@ function edge1922({engine,Kit,detail}){
     k.frame(LAND+.1,0,0,0,()=>rampart(k,NS*GO,x=>g(x+LAND),x=>max(slope(x+LAND)-UP-.02,g(x+LAND)-.2),{deep:WID-.12,seed:13,x0:LAND+.1,line:x=>ZT-.12+9*smooth(0,1.8,x)}))})})
  })
  // the stair itself: nothing of it was left standing
- zone('stair',()=>{
+ await breathe();zone('stair',()=>{
   onStair(k,()=>{ // steps of two stones each; their ends show in the outer face as a stepped row under the parapet
    for(let i=1;i<NS;i++){const z=ZT-i*UP,x=LAND+(i-1)*GO,c=-WID*r.range(.36,.64);for(const [a,b] of [[-WID+.05,c],[c,-.01]])k.piece({},()=>worn(k,(u,v,z)=>[v,u,z],a+.004,b-.004,x-.03,x+GO,z-UP-.05,z-r()*.006,r,u=>.026*(1-smooth(.15,.95,abs(u+WID/2)))));k.piece({},()=>k.use('granite','#b4ab9a',()=>k.box(x+.004,-WID-.03,z-UP-.19,x+GO-.004,-WID+.06,z-UP+.03,'k')))}
    const Q=[LAND,LAND+NS*GO/3,LAND+NS*GO*2/3,LEN+.05],base=x=>slope(x)-UP
@@ -429,8 +429,8 @@ function edge1922({engine,Kit,detail}){
   for(const [x,y] of [[18.3,-32.6],[24.4,-21.6],[29.6,-29.2]]){caneTable(k,x,y,court(x,y));for(let i=0;i<4;i++){const a=(i*90+x*40)/DEG;caneChair(k,x+cos(a)*.95,y+sin(a)*.95,court(x,y),a*DEG+90)}}
   for(const [x,y,d] of [[29.8,-33.2,205],[31.4,-24.2,260],[26.2,-19.8,330],[22.8,-35.8,160]])bench(k,x,y,court(x,y),d)
  })
- zone('wall',()=>brokenWall(k));zone('fall',()=>streetParapet(k,HOLE[0],HOLE[1],{first:false,skipLast:true}));zone('stall',()=>stall(k,STALL))
- repairs(k,zone)
+ await breathe();zone('wall',()=>brokenWall(k));zone('fall',()=>streetParapet(k,HOLE[0],HOLE[1],{first:false,skipLast:true}));zone('stall',()=>stall(k,STALL))
+ await breathe();repairs(k,zone);await breathe();
  // ---- how every piece moves; what stands on a parapet goes a little beyond its broken edge
  const b=k.solid,n=b.n,A=new Float32Array(n*4),H=new Float32Array(n*4),G=new Float32Array(n*4),lumps=new Map()
  const thrown=(x,y,z,mode,size=0)=>{const [d,s]=beside(x,y),w=flowAt(s)[0],R=mode==='stall'?[1.2,3.2]:mode==='free'?[4,11]:[2.2,7.5],far=r.range(...R),[qx,qy,dx,dy]=along(FLOWP,FLOWS,min(FLOWL,s+far)),o=max(-w,min(w,d*(.95+.3*r())+(r()-.5)*1.4)),a=qx-dy*o,c=qy+dx*o,deep=surf(a,c)-lv(a,c),e=lv(a,c)+deep+(mode==='stall'?(size?-.1:-.7):size?size*r.range(-.5,.04):r.range(-.25,.12)),tx=a-x,ty=c-y;return [[tx,e-z,-ty,s-3],[(mode==='free'?r.range(3,8):mode==='stall'?r.range(.8,1.7):r.range(1.1,3.6)),atan2(-tx,-ty)+(r()-.5)*.7,dig(min(FLOWL,s+far)),r.range(3.5,7)+10*round(deep*20)]]}
@@ -444,7 +444,7 @@ function edge1922({engine,Kit,detail}){
    // Slabs and lengths of parapet end on their broad side, posts along the ground, none more than 23 degrees off; anything long rolls about its length
    const half=PI/2+(g[0]>2.4?PI:0),off=.8*(h2(x*3.7,y*2.9+zc*5.1)-.5),roll=()=>{g[1]=dir+(cos(g[1]-dir)<0?PI:0)};if(!firm);else if(high<.5*wide)g[0]=PI*round(g[0]/PI)+off;else if(wide<.5*min(long,high)){g[0]=half+off;roll()}else if(high>1.35*long)g[0]=half+off;else if(long>1.6*max(wide,high))roll()}}
   for(;v<e;v++){A.set(P,v*4);H.set(h,v*4);G.set(g,v*4)}}
- const geo=k.solid.geometry(),set=(q,a)=>geo.setAttribute(q,new T.BufferAttribute(a,4));set('aPiece',A);set('aHit',H);set('aGo',G);geo.computeBoundingSphere();geo.boundingSphere.radius+=8
+ await breathe();const geo=k.solid.geometry(),set=(q,a)=>geo.setAttribute(q,new T.BufferAttribute(a,4));set('aPiece',A);set('aHit',H);set('aGo',G);geo.computeBoundingSphere();geo.boundingSphere.radius+=8
  const uRun=new T.Vector4(-1,0,0,0),uOut=new T.Vector4(),mat=engine.material({name:'terrace edge',attributes:FALL,vertex:FALLV,varyings:'in float vMud;',surface:SMEARED,uniforms:{uRun:U(uRun),uOut:U(uOut)}}),mesh=new T.Mesh(geo,mat.main);mesh.name='terrace edge 1922';engine.add(mesh,mat,{cast:true,probe:true})
  return {tris:geo.index.count/3,mesh,run(front,clear,down,mend,away){mesh.visible=down<1;uRun.set(front,clear,down,mend);uOut.x=away}}
 }
@@ -608,11 +608,11 @@ function asks(ctx){
 const onStairBowls=()=>{const L=[],add=(x,y,z,s)=>L.push([...stairAt(x,y),z,s]);add(-.12,.04,ZT+1.5,.55);add(-.06,-WID+.1,ZT+1.5,.62);for(let i=1;i<4;i++){const x=i>2?LEN+.05:LAND+NS*GO*i/3;add(x,-WID+.1,slope(x)-UP+.98+UP+.44,i>2?.62:.42)}return [...L,[21.3,-54,8.42+.4+.4,.8]]}
 // ---------------------------------------------------------------- assembly
 const FRONT=[[0,-1],[.05,104],[.9,178],[1,FLOWL+8]] // how far the slide has come: fast down the slope above, then past the house at the pace of a landslide
-export function build(ctx){
+export async function build(ctx){
  const {engine,Kit,detail,signs}=ctx;POTS.length=0;lv=(x,y)=>ctx.opts?.level?.(x,y,0)??ground(x,y,0)
  WEEPS=weepRows()
- const make=(name,seed,fn,painted=null,o={})=>{const k=new Kit({name,seed,detail,style:'grow',painted});fn(k);return k.build(engine,o)}
- const mud=slide25({engine,Kit,detail}),edge=edge1922({engine,Kit,detail}),B={wall:make('old street wall',11,k=>streetWall(k,signs),[1915,1921,1932,1938,1948]),gate:make('street gate 1922',12,k=>streetGate(k,signs)),traces:make('stair lantern 1922',13,k=>lanternAndTraces(k,signs)),mended:make('mended street wall',14,mended,[1926,1932,1938,1948]),full:make('street wall and stair well 1927',15,k=>fullWall(k,signs),[1927,1932,1938,1948]),house:make('gatehouse 1932',16,k=>gatehouse(k,signs),[1932,1938,1948]),bamboo:make('bamboo at the portal',19,portalBamboo),clearing:make('hoarding 1952',17,clearance),spoil:make('spoil 1952',18,spoil)}
+ const make=async(name,seed,fn,painted=null,o={})=>{await breathe();const k=new Kit({name,seed,detail,style:'grow',painted});fn(k);return k.build(engine,o)}
+ const mud=await slide25({engine,Kit,detail}),edge=(await breathe(),await edge1922({engine,Kit,detail})),B={wall:await make('old street wall',11,k=>streetWall(k,signs),[1915,1921,1932,1938,1948]),gate:await make('street gate 1922',12,k=>streetGate(k,signs)),traces:await make('stair lantern 1922',13,k=>lanternAndTraces(k,signs)),mended:await make('mended street wall',14,mended,[1926,1932,1938,1948]),full:await make('street wall and stair well 1927',15,k=>fullWall(k,signs),[1927,1932,1938,1948]),house:await make('gatehouse 1932',16,k=>gatehouse(k,signs),[1932,1938,1948]),bamboo:await make('bamboo at the portal',19,portalBamboo),clearing:await make('hoarding 1952',17,clearance),spoil:await make('spoil 1952',18,spoil)}
  asks(ctx)
  // The landslide follows the phase; the film may take it over until the phase moves on.
  let last=NaN,held=null,shown='',P=0
