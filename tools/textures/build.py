@@ -4,7 +4,7 @@
     python tools/textures/build.py lime mosaic   only these (names of the scripts next to this file)
     python tools/textures/build.py --check       only check what is there
 
-The photographs in photo/ were generated: node tools/textures/photo/generate.mjs tools/textures/photo/prompts.json outDir (rooms.json for the rooms).
+The photographs in photo/ were generated: node tools/textures/photo/generate.mjs tools/textures/photo/prompts.json outDir (rooms.json for the rooms, people.json for faces, cloth and hair).
 
 Needs numpy, scipy, numba, pillow, opencv-python-headless, scikit-image. bark.py also reads the bark scan of the npm package
 @dgreenheck/ez-tree 1.1.0 (Poly Haven bark_brown_02, CC0): unpack it with `npm pack @dgreenheck/ez-tree@1.1.0`
@@ -25,6 +25,7 @@ SURFACES = ['lime', 'render', 'mosaic', 'granite', 'stoneclad', 'concrete', 'asp
 # A surface with a photograph is made from that (photo/convert.py). The generators of the same names draw what was there before.
 JOBS = {k: ['photo/convert ' + k] if os.path.exists(os.path.join(HERE, 'photo', k + '.jpg')) else [k] for k in SURFACES}
 JOBS['rooms'] = ['photo/convert rooms_' + k for k in ('home', 'old', 'ward', 'shop')]
+JOBS['people'] = ['photo/people ' + k for k in ('faces_men', 'faces_women', 'cloth', 'hair')]
 JOBS.update(foliage=['foliage'], noise=['noise shape detail', 'noise weather', 'noise blue'])
 LIMIT = 11e6
 # 0.35 ... 0.60 for light materials; dark ones keep their real value

@@ -3,6 +3,7 @@
 // a race night of 2022 are the same few draw calls. Feet are solved from the ground up and never slide.
 import {T,PI,U,sin,cos,abs,min,max,exp,pow,sqrt,floor,atan2,hypot,sat,mix,smooth,rng} from '../engine/util.js'
 import {tone} from '../engine/kit.js'
+import {LAYERS,ROOMS} from '../engine/surface.js'
 import {WALKS,LANES,CYCLE,WIDENED,ROW,signal,offset} from './lanes.js'
 import {garden,ground as lot,inside,lotAt,stageAt,LOT,GATE,OLDFRONT,STAIR22,WALK22,WELL32} from '../campus/site.js'
 const {sign,round}=Math,TAU=PI*2,RAD=PI/180
@@ -515,6 +516,7 @@ void displace(inout vec3 p,inout vec3 n){
  { // two people may have the same cut of clothes, but not the same cloth: its shade is their own, in later years its colour as well
   int hu=(face>>13)&3;if(hu>0){bool one=distance(c1,c2)<.004;vec3 h=fract(abs(gSeed)*vec3(37.7,61.3,93.1)+.17),k=vec3(.57735);float a=(h.x-.5)*(hu==1?.45:6.2);c1=max(vec3(.004),c1*cos(a)+cross(k,c1)*sin(a)+k*dot(k,c1)*(1.-cos(a)));float m=max(c1.r,max(c1.g,c1.b));c1=max(mix(vec3(dot(c1,vec3(.2126,.7152,.0722))),c1,.84),vec3(.13*m));c1*=min(mix(.76,1.18,h.y),.80/m);if(!one&&hu==2&&((st>>14)&1)==1){a=(h.z-.5)*2.6;c2=max(vec3(.004),c2*cos(a)+cross(k,c2)*sin(a)+k*dot(k,c2)*(1.-cos(a)));}c2=one?c1:c2*mix(.74,1.24,fract(h.z*7.));}}
  float up=float(st&31),pat=float((st>>5)&15),low=float((st>>9)&31);
+ if(slot>1&&slot<6){vec3 k=vec3(.2126,.7152,.0722);c1=mix(vec3(dot(c1,k)),c1,.80)*.94;c2=mix(vec3(dot(c2,k)),c2,.80)*.94;} // washed and worn many times
  vA=vec4(c1,float(slot));vB=vec4(c2,up);vC=vec4(sk,pat);vD=vec4(c4,f3.w<0.?0.:floor(f7.w)*.5);vE=vec4(abs(gSeed),f7.x,float(face),fract(f7.w)*1.002);
  if(slot==0){vA.rgb=sk;vB=vec4(hr,up);vD.rgb=c4;vC.xyz=vec3(M1.z,M1.w,M0.z);}
  else if(slot==1)vA.rgb=hr;
@@ -551,6 +553,13 @@ float fold(vec2 p){return abs(vnoise(p)*2.-1.);}
 float folds(vec2 p){return .70*fold(p)+.22*vnoise(p*1.9+17.)+.14*DT*fold(p*vec2(3.1,2.2)+31.);}
 void drape(inout Surf s,inout vec3 c,float f,float amp){HL+=amp*f;float k=min(1.,amp*95.)*mix(.50,1.,smoothstep(.030,.010,PX)),v=1.-smoothstep(.0,.62,f);c*=1.+k*(.05-.21*v);s.ao*=1.-.13*k*v;s.sun*=1.-.13*k*v;} // sun leaves the valleys, the light of the sky still fills most of them
 vec3 relief(vec3 N,float h){vec3 a=dFdx(vP),b=dFdy(vP),r=cross(b,N),t=cross(N,a);float k=dot(a,r);return normalize(abs(k)*N-sign(k)*(dFdx(h)*r+dFdy(h)*t));}
+// Tile n of a sheet of photographs with so many tiles to the side, as what to multiply a colour with. q: place in the tile, upwards; px: width of a pixel as a share of the tile.
+vec3 pic(int sheet,float n,float side,vec2 q,float px){
+ float S=float(textureSize(tAlb,0).x)/side,l=clamp(log2(max(px*S*1.5,1e-3)),0.,5.),e=.6*exp2(l)/S;q=clamp(q,e,1.-e);
+ return textureLod(tAlb,vec3((vec2(mod(n,side),floor(n/side))+vec2(q.x,1.-q.y))/side,float(${LAYERS.length+ROOMS.length}+sheet)),l).rgb*2.5;
+}
+// Folds of worn cloth: what is lighter in the photograph also stands higher, the folds only and not the grain of the weave
+void worn(inout vec3 c,float n,vec2 q,float size,float k){if(fract(vE.x*23.7)>.5)q.x=1.-q.x;c*=mix(1.,pic(2,n,4.,q,PX/size).r,k);HL+=.0060*k*(pic(2,n,4.,q,max(PX/size,.024)).r-1.);}
 vec3 cloth(vec3 c,vec3 d,int k,vec2 q){ // q: metres round the body and up
  float far=smoothstep(.016,.004,PX);
  if(k==0)return c;
@@ -577,39 +586,31 @@ void face(inout Surf s){
  c*=1.+.10*(vnoise(p.yz*46.+sd*50.)-.5);
  float red=(fem?.45:.28)*fr*exp(-sq((a-.044)*34.)-sq((z-.080)*34.))+.25*fr*exp(-sq(y*62.)-sq((z-.077)*55.))+.16*smoothstep(.066,.074,a)*(1.-fr);c*=mix(vec3(1.),vec3(1.08,.80,.74),red);
  s.rough=.52-.06*fr*exp(-sq(y*30.)-sq((z-.155)*40.));s.f0=.028;s.trans=.06*(1.-.7*smoothstep(.070,.076,a));
- if((f&8)>0)c=mix(c,c*vec3(.74,.77,.82),.42*fr*smoothstep(.074,.060,z)*smoothstep(-.012,.004,z)*(1.-.5*exp(-sq((z-.047)*150.)-sq(y*45.))));
+ if((f&8)>0)c=mix(c,c*vec3(.74,.77,.82),.16*fr*smoothstep(.074,.060,z)*smoothstep(-.012,.004,z)*(1.-.5*exp(-sq((z-.047)*150.)-sq(y*45.))));
  { // the sun does not reach under the jaw, nor under the brim of a hat: how far down their shadows go depends on its height
   int ht=(f>>10)&7;float up1=max(0.,uSunDir.y)/max(.12,length(uSunDir.xz))/max(.30,vS.w);s.sun*=jaw(p,z,vS.w);
   if(ht>0&&ht<5){float zb=ht==1?.128:ht==2?.156:ht==3?.186:.166,h1=(ht<3?.026:ht==3?.066:.105)*up1;s.sun*=1.-.92*smoothstep(zb-h1-.007,zb-h1+.007,z);c*=1.-(ht<3?.14:.26)*fr*smoothstep(.060,.150,z);}
  }
- float smile=vC.x,lids=vC.y,ridge=vC.z;
+ 
  c*=1.-.20*mix(1.,.55,smoothstep(.0,.05,-z))*smoothstep(.010,-.010,z-11.*min(y*y,.0026)*smoothstep(-.012,.030,p.x)); // the throat lies in the shade of the jaw
  if(fr>.0&&z>-.01){
-  // the head as light and shade: sockets under the brow, both sides of the nose, below nose, lip and cheekbone, the temples and the sides of the jaw turned away
-  c*=1.-mix(.34,fem?.16:.22+.08*ridge,DT)*exp(-sq((a-.0300)/.0165)-sq((z-.1205)/.0100));c*=1.-.24*exp(-sq((a-.0150)/.0065)-sq((z-.090)/.027))-.42*exp(-sq(y/.0150)-sq((z-.0605)/.0060));
-  c*=1.-.28*exp(-sq(y/.0185)-sq((z-.0325)/.0058))-.17*exp(-sq((a-.050)/.0150)-sq((z-.054)/.0200))-.16*smoothstep(.040,.068,a);c*=1.+.08*exp(-sq(y/.0060)-sq((z-.095)/.024))+.06*exp(-sq((a-.043)/.0130)-sq((z-.088)/.0110));
-  c=mix(c,c*vec3(.60,.42,.40),(1.-DT)*(fem?.75:.50)*exp(-sq(y/.0200)-sq((z-.0458)/.0062)));}
- if(fr>.0&&z>-.01&&DT>.0){
-  // eyes: lids, white, iris; a blink every few seconds
-  vec2 e=vec2(a-.0312,z-.1182);e.y-=e.x*.10;float ew=fem?1.06:1.,w=1.-sq(e.x/(.0146*sqrt(ew))),shut=step(.962,fract(uTime*.21+sd*13.)),hi=(fem?.0056:.0050)*(1.+.28*lids)*w*(1.-.92*shut)*(1.-.22*age),lo=-(fem?.0039:.0036)*w*(1.-.6*shut),in1=up(e.y,hi)*up(lo,e.y)*step(0.,w)*fr*DT;
-  vec3 eye=vec3(.47,.43,.395)*(.38+.55*smoothstep(hi+.001,hi-.0045,e.y));float gx=.0022*sin(floor(uTime*.7+sd*9.)*2.4+sd*20.);vec2 iq=vec2(e.x-sign(y)*gx,e.y-.0006);eye=mix(eye,vec3(.034,.019,.012),dt(iq,.0060));eye=mix(eye,vec3(.004),dt(iq,.0026));
-  c=mix(c,eye,in1);s.rough=mix(s.rough,.10,in1*.9);s.trans*=1.-in1;
-  c=mix(c,vec3(.020,.013,.011),DT*(fem?.84:.62)*ln(e.y-hi,.00080)*step(-.10,w));c*=1.-DT*(.34*ln(e.y-hi-.0040,.0009)*step(0.,w)+.10*exp(-sq((e.y+.0075)/.0032))*step(.0,w)*(1.+1.4*age));
-  float bw=sq((a-.0300)/.0190),bh=fem?.1385:.1372-.0014*ridge,br=(1.-smoothstep(.30,1.,bw))*(1.-smoothstep(fem?.0011:.0024+.0008*ridge,fem?.0029:.0052,abs(z-bh-.0040*(fract(sd*3.71)-.5)-(.0010+.0026*fract(sd*11.3))*(1.-bw)+.13*max(0.,a-.037))));c=mix(c,hair*.85+.006,DT*br*(fem?.60:.80)*(.60+.40*vnoise(p.yz*900.)));
-  // nose, mouth
-  c*=1.-DT*(.18*exp(-sq((a-.0148)*150.)-sq((z-.0725)*85.))+.55*dt(vec2(a-.0068,z-.0655),.0022));
-  float ml=.0462+.0021*smile*sq(y/.0215)-.0007*exp(-sq(y*170.)),mw=1.-sq(y/(.0215+.0050*fract(sd*8.93)+.0015*smile)),uh=.0054*mw*(1.-.28*exp(-sq(y*230.))),lh=(fem?.0074:.0066)*mw,lip=up(z,ml+uh)*up(ml-lh,z)*step(0.,mw)*DT;
-  c=mix(c,(f&4)>0?vec3(.27,.060,.052):c*(fem?vec3(.86,.54,.50):vec3(.86,.68,.65)),lip*(fem?.80:.60));s.rough=mix(s.rough,.42,lip);c*=1.-DT*.60*ln(z-ml,.0010)*smoothstep(-.02,.12,mw);c*=1.-DT*.22*exp(-sq((a-.0245-.002*smile)/.0032)-sq((z-ml)/.0042));
+  // a photographed face: eyes, brows, nose and mouth with their shades lie where the relief of the head has them (tools/textures/photo/people.py); from afar brows and lids run together, so they are drawn lighter
+  bool kid=age<.1;float row=kid?3.:fem?(age<.4?0.:age<.75?1.:2.):age<.35?0.:age<.62?1.:age<.82?2.:3.,one=floor(fract(sd*17.3)*(kid?2.:4.))+(kid&&!fem?2.:0.);
+  c*=mix(vec3(1.),pow(pic(fem||kid?1:0,row*4.+one,4.,vec2(.5+y*(fract(sd*29.1)<.5?-1.:1.)/.16,z/.16),PX/.16),vec3(mix(1.,.72,smoothstep(.0020,.0055,PX)))),fr);
+  // a blink every few seconds, wet eyes, painted lips
+  vec2 e=vec2(a-.0312,z-.1182);float w=1.-sq(e.x/.0150),in1=up(e.y,.0056*w)*up(-.0044*w,e.y)*step(0.,w)*fr*DT,shut=step(.962,fract(uTime*.21+sd*13.));
+  c=mix(c,vA.rgb*(.78-.55*ln(e.y+.0040*w,.0007)),in1*shut);s.rough=mix(s.rough,.14,in1*(1.-shut));s.trans*=1.-in1;
+  float mw=1.-sq(y/.0235),lip=up(z,.0462+.0056*mw)*up(.0462-.0072*mw,z)*step(0.,mw)*DT;if((f&4)>0)c*=mix(vec3(1.),vec3(.80,.36,.36),lip*.75);s.rough=mix(s.rough,.42,lip);
   if((f&32)>0){float full=fract(sd*6.71),m=(1.-smoothstep(.60,1.,abs(y)/mix(.020,.033,full)))*smoothstep(.0520-.0045*full,.0550-.0040*full,z+.22*max(0.,a-.012))*smoothstep(.0650,.0610,z+.10*a);c=mix(c,hair*(.8+.5*vnoise(p.yz*vec2(1100.,300.))),m*.88);HH+=.0015*m;}
   // age: folds beside the nose, lines on the brow, softer eyes
   float old=smoothstep(.35,1.,age);HH-=old*(.0011*exp(-sq((a-.019-.30*(.072-z))*230.))*smoothstep(.036,.048,z)*smoothstep(.080,.070,z)+.0005*sin(z*950.)*smoothstep(.142,.150,z)*smoothstep(.176,.168,z)*exp(-sq(y*24.)));
   c*=1.-old*.12*exp(-sq((a-.021-.30*(.072-z))*200.))*smoothstep(.036,.048,z)*smoothstep(.080,.070,z);
  }
- if(a>.071&&DT>0.){float r=smoothstep(.071,.0745,a)*DT;vec2 e=vec2(p.x+.002-.10*(z-.092),z-.0905);float g=exp(-sq(e.x/.0072)-sq(e.y/.0125));c*=1.-r*.42*g;HH-=r*.0045*g;s.ao*=1.-.4*r*g;c*=mix(vec3(1.),vec3(1.04,.88,.84),r);}
+ if(a>.071&&DT>0.){float r=smoothstep(.071,.0745,a)*DT;vec2 e=vec2(p.x+.002-.10*(z-.092),z-.0905);float g=exp(-sq(e.x/.0072)-sq(e.y/.0125));float rim=exp(-sq((length(e/vec2(.0125,.0225))-.80)*7.)),fossa=exp(-sq((length((e-vec2(-.001,.004))/vec2(.0085,.0150))-.75)*5.));c*=1.-r*(.50*g+.26*fossa);HH+=r*(.0016*rim-.0050*g-.0012*fossa);s.ao*=1.-.45*r*g;c*=mix(vec3(1.),vec3(1.02,.82,.77),r);}
  // hair close to the scalp, so that no gap shows under the hair patch and distant heads have it at all
  float d=degrees(atan(y,p.x));d=abs(d);float hl=(f&64)>0?mix(mix(.172,.055,smoothstep(38.,66.,d)),.018,smoothstep(66.,100.,d)):mix(mix(.190,.112,smoothstep(14.,74.,d)),mix(.124,.056,smoothstep(104.,136.,d)),smoothstep(78.,90.,d))-.006;
  if((f&128)==0)c*=1.-.20*fr*smoothstep(hl-.030,hl-.002,z);
- if((f&128)==0){float m=smoothstep(hl-.003-PX*.4,hl+.006+PX*.4,z+.004*DT*(vnoise(vec2(d*1.1,z*300.))-.5));c=mix(c,hair*(1.+.5*smoothstep(.17,.22,z)),m*.96);s.rough=mix(s.rough,.45,m);s.trans*=1.-m;}
+ if((f&128)==0){float m=smoothstep(hl-.006-PX*.4,hl+.007+PX*.4,z+.012*DT*(vnoise(vec2(d*1.6,z*60.))-.5));c=mix(c,hair*(1.+.5*smoothstep(.17,.22,z)),m*.96);s.rough=mix(s.rough,.45,m);s.trans*=1.-m;}
  if((f&1)>0){float m=up(z,.094-.45*max(0.,a-.030))*up(-.010,z)*smoothstep(-.012,.004,p.x);vec3 k=sd<.62?vec3(.42,.60,.72):sd<.86?vec3(.72):vec3(.03);c=mix(c,k,m);s.rough=mix(s.rough,.85,m);s.trans*=1.-m;}
  // a closed collar: the knot of the tie sits in its opening, linen beside it
  int up0=int(vB.w+.5);if((up0==2||up0==7)&&p.x>.0&&z<-.012){float kn=up(a,.0135+.10*(z+.052))*(1.-smoothstep(-.021,-.018,z));bool tied=!(up0==7&&fem);float in0=smoothstep(-.014,-.020,z);
@@ -624,9 +625,10 @@ void trunk(inout Surf s){
  vec3 cc=cloth(c,d,pt,q);s.rough=.88;
  { // the cloth hangs in long folds from chest and shoulder blades, is drawn from the armpits toward the waist and gathers above a belt
   float soft=(st==2||st==7?.75:st==15||st==17||st==3||st==4?1.15:st==11||st==0||st==13?.8:1.)*(m>1.1?smoothstep(1.050,1.17,z):1.),be=exp(-sq((z-1.085)*(st==2||st==7||st==3?5.:8.)));
-  drape(s,cc,folds(RG*2.+vec2(1.3*sin(z*6.+sd*9.)+sd*23.,z*3.4+sd*31.)),.0085*soft*(.40+.60*smoothstep(1.36,1.14,z)));
-  float ay=abs(y),ar=exp(-sq((ay-.115)*13.)-sq((z-1.24)*7.));drape(s,cc,folds(vec2((z*.80-ay*(.60+.12*sign(y)))*(17.+3.*sign(y))+sd*13.+sign(y)*2.3,(ay*.8+z*.6)*3.+sign(y)*7.)),.0100*soft*ar);
-  drape(s,cc,folds(vec2((z*.95+y*(.10+.35*sign(y)))*(17.-2.*sign(y))+sd*5.,(abs(y)-z*.35)*6.+sign(y)*9.)),.0080*soft*be*smoothstep(.002,.035+PX*2.,ay));HH+=.0011*vnoise(RG*5.3+vec2(0.,z*26.));cc*=.95+.12*vnoise(RG*1.1+vec2(sd*3.,z*6.));}
+  drape(s,cc,folds(RG*2.+vec2(1.3*sin(z*6.+sd*9.)+sd*23.,z*3.4+sd*31.)),.0050*soft*(.40+.60*smoothstep(1.36,1.14,z)));
+  float ay=abs(y),ar=exp(-sq((ay-.115)*13.)-sq((z-1.24)*7.));drape(s,cc,folds(vec2((z*.80-ay*(.60+.12*sign(y)))*(17.+3.*sign(y))+sd*13.+sign(y)*2.3,(ay*.8+z*.6)*3.+sign(y)*7.)),.0050*soft*ar);
+  drape(s,cc,folds(vec2((z*.95+y*(.10+.35*sign(y)))*(17.-2.*sign(y))+sd*5.,(abs(y)-z*.35)*6.+sign(y)*9.)),.0045*soft*be*smoothstep(.002,.035+PX*2.,ay));HH+=.0011*vnoise(RG*5.3+vec2(0.,z*26.));cc*=.95+.12*vnoise(RG*1.1+vec2(sd*3.,z*6.));
+  worn(cc,(st==2||st==7||st==15||st==9?2.:st==3||st==4||st==17?3.:st==0||st==11||st==12||st==13||st==16?0.:1.)+(p.x>0.?0.:4.),vec2(.5+y/.40,(z-.94)/.49),.40,st==8?.6:1.);}
  float but=0.;vec3 bc=mix(cc*1.25+.02,vec3(.30,.28,.25),.3);
  if(st==1||st==5||st==6||st==10||st==14||st==16){
   float lowr=st==16?1.27:.9;float pl=step(lowr,z);HH+=.0011*pl*f*up(-.013,y)*up(y,.015);cc*=1.-.18*f*pl*(ln(y-.0165,.0005)+ln(y+.0145,.0004));
@@ -675,13 +677,14 @@ void surface(inout Surf s){
  int slot=int(vA.w+.5),kind=int(vB.w+.5);float nr=vD.w,sd=vE.x;PX=clamp(length(pxOf(vR.xyz))*.55,1.5e-4,.05);HH=HL=0.;DT=smoothstep(.0090,.0030,PX);vec3 p=vR.xyz;RG=p.xy/max(length(p.xy),1e-4);s.ao=vS.z;s.rough=.87;s.alb=vA.rgb;
  if(slot==0)face(s);
  else if(slot==2)trunk(s);
- else if(slot==1){float n=mix(.5,vnoise(vec2(vS.y*170.+sd*40.,vS.x*5.)),DT),n2=vnoise(vec2(vS.y*mix(22.,64.,DT)+sd*9.+vS.x*3.,vS.x*4.));if(vR.w<.46&&vR.w<.70*vnoise(vec2(vS.y*300.,vS.x*14.)))discard;float e=smoothstep(.12,.62,dot(s.n,normalize(cameraPosition-vP)));s.alb=vA.rgb*(.42+.45*n+.62*n2);{int fl=int(vE.z+.5);if((fl&16)==0&&vE.x<.75){float z=p.z-1.468,pt=ln(p.y*sign(vE.x-.38)-.034-.03*(z-.18),.0006)*smoothstep(.172,.190,z)*step(p.x,.09)*step(-.055,p.x)*DT;s.alb=mix(s.alb,vec3(.16,.10,.075),pt*.55);HH-=.0012*pt;}}HH+=(.0011*n+.0034*n2)*e;s.rough=mix(.70,.36+.22*n2,e);s.f0=.040;s.ao*=mix(.75,1.,n2)*mix(.35,1.,e);} // toward the outline single hairs stand up and swallow the light of the sky
+ else if(slot==1){float n=mix(.5,vnoise(vec2(vS.y*170.+sd*40.,vS.x*5.)),DT),n2=vnoise(vec2(vS.y*mix(22.,64.,DT)+sd*9.+vS.x*3.,vS.x*4.));if(vR.w<.46&&vR.w<.70*vnoise(vec2(vS.y*300.,vS.x*14.)))discard;float e=smoothstep(.12,.62,dot(s.n,normalize(cameraPosition-vP)));float hp=pic(3,lum(vA.rgb)>.10?3.:(int(vE.z+.5)&16)==0?1.:sd<.35?2.:0.,2.,abs(fract(vec2(vS.y*2.4+sd*3.,vS.x*1.1+.05))*2.-1.),PX/.11).r;s.alb=vA.rgb*(.62+.40*n2)*mix(1.,hp,.85);n=mix(n,sat(hp*.5),.7);{int fl=int(vE.z+.5);if((fl&16)==0&&vE.x<.75){float z=p.z-1.468,pt=ln(p.y*sign(vE.x-.38)-.034-.03*(z-.18),.0006)*smoothstep(.172,.190,z)*step(p.x,.09)*step(-.055,p.x)*DT;s.alb=mix(s.alb,vec3(.16,.10,.075),pt*.22);HH-=.0006*pt;}}HH+=(.0024*n+.0030*n2)*e;if(e<.35&&hp<.80-1.6*e&&DT>.5)discard;s.rough=mix(.82,.66-.12*sat(hp-.6)+.10*n2,e);s.f0=.034;s.ao*=mix(.75,1.,n2)*mix(.35,1.,e);} // toward the outline single hairs stand up and swallow the light of the sky
  else if(slot==3){ // sleeves, or bare arm below them
   float m=step(.5,vR.w);vec3 sl=kind==8||kind==15&&false?vD.rgb:vA.rgb;int pt=int(vC.w+.5);if(pt!=7&&pt!=8)sl=cloth(sl,vD.rgb,pt,vec2(atan(p.y,p.x)*.055,p.z));
   if(kind==11)m=0.;
   if(m>.5){ // sleeves lie in slanting rings, close together in the bend of the elbow and above the cuff
    float an=atan(p.y,p.x),el=exp(-sq((p.z+.285)*8.5)),k=(kind==2||kind==7||kind==15||kind==17?.95:kind==0||kind==16||kind==11?.6:.85);
-   drape(s,sl,folds(RG*.8+vec2(sd*5.+p.z*5.,p.z*(10.+7.*el))),k*(.0062+.0075*el*(.35+min(1.,vS.w))+.0040*smoothstep(-.40,-.50,p.z)));drape(s,sl,folds(RG*1.9+vec2(sd*3.,p.z*2.6)),.0045*k);HH+=.0010*vnoise(RG*4.+vec2(0.,p.z*40.));sl*=.95+.12*vnoise(RG+vec2(sd*9.,p.z*8.));}
+   drape(s,sl,folds(RG*.8+vec2(sd*5.+p.z*5.,p.z*(10.+7.*el))),k*(.0036+.0045*el*(.35+min(1.,vS.w))+.0040*smoothstep(-.40,-.50,p.z)));drape(s,sl,folds(RG*1.9+vec2(sd*3.,p.z*2.6)),.0045*k);HH+=.0010*vnoise(RG*4.+vec2(0.,p.z*40.));sl*=.95+.12*vnoise(RG+vec2(sd*9.,p.z*8.));
+   worn(sl,kind==2||kind==7||kind==15||kind==17?9.:8.,vec2(fract(an/PI+.5),1.+p.z/.54),.13,.95);}
   if(kind==17){sl=mix(sl,vec3(.60,.59,.55),step(p.z,-.485));HH+=.0008*step(p.z,-.485)*sin(atan(p.y,p.x)*40.);}
   if(kind==1||kind==6){sl*=1.-.22*ln(p.z+.478,.0007);HH+=.0010*m*step(p.z,-.478);}
   if(kind==2||kind==15&&p.z<-.4){sl=mix(sl,vec3(.70,.68,.64),step(p.z,-.527)*step(.5,vS.z));}
@@ -694,7 +697,8 @@ void surface(inout Surf s){
    if(kind==3){c*=.82+.30*vnoise(p.xz*vec2(24.,9.))+.18*smoothstep(-.10,-.30,p.z)*smoothstep(-.42,-.25,p.z)*smoothstep(.0,.05,p.x);c*=.94+.12*vnoise(vec2(p.x+p.y,p.z)*700.);c*=1.-.30*ln(p.x-.004,.0010)*step(.03,abs(p.y));c=mix(c,vec3(.32,.20,.08),.40*ln(p.x-.0105,.0006)*step(.03,abs(p.y)));}
    if(kind==9)c=cloth(c,vD.rgb,1,vec2(an*.07,p.z));if(kind==8)c=mix(c,vec3(.65),ln(p.x,.009)*step(0.,abs(p.y)-.02));
    {float kn=exp(-sq((p.z+.43)*7.)),hm=smoothstep(-.58,-.78,p.z),hp=smoothstep(-.26,-.06,p.z); // long folds down the leg, slanting ones from the crotch, rings behind the knee and where the hem rests on the shoe
-    drape(s,c,folds(RG*.95+vec2(sd*7.+p.z*2.2,p.z*2.4)),.0055);drape(s,c,folds(RG*.8+vec2(sd*3.,p.z*(8.+(kind==3?7.:3.)*hm))),.0040+(kind==3?.0060:.0016)*hm+.0080*kn*(.2+min(1.,vS.w))+.0060*hp);c*=.95+.12*vnoise(RG*1.5+vec2(sd*11.,p.z*6.));c*=mix(1.,.72,hp);
+    drape(s,c,folds(RG*.95+vec2(sd*7.+p.z*2.2,p.z*2.4)),.0034);drape(s,c,folds(RG*.8+vec2(sd*3.,p.z*(8.+(kind==3?7.:3.)*hm))),.0024+(kind==3?.0036:.0010)*hm+.0048*kn*(.2+min(1.,vS.w))+.0060*hp);c*=.95+.12*vnoise(RG*1.5+vec2(sd*11.,p.z*6.));c*=mix(1.,.72,hp);
+    worn(c,kind==3?(p.x>0.?10.:11.):kind==1||kind==2||kind==8||kind==12?12.:13.,vec2(fract(an/PI+.5),1.+p.z/.82),.20,.95);
     if(kind==1||kind==2){float cr=exp(-sq(p.y*90.));HH+=.0020*cr;c*=1.+.05*cr;}if(kind==2){HH+=.0022*step(p.z,-.762);c*=1.-.25*ln(p.z+.762,.0010);}if(kind==7){HH+=.0030*step(p.z,-.55);}if(kind==12){HH+=.0022*step(p.z,-.712)+.0020*exp(-sq(p.y*90.));c*=1.-.25*ln(p.z+.712,.0010);}}
   }else if(m>-.5){c=vC.rgb;s.rough=.55;s.f0=.028;s.trans=.06;if(kind==6){c=vec3(.66,.64,.60);s.rough=.8;}if(kind==10)c*=vec3(.86,.80,.76);float so=kind==4?-.72:kind==11||kind==12?-.47:-9.;if(p.z<so){c=(kind==12?lum(vA.rgb)>.42:sd<.6)?vec3(.62,.60,.56):vec3(.03,.03,.04);s.rough=.9;HH+=.0006*sin(an*60.);}c*=1.-.14*exp(-sq((p.z+.43)*18.))*step(.0,p.x);c*=1.-.10*smoothstep(.02,-.04,p.x);c*=mix(1.,.66,smoothstep(-.47,-.30,p.z));}
   else{c=vB.rgb;s.rough=.5;}
@@ -704,7 +708,7 @@ void surface(inout Surf s){
   float a=vS.x,th=atan(p.y,p.x);int pt=int(vC.w+.5);vec3 c=cloth(vA.rgb,vD.rgb,pt==7||pt==8?0:pt,vec2(th*.17,p.z));
   { // wide skirts fall in pleats that open toward the hem, narrow ones are drawn across the hips and hang almost smooth
    float wide=sat((vS.w-.13)*14.),jo=smoothstep(0.,.13,a);drape(s,c,folds(RG*mix(2.3,3.1,wide)+vec2(sd*11.+.5*sin(p.z*6.+sd*20.),p.z*1.3)),(.0055+.0115*wide)*(.35+.65*a)*jo);drape(s,c,folds(RG*1.1+vec2(p.z*4.*clamp(p.y*14.,-1.,1.),p.z*7.+sd*9.)),.0062*(1.-.75*a)*(1.-.4*wide)*jo);
-   c*=.95+.12*vnoise(RG*2.+vec2(sd*5.,p.z*5.));c*=1.-.20*ln(a-.962,.004)*DT;}
+   c*=.95+.12*vnoise(RG*2.+vec2(sd*5.,p.z*5.));c*=1.-.20*ln(a-.962,.004)*DT;worn(c,wide>.5?14.:15.,vec2(fract(th/PI+.5),1.-a),.30,.95);}
   if(kind==4){float e=ln(p.x,.0022)*step(a,1.)*step(.62,a)*step(.06,abs(p.y));c=mix(c,vD.rgb,max(e,ln(a-.985,.008)));c*=1.-.5*ln(p.x-.004,.0014)*step(.62,a)*step(.06,abs(p.y));}
   if(kind==6||kind==5||kind==1){c*=1.-.20*ln(p.y-.0165,.0007)*step(0.,p.x)*step(kind==5?2.:0.,1.);if(kind==6){float b=dt(vec2(p.y,mod(p.z-1.075,.088)-.044),.0052)*step(0.,p.x);HH+=.0014*b;vec2 k=vec2(abs(p.y)-.105,p.z-.93);c*=1.-.25*seam(k,vec2(.06,.075))*step(0.,p.x);}}
   if(!gl_FrontFacing)s.ao*=.35;s.ao*=1.-.40*smoothstep(.105,.165,abs(p.y))*smoothstep(.84,1.00,p.z);s.alb=c;s.rough=kind==4?.62:.88;
@@ -894,7 +898,7 @@ const STREET=[
  [['suit',.05,0],['office',.11,0],['polo',.10,0],['tee',.17,0],['jacket',.07,0],['officeW',.12,1],['frock',.08,1],['teeW',.18,1],['jacketW',.07,1],['granny',.05,1]]]
 const pickFrom=(r,l)=>{let a=0;for(const x of l)a+=x[1];let q=r()*a;for(const x of l){q-=x[1];if(q<=0)return x}return l[0]}
 const INDOORS=/^(nurse|doctor|surgeon|patient|suit|guest|white|changshan|magua|qipao|office|lady|gent|frock)/ // paler for it
-function civilian(r,e,name,f,more={}){const d=DRESS[name](r,e);f=d.f??f;const b=body0(r,e,!!f,{age:d.age,tan:d.tan??(INDOORS.test(name)?0:undefined)});const o={...b,...d,f:!!f,...more};for(const k of ['age','skin','hair','specs','hairC'])if(o[k]===undefined)o[k]=b[k]
+function civilian(r,e,name,f,more={}){const d=DRESS[name](r,e);f=d.f??f;const b=body0(r,e,!!f,{age:d.age,tan:d.tan??(INDOORS.test(name)?0:undefined)});const o={...b,...d,f:!!f,...more};for(const k of ['age','skin','hair','specs','hairC'])if(o[k]===undefined)o[k]=b[k];if(more.kid)Object.assign(o,{hairC:BLACK[0],stoop:0},!o.hair||o.hair==='thin'?{hair:'short'}:0) // the body was drawn for a grown-up of any age
  if(o.hat&&o.hair&&!COVERS.has(o.hair))o.hair=o.f?'back':'crop';if(o.hat==='cloche')o.hair='bobbed';if(o.hat&&o.f)o.knot=o.knot==='highBun'?null:o.knot
  if(o.kid){const g=r.range(.60,.86);Object.assign(o,{tall:g,head:mix(1.40,1.12,(g-.60)/.26),girth:r.range(.96,1.10),wide:r.range(.80,.86),specs:0,hair:o.f?'bobbed':'crop',knot:null,moustache:0})}
  return o}
@@ -1205,9 +1209,9 @@ export function build(ctx){
  const put=(t,a,x,y,z,yaw,ph,g,str,sl,side,seed,fade,h=0,look=0,time=0)=>{
   if(n>=MAX||fade<=.004)return false;const c=cast[t],dx=x-ex,dy=y-ey,dz=z+.9-ez,d=sqrt(dx*dx+dy*dy+dz*dz)+.05,k=1.7*c.tall/d*lens;if(k<.0024)return false
   cam.s.center.set(x,z+.9,-y);cam.s.radius=move[a].wide;const seen=cam.f.intersectsSphere(cam.s);if(!seen&&d>30)return false
-  // A walk of the film keeps its own distance. On the page nobody comes nearer than five metres to a camera at eye level: they dissolve before that,
+  // A walk of the film keeps its own distance. On the page nobody comes nearer than two and a half metres to a camera at eye level: they dissolve before that,
   // within one step, or those who stand there would stay half transparent.
-  const flat=hypot(dx,dy),close=dz>1.5||dz<-2.6?1:page?smooth(4.7,4.95,flat):seen?smooth(.45,1.05,flat):1;if(close<=.004)return false
+  const flat=hypot(dx,dy),close=dz>1.5||dz<-2.6?1:page?smooth(2.4,2.7,flat):seen?smooth(.45,1.05,flat):1;if(close<=.004)return false
   const o=n*16;V[o]=x;V[o+1]=y;V[o+2]=z;V[o+3]=yaw;V[o+4]=ph;V[o+5]=g;V[o+6]=str;V[o+7]=sl;V[o+8]=side;V[o+9]=seed;V[o+10]=fade*smooth(.0024,.0042,k)*close;V[o+11]=h;V[o+12]=look;V[o+13]=time;V[o+14]=seen?k:0;I[n*3]=t;I[n*3+1]=a;I[n*3+2]=0;n++;return true}
  // Where feet stand: the finished surfaces of the other parts when the stage passes them on, otherwise ground and kerb.
  const floorAt=(x,y,p,road)=>{const z=STAIRS(x,y,p)??ctx.level?.(x,y,p);return z??(inside(lotAt(p),x,y)?lot(x,y,p):height(x,y)+(road?0:KERB))}

@@ -5,6 +5,8 @@ import {LIGHT,GBUF} from './light.js'
 export const LAYERS=['lime','render','mosaic','granite','stoneclad','concrete','asphalt','paver','turf','ground','rooftile','gravelroof','timber','bark','metal','weather']
 // Photographs of rooms, sixteen on a sheet, for whoever looks in at a window (facade.js). They follow the surfaces in the same stack, so they need no texture unit of their own.
 export const ROOMS=['rooms_home','rooms_old','rooms_ward','rooms_shop']
+// Photographs of faces, worn cloth and hair for the people (people.js), on top of the same stack. They hold no colours but by how much a spot differs from what is round it; .4 is no difference.
+export const FOLK=['faces_men','faces_women','cloth','hair']
 // name: [texture, roughness, metal, normal strength, mottling, streaking, wet response, texture contrast, emissive]
 export const MATS={
  limewash:['lime',1,0,1,.7,.68,.8,1,0],stucco:['render',1,0,1,.6,.64,.8,.9,0],paintwall:['render',.86,0,.6,.5,.7,.55,.75,0],
@@ -25,7 +27,7 @@ export const MATS={
 export const MAT=Object.fromEntries(Object.keys(MATS).map((k,i)=>[k,i]))
 const NM=Object.keys(MATS).length
 export async function surfaces(renderer,{base='textures/',size=1024,aniso=8}={}){
- const n=LAYERS.length,all=n+ROOMS.length,mk=(srgb,n)=>{const rt=new T.WebGLArrayRenderTarget(size,size,n,{depthBuffer:false,generateMipmaps:false,minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter,wrapS:T.RepeatWrapping,wrapT:T.RepeatWrapping,colorSpace:srgb?T.SRGBColorSpace:T.NoColorSpace,anisotropy:aniso});return rt}
+ const n=LAYERS.length,sheets=[...ROOMS,...FOLK],all=n+sheets.length,mk=(srgb,n)=>{const rt=new T.WebGLArrayRenderTarget(size,size,n,{depthBuffer:false,generateMipmaps:false,minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter,wrapS:T.RepeatWrapping,wrapT:T.RepeatWrapping,colorSpace:srgb?T.SRGBColorSpace:T.NoColorSpace,anisotropy:aniso});return rt}
  const alb=mk(true,all),nrm=mk(false,n);let info={}
  try{info=await(await ask(base+'manifest.json')).json()}catch{}
  const metas=LAYERS.map(k=>info.surfaces?.[k]||info[k]||{size_m:2,mean_albedo:[.5,.5,.5]})
@@ -36,9 +38,9 @@ export async function surfaces(renderer,{base='textures/',size=1024,aniso=8}={})
   blit.u.t.value=tx;blit.u.uFill.value.set(...(tx?[0,0,0,0]:fill));rt.texture.generateMipmaps=last;blit.render(renderer,rt,i);renderer.setRenderTarget(null);tx?.image.close?.();tx?.dispose()
  }
  // Everything is asked for at once and uploaded in order: the mip chain is built once, after the last layer.
- const get=url=>{const f=ask(url).then(r=>r.ok?r.blob():Promise.reject(Error('Cannot load '+url)));f.catch(()=>{});return f},files=LAYERS.map(k=>[get(base+k+'.webp'),get(base+k+'_n.webp')]),rooms=ROOMS.map(k=>get(base+k+'.webp'))
+ const get=url=>{const f=ask(url).then(r=>r.ok?r.blob():Promise.reject(Error('Cannot load '+url)));f.catch(()=>{});return f},files=LAYERS.map(k=>[get(base+k+'.webp'),get(base+k+'_n.webp')]),extra=sheets.map(k=>get(base+k+'.webp'))
  for(let i=0;i<n;i++)await put(alb,i,files[i][0],true,[...metas[i].mean_albedo,1],false)
- for(let i=n;i<all;i++)await put(alb,i,rooms[i-n],true,[.3,.27,.22,1],i===all-1)
+ for(let i=n;i<all;i++)await put(alb,i,extra[i-n],true,i<n+ROOMS.length?[.3,.27,.22,1]:[.4,.4,.4,1],i===all-1)
  for(let i=0;i<n;i++)await put(nrm,i,files[i][1],false,[.5,.5,.8,1],i===n-1)
  blit.dispose()
  return {alb,nrm,metas,uniforms:surfaceUniforms(alb.texture,nrm.texture,metas)}
