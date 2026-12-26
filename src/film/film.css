@@ -29,7 +29,7 @@
 #dedication p[lang=en]{font:380 clamp(13px,1.35vw,24px)/1.6 News,serif;letter-spacing:.03em;opacity:.88}
 #dedication.small p{font-size:clamp(13px,1.22vw,21px);letter-spacing:.09em}
 #dedication.small p[lang=en]{font-size:clamp(11px,.92vw,16px);letter-spacing:.02em}
-#filmHint{position:absolute;top:22px;left:50%;transform:translateX(-50%);font-size:13px;letter-spacing:.06em;padding:7px 14px;border-radius:20px;background:#0a1512a8;color:#f3ead4;pointer-events:none;white-space:nowrap}
+#filmHint{position:absolute;top:22px;margin-top:env(safe-area-inset-top,0px);left:50%;transform:translateX(-50%);font-size:13px;letter-spacing:.06em;padding:7px 14px;border-radius:20px;background:#0a1512a8;color:#f3ead4;pointer-events:none;white-space:nowrap}
 .byTouch,.turnPhone{display:none}@media(pointer:coarse){.byMouse{display:none}.byTouch{display:inline}}
 @media(pointer:coarse) and (orientation:portrait) and (max-width:560px){.turnPhone{display:inline}}
 #deck{position:absolute;left:0;right:0;bottom:0;padding:36px clamp(18px,3.2vw,60px) max(16px,env(safe-area-inset-bottom));background:linear-gradient(to top,#030605e8,#03060599 55%,transparent);transition:opacity .45s ease,transform .45s var(--ease)}

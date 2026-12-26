@@ -138,7 +138,7 @@ footer{--pct:0%;background:var(--dark);padding:0 var(--edge) var(--below);color:
 #locator.lateral.turned{flex-direction:row;transform:translate(calc(5.5px - 100%),12px)}
 .unavailable{width:min(355px,85%);line-height:1.8;display:grid;gap:16px;letter-spacing:.04em}
 .unavailable button{border:1px solid;border-radius:5px;padding:8px}
-dialog{color:var(--pine);background:var(--paper);width:min(630px,92vw);max-height:90dvh;border:0;border-radius:12px;padding:0;box-shadow:0 25px 85px #091d1b33;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
+dialog{color:var(--pine);background:var(--paper);width:min(630px,92vw);max-width:calc(100% - 6px - 2em - 2*max(var(--left),var(--right)));max-height:min(90dvh,100dvh - 2*max(var(--above),var(--below)) - 16px);border:0;border-radius:12px;padding:0;box-shadow:0 25px 85px #091d1b33;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
 dialog::backdrop{background:#071e1ac4}
 .dialog-top{position:sticky;top:0;z-index:2;justify-content:space-between;padding:17px 31px 9px;background:var(--paper)}
 .kicker{font-size:14px;color:#896831;letter-spacing:.11em;font-weight:680}

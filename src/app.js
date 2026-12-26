@@ -223,7 +223,9 @@ function openPop(kind){
 }
 // Only one thing lies over the page at a time: whatever is open goes before the next one comes.
 function shut(){wasRunning=false;if(popup.open)popup.close();if(pictureBook.open())$('#stillViewer').close();if(film.active())film.leave()}
-function screen(){shut();pause();film.open(0,{auto:!reduce.matches})}
+function screen(){
+ shut();pause();if(alone&&document.activeElement===document.body)unfold.focus({preventScroll:true}) // the film gives the focus back, and its own button is hidden then
+ film.open(0,{auto:!reduce.matches})}
 // The picture alone: the description and the head of the page step aside, the picture takes the window and the time bar lies over its foot. The year,
 // the camera and the light stay as they are. On a telephone the bars of the browser go as well, if it allows that; if not, the window has to do.
 let alone=false,wide=false,from=null,top=0 // wide: the browser's full screen was asked for by this and ends with it
