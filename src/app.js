@@ -3,15 +3,21 @@ import {gallery} from './plates.js'
 import {views,satellite} from './views.js'
 import {periods} from './mini.js'
 import {chapters,milestones,yearAt,status,pin} from './history.js'
+import {MARK,STEP,stops,stopAt,yearLater,growing,pinLater} from './future.js'
+import {idea} from './ideas.js'
 import {$,$$,init,miniMap,openDialog,icon,mapLayers} from './ui.js'
 import {clip,lerp,ss} from './geo.js'
 const reduce=matchMedia('(prefers-reduced-motion: reduce)'),mobile=matchMedia('(max-width:760px)'),phone=matchMedia('(max-width:760px),(max-height:480px) and (orientation:landscape)')
 const scrub=$('#scrub'),play=$('#play'),popup=$('#popup'),locator=$('#locator'),label=$('#label'),foot=$('footer'),canvas=$('#campus'),angle=$('.direction'),bubble=$('.bubble')
 const pictures=Object.fromEntries([1922,1927,1931,1932,1947,1956,1993,2000,2007,2008,2022].map(k=>[k,'frames/'+k+'.webp']))
 const frameYear=c=>pictures[c.year]?c.year:c.archive
-const count=chapters.length,last=count-1,years=$('#points'),counter=$('.counter b')
+const last=chapters.length-1,years=$('#points'),counter=$('.counter b')
+// The time bar has two lengths: the history up to 2022, and from there, for whoever asks, the ideas up to 2100. Places on the bar that shows are
+// counted in marks, 0 at its beginning; the model knows only p, which goes on after 8.
+let later=false
+const end=()=>later?stops.length:last,mark=(q=p)=>later?(q-last)/STEP:q,place=u=>later?last+STEP*u:u,dated=q=>q>last?yearLater(q):yearAt(q)
 const pad=i=>String(i).padStart(2,'0')
-let p=0,idx=-1,mode=0,jump=null,auto=false,tempo=1,hold=0,time=0,motion=!reduce.matches,marks=true,goal=0,fine=true
+let p=0,idx=-1,notch=-1,mode=0,jump=null,auto=false,tempo=1,hold=0,time=0,motion=!reduce.matches,marks=true,goal=0,fine=true
 let lastRendered=-10,wasRunning=false,noGL=false,developed=0,touched=0,ready=false
 const pictureBook=gallery()
 // Two ways to put the description away, one in the head of each panel, and one way back above the time bar. They are made here and not in the page,
@@ -22,6 +28,11 @@ const folds=['#story','#survey'].map(q=>{
 })
 const unfold=Object.assign(document.createElement('button'),{id:'unfold',title:'顯示說明 I',innerHTML:'<b></b><strong></strong><span>顯示說明<i>'+icon('right')+'</i></span>',onclick:()=>immerse(false)})
 unfold.setAttribute('aria-expanded',false);foot.prepend(unfold)
+// What the years after 2022 need: the way there and back beside the time bar, the words that go with every picture of them, one more door in the text.
+const make=(tag,o,put)=>{const e=Object.assign(document.createElement(tag),o);put(e);return e}
+const horizon=make('button',{id:'horizon',onclick:()=>later?homeward():foresee()},e=>$('.sliderwrap').after(e))
+const stamp=make('p',{id:'stamp',textContent:MARK,hidden:true},e=>$('.views').append(e)),caveat=make('p',{id:'caveat',textContent:MARK,hidden:true},e=>$('#chapter').after(e))
+const onward=make('button',{id:'onward',hidden:true,onclick:()=>later?openPop('sources'):foresee()},e=>$('#facts').after(e))
 // Until the file that draws has arrived, the light somebody chooses is noted here and the film has only its door.
 let view={light:'dawn'},film=door(),compare
 // What needs the finished set stays out of reach until it stands; the time bar and the texts work from the first moment.
@@ -42,13 +53,15 @@ function setLight(name,cut){
  view.setLight(name,{cut:cut||reduce.matches});announce($(`[data-light="${name}"]`).getAttribute('aria-label'));invalidate()
 }
 function controls(){
- $('#prev').disabled=(jump?goal:p)<=.00001
- $('#next').disabled=(jump?goal:p)>=last-.00001
- let k=auto?'pause':p===last?'replay':'play'
- if(play.dataset.state!==k){play.innerHTML='<i>'+icon(k)+'</i>';play.dataset.state=k;play.setAttribute('aria-label',auto?'暫停院史':p===last?'重新播放':'播放院史')}
+ const at=mark(jump?goal:p),done=mark()>=end()-1e-6
+ $('#prev').disabled=at<=.00001
+ $('#next').disabled=at>=end()-.00001
+ let k=auto?'pause':done?'replay':'play'
+ if(play.dataset.state!==k+later){play.innerHTML='<i>'+icon(k)+'</i>';play.dataset.state=k+later;play.setAttribute('aria-label',(auto?'暫停':done?'重新播放':'播放')+(later?'未來構想':done&&!auto?'':'院史'))}
 }
 let edition,record
 function showing(p,i){
+ if(p>last)return stopAt(p)||chapters[last]
  const sub=periods.find(q=>p>=q[0]&&p<q[1])
  if(!sub)return chapters[i]
  const [,,id,era,title,text,f1,f2,refs,archive,caption]=sub
@@ -56,38 +69,40 @@ function showing(p,i){
  return {...c,era,title,text,refs,archive:archive||c.archive,caption:caption||c.caption,fields:[f1,f2],year:yearAt(p),note:text+'此段的街景和施工時間分配為示意。'}
 }
 function sync(force=false){
- let i=Math.max(0,Math.min(last,Math.floor(p+1e-9)))
- let yr=yearAt(p)
+ const n=Math.max(0,Math.min(end(),Math.floor(mark()+1e-9))),i=later?last:n
+ let yr=dated(p)
  function set(name,val){const x=$(name);if(x.textContent!==val)x.textContent=val}
- const stage=status(p);set('#construction',stage);$('#construction').hidden=!stage
- set('#label',pin(p,()=>null).name)
+ const c=showing(p,i),fancy=!!c.k,stage=fancy?growing(p)?'構想中的工程':'':status(p);set('#construction',stage);$('#construction').hidden=!stage
+ set('#label',(fancy?pinLater(p):pin(p,()=>null)).name)
  set('#year',yr+'');set('#unfold b',yr+'')
- foot.style.setProperty('--pct',100*p/last+'%');foot.style.setProperty('--ratio',p/last)
- scrub.value=p;scrub.setAttribute('aria-valuetext',yr+' 年')
- const c=showing(p,i)
+ foot.style.setProperty('--pct',100*mark()/end()+'%');foot.style.setProperty('--ratio',mark()/end())
+ scrub.value=mark();scrub.setAttribute('aria-valuetext',yr+' 年'+(p>last?'，'+MARK:''))
  record=c
- if(i!==idx||force||edition!==c.title){
-  idx=i;edition=c.title
-  set('.era',c.era);counter.textContent=pad(i+1)
-  set('#chapter',c.title);set('#unfold strong',c.title);set('#summary',c.text)
+ stamp.hidden=caveat.hidden=!(p>last) // from the first day after 2022 on, whatever the picture shows
+ if(n!==notch||force||edition!==c.title){
+  idx=i;notch=n;edition=c.title
+  set('.era',c.era);counter.textContent=later?c.k?pad(c.k):'起點':pad(i+1);counter.nextSibling.textContent=later&&!c.k?'':' \u00a0/\u00a0 '+pad(later?end():last+1)
+  set('#chapter',c.title);set('#unfold strong',(fancy?'構想：':'')+c.title);set('#summary',c.text)
   $('#facts').innerHTML=c.fields.map(([k,v])=>'<dt>'+k+'</dt><dd>'+v+'</dd>').join('')
   const photo=$('#photo'),yr=frameYear(c)
-  photo.src=pictures[yr];photo.alt=yr+' 年的院舍重構'
-  set('#caption',yr+' 年院舍重構　·　點圖查閱院方史料');announce(c.year+' 年，'+c.title)
-  years.querySelectorAll('button').forEach((b,k)=>{b.classList.toggle('current',k===i);b.classList.toggle('passed',k<=i);b.setAttribute('aria-current',k===i?'step':'false')})
-  if(!reduce.matches&&!dragging&&i>0)$('#update').animate([{opacity:.52},{opacity:1}],{duration:210,easing:'cubic-bezier(.23,1,.32,1)'})
+  photo.src=c.picture||pictures[yr];photo.alt=fancy?c.year+' 年構想圖，非院方規劃':yr+' 年的院舍重構'
+  set('#caption',fancy?c.year+' 年構想圖，非院方規劃　·　點圖放大':yr+' 年院舍重構　·　點圖查閱院方史料');announce((fancy?MARK+'。':'')+c.year+' 年，'+c.title)
+  $('.archive').setAttribute('aria-label',fancy?'放大構想圖':'院舍重構與院方史料')
+  onward.hidden=!fancy&&i<last||!fancy&&later;onward.innerHTML=(fancy?'構想的依據與假設':'<b>未來構想</b><span>由 2022 年</span>看到 2100 年')+'<i>'+icon('right')+'</i>'
+  years.querySelectorAll('button').forEach((b,k)=>{b.classList.toggle('current',k===n);b.classList.toggle('passed',k<=n);b.setAttribute('aria-current',k===n?'step':'false')})
+  if(!reduce.matches&&!dragging&&i+n>0)$('#update').animate([{opacity:.52},{opacity:1}],{duration:210,easing:'cubic-bezier(.23,1,.32,1)'})
   if(!mobile.matches)$('#story').scrollTop=0
   document.documentElement.dataset.stage=i
-  if(noGL)showStill(i)
+  if(noGL)showStill()
  }
  controls();invalidate()
 }
-function setP(value){p=Math.min(last,Math.max(0,value));sync()}
+function setP(value){p=Math.min(place(end()),Math.max(place(0),value));sync()}
 // The name of the building stands above its point. Where it would leave the picture or cover the buttons at the upper left it stands beside
 // the point, on the side with room for it; a point behind the buttons has none.
 let taken={}
 function locate(){
- const [x,y,z]=view.project(pin(p,(part,name)=>view.stage.anchor(part,name)).at),w=canvas.clientWidth,h=canvas.clientHeight,name=label.textContent
+ const [x,y,z]=view.project((record.k?pinLater(p):pin(p,(part,name)=>view.stage.anchor(part,name))).at),w=canvas.clientWidth,h=canvas.clientHeight,name=label.textContent
  if(taken.name!==name||taken.w!==w||taken.h!==h){
   const b=$('.views');locator.hidden=false;locator.classList.remove('lateral')
   taken={name,w,h,x:b.offsetLeft+b.offsetWidth+7,y:b.offsetTop+b.offsetHeight+7,wide:label.offsetWidth,flat:label.offsetHeight/2,tall:locator.offsetHeight-6}
@@ -107,15 +122,15 @@ function exitSurvey(restore=false){
  $('#story').hidden=false;$('#survey').hidden=$('#observing').hidden=true
  $('#inspect').setAttribute('aria-pressed','false')
  document.body.classList.remove('checking');if(view.rig)view.rig.lock=0
- if(restore&&prior){pause();setP(prior.p);setLight(prior.light);switchMode(prior.mode,prior.focus)}
- if(noGL)showStill(idx)
+ if(restore&&prior){pause();axis(prior.later);setP(prior.p);setLight(prior.light);switchMode(prior.mode,prior.focus)}
+ if(noGL)showStill()
 }
 function inspect(n){
  if(!ready&&!noGL)return
- if(site<0)prior={p,mode,light:view.light,focus:ready&&view.rig.free?view.rig.goal.slice():null}
+ if(site<0)prior={p,later,mode,light:view.light,focus:ready&&view.rig.free?view.rig.goal.slice():null}
  const first=site<0;site=(n+views.length)%views.length
  const spot=views[site]
- pause();setP(8)
+ pause();axis(false);setP(last)
  $('#story').hidden=true;$('#survey').hidden=$('#observing').hidden=false
  $('#inspect').setAttribute('aria-pressed','true')
  document.body.classList.add('checking')
@@ -136,21 +151,58 @@ function inspect(n){
  $('#survey').scrollTop=0
  if(mobile.matches&&scrollY>100)window.scrollTo({top:0})
 }
-function pause(){ahead='';jump=null;auto=false;hold=0;controls()}
-function goto(v){
- let to=Math.max(0,Math.min(last,v))
+function pause(){expect('');jump=null;auto=false;hold=0;controls()}
+function goto(v){ // v in marks
+ const u=Math.max(0,Math.min(end(),v)),to=place(u),far=Math.abs(u-mark())
  pause();if(site>=0){exitSurvey();switchMode(0)}goal=to
- if(reduce.matches||Math.abs(to-p)<.025||!ready)setP(to)
- else jump={from:p,to,dur:2.25+.49*(Math.abs(to-p)-1),t:0}
+ if(reduce.matches||far<.025||!ready)setP(to)
+ else jump={from:p,to,dur:2.25+.49*(far-1),t:0}
  controls();invalidate()
 }
-function previous(){goto(Math.ceil((jump?goal:p)-.000001)-1)}
-function next(){goto(Math.floor((jump?goal:p)+.000001)+1)}
+function previous(){goto(Math.ceil(mark(jump?goal:p)-.000001)-1)}
+function next(){goto(Math.floor(mark(jump?goal:p)+.000001)+1)}
+// Changing the time bar: the history always ends, and the ideas always begin, with the campus of 2022.
+function axis(on){
+ if(on===later)return
+ later=on;p=on?Math.max(last,p):Math.min(last,p);notch=-1;document.body.classList.toggle('later',on);bar();sync(true)
+}
+function bar(){
+ scrub.max=end();scrub.setAttribute('aria-label',later?'未來構想時間軸，非院方規劃':'院史時間軸');$('#ticks').replaceChildren(...Array.from({length:end()*12+1},()=>document.createElement('i')))
+ years.replaceChildren(...(later?[2022,...stops.map(s=>s.year)]:milestones).map((y,i)=>{
+  const b=document.createElement('button'),title=(later?i?stops[i-1]:chapters[last]:chapters[i]).title;b.style.left=pointYear(i);b.textContent=y;b.title=title
+  b.setAttribute('aria-label',y+' 年，'+title+(later&&i?'，構想':''));b.onclick=()=>goto(i);return b
+ }))
+ tellHorizon()
+}
+// The button beside the bar: there, on the way, back.
+function tellHorizon(note){
+ const busy=FORE.test(ahead);horizon.setAttribute('aria-busy',busy);horizon.title=later?'返回院史 U':'未來構想 U'
+ horizon.innerHTML=note||busy?'<b>'+(note||'繪畫中')+'</b><span>'+(note?'請再試一次':'請稍候')+'</span>':later?'<b>返回院史</b><span>1922–2022</span>':'<b>未來構想</b><span>2022–2100</span>'
+ horizon.setAttribute('aria-label',horizon.textContent.replace(/(\D)(\d)/,'$1，$2')+(later||note||busy?'':'，非院方規劃'))
+}
+// The part of the model for those years is a file of its own (LATER, see build.mjs). Until it stands the visitor stays in 2022, and whatever they do
+// meanwhile counts more than having asked for it.
+let grown=null,tried=0
+const grow=()=>grown||=(async()=>{const from='./'+LATER+(tried++?'?'+tried:'');return view.extend(await import(from).catch(e=>{throw Object.assign(e,{absent:true})}))})().catch(e=>{grown=null;throw e})
+function foresee(hash='#future'){
+ const k=Math.max(1,stops.findIndex(s=>'#'+s.year===hash)+1)
+ if(noGL||view.stage?.by.future){axis(true);goto(k);return}
+ if(ahead===hash&&grown)return
+ expect(hash);if(!ready)return
+ announce('正在繪畫未來構想')
+ grow().catch(grow).then(()=>{if(ahead===hash)foresee(hash)},async e=>{
+  console.warn('The years after 2022 are missing.',e.message);if(ahead!==hash)return
+  expect('');if(e.absent&&await globalThis.renew?.(LATER))return
+  tellHorizon('未能載入');announce('未來構想未能載入，請再試一次')
+ })
+}
+// Back to 2022 the way it came, then the bar of the history returns.
+function homeward(){if(!later)return;goto(0);if(jump)jump.home=true;else axis(false)}
 function toggle(){
- if(!ready){goto(p>=last?0:Math.floor(p+.000001)+1);return} // without moving pictures the chapters are turned one by one
+ if(!ready){goto(mark()>=end()-1e-6?0:Math.floor(mark()+.000001)+1);return} // without moving pictures the chapters are turned one by one
  if(auto||jump){pause();return}
- if(p>=last-.000001)setP(0)
- if(site>=0){exitSurvey();switchMode(0)}auto=true;hold=Number.isInteger(p)?1.6:0;controls();invalidate()
+ if(mark()>=end()-.000001)setP(place(0))
+ if(site>=0){exitSurvey();switchMode(0)}auto=true;hold=Math.abs(mark()-Math.round(mark()))<1e-6?1.6:0;controls();invalidate()
 }
 let dragging=false
 function frame(now){
@@ -164,14 +216,14 @@ function frame(now){
  if(jump){
   jump.t+=dt*tempo
   let f=clip(jump.t/jump.dur)
-  const to=jump.to,from=jump.from
-  if(f>=1){jump=null;setP(to)}else setP(lerp(from,to,ss(0,1,f)))
+  const {to,from,home}=jump
+  if(f>=1){jump=null;setP(to);if(home)axis(false)}else setP(lerp(from,to,ss(0,1,f)))
  }else if(auto){
   if(hold>0)hold=Math.max(0,hold-dt*tempo)
   else {
-   let next=Math.min(last,Math.floor(p)+1)
-   setP(Math.min(next,p+dt*tempo/(p<1?3.7:p>=5&&p<6?7.25:5.4)))
-   if(p===next){hold=4.2;if(p===last)pause()}
+   const u=mark(),next=Math.min(end(),Math.floor(u+1e-9)+1),to=Math.min(next,u+dt*tempo/(later?6.4:p<1?3.7:p>=5&&p<6?7.25:5.4))
+   setP(place(to))
+   if(to===next){hold=4.2;if(to===end())pause()}
   }
  }
  if(motion)time+=dt
@@ -201,11 +253,11 @@ function switchMode(k,pose=null,inspecting=false,cut=false){
  else{view.rig.move(k,pose,{cut:cut||reduce.matches,time:inspecting?1.5:1.9});letGo()}
  steerHint();invalidate()
 }
-function pointYear(t){return Math.round(t/last*10000)/100+'%'}
+function pointYear(t){return Math.round(t/end()*10000)/100+'%'}
 function hovering(e){
  const rect=scrub.getBoundingClientRect()
- const t=clip((e.clientX-rect.left-9)/(rect.width-18))*last
- bubble.classList.add('active');bubble.style.setProperty('--at',pointYear(t));bubble.textContent=yearAt(t)
+ const t=clip((e.clientX-rect.left-9)/(rect.width-18))*end(),q=place(t)
+ bubble.classList.add('active');bubble.style.setProperty('--at',pointYear(t));bubble.textContent=dated(q)+(q>last?' 構想':'')
 }
 // The street can be made to stand still, with the key or, where there is no keyboard, from the help page.
 function stir(on=!motion){
@@ -214,17 +266,18 @@ function stir(on=!motion){
 }
 function openPop(kind){
  if(popup.open||film.active())return
+ if(FORE.test(ahead))expect('')
  letGo()
  wasRunning=auto;auto=false
- if(kind==='compare'){if(ready)compare(view,idx);return}
- openDialog(kind,idx,pictures[frameYear(record)],{...record,frameYear:frameYear(record)})
+ if(kind==='compare'){if(ready)compare(view,idx,{stops,words:MARK,at:record.k||0,grow});return}
+ openDialog(kind,idx,pictures[frameYear(record)],{...record,frameYear:frameYear(record)},idea(kind,record))
  const book=$('#openBook');if(book)book.onclick=()=>{popup.close();pictureBook.show(idx)}
  if(kind==='help'){stir(motion);$('#stir').onclick=()=>stir()}
 }
 // Only one thing lies over the page at a time: whatever is open goes before the next one comes.
 function shut(){wasRunning=false;if(popup.open)popup.close();if(pictureBook.open())$('#stillViewer').close();if(film.active())film.leave()}
 function screen(){
- shut();pause();if(alone&&document.activeElement===document.body)unfold.focus({preventScroll:true}) // the film gives the focus back, and its own button is hidden then
+ shut();pause();axis(false);if(alone&&document.activeElement===document.body)unfold.focus({preventScroll:true}) // the film gives the focus back, and its own button is hidden then
  film.open(0,{auto:!reduce.matches})}
 // The picture alone: the description and the head of the page step aside, the picture takes the window and the time bar lies over its foot. The year,
 // the camera and the light stay as they are. On a telephone the bars of the browser go as well, if it allows that; if not, the window has to do.
@@ -282,20 +335,15 @@ $('#inspect').onclick=()=>site===-1?inspect(0):exitSurvey(true)
 $('#backStory').onclick=()=>exitSurvey(true)
 $('#previousPoint').onclick=()=>inspect(site-1)
 $('#nextPoint').onclick=()=>inspect(site+1)
-for(let i=0;i<=last*12;i++)$('#ticks').append(document.createElement('i'))
-milestones.forEach((y,i)=>{
- let b=document.createElement('button');b.style.left=pointYear(i);b.textContent=y;b.title=chapters[i].title
- b.setAttribute('aria-label',y+' 年，'+chapters[i].title);b.onclick=()=>goto(i);years.appendChild(b)
-})
 $('#prev').onclick=previous;$('#next').onclick=next;play.onclick=toggle
 $('#speed').onclick=()=>{
  tempo=tempo===1?1.5:tempo===1.5?2:tempo===2?.5:1;$('#speed').textContent=tempo+'×'
  $('#speed').setAttribute('aria-label','播放速度 '+tempo+' 倍')
 }
-scrub.oninput=()=>{pause();if(site>=0){exitSurvey();switchMode(0)}setP(+scrub.value)}
+scrub.oninput=()=>{pause();if(site>=0){exitSurvey();switchMode(0)}setP(place(+scrub.value))}
 let downX=0
 scrub.onpointerdown=e=>{downX=e.clientX;pause();dragging=true;hovering(e)}
-scrub.onpointerup=e=>{dragging=false;bubble.classList.remove('active');if(Math.abs(p-Math.round(p))<(Math.abs(e.clientX-downX)<3?.118:.008))setP(Math.round(p))}
+scrub.onpointerup=e=>{dragging=false;bubble.classList.remove('active');const u=mark();if(Math.abs(u-Math.round(u))<(Math.abs(e.clientX-downX)<3?.118:.008))setP(place(Math.round(u)))}
 scrub.onpointercancel=()=>{dragging=false;bubble.classList.remove('active')}
 scrub.onpointermove=hovering;scrub.onpointerleave=()=>{if(!dragging)bubble.classList.remove('active')}
 $$('[data-mode]').forEach(b=>b.onclick=()=>switchMode(+b.dataset.mode))
@@ -332,7 +380,8 @@ window.addEventListener('keydown',e=>{
  else if(key==='arrowright'||key==='pagedown')next()
  else if(key==='arrowleft'||key==='pageup')previous()
  else if(key==='home')goto(0)
- else if(key==='end')goto(last)
+ else if(key==='end')goto(end())
+ else if(key==='u')horizon.click()
  else if(key===' '){if(e.target.closest?.('button'))return;toggle()}
  else if(key==='r')$('#reset').click()
  else if(key==='f')fullscreen()
@@ -350,12 +399,11 @@ window.addEventListener('keydown',e=>{
 reduce.addEventListener('change',()=>{motion=!reduce.matches;invalidate()})
 // A canvas of a new size is empty: it has to be drawn again before the browser shows it.
 new ResizeObserver(()=>{if(ready&&!film.active()){view.resize();if(!view.busy)view.render(p,time,0);invalidate()}}).observe($('.viewer'))
-sync()
-function showStill(i){
- const ph=$('#stillFrame')
- ph.src='stills/'+i+'.jpg'
- ph.alt=chapters[i].year+' 年院舍模型靜態畫面'
- $('#stillYear').textContent=chapters[i].year+' 年　·　靜態預覽'
+function showStill(){
+ const ph=$('#stillFrame'),{k,year,picture}=record,yr=k?year:chapters[idx].year
+ ph.src=k?picture:'stills/'+idx+'.jpg'
+ ph.alt=yr+(k?' 年構想圖，非院方規劃':' 年院舍模型靜態畫面')
+ $('#stillYear').textContent=yr+' 年　·　'+(k?MARK:'靜態預覽')
 }
 function begin(){
  if(ready)return;ready=true;reach(true);view.resize();const want=view.light;view.light='dawn';if(want!=='dawn')setLight(want,true)
@@ -367,10 +415,13 @@ function lost(){
 // Addresses that lead straight to one part of the page. #cinema belonged to an earlier film and leads to the present one.
 const screening=hash=>hash==='#documentary'||hash==='#cinema'
 let ahead='' // an address that needs the finished set, unless the visitor does something else before that
+const FORE=new RegExp('^#(future|'+stops.map(s=>s.year).join('|')+')$')
+function expect(hash){const was=FORE.test(ahead);ahead=hash;if(was||FORE.test(hash))tellHorizon()}
+bar();sync()
 function visit(hash){
  if(screening(hash)){if(!film.active())screen();return}
- if(!/^#(2022|street-[1-7])$/.test(hash)){if(film.active())film.leave();return}
- shut();if(hash==='#2022')goto(last);else if(ready||noGL)inspect(+hash.at(-1)-1);else ahead=hash
+ if(!/^#(2022|street-[1-7])$/.test(hash)&&!FORE.test(hash)){if(film.active())film.leave();return}
+ shut();if(hash==='#2022'){if(later)homeward();else goto(last)}else if(FORE.test(hash))foresee(hash);else if(ready||noGL)inspect(+hash.at(-1)-1);else ahead=hash
 }
 async function start(){
  reach(false);visit(location.hash)
@@ -388,9 +439,9 @@ async function start(){
   $('[data-popup="compare"]').hidden=true
   $('#wait').hidden=true
   canvas.hidden=!$('#reel').contains(canvas)
-  showStill(idx)
+  showStill()
   if(ahead)visit(ahead)
  }
 }
-addEventListener('hashchange',()=>{ahead='';visit(location.hash)})
+addEventListener('hashchange',()=>{expect('');visit(location.hash)})
 start()

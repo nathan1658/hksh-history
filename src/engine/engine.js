@@ -142,7 +142,7 @@ export class Engine{
  }
  // Compile every program and move all geometry to the graphics card before the first picture, so that nothing stutters later.
  async warm(progress=()=>{}){
-  const r=this.r,sets=[[this.scene,this.post.gRT],[this.shadows.scene,this.shadows.rt],[this.fx,this.post.hdr],[this.fall,this.post.lensRT]],seen=new Set(),tmp=new T.Scene(),jobs=[],rest=()=>new Promise(k=>setTimeout(k))
+  const r=this.r,sets=[[this.scene,this.post.gRT],[this.shadows.scene,this.shadows.rt],[this.fx,this.post.hdr],[this.fall,this.post.lensRT]],seen=this.sent||=new WeakSet(),tmp=new T.Scene(),jobs=[],rest=()=>new Promise(k=>setTimeout(k))
   // The lens, the shutter and the rain come late in the film: they are made ready here as well
   await Promise.all([...sets.map(([s])=>s),...Pass.fresh.splice(0).map(p=>p.scene)].map(s=>r.compileAsync(s,this.camera)));progress(.4)
   for(const [s,to] of sets)s.traverse(o=>{if((o.isMesh||o.isPoints)&&o.layers.mask&&!seen.has(o.geometry)){seen.add(o.geometry);jobs.push([o,to])}})

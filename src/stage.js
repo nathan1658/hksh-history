@@ -52,7 +52,7 @@ export class Stage{
   const {engine}=this,signs=engine.signs
   const city=this.city=await(this.city||loadCity(engine.base+'data/city.bin.gz')),ground=this.ground=buildGround(city);site.setHill(ground.height)
   const asked=this.asked={plants:[],people:[],cars:[]},put=list=>(kind,x,y,z,o={})=>{list.push({kind,x,y,z,...o})}
-  const ctx={engine,T,S,Kit,site,city,ground,height:ground.height,detail:this.detail,rng,asked,signs,opts:this.opts,plant:put(asked.plants),person:put(asked.people),car:put(asked.cars)}
+  const ctx=this.ctx={engine,T,S,Kit,site,city,ground,height:ground.height,detail:this.detail,rng,asked,signs,opts:this.opts,plant:put(asked.plants),person:put(asked.people),car:put(asked.cars)}
   // Feet, wheels and trunks stand on the finished floor of whichever part covers the spot; what is built later counts first.
   const floors=this.floors=[],own={...this.opts};ctx.opts=own;ctx.level=(x,y,p)=>this.level(x,y,p)
   own.level??=(x,y,p)=>this.level(x,y,p)??site.ground(x,y,p);own.turf??=(x,y,p)=>this.by.estate?.turf?.(x,y,p)??0;own.top??=(x,y,year)=>this.by.city?.top?.(x,y,year)??-99
@@ -68,6 +68,11 @@ export class Stage{
   progress(1);letGo(engine.scene,engine.shadows.scene,engine.fx,engine.fall)
   this.rain=new Rain(engine,{count:Math.round(8000*mix(.5,1,this.detail))})
   return this
+ }
+ // One more part for the finished set, asked for later than the rest (campus/future.js). It is built out of sight, between the pictures, and seen from its own dates on.
+ async extend(name,module){
+  const r=await module.build({...this.ctx,stage:this,breathe}),{engine}=this;engine.scene.traverse(o=>{if(o.isMesh)o.userData.part??=name});letGo(engine.scene,engine.shadows.scene);await engine.warm()
+  this.parts.push(r);this.by[name]=r;this.anchors[name]=r.anchors||{};this.lampKey='';return r
  }
  part(name){return this.by[name]||{}}
  anchor(part,name,fallback){return this.anchors[part]?.[name]||fallback}

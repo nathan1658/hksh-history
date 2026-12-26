@@ -32,7 +32,7 @@ async function visit(name,{size,mobile=false,hash='',allow=/^$/,lost=/^$/,script
   assert.deepEqual(asked.filter(u=>!u.startsWith(base)&&!/^(data|blob):/.test(u)),[],name+': asked another host');assert.deepEqual(asked.filter(u=>/\.mp4$/.test(u)),[],name+': asked for the earlier film');assert.deepEqual(faults,[]);say(name+': passed')
  }catch(e){if(faults.length)console.log(name,faults);await kit.picture('failed').catch(()=>{});throw e}finally{await browser.close()}
 }
-const opened=k=>k.until(()=>document.querySelector('#wait').hidden),leftFilm=k=>k.until(()=>document.querySelector('#film').hidden)
+const MARK='未來構想 · 非院方規劃',opened=k=>k.until(()=>document.querySelector('#wait').hidden),leftFilm=k=>k.until(()=>document.querySelector('#film').hidden)
 // The film starts by itself after a click; a browser that keeps the sound locked shows a button first.
 async function runFilm(k){
  await k.click('#filmStart');await k.until(()=>document.querySelector('#slate').classList.contains('gone')||!document.querySelector('#slateStart').hidden)
@@ -85,6 +85,18 @@ const visits={
   const alone=()=>p.evaluate(()=>document.body.classList.contains('alone'));await p.locator('#story .fold').tap();await until(()=>document.fullscreenElement);await p.evaluate(()=>{const end=()=>{if(document.fullscreenElement)return;window.removeEventListener('fullscreenchange',end,true);document.querySelector('#story .fold').click()};window.addEventListener('fullscreenchange',end,true)})
   await p.locator('#unfold').tap();await p.waitForTimeout(900);assert(await alone(),'undone by the end of the full screen before');await p.locator('#unfold').tap();await until(()=>!document.fullscreenElement);assert(!await alone());k.say('the picture alone and back')
   await runFilm(k);await k.drawn();k.say('film runs');await k.within('#film button');await picture('film');await p.locator('#frame').tap();await click('#filmLeave');await leftFilm(k);await k.drawn();k.say('way back')
+  // The years after 2022: nothing of them is fetched before somebody asks, every picture of them carries its label, and the way back ends in 2022.
+  const at=y=>until(y=>document.querySelector('#year').textContent===y&&document.querySelector('#points .current')?.textContent===y,y);assert.deepEqual(k.asked.filter(u=>/\/later\.|stills\/2/.test(u)),[],'ideas fetched before anybody asked')
+  await p.locator('#horizon').tap();await at('2035');assert(await k.seen('#stamp')&&await k.seen('#caveat'));await k.drawn();await p.locator('#story .fold').tap();await k.key('End');await at('2100');assert.equal(await text('#stamp'),MARK);assert(await k.seen('#stamp'));await k.within('.viewer button,footer button,#stamp');await k.drawn();await picture('2100')
+  await p.locator('#unfold').tap();await p.locator('#horizon').tap();await until(()=>!document.body.classList.contains('later'));await at('2022');assert(!await k.seen('#stamp')&&!await k.seen('#caveat'));await k.drawn();k.say('to 2100 and back')
+ })},
+ // The same years in pictures, by their addresses: labelled everywhere, also with the text put away, and apart from the history.
+ async future(){await visit('future',{size:[390,844],mobile:true,hash:'?tier=none#2065',allow:/^(3D|Film) unavailable/},async k=>{
+  const {p,until,text}=k,still=(y,f=y)=>until(([y,f])=>document.querySelector('#year').textContent===y&&document.querySelector('#stillFrame').src.endsWith('/stills/'+f+'.jpg'),[y,f]),go=h=>p.evaluate(h=>{location.hash=h},h)
+  for(const y of ['2065','2080','2100']){await still(y);await p.locator('#stillFrame').evaluate(e=>e.decode());assert.equal(await text('#caveat'),MARK);assert((await text('#stillYear')).endsWith(MARK));assert((await p.locator('#scrub').getAttribute('aria-valuetext')).endsWith(MARK));if(y<'2100')await p.locator('#next').tap()}
+  assert(await p.locator('#next').isDisabled());await p.locator('#onward').tap();assert(/不是養和醫院或任何機構的規劃/.test(await text('#content')));await p.locator('#close').tap()
+  await p.locator('#story .fold').tap();assert(await k.seen('#stillYear'));assert(/^構想：/.test(await text('#unfold strong')));await k.within('footer button,#unfold');assert(await p.evaluate(()=>document.querySelector('.mapcopy').getBoundingClientRect().bottom<=document.querySelector('footer').getBoundingClientRect().top),'the map credit lies on the time bar');await k.picture('alone');await p.locator('#unfold').tap()
+  await p.locator('#horizon').tap();await still('2022','8');assert(!await k.seen('#caveat'));assert.equal(await p.locator('#points button').count(),9);assert(await k.seen('#onward'));await go('#2035');await still('2035');await go('#2022');await still('2022','8');assert(!k.asked.some(u=>/\/later\./.test(u)),'the shapes are of no use without 3D')
  })},
  // Without WebGL the page must still tell the story with pictures, and the film has to lead back to them.
  async stills(){await visit('stills',{size:[1280,800],hash:'?tier=none',allow:/^(3D|Film) unavailable/},async k=>{
@@ -146,9 +158,9 @@ const visits={
   const read=u=>p.evaluate(async u=>{const r=await fetch(u);return {ok:r.ok,type:r.headers.get('content-type'),text:/json/.test(r.headers.get('content-type'))?await r.json():0}},u),m=(await read('manifest.webmanifest')).text;assert.equal(new URL(m.start_url,base).href,base);assert.equal(new URL(m.scope,base).href,base);assert.equal(m.id,'/hksh-history/')
   for(const i of [...m.icons.map(i=>i.src),'icons/touch-180.png'])assert((await read(i)).type==='image/png','no icon '+i)
  })},
- // Without JavaScript the nine years stand there as pictures and words.
+ // Without JavaScript the nine years stand there as pictures and words, and after them, under their label, the five ideas.
  async plain(){await visit('plain',{size:[390,700],mobile:true,script:false,hash:'#cinema'},async k=>{
-  const {p}=k;assert.equal(await p.locator('.plain h2').count(),9);assert(await k.seen('.plain'));assert(!await k.seen('#wait'))
+  const {p}=k;assert.equal(await p.locator('.plain h2').count(),15);assert.equal(await p.locator('.plain h2',{hasText:MARK}).count(),1);assert.equal(await p.locator('.plain h2',{hasText:'（構想）'}).count(),5);assert(await k.seen('.plain'));assert(!await k.seen('#wait'))
   for(const i of await p.locator('.plain img').all()){await i.scrollIntoViewIfNeeded();const b=await i.boundingBox();assert(b.width>200&&b.height>100)}
  })},
  // Addresses that lead straight into the page.

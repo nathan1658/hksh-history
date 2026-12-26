@@ -67,18 +67,21 @@ export function mapLayers(mini){
 export function miniMap(){$('#mini').innerHTML=mapLayers(true)}
 const rel=' target="_blank" rel="noopener noreferrer"'
 const ext=(s,url)=>'<a href="'+url+'"'+rel+'>'+s+' <i>'+icon('arrowUp')+'</i></a>'
+export const cite=([title,desc,url])=>'<a class="source" href="'+url+'"'+rel+'><strong>'+title+'</strong><span>'+desc+'</span><i>'+icon('arrowUp')+'</i></a>'
 function source(n){
  const [title,desc,url]=references[n],unavailable=[3,5,17].includes(n)
  let inner='<strong>'+title+'</strong><span>'+desc+(unavailable?'　·　原網址已失效':'')+'</span>'
  return unavailable?'<div class="source">'+inner+'</div>':'<a class="source" href="'+url+'"'+rel+'>'+inner+'<i>'+icon('arrowUp')+'</i></a>'
 }
-const CC='<a href="https://creativecommons.org/licenses/by/4.0/"'+rel+'>CC BY 4.0</a>',CC3='<a href="https://creativecommons.org/licenses/by/3.0/"'+rel+'>CC BY 3.0</a>',rows=l=>'<div class="commands basis">'+l.map(([a,b])=>'<div><b>'+a+'</b><span>'+b+'</span></div>').join('')+'</div>'
-// How far the model can be trusted, in four steps.
+const CC='<a href="https://creativecommons.org/licenses/by/4.0/"'+rel+'>CC BY 4.0</a>',CC3='<a href="https://creativecommons.org/licenses/by/3.0/"'+rel+'>CC BY 3.0</a>'
+export const rows=l=>'<div class="commands basis">'+l.map(([a,b])=>'<div><b>'+a+'</b><span>'+b+'</span></div>').join('')+'</div>'
+// How far the model can be trusted, step by step.
 const TRUST=[
  ['按測量','現存院舍及院外約 1.2 公里內樓宇的輪廓、底部和頂部標高，取自地政總署「建築物」圖層。道路、電車軌和山形取自公開的地圖及地形資料。'],
  ['按照片','已拆卸或改建的院舍沒有圖則可用。模型由歷年照片反推鏡頭位置，再求出樓宇的位置、層高和開間。現存院舍的開窗、折角、平台和入口按 Google 街景量度，背面和天台按 Google 地球的立體影像量度。'],
  ['推算','用色、室內、舊院舍的背面和夜間亮燈的房間；1922 年由大閘到花園的路；1925 年泥石流的確實路線；1928 年病房的位置和外形；花園外牆後移、大宅改建和拆卸、南翼露台圍封的年份；施工期間每層的日期；鄰近樓宇的落成年份、早年的街道設施、樹林和海岸線；遠處約五千幢樓宇的高度。'],
- ['虛構','行人、招牌字號、廣告、車輛編號和路線，以及馬場賽事，只用來表達年代。天氣和燈光並非當日紀錄。']
+ ['虛構','行人、招牌字號、廣告、車輛編號和路線，以及馬場賽事，只用來表達年代。天氣和燈光並非當日紀錄。'],
+ ['構想','2022 年以後的五個階段，全屬本頁按現有模型的推想，並非院方規劃。依據和假設列在該段時間軸的說明裏。']
 ]
 // Everybody whose data, pictures or recordings are in here, with the words they ask for.
 const CREDITS=[
@@ -93,17 +96,21 @@ const CREDITS=[
  ['獨奏樂器','管樂、銅管、豎琴和大提琴取自 tonejs-instruments，N. P. Brosowsky（'+CC3+'）'],
  ['樂團','MuseScore General，S. Christian Collins（MIT）。弦樂為 VSCO 2 Community Edition，Versilian Studios（CC0）。圓號組和定音鼓為 FluidR3 GM，Frank Wen（MIT）。各樂器樣本均經調音、濾波和混音。']
 ]
-export function openDialog(type,idx,photo,c=chapters[idx]){
+// own: title and contents from elsewhere (ideas.js)
+export function openDialog(type,idx,photo,c=chapters[idx],own){
  const popup=$('#popup')
  const key=$('.kicker'),content=$('#content')
  popup.className=type==='archive'?'largePhoto':type;let html=''
- if(type==='help'){
+ if(own){
+  key.textContent=own.key;html=own.html
+ }else if(type==='help'){
   key.textContent='操作指南'
   html='<h2>院舍導覽與簡報操作</h2><div class="commands">'+[
    ['紀錄片','觀看即時運算的紀錄片《山村道二號》，片長 4 分 40 秒。空白鍵播放或暫停，左右鍵跳章，加按 Shift 移動四秒，C 切換字幕，M 開關聲音，Esc 離開。暫停時可拖動環視四周。','T'],
    ['時間天氣','在清晨、日間、黃昏、入夜和雨天之間切換。日間太陽的位置按跑馬地的經緯度推算。','L'],
    ['逐章講解','按左右方向鍵，或點選下方年份。','←　→'],
    ['播放暫停','按播放鍵，或用空白鍵暫停年代推進。','空白鍵'],
+   ['未來構想','從 2022 年的院舍接着推想，分五個階段直到 2100 年。全屬本頁的構想，並非院方規劃。再按一次返回院史。','U'],
    ['查看工程','慢慢拖動時間軸，停在施工階段，看樓宇逐層搭建。按右下角的倍數可切換速度。','0.5× – 2×'],
    ['調整視角','拖動旋轉，滾動或雙指開合縮放，按住 Shift 拖動可平移。在街景中，滾動會沿街前行。','＋　−'],
    ['自由飛行','W、A、S、D 移動，空白鍵上升，Ctrl 或 C 下降，按住 Shift 加速，滑鼠環視。Esc 釋放滑鼠，再按一次返回全景。','G'],
