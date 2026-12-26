@@ -17,4 +17,6 @@ const card=(first=true)=>{const did=[],note=n=>(...a)=>did.push([n,...a.map(v=>A
  fresh();for(let f=10;f<16;f++)gl.texImage2D(f,0,99,256,256,0,1,2,null);assert.deepEqual(did,[['texStorage2D',4,9,99,256,256]],'six sides, one texture')
  fresh();gl.texImage2D(3,0,99,2,1,0,1,2,new Uint8Array(8));assert.equal(did[0][0],'texImage2D','a picture is sent as before')
  fresh();gl.texImage2D(3,0,99,1,2,{});assert.equal(did[0][0],'texImage2D')}
+// A lost card says null when it is asked which texture is bound: the call has to reach it unchanged and must not throw.
+{const {gl,did}=card();gl.getParameter=()=>null;did.length=0;gl.texImage2D(3,0,99,8,8,0,1,2,null);gl.texImage3D(5,0,99,8,8,2,0,1,2,null);assert.deepEqual(did,[['texImage2D',3,0,99,8,8,0,1,2,null],['texImage3D',5,0,99,8,8,2,0,1,2,null]])}
 console.log('frugal: passed')
