@@ -165,7 +165,7 @@ export class Engine{
    m.frustumCulled=false;g.setDrawRange(0,3);tmp.add(m);r.setRenderTarget(to);r.render(tmp,this.camera);g.setDrawRange(range.start,range.count);tmp.clear()
    if(++done%24===0){progress(.4+.6*done/jobs.length);await rest()}
   }
-  const gl=r.getContext();for(const p of r.info.programs)if(!seen.has(p)){seen.add(p);if(!gl.getProgramParameter(p.program,gl.LINK_STATUS))console.error('A shader failed: '+p.name+' '+[gl.getProgramInfoLog(p.program),...gl.getAttachedShaders(p.program).map(s=>gl.getShaderInfoLog(s))].join(' '))}
+  const gl=r.getContext();if(!gl.isContextLost())for(const p of r.info.programs)if(!seen.has(p)){seen.add(p);if(!gl.getProgramParameter(p.program,gl.LINK_STATUS))console.error('A shader failed: '+p.name+' '+[gl.getProgramInfoLog(p.program),...gl.getAttachedShaders(p.program).map(s=>gl.getShaderInfoLog(s))].join(' '))}
   r.setRenderTarget(null);progress(1)
  }
  // Read the last frame back at the size it was drawn, for tests and exported stills.
