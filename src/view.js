@@ -61,7 +61,7 @@ export class View{
   s.set(since(p),{time,dt:flow,real:dt,reach,race:this.now.hour>18.6||this.now.hour<5?1:0,traffic:1,film:null,tramHold:null,clear:r.lock?7:r.now[5]<1?1.5:0});moving||=s.s.pace!==0;e.frame(max(dt,1/240),{still:still&&!moving});return moving
  }
  // Where a site point falls on the page: [x px, y px, depth -1 to 1].
- project([x,y,z]){const v=S(x,y,z).project(this.engine.camera);return [(v.x*.5+.5)*this.canvas.clientWidth,(.5-v.y*.5)*this.canvas.clientHeight,v.z]}
+ project([x,y,z]){const v=S(x,y,z).project(this.engine.camera),[w,h]=this.engine.css;return [(v.x*.5+.5)*w,(.5-v.y*.5)*h,v.z]}
  heading(){return this.rig.heading()}
  smoothMode(on){const g=this.governor;g.auto=true;g.floor=on?.5:.6;g.goal=on?1/55:1/40;g.start(on?.75:1);this.engine.scale=g.scale;this.resize()}
  apply(scale){this.engine.scale=scale;this.resize()}

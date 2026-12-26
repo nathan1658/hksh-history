@@ -9,68 +9,82 @@ const ONE=new T.Matrix4(),NONE=new T.Sphere(new T.Vector3(),-1e9)
 // way, and how far they are carried sideways, like the rubble of the slide of 1925. Of all others only the place is known: a wire, for
 // instance, is never drawn thinner than a pixel.
 const MOVES=[[/^landslide/,0,76,0,10],[/^terrace edge/,6,6,0,12],[/^(land|crowns)/,0,76],[/^city/,2,2,1],[/^neighbours/,0,6.5,1],[/./,6,6]]
-let key=new Uint32Array(0),nor=new Float32Array(0),wid=new Float32Array(0),big=new Float32Array(0),way=new Uint32Array(0)
+let key=new Uint32Array(0),nor=new Float32Array(0),wid=new Float32Array(0),big=new Float32Array(0),way=new Uint32Array(0),tri=new Uint32Array(0),out=new Uint32Array(0),came=new Uint32Array(0)
 const tally=new Uint32Array(1<<18) // triangles by the way they look, in steps of two degrees
 const round=g=>{if(!g.boundingSphere)g.computeBoundingSphere();return g.boundingSphere}
 const shown=o=>{for(;o;o=o.parent)if(!o.visible)return false;return true}
 // The width of what a triangle belongs to: its own, or that of the round body whose skin it is part of
-const span=(w,N,s,a,b,c)=>{const u=N[a*s],v=N[a*s+1],q=N[a*s+2],x=N[b*s],y=N[b*s+1],z=N[b*s+2],i=N[c*s],j=N[c*s+1],k=N[c*s+2],A=u*u+v*v+q*q,B=x*x+y*y+z*z,C=i*i+j*j+k*k,d=min((u*x+v*y+q*z)/sqrt(A*B||1),(x*i+y*j+z*k)/sqrt(B*C||1),(u*i+v*j+q*k)/sqrt(A*C||1));return d<.9995?max(w,2*w/Math.acos(max(d,-1))):w}
+const span=(w,N,s,a,b,c)=>{const u=N[a*s],v=N[a*s+1],q=N[a*s+2],x=N[b*s],y=N[b*s+1],z=N[b*s+2],i=N[c*s],j=N[c*s+1],k=N[c*s+2],A=u*u+v*v+q*q;if(A>0&&u===x&&u===i&&v===y&&v===j&&q===z&&q===k)return w;const B=x*x+y*y+z*z,C=i*i+j*j+k*k,d=min((u*x+v*y+q*z)/sqrt(A*B||1),(x*i+y*j+z*k)/sqrt(B*C||1),(u*i+v*j+q*k)/sqrt(A*C||1));return d<.9995?max(w,2*w/Math.acos(max(d,-1))):w}
+// The loops over all triangles stand by themselves, each over lists of one kind of number: Safari's compiler makes them three times as fast as inside the class.
+// They run from triangle o to e of all sources together, whose corners stand in tri.
+function bounds(P,o,e){
+ let x0=1e9,y0=1e9,z0=1e9,x1=-1e9,y1=-1e9,z1=-1e9;for(let i=o*3;i<e*3;i++){const p=tri[i]*3,x=P[p],y=P[p+1],z=P[p+2];if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;if(z<z0)z0=z;if(z>z1)z1=z}return [[x0,y0,z0],[x1,y1,z1]]
+}
+function measure(P,N,S,o,e,met){
+ for(;o<e;o++){
+  const i=o*3,A=tri[i],B=tri[i+1],C=tri[i+2],a=A*3,b=B*3,c=C*3,ax=P[a],ay=P[a+1],az=P[a+2],ux=P[b]-ax,uy=P[b+1]-ay,uz=P[b+2]-az,vx=P[c]-ax,vy=P[c+1]-ay,vz=P[c+2]-az
+  let x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx;const l=sqrt(x*x+y*y+z*z);big[o]=l/2;const wx=vx-ux,wy=vy-uy,wz=vz-uz,w=l/sqrt(max(ux*ux+uy*uy+uz*uz,vx*vx+vy*vy+vz*vz,wx*wx+wy*wy+wz*wz,1e-12))
+  if(l>0){x/=l;y/=l;z/=l;const k=way[o]=(x*31+31.5|0)<<12|(y*31+31.5|0)<<6|(z*31+31.5|0);if(!tally[k]++)met.push(k)}else way[o]=0;nor[i]=x;nor[i+1]=y;nor[i+2]=z;wid[o]=N?span(w,N,S,A,B,C):w
+ }
+}
+function sortOut(P,s,D,cells,count){
+ const {first,n,sets,at,c0}=s,[l0,l1,l2]=s.lo||[0,0,0],[k0,k1,k2]=s.k||[1,1,1],[f0,f1,f2]=s.f||[0,0,0],grid=s.grid||0,blocks=s.blocks||0,W=WIDE.length
+ for(let t=0,o=first;t<n;t++,o++){
+  const i=o*3,a=tri[i]*3,b=tri[i+1]*3,c=tri[i+2]*3,x=nor[i],y=nor[i+1],z=nor[i+2],w=wid[o],own=tally[way[o]]
+  const Y=abs(y),side=abs(x)+Y+abs(z)<.5?14:own?14+own:Y>.7?y>0?12:13:(Math.atan2(z,x)/Math.PI+1)*5.9999|0;let cls=0;while(cls<W&&w<WIDE[cls])cls++
+  const cell=c0+(sets?at.get(sets[tri[i]]):floor(t/n*blocks)*grid+min(k0-1,floor(((P[a]+P[b]+P[c])/3-l0)*f0))+k0*(min(k1-1,floor(((P[a+1]+P[b+1]+P[c+1])/3-l1)*f1))+k1*min(k2-1,floor(((P[a+2]+P[b+2]+P[c+2])/3-l2)*f2))))
+  count[key[o]=(cls*D+side)*cells+cell]++
+ }
+}
+function deal(P,n,cells,slot,at,A,B){
+ for(let o=0;o<n;o++){const k=key[o],i=slot[k]*3,to=at[k]++,q=to*3,j=o*3,b=(k%cells)*6;came[to]=o;A[i]+=nor[j];A[i+1]+=nor[j+1];A[i+2]+=nor[j+2]
+  for(let v=0;v<3;v++){const c=out[q+v]=tri[j+v],x=P[c*3],y=P[c*3+1],z=P[c*3+2];if(x<B[b])B[b]=x;if(x>B[b+3])B[b+3]=x;if(y<B[b+1])B[b+1]=y;if(y>B[b+4])B[b+4]=y;if(z<B[b+2])B[b+2]=z;if(z>B[b+5])B[b+5]=z}}
+}
+// The mean direction of a patch, how far its triangles turn away from it, and its lowest point along it.
+// Narrow things that stand close together, such as louvres, count as wide in the picture: from afar they are a surface. As casters of
+// shadows they need not, for there is nearly always a wall behind them that throws the same shadow.
+function face(P,s){
+ const {m,axis:A,start,end,cls,look,near,cos,sin}=s
+ for(let i=0;i<m;i++){
+  const j=i*3,l=sqrt(A[j]*A[j]+A[j+1]*A[j+1]+A[j+2]*A[j+2])||1,x=A[j]/=l,y=A[j+1]/=l,z=A[j+2]/=l,a=start[i],b=end[i];let c=1,d=1e9,area=0,x0=1e9,y0=1e9,z0=1e9,x1=-1e9,y1=-1e9,z1=-1e9
+  for(let t=a/3;t<b/3;t++){const q=came[t],o=q*3,e=nor[o]*x+nor[o+1]*y+nor[o+2]*z;if(e<c)c=e;area+=big[q]}for(let v=a;v<b;v++){const p=out[v]*3,X=P[p],Y=P[p+1],Z=P[p+2],e=X*x+Y*y+Z*z;if(e<d)d=e;if(X<x0)x0=X;if(X>x1)x1=X;if(Y<y0)y0=Y;if(Y>y1)y1=Y;if(Z<z0)z0=Z;if(Z>z1)z1=Z}
+  if(cls[i]>0){const u=max(3,x1-x0),v=max(3,y1-y0),w=max(3,z1-z0);if(area>DENSE*(u*v*abs(z)+v*w*abs(x)+u*w*abs(y)))look[i]=0}
+  if(c>.99995){near[i]=d-.002}else{near[i]=d;cos[i]=c;sin[i]=c>0?sqrt(1-c*c):9}
+ }
+}
 // sources: index lists over the same corners. alive() tells whether a list is drawn now; grown: the owner draws only the beginning of it
 class Shape{
  constructor(g,sources,bytes){
-  const P=g.attributes.position.array,N=g.attributes.normal?.array,S=g.attributes.normal?.itemSize;let n=0,cells=0;for(const s of sources){
-   const I=s.I,t=floor(I.length/3);s.n=t;s.first=n;n+=t;s.c0=cells
+  const P=g.attributes.position.array,N=g.attributes.normal?.array,S=g.attributes.normal?.itemSize;let n=0,cells=0;for(const s of sources){s.n=floor(s.I.length/3);s.first=n;n+=s.n}
+  if(key.length<n){key=new Uint32Array(n);nor=new Float32Array(n*3);wid=new Float32Array(n);big=new Float32Array(n);way=new Uint32Array(n);tri=new Uint32Array(n*3);out=new Uint32Array(n*3);came=new Uint32Array(n)}
+  const met=[];for(const s of sources){
+   const {I,n:t,first}=s;tri.set(t*3<I.length?I.subarray(0,t*3):I,first*3);s.c0=cells;measure(P,N,S,first,first+t,met)
    if(s.sets){const at=new Map(),rules=[];for(let i=0;i<I.length;i+=3){const id=s.sets[I[i]];if(!at.has(id)){at.set(id,at.size);rules.push(I[i])}}s.at=at;s.rules=rules;cells+=at.size;continue}
-   let x0=1e9,y0=1e9,z0=1e9,x1=-1e9,y1=-1e9,z1=-1e9;for(let i=0;i<I.length;i++){const p=I[i]*3,x=P[p],y=P[p+1],z=P[p+2];if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;if(z<z0)z0=z;if(z>z1)z1=z}const lo=s.lo=[x0,y0,z0],hi=[x1,y1,z1]
+   const [lo,hi]=bounds(P,first,first+t);s.lo=lo
    const e=[0,1,2].map(k=>max(hi[k]-lo[k],1e-3)),k=[1,1,1];s.blocks=s.grown?4:1;while(k[0]*k[1]*k[2]*s.blocks<t/CELL){const a=[0,1,2].reduce((a,b)=>e[b]/k[b]>e[a]/k[a]?b:a);if(e[a]/k[a]<5)break;k[a]++}
    s.k=k;s.f=k.map((v,i)=>v/e[i]);s.grid=k[0]*k[1]*k[2];cells+=s.grid*s.blocks
   }
-  if(key.length<n){key=new Uint32Array(n);nor=new Float32Array(n*3);wid=new Float32Array(n);big=new Float32Array(n);way=new Uint32Array(n)}
-  const met=[];for(const s of sources){
-   const {I}=s;for(let t=0,o=s.first;t<s.n;t++,o++){
-    const a=I[t*3]*3,b=I[t*3+1]*3,c=I[t*3+2]*3,ax=P[a],ay=P[a+1],az=P[a+2],ux=P[b]-ax,uy=P[b+1]-ay,uz=P[b+2]-az,vx=P[c]-ax,vy=P[c+1]-ay,vz=P[c+2]-az
-    let x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx;const l=sqrt(x*x+y*y+z*z);big[o]=l/2;const wx=vx-ux,wy=vy-uy,wz=vz-uz,w=l/sqrt(max(ux*ux+uy*uy+uz*uz,vx*vx+vy*vy+vz*vz,wx*wx+wy*wy+wz*wz,1e-12))
-    if(l>0){x/=l;y/=l;z/=l;const k=way[o]=(x*31+31.5|0)<<12|(y*31+31.5|0)<<6|(z*31+31.5|0);if(!tally[k]++)met.push(k)}else way[o]=0;nor[o*3]=x;nor[o*3+1]=y;nor[o*3+2]=z;wid[o]=N?span(w,N,S,a/3,b/3,c/3):w
-   }
-  }
   // Most faces of a building look in a few directions: each of those gets a group of its own. All others go by the hour of the clock they look to, or up, or down
   const main=met.filter(k=>tally[k]>n*.02).sort((a,b)=>tally[b]-tally[a]).slice(0,12),D=main.length+15;for(const k of met)tally[k]=0;main.forEach((k,i)=>tally[k]=i+1);const K=(WIDE.length+1)*D*cells,count=new Uint32Array(K)
-  for(const s of sources){
-   const {I,sets,at,lo,k,f,grid,blocks}=s;for(let t=0,o=s.first;t<s.n;t++,o++){
-    const a=I[t*3]*3,b=I[t*3+1]*3,c=I[t*3+2]*3,x=nor[o*3],y=nor[o*3+1],z=nor[o*3+2],X=abs(x),Y=abs(y),Z=abs(z),w=wid[o]
-    const own=tally[way[o]],side=X+Y+Z<.5?14:own?14+own:Y>.7?y>0?12:13:(Math.atan2(z,x)/Math.PI+1)*5.9999|0
-    let cls=0;while(cls<WIDE.length&&w<WIDE[cls])cls++
-    const cell=s.c0+(sets?at.get(sets[I[t*3]]):floor(t/s.n*blocks)*grid+min(k[0]-1,floor(((P[a]+P[b]+P[c])/3-lo[0])*f[0]))+k[0]*(min(k[1]-1,floor(((P[a+1]+P[b+1]+P[c+1])/3-lo[1])*f[1]))+k[1]*min(k[2]-1,floor(((P[a+2]+P[b+2]+P[c+2])/3-lo[2])*f[2]))))
-    count[key[o]=(cls*D+side)*cells+cell]++
-   }
-  }
+  for(const s of sources)sortOut(P,s,D,cells,count)
   for(const k of main)tally[k]=0
   // Counting sort: what stood first in the shape stays first among its like
   const at=new Uint32Array(K),slot=new Int32Array(K);let m=0,sum=0;for(let k=0;k<K;k++)if(count[k]){at[k]=sum;sum+=count[k];slot[k]=m++}
   Object.assign(this,{n,m,cells,bytes,folds:!!(g.attributes.aLife||g.attributes.aSet),type:bytes===2?5123:5125,start:new Uint32Array(m),end:new Uint32Array(m),cls:new Uint8Array(m),look:new Uint8Array(m),cell:new Uint16Array(m),axis:new Float32Array(m*3),near:new Float32Array(m).fill(1e9),cos:new Float32Array(m).fill(1),sin:new Float32Array(m),box:new Float32Array(cells*6),vis:new Uint8Array(cells),alive:new Uint8Array(cells).fill(1),rules:[]})
   for(let i=0;i<cells;i++)this.box.set([1e9,1e9,1e9,-1e9,-1e9,-1e9],i*6)
   for(let k=0;k<K;k++)if(count[k]){const i=slot[k];this.start[i]=at[k]*3;this.end[i]=(at[k]+count[k])*3;this.look[i]=this.cls[i]=floor(k/cells/D);this.cell[i]=k%cells}
-  const A=this.axis,B=this.box,J=bytes===2?new Uint16Array(n*3):new Uint32Array(n*3),of=new Uint32Array(n)
-  for(const {I,first,n} of sources)for(let t=0,o=first;t<n;t++,o++){const k=key[o],i=slot[k]*3,to=at[k]++,q=to*3,b=(k%cells)*6;of[to]=o;A[i]+=nor[o*3];A[i+1]+=nor[o*3+1];A[i+2]+=nor[o*3+2];for(let v=0;v<3;v++){let p=(J[q+v]=I[t*3+v])*3;for(let a=b;a<b+3;a++,p++){const c=P[p];if(c<B[a])B[a]=c;if(c>B[a+3])B[a+3]=c}}}
-  // The mean direction of a patch, how far its triangles turn away from it, and its lowest point along it.
-  // Narrow things that stand close together, such as louvres, count as wide in the picture: from afar they are a surface. As casters of
-  // shadows they need not, for there is nearly always a wall behind them that throws the same shadow.
-  for(let i=0;i<m;i++){
-   const j=i*3,l=sqrt(A[j]*A[j]+A[j+1]*A[j+1]+A[j+2]*A[j+2])||1,x=A[j]/=l,y=A[j+1]/=l,z=A[j+2]/=l,a=this.start[i],b=this.end[i];let c=1,d=1e9,area=0,x0=1e9,y0=1e9,z0=1e9,x1=-1e9,y1=-1e9,z1=-1e9
-   for(let t=a/3;t<b/3;t++){const o=of[t]*3;c=min(c,nor[o]*x+nor[o+1]*y+nor[o+2]*z);area+=big[of[t]]}for(let v=a;v<b;v++){const p=J[v]*3,X=P[p],Y=P[p+1],Z=P[p+2],e=X*x+Y*y+Z*z;if(e<d)d=e;if(X<x0)x0=X;if(X>x1)x1=X;if(Y<y0)y0=Y;if(Y>y1)y1=Y;if(Z<z0)z0=Z;if(Z>z1)z1=Z}
-   if(this.cls[i]>0){const u=max(3,x1-x0),v=max(3,y1-y0),w=max(3,z1-z0);if(area>DENSE*(u*v*abs(z)+v*w*abs(x)+u*w*abs(y)))this.look[i]=0}
-   if(c>.99995){this.near[i]=d-.002}else{this.near[i]=d;this.cos[i]=c;this.sin[i]=c>0?sqrt(1-c*c):9}
-  }
+  deal(P,n,cells,slot,at,this.axis,this.box);face(P,this)
   for(const s of sources){
    if(s.sets)s.rules.forEach((v,i)=>this.rules.push([s.c0+i,s.c0+i+1,()=>s.stands(v)]))
    else if(s.grown)for(let b=0;b<s.blocks;b++){const from=Math.ceil(b/s.blocks*s.n)*3;this.rules.push([s.c0+b*s.grid,s.c0+(b+1)*s.grid,()=>from<s.grown.drawRange.count])}
    else if(s.alive)this.rules.push([s.c0,s.c0+s.grid,s.alive])
   }
-  this.index=J
+  const w=this.whole=[1e9,1e9,1e9,-1e9,-1e9,-1e9],B=this.box;for(let i=0;i<cells*6;i+=6)for(let a=0;a<3;a++){w[a]=min(w[a],B[i+a]);w[a+3]=max(w[a+3],B[i+a+3])}
+  this.index=bytes===2?new Uint16Array(out.subarray(0,n*3)):out.slice(0,n*3)
  }
  ask(){for(const [a,b,f] of this.rules){const v=f()?1:0;if(this.alive[a]!==v)this.alive.fill(v,a,b)}}
 }
-const F=new T.Frustum(),M=new T.Matrix4(),W=new T.Matrix4(),E=new T.Vector3(),L=new T.Vector3()
+const SIDE=[0,0,0,0,0,0],F=new T.Frustum(),M=new T.Matrix4(),W=new T.Matrix4(),E=new T.Vector3(),L=new T.Vector3()
 // One mesh, or its shadow twin, with the runs of its shape that the next pass draws
 class Sheet{
  constructor(mesh,shape,main,dark){
@@ -82,11 +96,15 @@ class Sheet{
  // fine: smallest width in metres worth drawing, or for a lens the width at one metre
  sift(cam,fine,lens,gap){
   const {shape:s,build:b,dark}=this,{vis,alive,box,cells}=s,e=this.mesh.matrixWorld,own=!e.equals(ONE);M.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);E.setFromMatrixPosition(cam.matrixWorld);L.setFromMatrixColumn(cam.matrixWorld,2)
-  if(own){M.multiply(e);W.copy(e).invert();E.applyMatrix4(W);L.transformDirection(W)}F.setFromProjectionMatrix(M);s.ask()
-  const busy=b&&b.x<1,far=(busy?abs(b.z)*1.15+.5:0)+this.wide,lo=far+this.down,hi=far+this.rise,Q=F.planes,sides=this.open?4:6;let any=0
+  if(own){M.multiply(e);W.copy(e).invert();E.applyMatrix4(W);L.transformDirection(W)}F.setFromProjectionMatrix(M)
+  const busy=b&&b.x<1,far=(busy?abs(b.z)*1.15+.5:0)+this.wide,lo=far+this.down,hi=far+this.rise,Q=F.planes,b0=s.whole;let any=0,sides=0
+  for(let i=0;i<(this.open?4:6);i++){const {normal:{x,y,z},constant:d}=Q[i]
+   if((x>0?b0[3]+far:b0[0]-far)*x+(y>0?b0[4]+hi:b0[1]-lo)*y+(z>0?b0[5]+far:b0[2]-far)*z+d<-.001){this.runs=this.tris=0;return 0}
+   if((x>0?b0[0]-far:b0[3]+far)*x+(y>0?b0[1]-lo:b0[4]+hi)*y+(z>0?b0[2]-far:b0[5]+far)*z+d<.001)SIDE[sides++]=i}
+  s.ask()
   for(let c=0,k=0;c<cells;c++,k+=6){
    vis[c]=0;if(!alive[c])continue;let ok=1
-   for(let i=0;i<sides;i++){const {normal:N,constant:d}=Q[i];if((N.x>0?box[k+3]+far:box[k]-far)*N.x+(N.y>0?box[k+4]+hi:box[k+1]-lo)*N.y+(N.z>0?box[k+5]+far:box[k+2]-far)*N.z+d<0){ok=0;break}}
+   for(let i=0;i<sides;i++){const {normal:N,constant:d}=Q[SIDE[i]];if((N.x>0?box[k+3]+far:box[k]-far)*N.x+(N.y>0?box[k+4]+hi:box[k+1]-lo)*N.y+(N.z>0?box[k+5]+far:box[k+2]-far)*N.z+d<0){ok=0;break}}
    if(!ok)continue;let f=fine;if(lens){const x=max(box[k]-E.x,E.x-box[k+3],0),y=max(box[k+1]-E.y,E.y-box[k+4],0),z=max(box[k+2]-E.z,E.z-box[k+5],0);f*=sqrt(x*x+y*y+z*z)}
    let v=1;while(v<=WIDE.length&&f<=WIDE[v-1])v++;vis[c]=v;any=1
   }
@@ -117,8 +135,8 @@ class Herd{
   const none=this.n===0||size<least;if(this.dark){m.frustumCulled=none||this.cull;m.boundingSphere=none?NONE:main.boundingSphere}return none}
 }
 function byWidth(g){
- const I=g.index.array,n=I.length/3,P=g.attributes.position.array,N=g.attributes.normal?.array,S=g.attributes.normal?.itemSize,J=I.slice(),c=new Uint8Array(n),ends=new Uint32Array(WIDE.length+2);let x=0
- for(let t=0;t<n;t++){const a=I[t*3],b=I[t*3+1],d=I[t*3+2],p=k=>[P[k*3],P[k*3+1],P[k*3+2]],[A,B,C]=[p(a),p(b),p(d)],l=(u,v)=>Math.hypot(u[0]-v[0],u[1]-v[1],u[2]-v[2]),e=l(A,B),f=l(B,C),h=l(C,A),q=(e+f+h)/2,w=2*sqrt(max(0,q*(q-e)*(q-f)*(q-h)))/max(e,f,h,1e-6),W=N?span(w,N,S,a,b,d):w;let k=0;while(k<WIDE.length&&W<WIDE[k])k++;c[t]=k;ends[k+1]+=3}
+ const I=g.index.array,n=I.length/3,P=g.attributes.position.array,N=g.attributes.normal?.array,S=g.attributes.normal?.itemSize,J=I.slice(),c=new Uint8Array(n),ends=new Uint32Array(WIDE.length+2),l=(u,v)=>{const x=P[u*3]-P[v*3],y=P[u*3+1]-P[v*3+1],z=P[u*3+2]-P[v*3+2];return sqrt(x*x+y*y+z*z)};let x=0
+ for(let t=0;t<n;t++){const a=I[t*3],b=I[t*3+1],d=I[t*3+2],e=l(a,b),f=l(b,d),h=l(d,a),q=(e+f+h)/2,w=2*sqrt(max(0,q*(q-e)*(q-f)*(q-h)))/max(e,f,h,1e-6),W=N?span(w,N,S,a,b,d):w;let k=0;while(k<WIDE.length&&W<WIDE[k])k++;c[t]=k;ends[k+1]+=3}
  for(let k=0;k<=WIDE.length;k++)ends[k+1]+=ends[k];const at=ends.slice();for(let t=0;t<n;t++){const q=at[c[t]];at[c[t]]+=3;I[q]=J[t*3];I[q+1]=J[t*3+1];I[q+2]=J[t*3+2]}
  for(let i=0;i<P.length;i+=3)x=max(x,Math.hypot(P[i],P[i+1],P[i+2]));return Object.assign(Array.from(ends),{size:x*1.6})
 }
@@ -149,7 +167,7 @@ export class Patches{
    o.userData.cut=true;if(q){this.plain.push(new Sheet(o,q,o,false));q.sphere=round(o.geometry)}
    if(t){const h=t.geometry===o.geometry?q:t.geometry.index?.array&&t.geometry.attributes.position.array?shape(t.geometry):null;if(h){this.dark.push(new Sheet(t,h,o,true));h.sphere=round(t.geometry)}}
   }
-  key=way=new Uint32Array(0);nor=wid=big=new Float32Array(0)
+  key=way=tri=out=came=new Uint32Array(0);nor=wid=big=new Float32Array(0)
  }
  view(cam){
   const fine=cam.isPerspectiveCamera?2*Math.tan(abs(cam.fov)*Math.PI/360)/(cam.userData.lines||1000)*(cam.userData.coarse||this.coarse):0

@@ -1269,7 +1269,7 @@ class Path{
   for(let i=c-2;i>=0;i--)V[i]=min(V[i],sqrt(V[i+1]**2+1.1*2*STEP));for(let i=1;i<c;i++)V[i]=min(V[i],sqrt(V[i-1]**2+1.2*2*STEP))
  }
  get(A,s){const u=s/STEP,i=u<=0?0:u>=this.n-1?this.n-2:u|0;return A[i]+(A[i+1]-A[i])*(u-i)}
- near(x,y,a=0,b=this.n-1){let k=a,d=1e9;for(let i=a;i<=b;i+=4){const e=(this.X[i]-x)**2+(this.Y[i]-y)**2;if(e<d){d=e;k=i}}for(let i=max(0,k-4);i<=min(this.n-1,k+4);i++){const e=(this.X[i]-x)**2+(this.Y[i]-y)**2;if(e<d){d=e;k=i}}return [k*STEP,sqrt(d)]}
+ near(x,y,a=0,b=this.n-1){const {X,Y}=this;let k=a,d=1e9;for(let i=a;i<=b;i+=4){const u=X[i]-x,v=Y[i]-y,e=u*u+v*v;if(e<d){d=e;k=i}}for(let i=max(0,k-4),z=min(this.n-1,k+4);i<=z;i++){const u=X[i]-x,v=Y[i]-y,e=u*u+v*v;if(e<d){d=e;k=i}}return [k*STEP,sqrt(d)]}
 }
 // Lengths, widths and axle distances used by traffic; near and mid are the distances of the first two levels of detail.
 const size=k=>{const c=CARS[k];return [c.L[1]-c.L[0]+.12,c.W*2,1.5,c.wb,12,40]},FLEET={

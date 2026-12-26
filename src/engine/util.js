@@ -51,6 +51,9 @@ export function frugal(gl){
   const turned=(d,from,n)=>{const k=d.BYTES_PER_ELEMENT;if(!(desk[k]?.length>=n))desk[k]=new d.constructor(n);const o=desk[k];for(let i=0;i<n;i+=3){o[i]=d[from+i+2];o[i+1]=d[from+i];o[i+2]=d[from+i+1]}return o}
   gl.bufferData=function(to,d,use){if(to===gl.ELEMENT_ARRAY_BUFFER&&d?.length)all.call(gl,to,turned(d,0,d.length),use,0,d.length);else all.apply(gl,arguments)}
   gl.bufferSubData=function(to,at,d,from=0,n=d.length-from){if(to===gl.ELEMENT_ARRAY_BUFFER)some.call(gl,to,at,turned(d,from,n),0,n);else some.apply(gl,arguments)}}
+ // three.js sends whole lists of settings again with every material, hundreds for a picture and all but a few of them unchanged. For Safari each is a message to another process.
+ const same=(at,d)=>{const h=at.held;if(h?.length!==d.length){at.held=Float32Array.from(d);return false}for(let i=0;i<d.length;i++)if(h[i]!==d[i]){h.set(d);return false}return true},four=gl.uniform4fv,matrix=gl.uniformMatrix4fv
+ gl.uniform4fv=(at,d)=>{if(at&&!same(at,d))four.call(gl,at,d)};gl.uniformMatrix4fv=(at,turn,d)=>{if(at&&!same(at,d))matrix.call(gl,at,turn,d)}
  const whole=new WeakSet(),bound={[gl.TEXTURE_2D]:gl.TEXTURE_BINDING_2D,[gl.TEXTURE_CUBE_MAP]:gl.TEXTURE_BINDING_CUBE_MAP,[gl.TEXTURE_2D_ARRAY]:gl.TEXTURE_BINDING_2D_ARRAY,[gl.TEXTURE_3D]:gl.TEXTURE_BINDING_3D},two=gl.texImage2D,three=gl.texImage3D
  const room=(t,level,w,h,d,make)=>{const tex=gl.getParameter(bound[t]);if(whole.has(tex))return true;if(level)return false
   const f=gl.getTexParameter(t,gl.TEXTURE_MIN_FILTER),mips=f!==gl.LINEAR&&f!==gl.NEAREST;whole.add(tex);make(mips?1+Math.floor(Math.log2(max(w,h,d))):1);return true}

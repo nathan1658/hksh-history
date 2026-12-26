@@ -679,6 +679,7 @@ class Layer{
  }
  // Adds the items from..n of a list that starts at `first` and holds `of`; q = the plant, g = its size now
  put(q,g,first,of,n,least=q.m.least,from=0){
+  if(Layer.dry){for(let i=from;i<n&&this.n<this.cap;i+=this.size)this.n++;return}
   const M=this.mesh.instanceMatrix.array,A=this.at[0].array,B=this.at[1].array,C=this.at[2].array,P=q.m;for(let i=from;i<n;i+=this.size){
    if(this.n>=this.cap)return;const k=this.n*16,j=this.n++*4,c=q.c*g,s=q.s*g
    M[k]=c;M[k+1]=q.gx*c-q.gz*s;M[k+2]=-s;M[k+3]=0;M[k+4]=q.lx*g;M[k+5]=g*q.up;M[k+6]=q.lz*g;M[k+7]=0;M[k+8]=s;M[k+9]=q.gx*s+q.gz*c;M[k+10]=c;M[k+11]=0;M[k+12]=q.x;M[k+13]=q.y;M[k+14]=q.z;M[k+15]=1
@@ -761,30 +762,39 @@ export async function build(ctx){
  const thicker=(a,t)=>{let i=0,j=a.length;while(i<j){const k=i+j>>1;a[k]>t?i=k+1:j=k}return i}
  const eye=new T.Vector3(1e9,0,0),dir=new T.Vector3(),last={p:-9,pace:0,x:1e9,y:0,z:0,d:new T.Vector3(),fov:0},stats={}
  const weak=detail<.5,K=.55+.45*detail,BUDGET=detail<.6?270000*(.3+.7*detail):310000+1.1e6*(detail-.6)
- function pick(p,year,cam,reach,full){
-  for(const l of all)l.n=0
-  uniforms.uNear.value=0;if(spray)leaves(p,year,floor(LOOSE_CAP*max(.2,Math.pow(reach/full,1.5))))
-  const cone=Math.atan(Math.tan(cam.fov*PI/360)*hypot(1,cam.aspect))+.2,slack=step(eye.y)+.2,ex=eye.x,ey=eye.y,ez=eye.z
-  let count=0;for(let i=0;i<plants.length;i++){
+ // Who stands in the picture, the nearest first. How finely they are drawn is tried several times, this only once.
+ let count=0,row=null,cone=0
+ function gather(p,year,cam){
+  cone=Math.atan(Math.tan(cam.fov*PI/360)*hypot(1,cam.aspect))+.2;const ex=eye.x,ey=eye.y,ez=eye.z;since(p,year)
+  count=0;for(let i=0;i<plants.length;i++){
    const q=plants[i],m=q.m,dx=q.x-ex,dz=q.z-ez,flat=hypot(dx,dz);if(flat>q.far)continue
-   let g=size(q,p,year);if(g<=.02)continue
+   let g=sized[i];if(g<0)g=sized[i]=size(q,p,year);if(g<=.02)continue
    if(flat>q.far*.8)g*=1-smooth(q.far*.8,q.far,flat)
    const dy=q.y+m.mid*g-ey,D=hypot(flat,dy),Rg=max(m.R,m.top*.5)*g
    if(D>(Rg>1.4?58:14)+Rg&&dx*dir.x+dy*dir.y+dz*dir.z<cos(min(3,cone+(Rg+3)/D))*D)continue // big plants near by stay: their shadows may reach the picture
+   // Wood is drawn as far as it can be seen: stem and main limbs round when near, the thin part three-sided and without a shadow of its own.
+   // A palm is one stem: were its thin end left out, the crown would hang in the air. Of a tree that stands alone the trunk stays as long as it is two points
+   // wide. A weak device draws fewer leaves, so there one also sees the bare trunk of every tree in a loose group and of
+   // those that have no other between themselves and the eye.
+   q.stick=(m.leaves||m.bare)&&m.stem*g<=D*.0016&&D>=60&&(!q.close||weak&&(q.close<4||!(q.ring>>octant(ex-q.x,ez-q.z)&1)))?1:m.nw&&(m.stem*g>D*.0016||D<60||m.nf)?2:0
    q.g=g;q.D=D;key[count]=floor(D*64)*65536+count;order[count++]=q
   }
-  const row=key.subarray(0,count).sort() // the nearest first: what stands behind it is thrown out before it is shaded
+  row=key.subarray(0,count).sort() // the nearest first: what stands behind it is thrown out before it is shaded
+ }
+ // dry: only count. While the budget is exceeded the choice is made by counting, and written down once.
+ let tight=false
+ function pick(p,year,reach,full,dry=false){
+  Layer.dry=dry
+  for(const l of all)l.n=0
+  uniforms.uNear.value=0;if(spray)leaves(p,year,floor(LOOSE_CAP*max(.2,Math.pow(reach/full,1.5))))
+  const slack=step(eye.y)+.2,ex=eye.x,ey=eye.y,ez=eye.z
   for(let i=0;i<count;i++){
    const q=order[row[i]%65536],m=q.m,g=q.g,D=q.D,d=max(1,D-m.R*g-slack)/max(.01,m.reach*g)
    const f=min(1,Math.pow(1.16*reach/d,1.22)*1.17)
    if(m.nc){const n=min(m.nc,max(m.least*1.17,m.nc*f));(n<=FEW&&(m.low||d>1.05)?small:d<1.05?near:far).put(q,g,m.c0,m.nc,n)}
    if(m.nf)fronds.put(q,g,m.f0,m.nf,min(m.nf,max(m.least*1.17,m.nf*f)))
-   // Wood is drawn as far as it can be seen: stem and main limbs round when near, the thin part three-sided and without a shadow of its own.
-   // A palm is one stem: were its thin end left out, the crown would hang in the air. Of a tree that stands alone the trunk stays as long as it is two points
-   // wide. A weak device draws fewer leaves, so there one also sees the bare trunk of every tree in a loose group and of
-   // those that have no other between themselves and the eye.
-   if((m.leaves||m.bare)&&m.stem*g<=D*.0016&&D>=60&&(!q.close||weak&&(q.close<4||!(q.ring>>octant(ex-q.x,ez-q.z)&1)))){if(q.close?m.stem*g*reach/K>D*.00075:m.stem*g*full/K>D*.0006)twig.put(q,g,m.w0,m.nw,thicker(m.girth,m.stem*(q.close?.8:.45)),m.nw)}
-   else if(m.nw&&(m.stem*g>D*.0016||D<60||m.nf)){const few=m.nw<=24,thin=TWIG/reach*(1+.1*q.close)*max(1,D-slack)/g,n=few?m.nw:thicker(m.girth,.75*thin),t=D<9+m.stem*g*45?min(m.thick,n):0,b=few?n:max(t,min(n,Math.ceil(thicker(m.girth,2.4*thin)/8)*8)),l=few?m.nw:0;if(t)limb.put(q,g,m.w0,m.nw,t,l);if(b>t)stick.put(q,g,m.w0,m.nw,b,l,t);if(n>b)twig.put(q,g,m.w0,m.nw,n,l,b)}
+   if(q.stick===1){if(q.close?m.stem*g*reach/K>D*.00075:m.stem*g*full/K>D*.0006)twig.put(q,g,m.w0,m.nw,thicker(m.girth,m.stem*(q.close?.8:.45)),m.nw)}
+   else if(q.stick){const few=m.nw<=24,thin=TWIG/reach*(1+.1*q.close)*max(1,D-slack)/g,n=few?m.nw:thicker(m.girth,.75*thin),t=D<9+m.stem*g*45?min(m.thick,n):0,b=few?n:max(t,min(n,Math.ceil(thicker(m.girth,2.4*thin)/8)*8)),l=few?m.nw:0;if(t)limb.put(q,g,m.w0,m.nw,t,l);if(b>t)stick.put(q,g,m.w0,m.nw,b,l,t);if(n>b)twig.put(q,g,m.w0,m.nw,n,l,b)}
   }
   if(blades&&ey<60)grass(p,reach,cone,ex,ey,ez)
   let t=0;for(const l of all)t+=l.n*l.tris;return t
@@ -804,7 +814,7 @@ export async function build(ctx){
   }
  }
  // Groups of clusters close enough to be drawn leaf by leaf. If they are too many the circle is drawn closer.
- const list=[],close=[],order=[];let key=null
+ const list=[],close=[],order=[];let key=null,sized=null
  function leaves(p,year,cap){
   let R0=7,n=0,c=0;const ex=eye.x,ey=eye.y,ez=eye.z
   for(let i=0;i<plants.length;i++){const q=plants[i],m=q.m;q.loose=false;if(!m.near.length)continue;const dx=ex-q.x,dy=ey-q.y,dz=ez-q.z,W=m.R*q.size+9.6;if(dx*dx+dz*dz<W*W&&dy<m.top*q.size+9.6)close[c++]=q}
@@ -828,6 +838,8 @@ export async function build(ctx){
   let g=q.size;const a=year-q.y0,r=q.tau?1.2:0,b=max(r,rush),e=back?b-r:0;if(a+e<0)return 0;if(q.tau)g*=mix(.14,1,1-Math.exp(-max(0,a)/q.tau));if(b)g*=sat((a+e)/b);if(year>q.y1-late)g*=1-sat((year-q.y1+late)/fall)
   if(q.from>0)g*=smooth(q.from,q.from+q.span,p);if(q.to<9)g*=1-smooth(q.to-.04,q.to,p);return g
  }
+ // While only the camera moves every plant keeps its size: -1 stands for one not yet worked out
+ const moment=[];function since(p,year){const now=[p,year,rush,fall,back,late];if(now.some((v,i)=>v!==moment[i])){now.forEach((v,i)=>moment[i]=v);sized.fill(-1)}}
  // What is in flower follows from how far north the sun stands (sine of its declination: .4 in June, -.4 in December)
  const POLE=[.6618*cos(.38867),sin(.38867),.74968*cos(.38867)],season=d=>{const k=d?d.x*POLE[0]+d.y*POLE[1]+d.z*POLE[2]:0,at=(a,b)=>smooth(a-.06,a,k)*(1-smooth(b,b+.06,k));bloom[1]=max(.1,.75*at(.16,.38));bloom[2]=max(.35,at(-.2,.2));bloom[3]=at(.12,.34);bloom[4]=max(.1,at(.3,.5));bloom[5]=max(.2,at(-.5,-.02))}
  // The ways of the film camera, as far as they run low enough to meet a tree
@@ -837,7 +849,7 @@ export async function build(ctx){
    for(const c of w.pts){const x=c[0]-q.x,y=c[1]-q.y,z=c[2]-q.z;if(hypot(x,z)>m.R*g+.8||y>m.top*g+.8||y<-1)continue
     for(const l of [m.cards,m.fronds])for(const c of l)if(hypot(g*(q.c*c.p[0]+q.lx*c.p[1]+q.s*c.p[2])-x,g*c.p[1]-y,g*(-q.s*c.p[0]+q.lz*c.p[1]+q.c*c.p[2])-z)<.7+c.h*g*.6)return true}}
   return false}
- {let n=0;for(const q of plants){await breathe();if(!touches(q))plants[n++]=q}plants.length=n;key=new Float64Array(n)}
+ {let n=0;for(const q of plants){await breathe();if(!touches(q))plants[n++]=q}plants.length=n;key=new Float64Array(n);sized=new Float64Array(n).fill(-1)}
  // How closely others stand around each tree, for the shade between the crowns
  {const cells=new Map(),at=(a,b)=>a*4096+b,tall=q=>q.m.top*q.size*q.up,big=plants.filter(q=>q.m.leaves&&tall(q)>4.5);for(const q of big){const k=at(floor(q.x/8),floor(q.z/8)),l=cells.get(k);l?l.push(q):cells.set(k,[q])}
   for(const q of big){await breathe();let n=0,ring=0;const i=floor(q.x/8),j=floor(q.z/8);for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)for(const o of cells.get(at(i+a,j+b))||[])if(o!==q&&hypot(o.x-q.x,o.z-q.z)<7.6&&o.y+tall(o)>q.y+tall(q)*.7&&min(o.y1,q.y1)>max(o.y0,q.y0)&&min(o.to,q.to)>max(o.from,q.from)){n++;ring|=1<<octant(o.x-q.x,o.z-q.z)}q.close=min(7,Math.round(n*1.5));q.ring=ring}}
@@ -849,11 +861,11 @@ export async function build(ctx){
  const part={name:'vegetation',tris:0,anchors,plants,stats,kinds:Object.keys(KINDS),update(s){
   const c=s.camera||engine.camera,p=s.p,e=c.getWorldPosition(eye);c.getWorldDirection(dir);uniforms.uEye.value.copy(e);uniforms.uBefore.value=engine.shared.uTime.value;mover.now();season(engine.state.sun)
   const turn=dir.dot(last.d),moved=hypot(e.x-last.x,e.y-last.y,e.z-last.z);if(moved<step(e.y)&&turn>.9925&&abs(p-last.p)<(astir(p,last.p)?.0004:.004)&&abs((s.pace||0)-last.pace)<.1&&abs(c.fov/last.fov-1)<.03)return
-  const pace=s.pace||0;hurry(pace);Object.assign(last,{p,pace,x:e.x,y:e.y,z:e.z,fov:c.fov});last.d.copy(dir);const year=yearAt(p);const full=K*min(2.6,max(1,.42/Math.tan(c.fov*PI/360)));let k=full,t=pick(p,year,c,k,full);for(let i=0;i<4&&t>BUDGET;i++){k*=max(.45,Math.pow(BUDGET/t,1.25)*.97);t=pick(p,year,c,k,full)} // a long lens brings the trees nearer: they keep more of their leaves
+  const pace=s.pace||0;hurry(pace);Object.assign(last,{p,pace,x:e.x,y:e.y,z:e.z,fov:c.fov});last.d.copy(dir);const year=yearAt(p);const full=K*min(2.6,max(1,.42/Math.tan(c.fov*PI/360)));gather(p,year,c);let k=full,t=pick(p,year,k,full,tight),i=0;for(;i<4&&t>BUDGET;i++){k*=max(.45,Math.pow(BUDGET/t,1.25)*.97);t=pick(p,year,k,full,true)}if(i||tight)pick(p,year,k,full);tight=i>0 // a long lens brings the trees nearer: they keep more of their leaves
   uniforms.uReach.value=k;uniforms.uTwig.value=TWIG/k;for(const l of all)l.flush();part.tris=stats.tris=t;stats.chunks=all.map(l=>l.n)
  }}
  // Planting that joins later, for the years after 2022. Nothing that grows already is chosen or shaded anew for it.
- part.grow=list=>{for(const {kind:k,x,y,...o} of list)add(kind[k]?k:'shrub',x,y,o);key=new Float64Array(plants.length)}
+ part.grow=list=>{for(const {kind:k,x,y,...o} of list)add(kind[k]?k:'shrub',x,y,o);key=new Float64Array(plants.length);sized=new Float64Array(plants.length).fill(-1)}
  // Does a plant stand in the way of somebody on foot? A crown that begins above the eyes lets them pass, its trunk does not.
  part.blocks=(x,y,p)=>{
   const year=yearAt(p),eye=height(x,y)+1.66

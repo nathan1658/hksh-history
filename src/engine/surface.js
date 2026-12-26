@@ -48,9 +48,9 @@ export async function surfaces(renderer,{base='textures/',size=1024,aniso=8}={})
  return {alb,nrm,metas,painted,uniforms:surfaceUniforms(alb.texture,nrm.texture,metas)}
 }
 function surfaceUniforms(alb,nrm,metas){
- const a=[],b=[],l=[]
+ const a=[],b=[],l=[],flat=v=>U(new Float32Array(v.flatMap(q=>q.toArray())))
  for(const k in MATS){const [t,r,m,nn,mo,st,w,c,e]=MATS[k],i=LAYERS.indexOf(t),z=i<0?1:1/(metas[i].size_m?.[0]??metas[i].size_m??2);a.push(new T.Vector4(i,z,r,m));b.push(new T.Vector4(nn,mo,st,w));l.push(new T.Vector4(...(i<0?[1,1,1]:metas[i].mean_albedo),c+4*e))}
- return {tAlb:U(alb),tNrm:U(nrm),uMatA:U(a),uMatB:U(b),uMatC:U(l)}
+ return {tAlb:U(alb),tNrm:U(nrm),uMatA:flat(a),uMatB:flat(b),uMatC:flat(l)}
 }
 export const SURF=`
 uniform sampler2DArray tAlb,tNrm;uniform vec4 uMatA[${NM}],uMatB[${NM}],uMatC[${NM}];

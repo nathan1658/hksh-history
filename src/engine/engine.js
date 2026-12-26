@@ -35,11 +35,18 @@ export const defaults=()=>({
  night:0,lamps:0,emit:1,lit:.12,glow:.55,wet:0,rain:0,puddles:0,wind:.35,forge:null,points:[],
  exposure:.2,exposureKey:0,gainEV:0,fade:1,dof:{focus:80,amount:0},shutter:0,look:{},aoRadius:2.4
 })
+// What updateMatrixWorld() of three.js does, except that whatever stands as it stood keeps its place: of more than a thousand things some sixty ever move.
+function settle(o,force){
+ if(o.matrixAutoUpdate){const {position:p,quaternion:q,scale:s,parent}=o,w=o.stood||=[]
+  if(w[0]!==p.x||w[1]!==p.y||w[2]!==p.z||w[3]!==q.x||w[4]!==q.y||w[5]!==q.z||w[6]!==q.w||w[7]!==s.x||w[8]!==s.y||w[9]!==s.z||w[10]!==parent){w[0]=p.x;w[1]=p.y;w[2]=p.z;w[3]=q.x;w[4]=q.y;w[5]=q.z;w[6]=q.w;w[7]=s.x;w[8]=s.y;w[9]=s.z;w[10]=parent;o.updateMatrix()}}
+ if(o.matrixWorldNeedsUpdate||force){if(o.matrixWorldAutoUpdate){if(o.parent)o.matrixWorld.multiplyMatrices(o.parent.matrixWorld,o.matrix);else o.matrixWorld.copy(o.matrix)}o.matrixWorldNeedsUpdate=false;force=true}
+ const c=o.children;for(let i=0;i<c.length;i++)settle(c[i],force)
+}
 export class Engine{
  constructor(canvas,{tier='high',base='',preserve=false}={}){
   this.tier=typeof tier==='string'?{...TIERS[tier]}:tier;this.base=base
   const r=this.r=new T.WebGLRenderer({canvas,antialias:false,alpha:false,depth:false,stencil:false,powerPreference:'high-performance',preserveDrawingBuffer:preserve})
-  r.outputColorSpace=T.LinearSRGBColorSpace;r.toneMapping=T.NoToneMapping;r.shadowMap.enabled=false;r.info.autoReset=false;r.setPixelRatio(1);r.sortObjects=true
+  r.outputColorSpace=T.LinearSRGBColorSpace;r.toneMapping=T.NoToneMapping;r.shadowMap.enabled=false;r.info.autoReset=false;r.setPixelRatio(1);r.sortObjects=true;r.debug.checkShaderErrors=false // warm() looks for them once all are made
   frugal(r.getContext())
   if(!r.extensions.has('EXT_color_buffer_float')&&!r.extensions.has('EXT_color_buffer_half_float'))throw Error('float buffers unavailable')
   r.extensions.has('OES_texture_float_linear')
@@ -127,7 +134,7 @@ export class Engine{
  frame(dt=1/60,{still=false,screen=null}={}){
   this.going=still?0:this.going+1
   const cam=this.camera,s=this.state;this.r.info.reset();for(const f of this.hooks)f(s,cam,dt)
-  const moved=this.light();this.scene.updateMatrixWorld();cam.updateMatrixWorld()
+  const moved=this.light();settle(this.scene,false);cam.updateMatrixWorld()
   {const {uPix,uLow}=this.shared,v=cam.view?.enabled&&cam.view,H=this.post.H||1;uPix.value=2*Math.tan(cam.fov*Math.PI/360)/(H*(v?v.fullHeight/v.height:1));uLow.value=uPix.value*max(1,H/(this.post.h||1))} // size at one metre of a pixel, and of a point as it is drawn
   if(this.tier.clouds){if(moved||this.dirty||(this.post.frame&7)===0&&!still)this.clouds.renderDome()}else if(this.dirty||this.fresh){this.clouds.renderDome();this.fresh=false}else if(!still||this.stillFrames<48)this.clouds.renderDome(this.dim>1.08||this.dim<.93?1:8,moved) // while the sun crosses the horizon strips of different moments would show
   if(this.dirty||this.visLeft>0){const n=this.dirty?this.probe.D:3;this.probe.updateVis(n);this.visLeft=max(0,(this.visLeft||0)-n)}
@@ -145,7 +152,10 @@ export class Engine{
  async warm(progress=()=>{}){
   const r=this.r,sets=[[this.scene,this.post.gRT],[this.shadows.scene,this.shadows.rt],[this.fx,this.post.hdr],[this.fall,this.post.lensRT]],seen=this.sent||=new WeakSet(),tmp=new T.Scene(),jobs=[],rest=()=>new Promise(k=>setTimeout(k))
   // The lens, the shutter and the rain come late in the film: they are made ready here as well
-  await Promise.all([...sets.map(([s])=>s),...Pass.fresh.splice(0).map(p=>p.scene)].map(s=>r.compileAsync(s,this.camera)));progress(.4)
+  // Then the first shader that is not finished is asked after, and no other: every question holds Safari up until its other process answers
+  for(const s of [...sets.map(([s])=>s),...Pass.fresh.splice(0).map(p=>p.scene)])r.compile(s,this.camera)
+  for(const p of r.info.programs)while(!p.isReady())await new Promise(k=>setTimeout(k,4))
+  progress(.4)
   for(const [s,to] of sets)s.traverse(o=>{if((o.isMesh||o.isPoints)&&o.layers.mask&&!seen.has(o.geometry)){seen.add(o.geometry);jobs.push([o,to])}})
   let done=0
   for(const [o,to] of jobs){
@@ -155,6 +165,7 @@ export class Engine{
    m.frustumCulled=false;g.setDrawRange(0,3);tmp.add(m);r.setRenderTarget(to);r.render(tmp,this.camera);g.setDrawRange(range.start,range.count);tmp.clear()
    if(++done%24===0){progress(.4+.6*done/jobs.length);await rest()}
   }
+  const gl=r.getContext();for(const p of r.info.programs)if(!seen.has(p)){seen.add(p);if(!gl.getProgramParameter(p.program,gl.LINK_STATUS))console.error('A shader failed: '+p.name+' '+[gl.getProgramInfoLog(p.program),...gl.getAttachedShaders(p.program).map(s=>gl.getShaderInfoLog(s))].join(' '))}
   r.setRenderTarget(null);progress(1)
  }
  // Read the last frame back at the size it was drawn, for tests and exported stills.

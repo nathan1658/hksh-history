@@ -85,15 +85,15 @@ export class Kit{
   // Which way it looks follows from all its corners: at one that is notched inwards the two edges alone would say the opposite.
   const p=pts,o=p[0];let nx=0,ny=0,nz=0,ax=p[1][0]-o[0],ay=p[1][1]-o[1],az=p[1][2]-o[2]
   for(let i=2;i<n;i++){const q=p[i],bx=q[0]-o[0],by=q[1]-o[1],bz=q[2]-o[2];nx+=ay*bz-az*by;ny+=az*bx-ax*bz;nz+=ax*by-ay*bx;ax=bx;ay=by;az=bz}
-  const len=hypot(nx,ny,nz)||1;nx/=len;ny/=len;nz/=len;const X=abs(nx),Y=abs(ny),Z=abs(nz),s=b.n,t=tint?tone(tint):this.tn,id=mat??this.mt,wet=batch||Z>.6?null:soil||this.soil&&this.runs(p)
+  const {pos,nor,uv:at,tint:paint,seed:seeds,idx}=b,len=hypot(nx,ny,nz)||1;nx/=len;ny/=len;nz/=len;const X=abs(nx),Y=abs(ny),Z=abs(nz),s=b.n,t=tint?tone(tint):this.tn,id=mat??this.mt,wet=batch||Z>.6?null:soil||this.soil&&this.runs(p)
   for(let i=0;i<n;i++){
    const q=p[i],x=q[0],y=q[1],z=q[2],k=s+i;let a=nx,c=ny,d=nz;if(normals){const v=normals[i];a=v[0];c=v[1];d=v[2]}
-   b.pos[k*3]=m[4]+m[0]*x+m[2]*y;b.pos[k*3+1]=m[6]+z;b.pos[k*3+2]=-(m[5]+m[1]*x+m[3]*y)
-   b.nor[k*4]=Math.round((m[0]*a+m[2]*c)*127);b.nor[k*4+1]=Math.round(d*127);b.nor[k*4+2]=Math.round(-(m[1]*a+m[3]*c)*127)
-   if(uv){b.uv[k*2]=uv[i][0];b.uv[k*2+1]=uv[i][1]}else if(Z>=X&&Z>=Y){b.uv[k*2]=x;b.uv[k*2+1]=y}else if(Y>=X){b.uv[k*2]=ny<0?x:-x;b.uv[k*2+1]=z}else{b.uv[k*2]=nx>0?y:-y;b.uv[k*2+1]=z}
-   b.tint[k*4]=t[0];b.tint[k*4+1]=t[1];b.tint[k*4+2]=t[2];b.tint[k*4+3]=wet?id+64*Math.round(3*min(1,wet[i])):id;if(b.seed)b.seed[k]=Math.round(seed*4096)/4096 // rounded as in the shader, so that a room is the same from pixel to pixel
+   pos[k*3]=m[4]+m[0]*x+m[2]*y;pos[k*3+1]=m[6]+z;pos[k*3+2]=-(m[5]+m[1]*x+m[3]*y)
+   nor[k*4]=Math.round((m[0]*a+m[2]*c)*127);nor[k*4+1]=Math.round(d*127);nor[k*4+2]=Math.round(-(m[1]*a+m[3]*c)*127)
+   if(uv){at[k*2]=uv[i][0];at[k*2+1]=uv[i][1]}else if(Z>=X&&Z>=Y){at[k*2]=x;at[k*2+1]=y}else if(Y>=X){at[k*2]=ny<0?x:-x;at[k*2+1]=z}else{at[k*2]=nx>0?y:-y;at[k*2+1]=z}
+   paint[k*4]=t[0];paint[k*4+1]=t[1];paint[k*4+2]=t[2];paint[k*4+3]=wet?id+64*Math.round(3*min(1,wet[i])):id;if(seeds)seeds[k]=Math.round(seed*4096)/4096 // rounded as in the shader, so that a room is the same from pixel to pixel
   }
-  for(let i=1;i<n-1;i++){b.idx[b.i++]=s;b.idx[b.i++]=s+i;b.idx[b.i++]=s+i+1}
+  for(let i=1;i<n-1;i++){idx[b.i++]=s;idx[b.i++]=s+i;idx[b.i++]=s+i+1}
   b.n+=n;return this
  }
  runs(p){let a=1e9,b=-1e9;for(const q of p){if(q[2]<a)a=q[2];if(q[2]>b)b=q[2]}const [t,f]=this.soil;return b-a<.02?null:p.map(q=>f+(t-f)*(q[2]-a)/(b-a))}
@@ -221,9 +221,9 @@ export class Kit{
   const c=box.getCenter(new T.Vector3()),own={uBuild:{value:new T.Vector4(1,.16,7,1)},uCentre:{value:new T.Vector4(c.x,c.z,0,0)}},uniforms=engine.track?.(g,own)||own,solid=engine.material({name:'solid',assembled,uniforms}),glass=glassMaterial(engine,{assembled,uniforms})
   const put=(q,m,o)=>{if(!q)return;const s=new T.Mesh(q,m.main);s.frustumCulled=true;q.boundingSphere.radius+=9;engine.add(s,m,{...o,parent:g})}
   put(geo[0],solid,{probe,cast});put(geo[1],solid,{cast:false,probe:false});put(geo[2],glass,{cast:false,probe});if(geo[3])put(geo[3],engine.signs.material({assembled,uniforms}),{cast:false,probe:false});(parent||engine.scene).add(g)
-  const tris=geo.reduce((n,q)=>n+(q?q.index.count/3:0),0),coats=this.painted
+  const tris=geo.reduce((n,q)=>n+(q?q.index.count/3:0),0),coats=this.painted;let year=NaN,old;const aged=()=>engine.year===year?old:old=worn(coats,year=engine.year)
   return {name:this.name,group:g,box,tris,lights:this.lights,uniforms,
    // progress 0-1; spread is how long each piece takes, lift how far it travels (m), age how weathered it looks: 0 fresh from the painter, 1 after some decades
-   set(progress,{spread=.16,lift=7,age=worn(coats,engine.year)}={}){uniforms.uBuild.value.set(progress,spread,lift,age);g.visible=progress>0}}
+   set(progress,{spread=.16,lift=7,age=aged()}={}){uniforms.uBuild.value.set(progress,spread,lift,age);g.visible=progress>0}}
  }
 }

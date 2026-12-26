@@ -102,7 +102,7 @@ function setP(value){p=Math.min(place(end()),Math.max(place(0),value));sync()}
 // the point, on the side with room for it; a point behind the buttons has none.
 let taken={}
 function locate(){
- const [x,y,z]=view.project((record.k?pinLater(p):pin(p,(part,name)=>view.stage.anchor(part,name))).at),w=canvas.clientWidth,h=canvas.clientHeight,name=label.textContent
+ const [x,y,z]=view.project((record.k?pinLater(p):pin(p,(part,name)=>view.stage.anchor(part,name))).at),[w,h]=view.engine.css,name=label.textContent // the page itself is not asked: in the middle of a picture it would have to be laid out for the answer
  if(taken.name!==name||taken.w!==w||taken.h!==h){
   const b=$('.views');locator.hidden=false;locator.classList.remove('lateral')
   taken={name,w,h,x:b.offsetLeft+b.offsetWidth+7,y:b.offsetTop+b.offsetHeight+7,wide:label.offsetWidth,flat:label.offsetHeight/2,tall:locator.offsetHeight-6}
