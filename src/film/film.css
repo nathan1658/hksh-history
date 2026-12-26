@@ -1,4 +1,5 @@
 /* The screening room */
+:root{--room:ready} /* app.js opens it only when this has arrived */
 #film{position:fixed;inset:0;z-index:50;background:#050706;color:#f6f1e4;display:grid;place-items:center;overflow:hidden;user-select:none}
 #film.quiet{cursor:none}
 .screening{overflow:hidden}

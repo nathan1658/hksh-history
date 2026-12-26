@@ -24,9 +24,9 @@ export async function publish({out='docs/',plugins=[],minify=true,check=true}={}
  // The years after 2022, fetched only when somebody asks for them. That part gets its tools handed over; one import would bring in the engine again.
  const ideas=await build({...js,entryPoints:['src/campus/future.js'],format:'esm'}),later=marked('later.js',ideas.outputFiles[0].text)
  if(Object.keys(ideas.metafile.inputs).length>1)throw Error('src/campus/future.js may not import anything')
- const page=await build({...js,entryPoints:['src/app.js'],define:{SET:JSON.stringify(set),LATER:JSON.stringify(later)},external:['./'+set]})
- const css=(await transform(['src/screen.css','src/film/film.css'].map(read).join('\n'),{loader:'css',minify,target:OLDEST})).code
- const names=t=>t.replaceAll('__SITE__',site).replaceAll('__STYLE__',style),site=marked('site.js',page.outputFiles[0].text),style=marked('site.css',css)
+ const css=(await transform(['src/screen.css','src/film/film.css'].map(read).join('\n'),{loader:'css',minify,target:OLDEST})).code,style=marked('site.css',css)
+ const page=await build({...js,entryPoints:['src/app.js'],define:{SET:JSON.stringify(set),LATER:JSON.stringify(later),STYLE:JSON.stringify(style)},external:['./'+set]})
+ const names=t=>t.replaceAll('__SITE__',site).replaceAll('__STYLE__',style),site=marked('site.js',page.outputFiles[0].text)
  // Under their former names, for pages from before (src/bridge.js)
  fs.writeFileSync(out+'site.css',css);fs.writeFileSync(out+'site.js',(await transform(names(read('src/bridge.js')),{minify,target:OLDEST})).code)
  const licenses=['three','@fontsource-variable/newsreader','@fontsource-variable/manrope','@fontsource/noto-serif-tc','@fontsource/libre-baskerville','fflate'].map(p=>p+'\n'+read('node_modules/'+p+'/LICENSE')).concat(SNIPPETS.map(([name,by])=>name+'\nMIT License\n\n'+by+'\n'+MIT)).join('\n\n')
