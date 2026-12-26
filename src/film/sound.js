@@ -21,7 +21,7 @@ function shutter(c){
 export class Sound{
  constructor(base='audio/'){
   this.base=base;this.on=true;this.level=.78; // the loudest moments of score and storm together stay below full scale
-  this.playing=false;this.ready=false;this.failed=false;this.t=0;this.mark=0;this.length=280
+  this.playing=false;this.ready=false;this.failed=false;this.t=0;this.mark=0;this.tries=0;this.length=280
   this.beds=Object.fromEntries(Object.entries(BEDS).map(([k,v])=>[k,{f:steps(v,false),node:null,gain:null}]));this.shots={}
  }
  // Has to be called from a click or key press; browsers keep sound locked until then.
@@ -51,11 +51,18 @@ export class Sound{
  time(){
   if(!this.playing)return this.t
   const now=performance.now();let t=this.t+(now-this.mark)/1000;const s=this.score
-  if(s&&this.ready&&!s.paused&&!this.failed){const d=s.currentTime-t;if(Math.abs(d)>.12)t=s.currentTime;else t+=d*.04}
+  if(s&&this.ready&&!s.paused&&!this.failed){const at=s.currentTime,d=at-t;if(at!==this.seen){this.seen=at;this.moved=now}
+   if(now-this.moved>800)this.revive();else if(Math.abs(d)>.12)t=at;else t+=d*.04}
   this.t=Math.min(this.length,t);this.mark=now;return this.t
  }
+ // Resumed before the last suspend was through, Chrome's sound may say it runs while its clock stands, and the picture with it. The picture then goes on by
+ // ordinary time, and the sound is started afresh and skips to it. Twice at most for one opening; after that the film goes on in silence.
+ revive(){
+  const c=this.ctx;this.ready=false;if(++this.tries>2)return
+  c.suspend().then(()=>this.playing?c.resume():0).then(()=>{const t=this.time();if(this.playing)this.score.currentTime=Math.min(this.length-.05,t);this.moved=performance.now();this.ready=true}).catch(()=>{})
+ }
  play(t=this.t){
-  this.t=t;this.last=t;this.mark=performance.now();this.playing=true;const s=this.score;if(!s||this.failed)return Promise.resolve(false)
+  this.t=t;this.last=t;this.mark=this.moved=performance.now();this.playing=true;const s=this.score;if(!s||this.failed)return Promise.resolve(false)
   for(const b of Object.values(this.beds))this.bed(b)
   if(Math.abs(s.currentTime-t)>.03)s.currentTime=t
   // Only a locked browser counts as blocked; a start that is called off by the next pause does not.
@@ -72,5 +79,5 @@ export class Sound{
   if(t>this.last&&t-this.last<.6)for(const [at,n,k] of HITS)if(at>this.last&&at<=t&&this.shots[n]){const s=this.ctx.createBufferSource(),g=this.ctx.createGain();g.gain.value=k;s.buffer=this.shots[n];s.connect(g).connect(this.master);s.start();(this.live||(this.live=[])).push(s)}
   this.last=t
  }
- close(){this.pause();for(const b of Object.values(this.beds)){try{b.node?.stop()}catch{}b.node=null}this.ctx?.suspend().catch(()=>{})}
+ close(){this.pause();this.tries=0;for(const b of Object.values(this.beds)){try{b.node?.stop()}catch{}b.node=null}this.ctx?.suspend().catch(()=>{})}
 }
