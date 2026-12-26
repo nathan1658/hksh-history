@@ -228,7 +228,7 @@ function screen(){
  film.open(0,{auto:!reduce.matches})}
 // The picture alone: the description and the head of the page step aside, the picture takes the window and the time bar lies over its foot. The year,
 // the camera and the light stay as they are. On a telephone the bars of the browser go as well, if it allows that; if not, the window has to do.
-let alone=false,wide=false,from=null,top=0 // wide: the browser's full screen was asked for by this and ends with it
+let alone=false,wide=false,from=null,top=0 // wide: the browser's full screen was granted to this and ends with it
 function immerse(on){
  if(on===alone)return;const held=document.activeElement;if(on){from=held;top=scrollY}
  alone=on;document.body.classList.toggle('alone',on)
@@ -237,7 +237,7 @@ function immerse(on){
   if(wide&&document.fullscreenElement===document.documentElement)document.exitFullscreen().catch(()=>{});wide=false
  }else{
   if(held?.closest('header,aside'))unfold.focus({preventScroll:true})
-  if(phone.matches&&!document.fullscreenElement){wide=true;enlarge({navigationUI:'hide'}).then(()=>{if(!alone)document.exitFullscreen().catch(()=>{})},()=>{wide=false})}
+  if(phone.matches&&!document.fullscreenElement)enlarge({navigationUI:'hide'}).then(()=>{if(alone)wide=true;else document.exitFullscreen().catch(()=>{})},()=>{})
  }
  announce(on?'已收起說明，畫面佔滿視窗':'已顯示說明');invalidate()
 }
