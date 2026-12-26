@@ -114,9 +114,10 @@ export function openDialog(type,idx,photo,c=chapters[idx]){
    ['查看地圖','點選左下角地圖，對照現代街道與院舍。','M'],
    ['繪圖品質','開啟時會按裝置自動選擇品質。畫面不夠順暢時，可切換至流暢模式。','Q'],
    ['全螢幕','適合簡報。按 Esc 關閉彈窗或離開全螢幕。','F'],
+   ['收起說明','只看畫面：說明和標題收起，三維畫面佔滿視窗，時間軸留在下方。手機會同時進入全螢幕。按「顯示說明」返回。','I'],
    ['街景動態','暫停或繼續行人、車輛、樹木和雲層的活動。<button id="stir" type="button"></button>','S'],
    ['想像圖冊','翻閱早期以 AI 繪製的想像圖。這些圖像與現時的模型無關。','P']
-  ].map(([name,desc,k])=>'<div><b>'+name+'</b><span>'+desc+'</span><kbd>'+k+'</kbd></div>').join('')+'</div><p class="fine">時間軸以里程碑分段。各段長度並不代表相同年數，工程過程為示意動畫。裝置未能使用 WebGL 2 時，網頁會改為顯示各年份的靜態畫面，時間軸與圖文照常可用。</p>'
+  ].map(([name,desc,k])=>'<div><b>'+name+'</b><span>'+desc+'</span><kbd>'+k+'</kbd></div>').join('')+'</div><p class="fine">時間軸以里程碑分段。各段長度並不代表相同年數，工程過程為示意動畫。裝置未能使用 WebGL 2 時，網頁會改為顯示各年份的靜態畫面，時間軸與圖文照常可用。</p><p class="fine">在手機瀏覽器的選單把網頁加到主畫面，便可像應用程式一樣開啟，不顯示網址列。開啟時仍要連接網絡。</p>'
  }else if(type==='sources'){
   key.textContent='史料來源　/　'+c.year
   let other=references.map((_,i)=>i).filter(i=>(i<13||i>16)&&!c.refs.includes(i))

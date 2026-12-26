@@ -42,7 +42,8 @@ export class View{
  ratio(){return min(2,devicePixelRatio||1)}
  resize(w=this.canvas.clientWidth,h=this.canvas.clientHeight){if(!this.live||this.away||this.busy||!w||!h)return;this.engine.resize(w,h,this.ratio());
   // Only a window of another shape needs another place to stand; a mere change of fineness must not jolt the camera.
-  const r=this.rig,shape=w/h,turned=Math.abs(shape-r.aspect)>.002;r.aspect=shape;if(turned&&!r.free&&r.k>=1)r.move(r.mode,null,{cut:true})}
+  // A standard view that is still on its way there goes on to the new place.
+  const r=this.rig,shape=w/h,turned=Math.abs(shape-r.aspect)>.002,old=turned&&r.standard();r.aspect=shape;if(turned)r.free?r.refit(old):r.move(r.mode,null,{cut:r.k>=1})}
  // Change the light by letting the hours run, always forward unless that would take most of a day.
  setLight(name,{cut=false}={}){
   if(!LIGHTS[name])return;this.light=name;this.from={...this.now};this.to={...LIGHTS[name][1]};let d=this.to.hour-(this.from.hour%24);if(d<0&&d<-10||d<0&&d+24<14)d+=24

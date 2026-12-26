@@ -39,7 +39,7 @@ async function runFilm(k){
  if(!await k.p.locator('#slate').evaluate(e=>e.classList.contains('gone')))await k.click('#slateStart');await k.until(()=>document.querySelector('#film').classList.contains('running')&&+document.querySelector('#filmSeek').value>.3)
 }
 // Turns the page into one from before its files carried a mark in their names
-const former=p=>p.route(u=>u.pathname.endsWith('/hksh-history/'),async r=>{const a=await r.fetch();await r.fulfill({response:a,body:(await a.text()).replace(/<script>[^]*?<\/script>/,'').replace(/ onerror="[^"]*"/g,'').replace(/site\.[0-9a-f]{8}\./g,'site.').replaceAll('slateBack','slateOld').replace('<script type="text/plain"','<dialog id="theatre"></dialog>$&')})})
+const former=p=>p.route(u=>u.pathname.endsWith('/hksh-history/'),async r=>{const a=await r.fetch();await r.fulfill({response:a,body:(await a.text()).replace(/<script>[^]*?<\/script>/,'').replace(/ onerror="[^"]*"/g,'').replace(/site\.[0-9a-f]{8}\./g,'site.').replace(/<link rel="(manifest|apple-touch-icon)"[^>]*>|<meta name="(apple-)?mobile-web-app[^>]*>/g,'').replaceAll('slateBack','slateOld').replace('<script type="text/plain"','<dialog id="theatre"></dialog>$&')})})
 const visits={
  async desktop(){await visit('desktop',{size:[1000,640]},async k=>{
   const {p,click,key,text,until,asked,picture}=k;await opened(k);assert(!(await p.locator('.viewer').evaluate(e=>e.classList.contains('staticOnly'))),'WebGL did not start');await k.drawn();await k.within('header button,footer button');await picture('1922')
@@ -76,6 +76,11 @@ const visits={
   // Opened and left again while the set is still being built: the page has to come to life all the same.
   await click('#filmStart');await k.within('#filmLeave');await click('#filmLeave');await leftFilm(k);assert.equal(await k.focus(),'filmStart');await opened(k);await k.drawn();await picture('home');k.say('film left while loading, page opened')
   assert(await k.seen('#filmStart'));await click('#next');await until(()=>document.querySelector('#year').textContent==='1927');await k.drawn();k.say('next chapter')
+  // The picture alone: it takes the whole window in its true proportions, can be turned everywhere, and gives way again to the same year and place.
+  const size=()=>p.evaluate(async()=>{await new Promise(k=>requestAnimationFrame(()=>requestAnimationFrame(k)));const c=document.querySelector('#campus'),r=c.getBoundingClientRect();return {css:[r.left,r.top,r.width,r.height],stretch:c.width/c.height/(r.width/r.height)}}),usual=await size()
+  await p.locator('#story .fold').tap();await until(()=>document.querySelector('#campus').clientHeight===innerHeight&&document.querySelector('#campus').clientWidth===innerWidth);const full=await size();assert.deepEqual(full.css.slice(0,2),[0,0]);assert(Math.abs(full.stretch-1)<.01,'the picture is stretched')
+  assert(!await k.seen('header')&&!await k.seen('#story'));await k.within('.viewer button,footer button');await k.drawn();await picture('alone');const north=await p.locator('.direction').evaluate(e=>e.style.transform);const y=await p.evaluate(()=>[300,360,420,240].find(y=>document.elementFromPoint(120,y).id==='campus'));await p.mouse.move(120,y);await p.mouse.down();await p.mouse.move(220,y+20,{steps:4});await p.mouse.up();await until(was=>document.querySelector('.direction').style.transform!==was,north)
+  await p.locator('#unfold').tap();await until(()=>!document.body.classList.contains('alone'));assert.deepEqual((await size()).css,usual.css);assert.equal(await text('#year'),'1927');assert(await k.seen('#story'));await k.drawn();k.say('the picture alone and back')
   await runFilm(k);await k.drawn();k.say('film runs');await k.within('#film button');await picture('film');await p.locator('#frame').tap();await click('#filmLeave');await leftFilm(k);await k.drawn();k.say('way back')
  })},
  // Without WebGL the page must still tell the story with pictures, and the film has to lead back to them.
@@ -127,6 +132,17 @@ const visits={
    // Without that file the room says so and leads back, and the page is not fetched again for it.
    asked.length=0;gate=held();none=true;pages=0;await p.goto('about:blank');await p.goto(base);await click('#filmStart');free();await until(()=>document.querySelector('#slateBack').checkVisibility());await click('#slateBack');await leftFilm(k);await stills();assert.equal(await k.focus(),'filmStart');assert(!asked.some(u=>/audio/.test(u)));assert.equal(pages,1,'the page was fetched again')
   })},
+ // The description put away and brought back: by touch, by key, where full screen is refused, over a page from before, and with nothing hidden in reach.
+ async alone(){await visit('alone',{size:[390,844],mobile:true,hash:'?tier=none',allow:/^(3D|Film) unavailable/,before:async p=>{await former(p);await p.addInitScript(()=>{Element.prototype.requestFullscreen=()=>Promise.reject(TypeError('refused'))})}},async k=>{
+  const {p,key,text,until,focus}=k,on=()=>p.evaluate(()=>document.body.classList.contains('alone')),reached=()=>p.evaluate(()=>[...document.querySelectorAll('button,a,input,canvas')].filter(e=>!e.checkVisibility()).filter(e=>{e.focus();return document.activeElement===e}).length)
+  await until(()=>document.querySelector('.viewer').classList.contains('staticOnly'));await p.locator('#next').tap();await p.locator('#story .fold').tap();assert(await on());assert.equal(await focus(),'unfold');assert(!await k.seen('header')&&!await k.seen('#story'));assert.equal(await text('#unfold b'),'1927');await k.within('footer button');await k.picture('stills')
+  assert.equal(await reached(),0,'something hidden takes the focus');await p.locator('#next').tap();assert.equal(await text('#year'),'1932');await p.locator('#unfold').tap();assert(!await on());assert.equal(await text('#chapter'),await text('#unfold strong'));assert(await k.seen('#story'))
+  await p.locator('#fullscreen').tap();assert(await on(),'without full screen the button does nothing');await p.waitForTimeout(200);assert(await on());await key('Escape');assert(!await on());await key('i');assert(await on());await key('i');assert(!await on())
+  await p.locator('#story .fold').tap();await p.evaluate(()=>{location.hash='#cinema'});await until(()=>document.querySelector('#slateBack').checkVisibility());await p.locator('#slateBack').tap();await leftFilm(k);assert(await on());await p.locator('#unfold').tap();assert(!await on())
+  // The page can be installed: every file of the manifest is there, and all of it stays within this address.
+  const read=u=>p.evaluate(async u=>{const r=await fetch(u);return {ok:r.ok,type:r.headers.get('content-type'),text:/json/.test(r.headers.get('content-type'))?await r.json():0}},u),m=(await read('manifest.webmanifest')).text;assert.equal(new URL(m.start_url,base).href,base);assert.equal(new URL(m.scope,base).href,base);assert.equal(m.id,'/hksh-history/')
+  for(const i of [...m.icons.map(i=>i.src),'icons/touch-180.png'])assert((await read(i)).type==='image/png','no icon '+i)
+ })},
  // Without JavaScript the nine years stand there as pictures and words.
  async plain(){await visit('plain',{size:[390,700],mobile:true,script:false,hash:'#cinema'},async k=>{
   const {p}=k;assert.equal(await p.locator('.plain h2').count(),9);assert(await k.seen('.plain'));assert(!await k.seen('#wait'))

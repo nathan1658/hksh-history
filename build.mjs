@@ -10,7 +10,7 @@ const OLDEST=['es2021','safari15.4'] // Safari still wants some properties under
 const SNIPPETS=[['Hash without Sine, https://www.shadertoy.com/view/4djSRW','Copyright (c) 2014 David Hoskins'],['Minimal AgX Implementation, https://iolite-engine.com/blog_posts/minimal_agx_implementation','Copyright (c) 2024 Missing Deadlines (Benjamin Wrensch)'],['Robust Contrast Adaptive Sharpening, part of FidelityFX Super Resolution 1, https://github.com/GPUOpen-Effects/FidelityFX-FSR','Copyright (c) 2021 Advanced Micro Devices, Inc. All rights reserved.']],MIT=read('node_modules/fflate/LICENSE').replace(/^[\s\S]*?(?=\n\s*Permission is hereby granted)/,'')
 // Everything the page asks for at run time has to be in docs/ already; plugins lets a development build stand in for unfinished parts.
 export async function publish({out='docs/',plugins=[],minify=true,check=true}={}){
- if(check)for(const f of ['data/city.bin.gz','fonts/song.woff2','fonts/sign-serif.woff2','fonts/sign-sans.woff2','fonts/sign-roman.woff2','textures/manifest.json','audio/score.webm','audio/score.m4a'])if(!fs.existsSync('docs/'+f)||!fs.statSync('docs/'+f).size)throw Error('Missing asset '+f)
+ if(check)for(const f of ['data/city.bin.gz','fonts/song.woff2','fonts/sign-serif.woff2','fonts/sign-sans.woff2','fonts/sign-roman.woff2','textures/manifest.json','audio/score.webm','audio/score.m4a','icons/app-192.png','icons/app-512.png','icons/mask-512.png','icons/touch-180.png'])if(!fs.existsSync('docs/'+f)||!fs.statSync('docs/'+f).size)throw Error('Missing asset '+f)
  fs.mkdirSync(out+'fonts',{recursive:true})
  for(const font of ['newsreader','manrope'])fs.copyFileSync('node_modules/@fontsource-variable/'+font+'/files/'+font+'-latin-'+(font==='manrope'?'wght':'standard')+'-normal.woff2',out+'fonts/'+font+'.woff2')
  // Scripts and style carry a mark made from their contents in their names. The browser keeps every file for ten minutes, the page as well: a page always
@@ -33,6 +33,7 @@ export async function publish({out='docs/',plugins=[],minify=true,check=true}={}
  const ids=[...html.matchAll(/\sid="([^"]+)"/g)].map(m=>m[1]),twice=ids.filter((id,i)=>ids.indexOf(id)!==i);if(twice.length)throw Error('Id used twice: '+twice)
  fs.writeFileSync(out+'index.html',html)
  fs.writeFileSync(out+'crest.svg',crestSvg())
+ fs.copyFileSync('src/manifest.webmanifest',out+'manifest.webmanifest')
  return made
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)){await publish();console.log('Published files built in docs/')}

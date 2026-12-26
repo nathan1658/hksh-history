@@ -14,10 +14,15 @@ export class Rig{
  constructor(canvas,stage,changed){
   Object.assign(this,{canvas,stage,changed});this.mode=0;this.p=0;this.free=false;this.now=WIDE(0).slice();this.goal=this.now.slice();this.from=null;this.k=1;this.speed=1;this.shake=0;this.pilot=null;this.keys=new Set();this.vel=[0,0,0];this.fall=0;this.bind()
  }
+ // A narrow window has to stand farther back. In the street nobody can, so there the lens is wider.
  standard(mode=this.mode,p=this.p){
-  if(mode===2)return ABOVE(p);if(mode===1)return NEAR[min(8,Math.round(p))]
-  if(mode===3){const [x,y,b,e,f]=EYE[min(8,Math.round(p))];return [x,y,this.stage.ground.height(x,y)+EYES,b,e,0,f]}
-  const v=WIDE(p).slice(),a=this.aspect||1.6;v[5]*=max(1,(p>5.2?.62:1.15)/a);return v // a narrow window has to stand farther back
+  const a=this.aspect||1.6,k=max(1,.95/a);if(mode===3){const [x,y,b,e,f]=EYE[min(8,Math.round(p))];return [x,y,this.stage.ground.height(x,y)+EYES,b,e,0,k>1?min(84,2*Math.atan(Math.tan(f/2*R)*k)/R):f]}
+  const v=(mode===2?ABOVE(p):mode===1?NEAR[min(8,Math.round(p))]:WIDE(p)).slice();v[5]*=mode===2||mode===1?k:max(1,(p>5.2?.62:1.15)/a);return v
+ }
+ // A view somebody has chosen changes with the shape of the window as the standard one of its kind does (old: that one before), so it comes back with the window.
+ refit(old){
+  const g=this.standard();for(const v of new Set([this.now,this.goal,...this.k<1?[this.from,this.to]:[]]))if(v[5]<1)v[6]*=g[6]/old[6];else if(old[5]>1)v[5]*=g[5]/old[5]
+  this.jumped=true
  }
  // Fly to a view. Without a view: the standard one for the mode, which then follows the time bar.
  move(mode,view=null,{time=1.7,cut=false}={}){

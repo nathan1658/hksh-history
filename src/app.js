@@ -5,7 +5,7 @@ import {periods} from './mini.js'
 import {chapters,milestones,yearAt,status,pin} from './history.js'
 import {$,$$,init,miniMap,openDialog,icon,mapLayers} from './ui.js'
 import {clip,lerp,ss} from './geo.js'
-const reduce=matchMedia('(prefers-reduced-motion: reduce)'),mobile=matchMedia('(max-width:760px)')
+const reduce=matchMedia('(prefers-reduced-motion: reduce)'),mobile=matchMedia('(max-width:760px)'),phone=matchMedia('(max-width:760px),(max-height:480px) and (orientation:landscape)')
 const scrub=$('#scrub'),play=$('#play'),popup=$('#popup'),locator=$('#locator'),label=$('#label'),foot=$('footer'),canvas=$('#campus'),angle=$('.direction'),bubble=$('.bubble')
 const pictures=Object.fromEntries([1922,1927,1931,1932,1947,1956,1993,2000,2007,2008,2022].map(k=>[k,'frames/'+k+'.webp']))
 const frameYear=c=>pictures[c.year]?c.year:c.archive
@@ -14,6 +14,14 @@ const pad=i=>String(i).padStart(2,'0')
 let p=0,idx=-1,mode=0,jump=null,auto=false,tempo=1,hold=0,time=0,motion=!reduce.matches,marks=true,goal=0,fine=true
 let lastRendered=-10,wasRunning=false,noGL=false,developed=0,touched=0,ready=false
 const pictureBook=gallery()
+// Two ways to put the description away, one in the head of each panel, and one way back above the time bar. They are made here and not in the page,
+// because a page the browser has kept from before has none.
+const folds=['#story','#survey'].map(q=>{
+ const b=Object.assign(document.createElement('button'),{className:'fold',title:'收起說明，只看畫面 I',innerHTML:'收起<span>說明</span><i>'+icon('right')+'</i>'})
+ b.setAttribute('aria-label','收起說明');b.setAttribute('aria-expanded',true);b.setAttribute('aria-controls',q.slice(1));b.onclick=()=>immerse(true);$(q+' .sectionhead').append(b);return b
+})
+const unfold=Object.assign(document.createElement('button'),{id:'unfold',title:'顯示說明 I',innerHTML:'<b></b><strong></strong><span>顯示說明<i>'+icon('right')+'</i></span>',onclick:()=>immerse(false)})
+unfold.setAttribute('aria-expanded',false);foot.prepend(unfold)
 // Until the file that draws has arrived, the light somebody chooses is noted here and the film has only its door.
 let view={light:'dawn'},film=door(),compare
 // What needs the finished set stays out of reach until it stands; the time bar and the texts work from the first moment.
@@ -53,7 +61,7 @@ function sync(force=false){
  function set(name,val){const x=$(name);if(x.textContent!==val)x.textContent=val}
  const stage=status(p);set('#construction',stage);$('#construction').hidden=!stage
  set('#label',pin(p,()=>null).name)
- set('#year',yr+'')
+ set('#year',yr+'');set('#unfold b',yr+'')
  foot.style.setProperty('--pct',100*p/last+'%');foot.style.setProperty('--ratio',p/last)
  scrub.value=p;scrub.setAttribute('aria-valuetext',yr+' 年')
  const c=showing(p,i)
@@ -61,7 +69,7 @@ function sync(force=false){
  if(i!==idx||force||edition!==c.title){
   idx=i;edition=c.title
   set('.era',c.era);counter.textContent=pad(i+1)
-  set('#chapter',c.title);set('#summary',c.text)
+  set('#chapter',c.title);set('#unfold strong',c.title);set('#summary',c.text)
   $('#facts').innerHTML=c.fields.map(([k,v])=>'<dt>'+k+'</dt><dd>'+v+'</dd>').join('')
   const photo=$('#photo'),yr=frameYear(c)
   photo.src=pictures[yr];photo.alt=yr+' 年的院舍重構'
@@ -216,13 +224,29 @@ function openPop(kind){
 // Only one thing lies over the page at a time: whatever is open goes before the next one comes.
 function shut(){wasRunning=false;if(popup.open)popup.close();if(pictureBook.open())$('#stillViewer').close();if(film.active())film.leave()}
 function screen(){shut();pause();film.open(0,{auto:!reduce.matches})}
+// The picture alone: the description and the head of the page step aside, the picture takes the window and the time bar lies over its foot. The year,
+// the camera and the light stay as they are. On a telephone the bars of the browser go as well, if it allows that; if not, the window has to do.
+let alone=false,wide=false,from=null,top=0 // wide: the browser's full screen was asked for by this and ends with it
+function immerse(on){
+ if(on===alone)return;const held=document.activeElement;if(on){from=held;top=scrollY}
+ alone=on;document.body.classList.toggle('alone',on)
+ if(!on){
+  scrollTo({top,behavior:'instant'});if(held===unfold)(from?.offsetParent?from:folds.find(b=>b.offsetParent))?.focus({preventScroll:true})
+  if(wide&&document.fullscreenElement===document.documentElement)document.exitFullscreen().catch(()=>{});wide=false
+ }else{
+  if(held?.closest('header,aside'))unfold.focus({preventScroll:true})
+  if(phone.matches&&!document.fullscreenElement){wide=true;enlarge({navigationUI:'hide'}).then(()=>{if(!alone)document.exitFullscreen().catch(()=>{})},()=>{wide=false})}
+ }
+ announce(on?'已收起說明，畫面佔滿視窗':'已顯示說明');invalidate()
+}
+const enlarge=async o=>{const e=document.documentElement;if(!e.requestFullscreen)throw Error('no full screen');await e.requestFullscreen(o)} // an iPhone has none for pages
 function fullscreen(){
- if(document.fullscreenElement)document.exitFullscreen()
- else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{document.body.classList.toggle('fit');setFull()})
- else {document.body.classList.toggle('fit');setFull()}
+ if(phone.matches||!document.fullscreenEnabled)immerse(!alone)
+ else if(document.fullscreenElement)document.exitFullscreen()
+ else enlarge().catch(()=>immerse(true))
 }
 function setFull(){
- const has=document.fullscreenElement||document.body.classList.contains('fit')
+ const has=document.fullscreenElement;if(!has&&wide){wide=false;immerse(false)} // the way back of the telephone, or Esc
  $('#fullscreen').innerHTML='<i>'+icon(has?'min':'max')+'</i><span>'+(has?'退出全螢幕':'全螢幕')+'</span>'
  $('#fullscreen').setAttribute('aria-label',has?'退出全螢幕':'全螢幕')
  invalidate()
@@ -310,11 +334,12 @@ window.addEventListener('keydown',e=>{
  else if(key===' '){if(e.target.closest?.('button'))return;toggle()}
  else if(key==='r')$('#reset').click()
  else if(key==='f')fullscreen()
+ else if(key==='i')immerse(!alone)
  else if(key==='c')openPop('compare')
  else if(key==='m')openPop('map')
  else if(key==='p'){letGo();pictureBook.show(idx)}
  else if(key==='s'){stir();announce(motion?'街景動態已開啟':'街景動態已暫停')}
- else if(key==='escape'&&document.body.classList.contains('fit')){document.body.classList.remove('fit');setFull()}
+ else if(key==='escape'&&alone)immerse(false)
  else if(key==='+'||key==='=')view.rig?.dolly(.8)
  else if(key==='-'||key==='_')view.rig?.dolly(1.25)
  else return
