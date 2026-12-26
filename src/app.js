@@ -265,7 +265,7 @@ function stir(on=!motion){
  invalidate()
 }
 function openPop(kind){
- if(popup.open||film.active())return
+ if(popup.open||film.active()||plain.open)return
  if(FORE.test(ahead))expect('')
  letGo()
  wasRunning=auto;auto=false
@@ -274,10 +274,35 @@ function openPop(kind){
  const book=$('#openBook');if(book)book.onclick=()=>{popup.close();pictureBook.show(idx)}
  if(kind==='help'){stir(motion);$('#stir').onclick=()=>stir()}
 }
+// The room of the film and its way out are laid out by the style alone: without it there would be sound and nothing to press. So the film waits, and this box
+// says why. It is the browser's own and needs no style of ours, so its looks are given here. Whatever the visitor does next puts it away, and a style
+// that comes late starts nothing by itself. STYLE is the name build.mjs gave to it.
+const styled=()=>getComputedStyle(document.documentElement).getPropertyValue('--room').trim()==='ready'
+const plain=document.createElement('dialog'),said=document.createElement('p'),anew=document.createElement('button'),away=document.createElement('button')
+plain.id='unstyled';plain.setAttribute('aria-labelledby','unstyledText');said.id='unstyledText';said.setAttribute('role','status');said.style.cssText='margin:0 0 16px;font-size:17px;line-height:1.7'
+plain.style.cssText='position:fixed;inset:auto;margin:0;width:300px;max-width:none;height:fit-content;box-sizing:border-box;padding:24px 20px 18px;border:0;border-radius:12px;background:#fbf9f1;color:#103e35;font-family:sans-serif;text-align:center'
+for(const b of [anew,away]){b.type='button';b.style.cssText='display:inline-block;width:auto;height:auto;min-width:116px;min-height:48px;margin:4px;padding:0 14px;border:1px solid #103e35;border-radius:24px;font:600 16px/1.2 sans-serif;cursor:pointer;'+(b===anew?'background:#103e35;color:#fbf9f1':'background:none;color:#103e35')}
+away.textContent='返回院史';away.onclick=()=>plain.close();plain.append(said,anew,away);document.body.append(plain)
+// Without the style the page is several times as wide as a telephone, and the middle of the page is not the middle of the screen.
+function centre(){const v=visualViewport;if(plain.open){plain.style.left=v.offsetLeft+Math.max(0,(v.width-plain.offsetWidth)/2)+'px';plain.style.top=v.offsetTop+Math.max(0,(v.height-plain.offsetHeight)/2)+'px'}}
+for(const on of ['resize','scroll'])visualViewport.addEventListener(on,centre)
+function tellStyle(again){
+ const there=styled();said.textContent=there?'畫面樣式已經載入，可以放映。':again?'畫面樣式仍未載入，請稍後再試。':'網頁的畫面樣式未能載入，影片暫時不能放映。';anew.textContent=there?'開始放映':'重新載入';anew.disabled=false;centre()
+}
+// Asked for past the browser's cache, which would remember a missing file as missing. If the site has other files by now the page starts afresh with those.
+async function restyle(){
+ if(styled()){plain.close();screen();return}
+ anew.disabled=true;said.textContent='正在重新載入';const get=u=>fetch(u,{cache:'reload'}).then(r=>r.ok?r.text():'').catch(()=>'')
+ if(await get(STYLE))await new Promise(k=>document.head.append(Object.assign(document.createElement('link'),{rel:'stylesheet',href:STYLE,onload:k,onerror:k})))
+ else{const page=await get(location.pathname+location.search);if(page&&!page.includes(STYLE)){location.reload();return}}
+ tellStyle(true)
+}
+anew.onclick=restyle;document.addEventListener('load',e=>{if(plain.open&&!anew.disabled&&e.target.rel==='stylesheet')tellStyle()},true)
 // Only one thing lies over the page at a time: whatever is open goes before the next one comes.
-function shut(){wasRunning=false;if(popup.open)popup.close();if(pictureBook.open())$('#stillViewer').close();if(film.active())film.leave()}
+function shut(){wasRunning=false;plain.close();if(popup.open)popup.close();if(pictureBook.open())$('#stillViewer').close();if(film.active())film.leave()}
 function screen(){
  shut();pause();axis(false);if(alone&&document.activeElement===document.body)unfold.focus({preventScroll:true}) // the film gives the focus back, and its own button is hidden then
+ if(!styled()){plain.showModal();tellStyle();return}
  film.open(0,{auto:!reduce.matches})}
 // The picture alone: the description and the head of the page step aside, the picture takes the window and the time bar lies over its foot. The year,
 // the camera and the light stay as they are. On a telephone the bars of the browser go as well, if it allows that; if not, the window has to do.
@@ -366,7 +391,7 @@ window.addEventListener('keyup',e=>view.rig?.keys.delete(e.code))
 window.addEventListener('beforeunload',e=>{if(steering()&&view.rig.keys.size)e.preventDefault()}) // Ctrl W pressed by whoever flies on and down
 window.addEventListener('keydown',e=>{
  if(steering()&&STEER.has(e.code)&&!e.metaKey&&!e.altKey){view.rig.keys.add(e.code);touched=performance.now();invalidate();e.preventDefault();return}
- if(e.ctrlKey||e.metaKey||e.altKey||popup.open||pictureBook.open()||film.active())return
+ if(e.ctrlKey||e.metaKey||e.altKey||popup.open||pictureBook.open()||film.active()||plain.open)return
  let key=e.key.toLowerCase()
  if(key==='t')screen()
  else if(key==='q')quality()
@@ -420,7 +445,7 @@ function expect(hash){const was=FORE.test(ahead);ahead=hash;if(was||FORE.test(ha
 bar();sync()
 function visit(hash){
  if(screening(hash)){if(!film.active())screen();return}
- if(!/^#(2022|street-[1-7])$/.test(hash)&&!FORE.test(hash)){if(film.active())film.leave();return}
+ if(!/^#(2022|street-[1-7])$/.test(hash)&&!FORE.test(hash)){plain.close();if(film.active())film.leave();return}
  shut();if(hash==='#2022'){if(later)homeward();else goto(last)}else if(FORE.test(hash))foresee(hash);else if(ready||noGL)inspect(+hash.at(-1)-1);else ahead=hash
 }
 async function start(){

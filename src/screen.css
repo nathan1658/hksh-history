@@ -486,4 +486,17 @@ dialog.largePhoto .plate.whole{aspect-ratio:1129/760;width:min(100%,84vh)}
 @media (max-width:760px) and (min-height:481px){#unfold{max-width:calc(100% - 66px)}}
 @media (max-width:349px){#unfold b{display:none}} /* the time bar has the year as well */
 @media (max-width:540px) and (max-height:480px){.alone .views{flex-direction:column}#unfold{padding-left:6px}#unfold :is(b,strong){display:none}} /* a page enlarged four times */
+/* A window as small as this, which may also be a page enlarged several times, has no room for the years beside the buttons: their labels would lie over one
+   another and a finger would meet the wrong year. They get the whole width, and the buttons stand below them as on a telephone held upright. */
+@media (max-width:560px) and (max-height:480px) and (orientation:landscape){
+ :root{--head:40px;--foot:82px}nav button{height:40px}.viewer{min-height:190px}
+ footer{flex-wrap:wrap;align-content:center;justify-content:space-between;gap:0 12px}
+ footer .sliderwrap{order:-1;flex:0 0 100%;height:43px;margin:0;padding:0 14px}
+ .axis{height:43px;--bar:13px}#points button{height:30px;padding-top:10px}#scrub{height:24px}
+ .playback{order:1}.speed{order:2}.playback button,#play{height:38px}#play{width:38px}#horizon{height:32px}#horizon:after{inset:-3px -6px}
+}
+@media (max-width:560px) and (max-height:299px) and (orientation:landscape){ /* the lowest of them: the credit of the map goes below the buttons */
+ .alone{--over:calc(var(--foot) + var(--below) + 11px)}.alone .where{bottom:calc(var(--foot) + var(--below) + 1px)}
+ #unfold{height:36px;bottom:calc(100% + 11px)}#unfold span{height:28px}
+}
 @media (min-width:761px) and (max-height:480px) and (orientation:landscape){.sectionhead{gap:9px}.fold{padding:0 5px 0 10px}.fold span{display:none}#survey .fold{padding:0 7px;font-size:0}#survey .fold i{margin:0}}

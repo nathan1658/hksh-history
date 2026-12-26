@@ -7,7 +7,11 @@
  if(old){old.id='slateBack';old.innerHTML='<i data-i="book"></i>返回院史'}
  const tell=on=>{$('#wait').classList.toggle('lost',on);word.textContent=on?'網頁未能載入':first;again.hidden=!on;again.disabled=false}
  let tried=false
- const load=()=>{add('link',{rel:'stylesheet',href:'__STYLE__'});add('script',{src:'__SITE__',onerror:()=>{if(tried)tell(true);else{tried=true;retry()}}})}
+ // The script opens the film only when the style is there, so it comes after it, whether that has arrived or not; both are asked for at once.
+ const load=()=>{
+  let begun=false;const go=()=>{if(begun)return;begun=true;add('script',{src:'__SITE__',onerror:()=>{if(tried)tell(true);else{tried=true;retry()}}})}
+  add('link',{rel:'preload',as:'script',href:'__SITE__'});add('link',{rel:'stylesheet',href:'__STYLE__',onload:go,onerror:go});setTimeout(go,4000)
+ }
  // Asked for past the browser's cache, which would remember a missing file as missing. '' when it cannot be had.
  const get=f=>fetch(f,{cache:'reload'}).then(r=>r.ok?r.text():'').catch(()=>'')
  // Once by itself, then for whoever presses the button. A script that could not be had has not run, so the page is set up only once.

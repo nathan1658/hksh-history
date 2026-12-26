@@ -55,7 +55,8 @@ export function frugal(gl){
  const same=(at,d)=>{const h=at.held;if(h?.length!==d.length){at.held=Float32Array.from(d);return false}for(let i=0;i<d.length;i++)if(h[i]!==d[i]){h.set(d);return false}return true},four=gl.uniform4fv,matrix=gl.uniformMatrix4fv
  gl.uniform4fv=(at,d)=>{if(at&&!same(at,d))four.call(gl,at,d)};gl.uniformMatrix4fv=(at,turn,d)=>{if(at&&!same(at,d))matrix.call(gl,at,turn,d)}
  const whole=new WeakSet(),bound={[gl.TEXTURE_2D]:gl.TEXTURE_BINDING_2D,[gl.TEXTURE_CUBE_MAP]:gl.TEXTURE_BINDING_CUBE_MAP,[gl.TEXTURE_2D_ARRAY]:gl.TEXTURE_BINDING_2D_ARRAY,[gl.TEXTURE_3D]:gl.TEXTURE_BINDING_3D},two=gl.texImage2D,three=gl.texImage3D
- const room=(t,level,w,h,d,make)=>{const tex=gl.getParameter(bound[t]);if(whole.has(tex))return true;if(level)return false
+ // A graphics card that has been taken away names no texture. The call then goes on as three.js made it, and the card answers for itself.
+ const room=(t,level,w,h,d,make)=>{const tex=gl.getParameter(bound[t]);if(!tex)return false;if(whole.has(tex))return true;if(level)return false
   const f=gl.getTexParameter(t,gl.TEXTURE_MIN_FILTER),mips=f!==gl.LINEAR&&f!==gl.NEAREST;whole.add(tex);make(mips?1+Math.floor(Math.log2(max(w,h,d))):1);return true}
  gl.texImage2D=function(...a){const [q,l,f,w,h]=a,t=q>=gl.TEXTURE_CUBE_MAP_POSITIVE_X&&q<=gl.TEXTURE_CUBE_MAP_NEGATIVE_Z?gl.TEXTURE_CUBE_MAP:q;if(a.length<9||a[8]||!room(t,l,w,h,1,n=>gl.texStorage2D(t,n,f,w,h)))two.apply(gl,a)}
  gl.texImage3D=function(...a){const [t,l,f,w,h,d]=a;if(a[9]||!room(t,l,w,h,t===gl.TEXTURE_3D?d:1,n=>gl.texStorage3D(t,n,f,w,h,d)))three.apply(gl,a)}

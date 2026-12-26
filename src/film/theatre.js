@@ -25,9 +25,10 @@ export function theatre({canvas,load,governor,onOpen,onClose}){
   names()
  }
  // Chapter names appear where there is room for them before the next year; a year without room steps back altogether.
+ // edge: what a telephone on its side keeps for its camera.
  function names(){
-  const row=[...$('#filmParts').children],box=$('#filmParts').clientWidth;let end=-1;for(const b of row)b.classList.remove('bare','out')
-  row.forEach((b,i)=>{const x=PARTS[i][0]/FILM.length*box,next=i+1<row.length?PARTS[i+1][0]/FILM.length*box:box+(innerWidth-box)/2+8,year=b.firstChild.offsetWidth;if(x<end-4){b.classList.add('out');return}
+  const row=[...$('#filmParts').children],box=$('#filmParts').clientWidth,edge=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--right'))||0;let end=-1;for(const b of row)b.classList.remove('bare','out')
+  row.forEach((b,i)=>{const x=PARTS[i][0]/FILM.length*box,next=i+1<row.length?PARTS[i+1][0]/FILM.length*box:box+(innerWidth-box)/2+8-edge,year=b.firstChild.offsetWidth;if(x<end-4){b.classList.add('out');return}
    if(x+b.scrollWidth+14>next){b.classList.add('bare');end=x+year+10}else end=x+b.scrollWidth+10})
  }
  function words(){
