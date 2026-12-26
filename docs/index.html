@@ -21,7 +21,7 @@
 // is there after all or if today's page names others; otherwise the visitor is told. by: the visitor asked for it.
 async function renew(file,by){
  const get=u=>fetch(u,{cache:'reload'}).then(r=>r.ok&&r.text())
- try{if((by||performance.getEntriesByType('navigation')[0]?.type!=='reload')&&(await get(file)||(p=>!p.includes('site.8728625e.js')||!p.includes('site.fae1fcd8.css'))(await get(location.pathname+location.search)))){location.reload();return true}}catch{}
+ try{if((by||performance.getEntriesByType('navigation')[0]?.type!=='reload')&&(await get(file)||(p=>!p.includes('site.8728625e.js')||!p.includes('site.96aa2641.css'))(await get(location.pathname+location.search)))){location.reload();return true}}catch{}
  return false
 }
 async function missing(e){
@@ -30,7 +30,7 @@ async function missing(e){
  again.onclick=async()=>{if(!await renew(file,true))location.reload()}
 }
 </script>
-<link rel="stylesheet" href="site.fae1fcd8.css" onerror="missing(this)">
+<link rel="stylesheet" href="site.96aa2641.css" onerror="missing(this)">
 <link rel="preload" as="image" href="stills/0.jpg" fetchpriority="high">
 <noscript><style>
 body{display:block;height:auto;overflow:auto}header{height:var(--head)}nav,main,footer{display:none!important}
