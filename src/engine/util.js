@@ -41,6 +41,22 @@ export class Pass{
  }
  dispose(){const i=Pass.fresh.indexOf(this);if(i>=0)Pass.fresh.splice(i,1);this.material.dispose()}
 }
+// Two habits of browsers on Apple's graphics made this page hold over 5 GB on an iPad, which closed it. Without them it holds 1.3 GB.
+// Whatever is the same all over a triangle (flat) is taken from its last corner, but the card takes it from the first: the browser then writes new
+// lists of corners for every such shape and keeps them. Here the first corner is asked for, and every list is sent with the last corner in front.
+// And an empty texture for the engine to draw into is asked for level by level and copied together later: it is asked for whole instead.
+export function frugal(gl){
+ const x=gl.getExtension('WEBGL_provoking_vertex')
+ if(x){x.provokingVertexWEBGL(x.FIRST_VERTEX_CONVENTION_WEBGL);const all=gl.bufferData,some=gl.bufferSubData,desk={}
+  const turned=(d,from,n)=>{const k=d.BYTES_PER_ELEMENT;if(!(desk[k]?.length>=n))desk[k]=new d.constructor(n);const o=desk[k];for(let i=0;i<n;i+=3){o[i]=d[from+i+2];o[i+1]=d[from+i];o[i+2]=d[from+i+1]}return o}
+  gl.bufferData=function(to,d,use){if(to===gl.ELEMENT_ARRAY_BUFFER&&d?.length)all.call(gl,to,turned(d,0,d.length),use,0,d.length);else all.apply(gl,arguments)}
+  gl.bufferSubData=function(to,at,d,from=0,n=d.length-from){if(to===gl.ELEMENT_ARRAY_BUFFER)some.call(gl,to,at,turned(d,from,n),0,n);else some.apply(gl,arguments)}}
+ const whole=new WeakSet(),bound={[gl.TEXTURE_2D]:gl.TEXTURE_BINDING_2D,[gl.TEXTURE_CUBE_MAP]:gl.TEXTURE_BINDING_CUBE_MAP,[gl.TEXTURE_2D_ARRAY]:gl.TEXTURE_BINDING_2D_ARRAY,[gl.TEXTURE_3D]:gl.TEXTURE_BINDING_3D},two=gl.texImage2D,three=gl.texImage3D
+ const room=(t,level,w,h,d,make)=>{const tex=gl.getParameter(bound[t]);if(whole.has(tex))return true;if(level)return false
+  const f=gl.getTexParameter(t,gl.TEXTURE_MIN_FILTER),mips=f!==gl.LINEAR&&f!==gl.NEAREST;whole.add(tex);make(mips?1+Math.floor(Math.log2(max(w,h,d))):1);return true}
+ gl.texImage2D=function(...a){const [q,l,f,w,h]=a,t=q>=gl.TEXTURE_CUBE_MAP_POSITIVE_X&&q<=gl.TEXTURE_CUBE_MAP_NEGATIVE_Z?gl.TEXTURE_CUBE_MAP:q;if(a.length<9||a[8]||!room(t,l,w,h,1,n=>gl.texStorage2D(t,n,f,w,h)))two.apply(gl,a)}
+ gl.texImage3D=function(...a){const [t,l,f,w,h,d]=a;if(a[9]||!room(t,l,w,h,t===gl.TEXTURE_3D?d:1,n=>gl.texStorage3D(t,n,f,w,h,d)))three.apply(gl,a)}
+}
 export function target(w,h,o={}){
  const {type=T.HalfFloatType,format=T.RGBAFormat,filter=T.LinearFilter,min:mn,wrap=T.ClampToEdgeWrapping,mips=false,depth=null,count=1}=o
  const rt=new T.WebGLRenderTarget(max(1,w|0),max(1,h|0),{type,format,count,magFilter:filter,minFilter:mn??(mips?T.LinearMipmapLinearFilter:filter),wrapS:wrap,wrapT:wrap,generateMipmaps:mips,depthBuffer:!!depth,depthTexture:depth,stencilBuffer:false,colorSpace:T.NoColorSpace})

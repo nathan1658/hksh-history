@@ -240,7 +240,7 @@ function artwork(engine){
  line('exit','EXIT 落車',{size:44});line('police','警察 POLICE',{size:56})
  // tall entries first, in rows
  let X=0,Y=984,row=0;for(const [key,w,h,fn] of list.sort((a,b)=>b[2]-a[2])){if(X+w>SHEET){X=0;Y+=row+4;row=0}if(Y+h>SHEET){console.warn('vehicle lettering sheet is full',key);continue}g.save();g.translate(X,Y);g.beginPath();g.rect(0,0,w,h);g.clip();fn(w,h);g.restore();ART[key]={u0:X/SHEET,v0:Y/SHEET,u1:(X+w)/SHEET,v1:(Y+h)/SHEET,aspect:w/h};X+=w+4;row=max(row,h)}
- const t=new T.CanvasTexture(c);t.flipY=false;t.premultiplyAlpha=true;t.colorSpace=T.SRGBColorSpace;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.anisotropy=min(8,engine.r.capabilities.getMaxAnisotropy());return t
+ const t=new T.CanvasTexture(c);t.flipY=false;t.premultiplyAlpha=true;t.colorSpace=T.SRGBColorSpace;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.anisotropy=min(8,engine.r.capabilities.getMaxAnisotropy());t.onUpdate=()=>{c.width=c.height=0};return t
 }
 // ---- Parts shared by many vehicles
 const SKIN=['#cfa78c','#bd9479','#d8b199','#c49c82'],HAIR='#2a2521',HAIRS=[HAIR,HAIR,'#322821','#1f1b18','#5d5a57']

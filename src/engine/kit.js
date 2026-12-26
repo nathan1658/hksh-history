@@ -36,7 +36,8 @@ class Batch{
  geometry(){
   const g=new T.BufferGeometry(),n=this.n,at=(k,a,s,norm)=>g.setAttribute(k,new T.BufferAttribute(a.slice(0,n*s),s,norm))
   at('position',this.pos,3);at('normal',this.nor,4,true);at('uv',this.uv,2);at('aTint',this.tint,4,true);at('aPiece',this.piece,4);if(this.seed)at('aSeed',this.seed,1)
-  g.setIndex(new T.BufferAttribute(n<65536?new Uint16Array(this.idx.subarray(0,this.i)):this.idx.slice(0,this.i),1));g.computeBoundingSphere();return g
+  g.setIndex(new T.BufferAttribute(n<65536?new Uint16Array(this.idx.subarray(0,this.i)):this.idx.slice(0,this.i),1));g.computeBoundingSphere()
+  this.pos=this.nor=this.uv=this.tint=this.piece=this.seed=this.idx=null;return g // the lists it was written in are three times what is left of it now
  }
 }
 // uv of one face of a louvre's slat, from its lower to its upper edge, counted in slats from the foot of the louvre. The surface shader draws the shadow line

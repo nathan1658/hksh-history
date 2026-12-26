@@ -35,11 +35,13 @@ export class Signs{
  }
  // Custom artwork: fn(g,w,h) draws in a w by h pixel box.
  draw(key,w,h,fn){
-  if(this.cache.has(key))return this.cache.get(key);let k=this.k,at=this.room(w*k,h*k);while(!at&&k>.02){k*=.7;at=this.room(w*k,h*k)}
+  if(this.cache.has(key))return this.cache.get(key);if(!this.canvas.width){console.warn('Sign atlas is closed:',key.slice(0,60));return {u0:0,v0:0,u1:0,v1:0,aspect:w/h}}let k=this.k,at=this.room(w*k,h*k);while(!at&&k>.02){k*=.7;at=this.room(w*k,h*k)}
   if(!at){console.warn('Sign atlas is full');return {u0:0,v0:0,u1:0,v1:0,aspect:w/h}}if(k<this.k*.6)console.warn('Sign atlas is nearly full, drawn small:',key.slice(0,60))
   const {x,y}=at,g=this.g;g.save();g.translate(x,y);g.scale(k,k);g.beginPath();g.rect(0,0,w,h);g.clip();fn(g,w,h);g.restore();this.tex.needsUpdate=true
   const s=this.size,e={u0:x/s,v0:y/s,u1:(x+w*k)/s,v1:(y+h*k)/s,aspect:w/h};this.cache.set(key,e);return e
  }
+ // The sheet is on the graphics card and nothing more will be written on it: the 64 MB it was drawn on are let go.
+ close(){this.canvas.width=this.canvas.height=0}
  // One or more lines of text. back paints a board behind it; without it the letters are cut out.
  text(str,{font='serif',weight=700,size=88,colour='#ffffff',back=null,padX=.14,padY=.1,gap=0,lead=1.14,align='center',vertical=false,border=null,stretch=1}={}){
   const key=JSON.stringify([str,font,weight,size,colour,back,padX,padY,gap,lead,align,vertical,border,stretch]);if(this.cache.has(key))return this.cache.get(key)

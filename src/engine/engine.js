@@ -1,5 +1,5 @@
 // The renderer the whole site shares: owns the frame, the light and the common shader uniforms.
-import {T,Pass,target,U,S,sat,max,min,sin,cos,PI,gunzip,bitmap,smooth} from './util.js'
+import {T,Pass,target,U,S,sat,max,min,sin,cos,PI,gunzip,bitmap,smooth,frugal} from './util.js'
 import {Atmosphere} from './atmosphere.js'
 import {Clouds} from './clouds.js'
 import {Shadows} from './shadows.js'
@@ -40,9 +40,10 @@ export class Engine{
   this.tier=typeof tier==='string'?{...TIERS[tier]}:tier;this.base=base
   const r=this.r=new T.WebGLRenderer({canvas,antialias:false,alpha:false,depth:false,stencil:false,powerPreference:'high-performance',preserveDrawingBuffer:preserve})
   r.outputColorSpace=T.LinearSRGBColorSpace;r.toneMapping=T.NoToneMapping;r.shadowMap.enabled=false;r.info.autoReset=false;r.setPixelRatio(1);r.sortObjects=true
+  frugal(r.getContext())
   if(!r.extensions.has('EXT_color_buffer_float')&&!r.extensions.has('EXT_color_buffer_half_float'))throw Error('float buffers unavailable')
   r.extensions.has('OES_texture_float_linear')
-  this.scene=new T.Scene();this.fx=new T.Scene();this.fall=new T.Scene();this.scene.matrixWorldAutoUpdate=true // everything solid | what is transparent | rain
+  this.scene=new T.Scene();this.fx=new T.Scene();this.fall=new T.Scene();this.scene.matrixWorldAutoUpdate=false // everything solid, whose places frame() works out once for all passes | what is transparent | rain
   this.camera=new T.PerspectiveCamera(40,1.6,.5,16000);this.state=defaults();this.mats=[];this.hooks=[];this.doubles=[];this.dirty=2;this.stillFrames=0;this.going=0;this.scale=1
  }
  async load(progress=()=>{}){

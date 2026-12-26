@@ -35,7 +35,7 @@ export class View{
   const city=loadCity('data/city.bin.gz');city.catch(()=>{})
   const e=this.engine=new Engine(this.canvas,{tier:phone?{...TIERS[tier],tex:512}:tier});await e.load(v=>tell(v*.1));e.resize(this.canvas.clientWidth||800,this.canvas.clientHeight||500,this.ratio())
   const s=this.stage=new Stage(e,PARTS,{city});await s.build((v,name)=>tell(.1+v*.78,name));await e.painted;this.rig=new Rig(this.canvas,s,this.changed);this.rig.aspect=e.camera.aspect;this.rig.move(0,null,{cut:true})
-  tell(.88,'調校光線');s.light(this.now,{time:0});await e.warm(v=>tell(.88+v*.12))
+  tell(.88,'調校光線');s.light(this.now,{time:0});await e.warm(v=>tell(.88+v*.12));e.signs.close()
   if(e.r.getContext()?.isContextLost())throw Error('the graphics card gave up while the set was built')
   tell(1);this.live=true;return s
  }
