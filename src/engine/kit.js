@@ -86,7 +86,7 @@ export class Kit{
   for(let i=2;i<n;i++){const q=p[i],bx=q[0]-o[0],by=q[1]-o[1],bz=q[2]-o[2];nx+=ay*bz-az*by;ny+=az*bx-ax*bz;nz+=ax*by-ay*bx;ax=bx;ay=by;az=bz}
   const len=hypot(nx,ny,nz)||1;nx/=len;ny/=len;nz/=len;const X=abs(nx),Y=abs(ny),Z=abs(nz),s=b.n,t=tint?tone(tint):this.tn,id=mat??this.mt,wet=batch||Z>.6?null:soil||this.soil&&this.runs(p)
   for(let i=0;i<n;i++){
-   const [x,y,z]=p[i],k=s+i;let a=nx,c=ny,d=nz;if(normals)[a,c,d]=normals[i]
+   const q=p[i],x=q[0],y=q[1],z=q[2],k=s+i;let a=nx,c=ny,d=nz;if(normals){const v=normals[i];a=v[0];c=v[1];d=v[2]}
    b.pos[k*3]=m[4]+m[0]*x+m[2]*y;b.pos[k*3+1]=m[6]+z;b.pos[k*3+2]=-(m[5]+m[1]*x+m[3]*y)
    b.nor[k*4]=Math.round((m[0]*a+m[2]*c)*127);b.nor[k*4+1]=Math.round(d*127);b.nor[k*4+2]=Math.round(-(m[1]*a+m[3]*c)*127)
    if(uv){b.uv[k*2]=uv[i][0];b.uv[k*2+1]=uv[i][1]}else if(Z>=X&&Z>=Y){b.uv[k*2]=x;b.uv[k*2+1]=y}else if(Y>=X){b.uv[k*2]=ny<0?x:-x;b.uv[k*2+1]=z}else{b.uv[k*2]=nx>0?y:-y;b.uv[k*2+1]=z}

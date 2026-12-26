@@ -11,7 +11,7 @@ export const LOT=[[-59.6,-22.6],[-25,-39],[-10.7,-44],[-3.7,-45.6],[11.5,-47.4],
 // Road levels from panorama positions (accurate to a few centimetres).
 export const ROADS=[[8,-74,.7],[-8,-49,2.3],[3,-52,1.8],[14,-53,1.4],[24,-53.5,1.1],[45,-55,.6],[65,-56,.35],[96,-56,.1],[130,-56,0],[-33,-45.5,3.3],[-52,-44,4.1],[-48,-35,4],[-72,-42,4.8],[-102,-39,5.8],[-122,-35,6.7],
  [-140,-12,8.3],[-146,-4,8.8],[-161,-25,8.6],[-82,-41,5.1],[-77,-63,3],[-113,-86,4],[-59,-72,0],[-51,-138,.3],[24,-65,.6],[-39,-108,.2],[-59,-186,.5]]
-export function street(x,y){let s=0,w=0;for(const [a,b,z] of ROADS){const d=(a-x)**2+(b-y)**2,k=1/(d*d+4);s+=z*k;w+=k}return s/w}
+export function street(x,y){let s=0,w=0;for(let i=0;i<ROADS.length;i++){const r=ROADS[i],d=(r[0]-x)**2+(r[1]-y)**2,k=1/(d*d+4);s+=r[2]*k;w+=k}return s/w}
 // ---- 1922 garden house: its front looks 355 degrees by compass, not square to the road. Place and direction come from the view
 // over the whole hospital of about 1960; the skyline behind the house in 1922 and the view over the racecourse of 1932-33 agree.
 export const OLD={x:-24.9,y:-27.8,z:8.9,deg:46.6,w:17.4,d:14} // front-left corner seen from the garden; use kit.frame(x,y,z,deg)
@@ -83,8 +83,12 @@ export function mass(x,y,p){
 export const walled=(x,y,p)=>mass(x,y,p)>-99
 // The lot as it was at phase p.
 export const lotAt=p=>stageAt(p)<3?OLDLOT:LOT
-export function inside(r,x,y){let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const a=r[i],b=r[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
-export function edge(r,x,y){let m=1e9;for(let i=0;i<r.length;i++){const a=r[i],b=r[(i+1)%r.length],dx=b[0]-a[0],dy=b[1]-a[1],t=sat(((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy||1));m=min(m,hypot(x-a[0]-dx*t,y-a[1]-dy*t))}return m}
+// Most places asked about lie well away from most outlines, so each keeps the box round it. An outline is never changed once it is in use.
+const BOX=new WeakMap()
+function off(r,x,y,d=0){let q=BOX.get(r);if(!q){q=[1e9,1e9,-1e9,-1e9];for(const [u,v] of r){if(u<q[0])q[0]=u;if(v<q[1])q[1]=v;if(u>q[2])q[2]=u;if(v>q[3])q[3]=v}BOX.set(r,q)}return x<q[0]-d||y<q[1]-d||x>q[2]+d||y>q[3]+d}
+export function inside(r,x,y){if(off(r,x,y))return false;let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const a=r[i],b=r[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
+// Squares tell which side is near; only for those is the root taken, for hypot is slow.
+export function edge(r,x,y){let m=1e9,near=1e18;for(let i=0;i<r.length;i++){const a=r[i],b=r[(i+1)%r.length],dx=b[0]-a[0],dy=b[1]-a[1],t=sat(((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy||1)),u=x-a[0]-dx*t,v=y-a[1]-dy*t,q=u*u+v*v;if(q<near*1.000001){m=min(m,hypot(u,v));near=min(near,q)}}return m}
 // ---- Ground inside the lot. The natural hillside is handed over by the terrain; terraces are cut into it stage by stage.
 let hill=(x,y)=>mix(.8,30,sat((y+48)/95));export const setHill=f=>{hill=f}
 export const hillside=(x,y)=>hill(x,y)
@@ -112,7 +116,7 @@ export const lawn=(v,p=0)=>line(stageAt(p)?LAWN31:LAWN22,v)
 export const house=(x,y)=>{const a=x-OLD.x,b=y-OLD.y,c=Math.cos(A),s=Math.sin(A);return [a*c+b*s,a*s-b*c]}
 // The tables of the pleasure garden stood on a level about as high as the house, right of the falling lawn.
 export function terrace(x,y,p){const [u,v]=house(x,y),z=lawn(v,p);return stageAt(p)?z:mix(z,max(z,9.1),smooth(16,23,u)*(1-smooth(27,36,v)))}
-const cut=(r,x,y,soft=1)=>inside(r,x,y)?1:1-smooth(0,soft,edge(r,x,y))
+const cut=(r,x,y,soft=1)=>off(r,x,y,soft)?0:inside(r,x,y)?1:1-smooth(0,soft,edge(r,x,y))
 // Level of a line of points [x, y, z] at the place nearest to x, y, and how far away that is.
 export const follow=(L,x,y)=>{let m=1e9,z=0;for(let i=1;i<L.length;i++){const a=L[i-1],b=L[i],ex=b[0]-a[0],ey=b[1]-a[1],t=sat(((x-a[0])*ex+(y-a[1])*ey)/(ex*ex+ey*ey||1)),d=hypot(x-a[0]-ex*t,y-a[1]-ey*t);if(d<m){m=d;z=mix(a[2],b[2],t)}}return [z,m]}
 export function ground(x,y,p){

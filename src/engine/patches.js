@@ -21,7 +21,7 @@ class Shape{
   const P=g.attributes.position.array,N=g.attributes.normal?.array,S=g.attributes.normal?.itemSize;let n=0,cells=0;for(const s of sources){
    const I=s.I,t=floor(I.length/3);s.n=t;s.first=n;n+=t;s.c0=cells
    if(s.sets){const at=new Map(),rules=[];for(let i=0;i<I.length;i+=3){const id=s.sets[I[i]];if(!at.has(id)){at.set(id,at.size);rules.push(I[i])}}s.at=at;s.rules=rules;cells+=at.size;continue}
-   const lo=s.lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];for(let i=0;i<I.length;i++)for(let k=0,p=I[i]*3;k<3;k++,p++){const v=P[p];if(v<lo[k])lo[k]=v;if(v>hi[k])hi[k]=v}
+   let x0=1e9,y0=1e9,z0=1e9,x1=-1e9,y1=-1e9,z1=-1e9;for(let i=0;i<I.length;i++){const p=I[i]*3,x=P[p],y=P[p+1],z=P[p+2];if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;if(z<z0)z0=z;if(z>z1)z1=z}const lo=s.lo=[x0,y0,z0],hi=[x1,y1,z1]
    const e=[0,1,2].map(k=>max(hi[k]-lo[k],1e-3)),k=[1,1,1];s.blocks=s.grown?4:1;while(k[0]*k[1]*k[2]*s.blocks<t/CELL){const a=[0,1,2].reduce((a,b)=>e[b]/k[b]>e[a]/k[a]?b:a);if(e[a]/k[a]<5)break;k[a]++}
    s.k=k;s.f=k.map((v,i)=>v/e[i]);s.grid=k[0]*k[1]*k[2];cells+=s.grid*s.blocks
   }
@@ -55,10 +55,10 @@ class Shape{
   // The mean direction of a patch, how far its triangles turn away from it, and its lowest point along it.
   // Narrow things that stand close together, such as louvres, count as wide in the picture: from afar they are a surface. As casters of
   // shadows they need not, for there is nearly always a wall behind them that throws the same shadow.
-  const S3=[0,0,0],T3=[0,0,0];for(let i=0;i<m;i++){
-   const j=i*3,l=sqrt(A[j]*A[j]+A[j+1]*A[j+1]+A[j+2]*A[j+2])||1,x=A[j]/=l,y=A[j+1]/=l,z=A[j+2]/=l,a=this.start[i],b=this.end[i];let c=1,d=1e9,area=0;S3.fill(1e9);T3.fill(-1e9)
-   for(let t=a/3;t<b/3;t++){const o=of[t]*3;c=min(c,nor[o]*x+nor[o+1]*y+nor[o+2]*z);area+=big[of[t]]}for(let v=a;v<b;v++){const p=J[v]*3;d=min(d,P[p]*x+P[p+1]*y+P[p+2]*z);for(let k=0;k<3;k++){const q=P[p+k];if(q<S3[k])S3[k]=q;if(q>T3[k])T3[k]=q}}
-   if(this.cls[i]>0){const u=max(3,T3[0]-S3[0]),v=max(3,T3[1]-S3[1]),w=max(3,T3[2]-S3[2]);if(area>DENSE*(u*v*abs(z)+v*w*abs(x)+u*w*abs(y)))this.look[i]=0}
+  for(let i=0;i<m;i++){
+   const j=i*3,l=sqrt(A[j]*A[j]+A[j+1]*A[j+1]+A[j+2]*A[j+2])||1,x=A[j]/=l,y=A[j+1]/=l,z=A[j+2]/=l,a=this.start[i],b=this.end[i];let c=1,d=1e9,area=0,x0=1e9,y0=1e9,z0=1e9,x1=-1e9,y1=-1e9,z1=-1e9
+   for(let t=a/3;t<b/3;t++){const o=of[t]*3;c=min(c,nor[o]*x+nor[o+1]*y+nor[o+2]*z);area+=big[of[t]]}for(let v=a;v<b;v++){const p=J[v]*3,X=P[p],Y=P[p+1],Z=P[p+2],e=X*x+Y*y+Z*z;if(e<d)d=e;if(X<x0)x0=X;if(X>x1)x1=X;if(Y<y0)y0=Y;if(Y>y1)y1=Y;if(Z<z0)z0=Z;if(Z>z1)z1=Z}
+   if(this.cls[i]>0){const u=max(3,x1-x0),v=max(3,y1-y0),w=max(3,z1-z0);if(area>DENSE*(u*v*abs(z)+v*w*abs(x)+u*w*abs(y)))this.look[i]=0}
    if(c>.99995){this.near[i]=d-.002}else{this.near[i]=d;this.cos[i]=c;this.sin[i]=c>0?sqrt(1-c*c):9}
   }
   for(const s of sources){

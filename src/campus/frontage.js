@@ -137,7 +137,7 @@ const lid=(k,p,q,r,n)=>{const d=q.map((v,i)=>v-p[i]),l=hypot(...d),[x,y,z]=d.map
  k.face(Array.from({length:n},(_,i)=>{const a=cos(i/n*2*PI)*r,b=-sin(i/n*2*PI)*r;return p.map((c,j)=>c+u[j]*a+v[j]*b)}))}
 const collar=(k,x,y,z,r,h=.05)=>k.cylinder(x,y,z-h/2,z+h/2,r,r,10)
 // Value at v on a broken line of [position, value] points.
-const curve=(P,v)=>{let i=0;while(i<P.length-2&&v>P[i+1][0])i++;const [a,p]=P[i],[b,q]=P[i+1];return p+(q-p)*min(1,max(0,(v-a)/(b-a)))}
+const curve=(P,v)=>{let i=0;while(i<P.length-2&&v>P[i+1][0])i++;const a=P[i],b=P[i+1];return a[1]+(b[1]-a[1])*min(1,max(0,(v-a[0])/(b[0]-a[0])))}
 // Colour scaled in linear light, by one factor or one per channel (tones are stored as square roots).
 const dim=(c,f)=>tone(c).map((v,i)=>min(255,round(v*Math.sqrt(f[i]??f))))
 // Weathering: scales what fn draws by its place on the wall, so soot and lime fade out without an edge.

@@ -53,11 +53,13 @@ const COURSE=[[190.6,-72.4],[138.2,-71.4],[90,-72.9],[41.6,-74.5],[21.3,-78.7],[
 const PED=[[-96.5,-54],[-76.6,-64.6],[-56.7,-75.2],[-36.7,-85.7],[-32,-90.5]] // the lane for people on foot south of Shan Kwong Road
 class Outline{
  constructor(front,wide){
-  this.wide=wide;this.ring=[...front,...[...course].reverse(),...[...south].reverse(),...[...village].reverse()];this.x0=-112;this.y0=-184;this.c=8;this.nx=47;this.ny=24;this.cells=[];this.y=NaN;this.side=0
+  this.wide=wide;this.ring=[...front,...[...course].reverse(),...[...south].reverse(),...[...village].reverse()];this.x0=-112;this.y0=-184;this.c=8;this.nx=47;this.ny=24;this.cells=[];this.y=NaN;this.side=0;this.rows=new Map()
+  // The pieces of the outline that pass through each strip of 4 m
+  this.ring.forEach((a,i,r)=>{const b=r[(i||r.length)-1];for(let v=floor(min(a[1],b[1])/4);v<=floor(max(a[1],b[1])/4);v++){const l=this.rows.get(v);if(l)l.push([a,b]);else this.rows.set(v,[[a,b]])}})
   ;[front,course,south,village].forEach((l,side)=>{for(let i=1;i<l.length;i++){const [ax,ay]=l[i-1],[bx,by]=l[i],e=[ax,ay,bx-ax,by-ay,side],R=11.5;for(let v=max(0,floor((min(ay,by)-R-this.y0)/8));v<=min(this.ny-1,floor((max(ay,by)+R-this.y0)/8));v++)for(let u=max(0,floor((min(ax,bx)-R-this.x0)/8));u<=min(this.nx-1,floor((max(ax,bx)+R-this.x0)/8));u++)(this.cells[v*this.nx+u]??=[]).push(e)}})
  }
  // Points are asked for row by row, so the crossings of the last row are kept.
- has(x,y){if(y!==this.y){const r=this.ring,q=this.xs=[];this.y=y;for(let i=0,j=r.length-1;i<r.length;j=i++){const a=r[i],b=r[j];if((a[1]>y)!==(b[1]>y))q.push((b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])}q.sort((a,b)=>a-b)}let n=0;for(const v of this.xs)if(v<x)n++;return !!(n&1)}
+ has(x,y){if(y!==this.y){const l=this.rows.get(floor(y/4))||[],q=this.xs=[];this.y=y;for(let i=0;i<l.length;i++){const a=l[i][0],b=l[i][1];if((a[1]>y)!==(b[1]>y))q.push((b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])}q.sort((a,b)=>a-b)}let n=0;for(const v of this.xs)if(v<x)n++;return !!(n&1)}
  at(x,y){
   const u=floor((x-this.x0)/8),v=floor((y-this.y0)/8);if(u<0||v<0||u>=this.nx||v>=this.ny)return 99;let m=132;const c=this.cells[v*this.nx+u]
   if(c)for(const [ax,ay,dx,dy,side] of c){const px=x-ax,py=y-ay,t=sat((px*dx+py*dy)/(dx*dx+dy*dy||1)),d=(px-dx*t)**2+(py-dy*t)**2;if(d<m){m=d;this.side=side}}
