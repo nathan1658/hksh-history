@@ -26,9 +26,11 @@ export class Sound{
  }
  // Has to be called from a click or key press; browsers keep sound locked until then.
  open(){
-  if(this.ctx)return this.ctx.resume().catch(()=>{})
+  this.wanted=true;if(this.ctx)return this.ctx.resume().catch(()=>{})
   const C=window.AudioContext||window.webkitAudioContext;if(!C){this.failed=true;return}
   const c=this.ctx=new C(),x=EXT();this.master=c.createGain();this.master.gain.value=this.on?this.level:0;this.master.connect(c.destination)
+  // Opened and closed in quick succession while the page is busy, Chrome loses the last suspend: its sound says it runs, though its clock stands.
+  c.onstatechange=()=>{if(c.state==='running'&&!this.wanted)c.suspend().catch(()=>{})}
   const s=this.score=new Audio(this.base+'score'+x);s.preload='auto';s.onwaiting=()=>{this.ready=false}
   // Enough of the score has arrived to start with it, or it never will.
   this.loaded=new Promise(k=>{s.oncanplaythrough=k;s.onerror=()=>{this.failed=true;k()}})
@@ -79,5 +81,5 @@ export class Sound{
   if(t>this.last&&t-this.last<.6)for(const [at,n,k] of HITS)if(at>this.last&&at<=t&&this.shots[n]){const s=this.ctx.createBufferSource(),g=this.ctx.createGain();g.gain.value=k;s.buffer=this.shots[n];s.connect(g).connect(this.master);s.start();(this.live||(this.live=[])).push(s)}
   this.last=t
  }
- close(){this.pause();this.tries=0;for(const b of Object.values(this.beds)){try{b.node?.stop()}catch{}b.node=null}this.ctx?.suspend().catch(()=>{})}
+ close(){this.wanted=false;this.pause();this.tries=0;for(const b of Object.values(this.beds)){try{b.node?.stop()}catch{}b.node=null}this.ctx?.suspend().catch(()=>{})}
 }

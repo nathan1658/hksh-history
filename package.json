@@ -5,7 +5,7 @@
   "scripts": {
     "build": "node build.mjs",
     "start": "node serve.mjs",
-    "test": "node tests/steer.mjs && node tests/frugal.mjs && node tests/smoke.mjs"
+    "test": "node tests/steer.mjs && node tests/frugal.mjs && node tests/sound.mjs && node tests/smoke.mjs"
   },
   "keywords": [],
   "license": "UNLICENSED",
