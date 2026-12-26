@@ -7,8 +7,6 @@ const R=PI/180,EYES=1.66,wrap=a=>((a%360)+540)%360-180
 // Standard views follow the buildings as they grow. [target x,y,z, bearing, elevation, distance, vertical field of view]
 const WIDE=steps([[0,[-1,-22,12.5,300,13,78,34]],[1,[-2,-21,12.5,298,14,84,34]],[2,[2,-19,14,248,14,104,34]],[3,[26,-22,17,288,12,136,34]],[3.6,[8,-16,24,292,14,170,34]],[4,[2,-14,36,294,9,215,34]],[5,[0,-12,36,296,11,230,34]],[6,[-6,-12,66,300,6,330,32]],[8,[-6,-12,68,300,6,345,32]]])
 const ABOVE=steps([[0,[-2,-14,8,292,56,120,36]],[2,[8,-10,10,290,56,140,36]],[4,[6,-6,20,290,54,200,36]],[6,[-2,-2,44,290,50,300,36]],[7,[-2,-2,49,290,50,325,36]],[8,[-2,-2,49,290,50,330,36]]])
-// After 2022 these two turn, on the way to the first stop, to the side of the campus where something changes: [all round, from above]
-const AHEAD=[[16,-14,46,297,12,268,34],[10,-8,40,290,50,285,36]]
 const NEAR=[[-2,-20,14,312,10,34,38],[-26,-6,13,300,18,44,38],[8,-20,15,238,10,58,38],[46,-34,20,284,8,62,38],[-10,-20,40,302,7,118,36],[-40,14,36,140,24,72,44],[-24,-12,108,304,8,130,36],[-20,-14,78,306,3,170,36],[24,-16,24,262,30,120,38]]
 // In the street everyone stands where the hospital of that year can be seen: before the gate, at the corner of the racecourse, on the pavement opposite. [x,y, bearing, elevation, vertical field of view]
 const EYE=[[33.2,-61.2,293,-10,62],[40.6,-69.2,315,-11,62],[8,-82,258,-12,62],[10,-81.5,246,-12,62],[44,-71,305,-17,62],[44,-71,305,-17,62],[44,-71,305,-18,64],[44,-71,306,-21,66],[44,-71,306,-21,66]]
@@ -19,8 +17,7 @@ export class Rig{
  // A narrow window has to stand farther back. In the street nobody can, so there the lens is wider.
  standard(mode=this.mode,p=this.p){
   const a=this.aspect||1.6,k=max(1,.95/a);if(mode===3){const [x,y,b,e,f]=EYE[min(8,Math.round(p))];return [x,y,this.stage.ground.height(x,y)+EYES,b,e,0,k>1?min(84,2*Math.atan(Math.tan(f/2*R)*k)/R):f]}
-  const v=(mode===2?ABOVE(p):mode===1?p>8&&this.stage.part('future').near?.(p)||NEAR[min(8,Math.round(p))]:WIDE(p)).slice(),t=p>8?sat((p-8)/.18):0;if(t&&mode!==1)AHEAD[mode&&1].forEach((q,i)=>{v[i]=mix(v[i],q,t)})
-  v[5]*=mode===2||mode===1?k:max(1,(t?mix(.62,.86,t):p>5.2?.62:1.15)/a);return v
+  const v=(mode===2?ABOVE(p):mode===1?NEAR[min(8,Math.round(p))]:WIDE(p)).slice();v[5]*=mode===2||mode===1?k:max(1,(p>5.2?.62:1.15)/a);return v
  }
  // A view somebody has chosen changes with the shape of the window as the standard one of its kind does (old: that one before), so it comes back with the window.
  refit(old){

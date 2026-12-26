@@ -29,10 +29,11 @@ async function visit(name,{size,mobile=false,hash='',allow=/^$/,lost=/^$/,script
   await before?.(p)
   assert.equal((await p.goto(base+hash,{waitUntil:'domcontentloaded'})).status(),200);await walk(kit)
   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name+': the page scrolls sideways')
-  assert.deepEqual(asked.filter(u=>!u.startsWith(base)&&!/^(data|blob):/.test(u)),[],name+': asked another host');assert.deepEqual(asked.filter(u=>/\.mp4$/.test(u)),[],name+': asked for the earlier film');assert.deepEqual(faults,[]);say(name+': passed')
+  assert.deepEqual(asked.filter(u=>!u.startsWith(base)&&!/^(data|blob):/.test(u)),[],name+': asked another host');assert.deepEqual(asked.filter(u=>/\.mp4$/.test(u)),[],name+': asked for the earlier film');
+  assert.deepEqual(asked.filter(u=>/\/later\.|\/stills\/\d{4}/.test(u)),[],name+': asked for years after 2022');assert.equal(await p.locator('#horizon,#stamp,#caveat,#onward').count(),0,name+': something is left of the years after 2022');assert.deepEqual(faults,[]);say(name+': passed')
  }catch(e){if(faults.length)console.log(name,faults);await kit.picture('failed').catch(()=>{});throw e}finally{await browser.close()}
 }
-const MARK='未來構想 · 非院方規劃',opened=k=>k.until(()=>document.querySelector('#wait').hidden),leftFilm=k=>k.until(()=>document.querySelector('#film').hidden)
+const YEARS=['1922','1927','1932','1956','1993','2000','2007','2008','2022'],opened=k=>k.until(()=>document.querySelector('#wait').hidden),leftFilm=k=>k.until(()=>document.querySelector('#film').hidden)
 // The film starts by itself after a click; a browser that keeps the sound locked shows a button first.
 async function runFilm(k){
  await k.click('#filmStart');await k.until(()=>document.querySelector('#slate').classList.contains('gone')||!document.querySelector('#slateStart').hidden)
@@ -62,7 +63,7 @@ const visits={
   await until(was=>document.querySelector('.direction').style.transform!==was,needle);await key('s');await click('[data-mode="0"]');k.say('dialogs, still street')
   await click('#inspect');await until(()=>!document.querySelector('#survey').hidden);assert.match(await p.locator('#sv').getAttribute('href'),/^https:\/\/www\.google\./);await p.waitForTimeout(2500);await k.drawn();await picture('street')
   const first=await text('#siteName');await click('#nextPoint');assert.notEqual(await text('#siteName'),first);await key('Escape');await until(()=>document.querySelector('#survey').hidden);k.say('street comparison')
-  await click('[data-popup="compare"]');await until(()=>{const w=document.querySelector('#content .wipe');return w&&!w.classList.contains('busy')});await p.waitForTimeout(700);await picture('compare');await key('Escape');await until(()=>!document.querySelector('#popup').open);await k.drawn();k.say('then and now')
+  await click('[data-popup="compare"]');await until(()=>{const w=document.querySelector('#content .wipe');return w&&!w.classList.contains('busy')});await p.waitForTimeout(700);for(const q of ['#leftYear','#rightYear'])assert.deepEqual(await p.locator(q+' option').evaluateAll(l=>l.map(o=>o.textContent.slice(0,4))),YEARS);assert.equal(await p.locator('#content optgroup').count(),0);await picture('compare');await key('Escape');await until(()=>!document.querySelector('#popup').open);await k.drawn();k.say('then and now')
   await runFilm(k);assert(await p.locator('header').evaluate(e=>e.inert),'the page behind the film can still be reached');k.say('film runs')
   await key('Space');await until(()=>!document.querySelector('#film').classList.contains('running'));assert.equal(await p.locator('#filmParts button').count(),10);await k.within('#film button')
   for(const [t,re] of [[25,/療養院/],[98,/中院啟用/],[202,/平頂/],[208,/淡藍色的玻璃/],[231,/一百年後/]]){await p.locator('#filmSeek').evaluate((e,t)=>{e.value=t;e.dispatchEvent(new Event('input'));e.dispatchEvent(new Event('change'))},t);await until(s=>new RegExp(s).test(document.querySelector('#subtitle').textContent),re.source).catch(async e=>{throw Error('second '+t+' should say '+re+' but says: '+await text('#subtitle'),{cause:e})});await p.waitForTimeout(400);const level=await k.drawn();await picture('at'+t)
@@ -70,6 +71,9 @@ const visits={
    if(t===231)assert(level<110,'the evening of 2022 is as bright as day: '+level.toFixed(0))}
   await key('c');await key('m');await key('m');assert(asked.some(u=>/audio\/score\./.test(u)),'the score was not fetched');await key('Escape');await leftFilm(k);assert.equal(await text('#year'),'2022');assert.equal(await k.focus(),'filmStart');await k.drawn();k.say('chapters, captions, way back')
   await p.evaluate(()=>{location.hash='#cinema'});await until(()=>document.querySelector('#film').classList.contains('running'));await click('#filmLeave');await leftFilm(k);k.say('the earlier address opens the film')
+  await p.evaluate(()=>{location.hash='#2065'});await until(()=>document.querySelector('#year').textContent==='2022'&&document.querySelector('#points .current').textContent==='2022');assert.equal(await p.evaluate(()=>location.hash),'#2022');await k.drawn();await picture('2065');k.say('the address of 2065 leads to 2022')
+  // Played on from 2008 the history comes to rest in 2022.
+  await click('#prev');await until(()=>document.querySelector('#points .current').textContent==='2008'&&+document.querySelector('#scrub').value===7);await click('#speed');await click('#speed');await click('#play');await until(()=>document.querySelector('#play').dataset.state==='replay');assert.deepEqual([await text('#year'),await p.locator('#scrub').inputValue(),await playing()],['2022','8','重新播放']);k.say('played to the end')
  })},
  async phone(){await visit('phone',{size:[390,700],mobile:true},async k=>{
   const {p,click,text,until,picture}=k
@@ -90,26 +94,33 @@ const visits={
   // Chrome's sound may say it runs while its clock stands: the picture has to go on, and the sound to be started afresh.
   await p.evaluate(()=>{const d=Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype,'currentTime'),s=AudioContext.prototype.suspend;let held=true,at;Object.defineProperty(HTMLMediaElement.prototype,'currentTime',{configurable:true,get(){return held?at??=d.get.call(this):d.get.call(this)},set(v){if(held)at=v;d.set.call(this,v)}});AudioContext.prototype.suspend=function(){held=false;return s.call(this)}})
   await p.waitForFunction(t=>+document.querySelector('#filmSeek').value>t+1.5,await p.evaluate(()=>+document.querySelector('#filmSeek').value),{timeout:30000});k.say('film goes on although its sound had stopped');await p.locator('#frame').tap();await click('#filmLeave');await leftFilm(k);await k.drawn();k.say('way back')
-  // The years after 2022: nothing of them is fetched before somebody asks, every picture of them carries its label, and the way back ends in 2022.
-  const at=y=>until(y=>document.querySelector('#year').textContent===y&&document.querySelector('#points .current')?.textContent===y,y);assert.deepEqual(k.asked.filter(u=>/\/later\.|stills\/2/.test(u)),[],'ideas fetched before anybody asked')
-  await p.locator('#horizon').tap();await at('2035');assert(await k.seen('#stamp')&&await k.seen('#caveat'));await k.drawn();await p.locator('#story .fold').tap();await k.key('End');await at('2100');assert.equal(await text('#stamp'),MARK);assert(await k.seen('#stamp'));await k.within('.viewer button,footer button,#stamp');await k.drawn();await picture('2100')
-  await p.locator('#unfold').tap();await p.locator('#horizon').tap();await until(()=>!document.body.classList.contains('later'));await at('2022');assert(!await k.seen('#stamp')&&!await k.seen('#caveat'));await k.drawn();k.say('to 2100 and back')
+  // On its side, with the picture: a finger finds the years, and every button is on the screen.
+  await p.setViewportSize({width:844,height:390});for(const y of ['1922','1956','2022']){await p.locator('#points button',{hasText:y}).tap();await until(y=>document.querySelector('#points .current').textContent===y&&document.querySelector('#year').textContent===y,y)}await k.within('.viewer button,footer button,header button');await k.drawn();await picture('side');await p.setViewportSize({width:375,height:300});await k.within('.views button,footer button');await picture('375x300');await p.setViewportSize({width:390,height:700});k.say('on its side')
   // The graphics card is taken away in the moment the picture changes its size: no error, a word about it, and the way to begin again.
   await p.locator('#story .fold').tap();await p.evaluate(()=>{document.querySelector('#campus').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()});await until(()=>document.querySelector('#again').checkVisibility());await p.waitForTimeout(900);await k.within('#again');k.say('graphics card lost')
  })},
- // The same years in pictures, by their addresses: labelled everywhere, also with the text put away, and apart from the history.
- async future(){await visit('future',{size:[390,844],mobile:true,hash:'?tier=none#2065',allow:/^(3D|Film) unavailable/},async k=>{
-  const {p,until,text}=k,still=(y,f=y)=>until(([y,f])=>document.querySelector('#year').textContent===y&&document.querySelector('#stillFrame').src.endsWith('/stills/'+f+'.jpg'),[y,f]),go=h=>p.evaluate(h=>{location.hash=h},h)
-  for(const y of ['2065','2080','2100']){await still(y);await p.locator('#stillFrame').evaluate(e=>e.decode());assert.equal(await text('#caveat'),MARK);assert((await text('#stillYear')).endsWith(MARK));assert((await p.locator('#scrub').getAttribute('aria-valuetext')).endsWith(MARK));if(y<'2100')await p.locator('#next').tap()}
-  assert(await p.locator('#next').isDisabled());await p.locator('#onward').tap();assert(/不是養和醫院或任何機構的規劃/.test(await text('#content')));await p.locator('#close').tap()
-  await p.locator('#story .fold').tap();assert(await k.seen('#stillYear'));assert(/^構想：/.test(await text('#unfold strong')));await k.within('footer button,#unfold');assert(await p.evaluate(()=>document.querySelector('.mapcopy').getBoundingClientRect().bottom<=document.querySelector('footer').getBoundingClientRect().top),'the map credit lies on the time bar');await k.picture('alone');await p.locator('#unfold').tap()
-  await p.locator('#horizon').tap();await still('2022','8');assert(!await k.seen('#caveat'));assert.equal(await p.locator('#points button').count(),9);assert(await k.seen('#onward'));await go('#2035');await still('2035');await go('#2022');await still('2022','8');assert(!k.asked.some(u=>/\/later\./.test(u)),'the shapes are of no use without 3D')
+ // Years after 2022, which this page once made up. Their addresses lead to 2022, whether typed in, followed on the page or met on the way back and forward,
+ // and nothing speaks of those years any more.
+ async bygone(){await visit('bygone',{size:[390,844],mobile:true,hash:'?tier=none#2065',allow:/^(3D|Film) unavailable/},async k=>{
+  const {p,until,text,key}=k,OLD=['future','2035','2050','2065','2080','2100'],go=h=>p.evaluate(h=>{location.hash=h},h),length=()=>p.evaluate(()=>history.length)
+  const settled=async()=>{await until(()=>document.querySelector('#year').textContent==='2022'&&/\/stills\/8\.jpg$/.test(document.querySelector('#stillFrame').src)&&location.hash==='#2022');assert.deepEqual([await text('#story .counter'),await text('#chapter'),await text('#points .current'),await p.locator('#scrub').inputValue(),await p.evaluate(()=>location.search)],['09 \u00a0/\u00a0 09','百年院舍，同一山坡','2022','8','?tier=none'])}
+  const start=async()=>{await key('Home');await until(()=>document.querySelector('#year').textContent==='1922')}
+  await settled();await k.picture('2065');for(const h of OLD){await p.goto('about:blank');await p.goto(base+'?tier=none#'+h);await settled()}
+  for(const h of OLD){await start();const n=await length();await go(h);await settled();assert.equal(await length(),n+1)}
+  for(const way of ['goBack','goBack','goForward','goBack','goForward','goForward']){await start();await p[way]();await settled()}
+  // The time bar ends there, and the key of those years has no meaning.
+  assert.equal(await p.locator('#scrub').getAttribute('max'),'8');assert(await p.locator('#next').isDisabled());for(const q of ['ArrowRight','End','u'])await key(q);await p.locator('#scrub').evaluate(e=>{e.value=99;e.dispatchEvent(new Event('input'))});await settled();assert.deepEqual(await p.locator('#points button').allTextContents(),YEARS)
+  const silent=async where=>assert(!/構想|未來|非院方規劃/.test(await p.evaluate(()=>document.documentElement.innerHTML)),where+' speaks of the years after 2022');await silent('the page')
+  for(const q of ['sources','help','map','archive']){await p.locator('[data-popup="'+q+'"]').first().tap();await silent(q);await p.locator('#close').tap()}
+  await p.locator('#story .fold').tap();await k.within('footer button,#unfold');assert(await p.evaluate(()=>document.querySelector('.mapcopy').getBoundingClientRect().bottom<=document.querySelector('footer').getBoundingClientRect().top),'the map credit lies on the time bar');await k.picture('alone');await p.locator('#unfold').tap()
+  await go('street-7');await until(()=>!document.querySelector('#survey').hidden);assert.equal(await text('#siteIndex'),'07 / 07');await go('2100');await settled();assert(await k.seen('#story'))
+  await p.goto('about:blank');await p.goto(base+'?tier=none');await until(()=>document.querySelector('.viewer').classList.contains('staticOnly'));assert.equal(await text('#year'),'1922')
  })},
- // Windows so small that the years need a row of their own: a finger on the middle of a year finds that year, in the history and in the ideas.
+ // Windows so small that the years need a row of their own, and telephones on their side: a finger on the middle of a year finds that year.
  async small(){await visit('small',{size:[320,256],mobile:true,hash:'?tier=none',allow:/^3D unavailable/},async k=>{
   const {p,until,text}=k,years=async()=>{for(const b of await p.locator('#points button').all()){const [year,x,y]=await b.evaluate(e=>{const g=document.createRange();g.selectNodeContents(e);const r=g.getBoundingClientRect();return [e.textContent,r.x+r.width/2,r.y+r.height/2]});await p.touchscreen.tap(x,y);await p.waitForTimeout(40);assert.deepEqual([await text('#year'),await text('#points .current')],[year,year])}}
   await until(()=>document.querySelector('.viewer').classList.contains('staticOnly'))
-  for(const [width,height] of [[320,256],[375,300],[390,320],[430,320]]){await p.setViewportSize({width,height});for(const q of ['#story .fold','#unfold']){await years();await p.locator('#horizon').tap();await years();await k.within('footer button');await p.locator('#horizon').tap();if(q==='#unfold')await k.picture(width+'x'+height);await p.locator(q).evaluate(e=>e.scrollIntoView());await p.locator(q).tap()}}
+  for(const [width,height] of [[320,256],[375,300],[390,320],[430,320],[568,320],[640,360],[740,360],[844,390]]){await p.setViewportSize({width,height});for(const q of ['#story .fold','#unfold']){await years();await k.within('footer button');if(q==='#unfold')await k.picture(width+'x'+height);await p.locator(q).evaluate(e=>e.scrollIntoView());await p.locator(q).tap()}}
  })},
  // The style of the page cannot be had. The film, whose way out it lays out, waits behind a box of the browser's own, and nothing starts by itself later on.
  async bare(){let none=true;await visit('bare',{size:[390,844],mobile:true,hash:'?tier=none#cinema',allow:/^(3D|Film) unavailable/,lost:/\/site\.[0-9a-f]{8}\.css$/,before:p=>p.route(/\/site\.[0-9a-f]{8}\.css$/,r=>none?r.fulfill({status:404}):r.continue())},async k=>{
@@ -179,9 +190,9 @@ const visits={
   const read=u=>p.evaluate(async u=>{const r=await fetch(u);return {ok:r.ok,type:r.headers.get('content-type'),text:/json/.test(r.headers.get('content-type'))?await r.json():0}},u),m=(await read('manifest.webmanifest')).text;assert.equal(new URL(m.start_url,base).href,base);assert.equal(new URL(m.scope,base).href,base);assert.equal(m.id,'/hksh-history/')
   for(const i of [...m.icons.map(i=>i.src),'icons/touch-180.png'])assert((await read(i)).type==='image/png','no icon '+i)
  })},
- // Without JavaScript the nine years stand there as pictures and words, and after them, under their label, the five ideas.
+ // Without JavaScript the nine years stand there as pictures and words.
  async plain(){await visit('plain',{size:[390,700],mobile:true,script:false,hash:'#cinema'},async k=>{
-  const {p}=k;assert.equal(await p.locator('.plain h2').count(),15);assert.equal(await p.locator('.plain h2',{hasText:MARK}).count(),1);assert.equal(await p.locator('.plain h2',{hasText:'（構想）'}).count(),5);assert(await k.seen('.plain'));assert(!await k.seen('#wait'))
+  const {p}=k;assert.equal(await p.locator('.plain h2').count(),9);assert(await k.seen('.plain'));assert(!await k.seen('#wait'))
   for(const i of await p.locator('.plain img').all()){await i.scrollIntoViewIfNeeded();const b=await i.boundingBox();assert(b.width>200&&b.height>100)}
  })},
  // Addresses that lead straight into the page.

@@ -864,8 +864,6 @@ export async function build(ctx){
   const pace=s.pace||0;hurry(pace);Object.assign(last,{p,pace,x:e.x,y:e.y,z:e.z,fov:c.fov});last.d.copy(dir);const year=yearAt(p);const full=K*min(2.6,max(1,.42/Math.tan(c.fov*PI/360)));gather(p,year,c);let k=full,t=pick(p,year,k,full,tight),i=0;for(;i<4&&t>BUDGET;i++){k*=max(.45,Math.pow(BUDGET/t,1.25)*.97);t=pick(p,year,k,full,true)}if(i||tight)pick(p,year,k,full);tight=i>0 // a long lens brings the trees nearer: they keep more of their leaves
   uniforms.uReach.value=k;uniforms.uTwig.value=TWIG/k;for(const l of all)l.flush();part.tris=stats.tris=t;stats.chunks=all.map(l=>l.n)
  }}
- // Planting that joins later, for the years after 2022. Nothing that grows already is chosen or shaded anew for it.
- part.grow=list=>{for(const {kind:k,x,y,...o} of list)add(kind[k]?k:'shrub',x,y,o);key=new Float64Array(plants.length);sized=new Float64Array(plants.length).fill(-1)}
  // Does a plant stand in the way of somebody on foot? A crown that begins above the eyes lets them pass, its trunk does not.
  part.blocks=(x,y,p)=>{
   const year=yearAt(p),eye=height(x,y)+1.66

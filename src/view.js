@@ -39,8 +39,6 @@ export class View{
   if(e.r.getContext()?.isContextLost())throw Error('the graphics card gave up while the set was built')
   tell(1);this.live=true;return s
  }
- // The years after 2022, for whoever asks: made between two pictures, never while the film or a comparison has the set. One that fails may be asked for again.
- extend(module){return this.more||=(async()=>{while(this.busy||this.away)await new Promise(k=>setTimeout(k,200));return this.stage.extend('future',module)})().catch(e=>{this.more=null;throw e})}
  ratio(){return min(2,devicePixelRatio||1)}
  resize(w=this.canvas.clientWidth,h=this.canvas.clientHeight){if(!this.live||this.away||this.busy||!w||!h)return;this.engine.resize(w,h,this.ratio());
   // Only a window of another shape needs another place to stand; a mere change of fineness must not jolt the camera.

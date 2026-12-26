@@ -2,7 +2,7 @@
 // --limits lists the shaders that come close to what every WebGL 2 device guarantees: 16 textures, 16 attributes, 15 values handed from vertex to pixel.
 // --gl metal draws on the graphics card of a Mac, with the installed Google Chrome, instead of in software.
 // --set '{"tex":512}' overrides single values of the quality tier.
-// A scene file exports default async (engine, T, args) => [{name, frames?, still?, size?: [w, h], type?: 'jpeg' | 'webp', quality?, stamp?, setup?(engine), tick?(engine, i)}]. stamp: words written into the picture, at the middle of its foot.
+// A scene file exports default async (engine, T, args) => [{name, frames?, still?, size?: [w, h], type?: 'jpeg' | 'webp', quality?, setup?(engine), tick?(engine, i)}].
 import {build} from 'esbuild'
 import {createServer} from 'node:http'
 import {createRequire} from 'node:module'
@@ -23,12 +23,6 @@ import scene from ${JSON.stringify(scene)}
 const q=new URLSearchParams(location.search),only=(q.get('only')||'').split(',').filter(Boolean),W=+q.get('w'),H=+q.get('h')
 const canvas=document.querySelector('canvas');canvas.width=W;canvas.height=H
 const log=(...a)=>console.log('[shoot]',...a)
-async function stamped(url,s){
- const face=await new FontFace('Stamp','url(/base/fonts/song.woff2)').load(),img=new Image();document.fonts.add(face);img.src=url;await img.decode()
- const c=Object.assign(document.createElement('canvas'),{width:img.width,height:img.height}),g=c.getContext('2d'),h=Math.round(img.height*.036);g.drawImage(img,0,0);g.font=h+'px Stamp';g.textAlign='center';g.textBaseline='middle'
- const w=g.measureText(s.stamp).width+h*1.6,x=img.width/2,y=img.height-h*2.7;g.fillStyle='#fff3d3';g.strokeStyle='#b9812f';g.lineWidth=2;g.setLineDash([9,6]);g.beginPath();g.roundRect(x-w/2,y-h*.95,w,h*1.9,h*.35);g.fill();g.stroke();g.fillStyle='#69400d';g.fillText(s.stamp,x,y+h*.04)
- return c.toDataURL('image/'+(s.type||'png'),s.quality)
-}
 try{
  const t0=performance.now(),engine=new Engine(canvas,{tier:q.get('tier'),base:'/base/',preserve:true});engine.tier.pixels=engine.tier.out=1e9;Object.assign(engine.tier,JSON.parse(q.get('set')||'{}'))
  await engine.load();await engine.painted;engine.resize(W,H,1);window.engine=engine;log('engine ready',Math.round(performance.now()-t0)+' ms')
@@ -37,7 +31,7 @@ try{
   const t1=performance.now();if(s.size)engine.resize(...s.size,1);await s.setup?.(engine);engine.dirty=2;engine.cut();const n=+(q.get('frames')||s.frames||12)
   for(let i=0;i<n;i++){s.tick?.(engine,i);engine.frame(s.dt??1/24,{still:s.still!==false&&i>1});if(i%4===3)await new Promise(r=>setTimeout(r))}
   const gl=engine.r.getContext(),e=gl.getError();if(e)log('GL error',e)
-  await window.__save(s.name+'.'+(s.type==='jpeg'?'jpg':s.type||'png'),s.stamp?await stamped(engine.pixels(),s):engine.pixels(s.type,s.quality),JSON.stringify({ms:Math.round(performance.now()-t1),frames:n,tris:engine.r.info.render.triangles,calls:engine.r.info.render.calls}))
+  await window.__save(s.name+'.'+(s.type==='jpeg'?'jpg':s.type||'png'),engine.pixels(s.type,s.quality),JSON.stringify({ms:Math.round(performance.now()-t1),frames:n,tris:engine.r.info.render.triangles,calls:engine.r.info.render.calls}))
  }
  if(q.get('limits')){
   const G=engine.r.getContext(),rows=[],kinds=Object.entries({SAMPLER_2D:1,SAMPLER_3D:1,SAMPLER_CUBE:1,SAMPLER_2D_ARRAY:1,SAMPLER_2D_SHADOW:1,SAMPLER_2D_ARRAY_SHADOW:1,SAMPLER_CUBE_SHADOW:1,INT_SAMPLER_2D:1,INT_SAMPLER_2D_ARRAY:1,UNSIGNED_INT_SAMPLER_2D:1,UNSIGNED_INT_SAMPLER_2D_ARRAY:1}).map(([k])=>G[k])

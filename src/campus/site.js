@@ -71,11 +71,8 @@ export const stageAt=p=>{let s=0;while(s<4&&p>=(TURN[s][0]+TURN[s][1])/2)s++;ret
 const outline=({x,y,deg},u0,v0,u1,v1)=>{const a=deg*Math.PI/180,c=Math.cos(a),s=Math.sin(a);return [[u0,v0],[u1,v0],[u1,v1],[u0,v1]].map(([u,v])=>[x+u*c-v*s,y+u*s+v*c])}
 const WALLS=[['central',RING.central,34.4],['south',RING.south,38.5],['temple',RING.temple,14],['lodge',outline(VILLA,0,0,VILLA.w,VILLA.d),20],['white',outline(WHITE,0,0,WHITE.w,WHITE.d),22],['wards',outline(OLD,-3.7,14.9,4.3,18.1),14],
  [{in:[3.68,3.75]},RING.tower,TOWER.phase1Roof],['steel',RING.tower,TOWER.roof],[{in:[3.76,3.84]},RING.podium,14.2],[{in:[4.72,4.8]},RING.phase2,51.9],[{in:[3.76,3.84]},RING.bastion,12.6],[{in:[4.84,4.9]},RING.hut,24.8],[{in:[3.86,3.9]},RING.stairhouse,12.6]]
-// After 2022 the part with the ideas for later years says how high it stands where it has changed something, and nothing elsewhere.
-let beyond=null;export const setBeyond=f=>{beyond=f}
 // Top of the building of the hospital that covers a point, -99 where none does
 export function mass(x,y,p){
- const later=p>8?beyond?.(x,y,p):undefined;if(later!==undefined)return later
  const [u,v]=house(x,y);let z=stands(p,'house')>.02&&u>0&&u<OLD.w&&v<0&&v>-OLD.d?21:-99
  for(const [w,r,top] of WALLS)if(top>z&&stands(p,w)>.02&&inside(r,x,y))z=top
  return z
